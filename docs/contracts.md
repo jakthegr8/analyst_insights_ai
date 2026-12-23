@@ -111,6 +111,12 @@ hold more.
 | `describer` | For a table: `rows`, `header_rows`. For a chart: `caption` | `{"text": "..."}` |
 | `summariser` | `text` | `{"text": "..."}` |
 
+One file per prompt: `app/prompts/<name>.md`. Its first line is `version: <version>`, and the
+text of the system prompt follows a blank line. `app/prompts/__init__.py` (S5) gives
+`versions()` and `system_prompt(name)`, and reads every file of the folder. S5 writes the files
+of the router, the planner and the writer, S3 those of the describer and the summariser, S6
+that of the suggester.
+
 A hit of `Search.query` holds the passage without `vector` and `text_exact`.
 
 ## 5. Data: files, formats and who writes them
