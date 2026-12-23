@@ -324,6 +324,30 @@ async def test_a_stale_target(desk: Desk) -> None:
     assert stale.citations != other.citations  # a source never changes after it was sent
 
 
+async def test_a_sector_note_that_names_a_restricted_company(desk: Desk) -> None:
+    desk.write(
+        claim("The 2-year yield fell 12bp.", "RPT000602_v1_0002", numbers=["2-year", "12bp"]),
+        claim(
+            "It pays an average rate of 4.6% on its debt.", "RPT000501_v1_0002", numbers=["4.6%"]
+        ),
+    )
+    result = await desk.ask("a rate yield of Region A fell this week, average rate on debt of 2026")
+    # RPT000501 names ZZBK, which is restricted, in another passage.
+    opens = {source.document_id: source.can_open for source in result.shown.sources}
+    assert opens == {"RPT000602": True, "RPT000501": False}
+    sent = [data["can_open"] for name, data in result.events if name == "source"]
+    assert sent == [True, False]
+
+
+async def test_a_fact_of_a_report_that_does_not_open(desk: Desk) -> None:
+    target = claim("The price target is [[fact:f2]].", fact_ids=["f2"])
+    assert (await on_report(desk, target)).shown.sources[0].can_open
+    row = {"company_key": PIPELINES, "effective_from": "2025-09-01T00:00:00Z", "effective_to": None}
+    await desk.change("restricted.jsonl", lambda rows: [*rows, row])
+    (source,) = (await on_report(desk, target)).shown.sources
+    assert source.kind == "fact" and not source.can_open
+
+
 # --- Economics and fixed income ---------------------------------------------------------
 
 

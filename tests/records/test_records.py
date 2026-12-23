@@ -265,7 +265,7 @@ def test_a_follow_up_uses_the_conversation(web: Any, run_as: Any, clock: Any) ->
 
 
 def cites(document_id: str, title: str) -> Any:
-    empty = dict.fromkeys(Source.model_fields)
+    empty = dict.fromkeys(set(Source.model_fields) - {"can_open"})  # the one field with a default
 
     def change(shown: Turn) -> None:
         values = {"no": 1, "kind": "passage", "document_id": document_id, "title": title}

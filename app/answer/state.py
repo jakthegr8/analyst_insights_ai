@@ -343,7 +343,18 @@ class Answer:
 
     # --- Sources ---------------------------------------------------------------------------
 
+    def _can_open(self, document_id: str) -> bool:
+        """Whether `getReport` gives the report. One that names a restricted company may be cited,
+        but it does not open."""
+        try:
+            lookups.readable_report(self.snapshot, self.user.role, document_id)
+        except (lookups.ReportNotFound, lookups.ReportRestricted):
+            return False
+        return True
+
     async def _send_source(self, key: tuple[str, bool], source: Source) -> int:
+        # A source does not change after it is sent: this is the value at the time of the answer.
+        source.can_open = source.document_id is None or self._can_open(source.document_id)
         self.shown.sources.append(source)
         self._sources[key] = source.no
         await self.emit("source", source.as_json())

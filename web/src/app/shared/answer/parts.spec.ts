@@ -258,6 +258,25 @@ describe('The parts of an answer', () => {
       );
     });
 
+    it('A report that cannot be opened: a fixed text in place of the button', () => {
+      const newer_report = { document_id: 'RPT000124', published_at: '2025-09-26T06:00:00Z' };
+      show(SourcesComponent, {
+        sources: [
+          source({ can_open: false, newer_report }),
+          source({ no: 2, can_open: true }),
+          source({ no: 3 }),
+        ],
+      });
+      const [closed, open, leftOut] = parts('source');
+      expect(text('report-closed')).toBe('This report is not available.');
+      expect(parts('report-closed').length).toBe(1);
+      expect(closed.querySelector('button')).toBeNull();
+      expect(closed.querySelector('[data-testid="newer-report"] a')).not.toBeNull();
+      for (const item of [open, leftOut]) {
+        expect(item.querySelector('[data-testid="open-report"]')).not.toBeNull();
+      }
+    });
+
     it('shows the quote, the pages, the newer report and the active source', fakeAsync(() => {
       const opened: Source[] = [];
       const second = source({

@@ -548,6 +548,7 @@ export interface components {
                 currency: string | null;
                 as_of: string;
             };
+            can_open?: boolean;
             newer_report: null | {
                 document_id: string;
                 published_at: string;

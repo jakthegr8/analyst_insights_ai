@@ -30,6 +30,8 @@ company. The table gives what each lookup does with a restricted company.
 - **WHEN** one passage of a sector note names a company that is restricted
 - **THEN** `listReports` does not list the note, and `getReportFile` replies 403 for it
 - **AND** a passage of the note that does not name the company can still be a source of an answer
+- **AND** that source has `can_open` false, and the screen shows "This report is not available."
+  in place of the link to the report
 
 #### Scenario: A restriction ends
 
@@ -101,7 +103,7 @@ the fields of the catalogue row and these three parts.
 
 | Part | Rule |
 |---|---|
-| `key_facts` | The typed values of the report box of the live version, in the order rating, price target, previous price target, price, horizon, each with the page of the box. A field that the box does not have is left out. Code writes each `value`: the rating as its name in the rating scale, money with its currency. The previous price target is the price target of the report box before this one on the same company |
+| `key_facts` | The typed values of the report box of the live version, in the order rating, price target, previous price target, price, horizon, each with the page of the box. A field that the box does not have is left out. Code writes each `value`: the rating as its name in the rating scale, money with its currency. The previous price target is the price target of the report box before this one on the same company. A report box is a fact on its own company: the box of a report that names another, restricted company stays in the history and in the previous values, and only the box of a restricted company is left out |
 | `summary` | The passage that `summary_passage_id` names: its `answer_text` and its pages, which are null for a generated summary. The source is `analyst` when `has_analyst_summary` is true, else `generated`. Null without a stored summary. `has_summary` is true when `summary` is not null |
 | `newer_report` | The newest report that `listReports` can list, on the first company of this report, with a later `published_at`. Null when there is none |
 

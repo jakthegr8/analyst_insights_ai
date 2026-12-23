@@ -51,7 +51,9 @@
               >
             </p>
           }
-          @if (source.document_id) {
+          @if (source.can_open === false) {
+            <p data-testid="report-closed">This report is not available.</p>
+          } @else if (source.document_id) {
             <button
               type="button"
               data-testid="open-report"

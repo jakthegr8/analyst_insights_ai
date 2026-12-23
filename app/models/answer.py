@@ -168,6 +168,7 @@ class Source(Model):
     current: StatedValues | None
     newer_report: NewerReportRef | None
     label: str | None
+    can_open: bool = True  # False: the report names a restricted company and does not open
 
 
 class Snippet(Model):
