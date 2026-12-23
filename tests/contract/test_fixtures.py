@@ -361,7 +361,7 @@ def test_the_canned_replies_and_the_patterns() -> None:
     for file in (FIXTURES / "models").glob("*.jsonl"):
         for row in _rows(file):
             assert set(row) == {"match", "reply"} and row["match"]
-    (canned,) = _rows(FIXTURES / "models" / "writer.jsonl")
+    canned, *_ = _rows(FIXTURES / "models" / "writer.jsonl")
     (claim,) = [Claim.model_validate(item) for item in canned["reply"]]
     # The claim states a number that no passage has: the number check drops the sentence.
     stated = claim.numbers[0].as_written

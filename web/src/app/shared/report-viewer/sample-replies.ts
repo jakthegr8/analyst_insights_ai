@@ -1,5 +1,5 @@
 /**
- * Replies of the server for the tests of session S8: unit tests and end-to-end tests. The types
+ * Replies of the server for the unit tests of session S8. The types
  * are those of contracts/openapi.yaml, so a reply that does not fit the contract does not
  * compile. Every name is invented.
  */

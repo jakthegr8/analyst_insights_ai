@@ -1,2 +1,7 @@
 End-to-end tests of session S7: the shell, sign-in, and the ask screen. Import `test` and
 `expect` from `../support/app`.
+
+The tests run on the real server and the fakes, signed in through `/dev/login` (`openAs`). The
+server takes 10 questions a minute for each user, so `ask.spec.ts` asks as p03 and
+`end-to-end.spec.ts` as p04; `e2e/reports` has p01 and p02. The tests of the password form create
+their own account with the account tool. Canned replies are in `fixtures/models/`.

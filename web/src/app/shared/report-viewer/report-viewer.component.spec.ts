@@ -30,6 +30,7 @@ class StubPdfComponent {
   @Output() readonly pageChange = new EventEmitter<number>();
   @Output() readonly pagesLoaded = new EventEmitter<{ pagesCount: number }>();
   @Output() readonly pdfLoadingFailed = new EventEmitter<Error>();
+  @Output() readonly updateFindMatchesCount = new EventEmitter<{ total: number }>();
 }
 
 describe('ReportViewerComponent', () => {
@@ -106,6 +107,18 @@ describe('ReportViewerComponent', () => {
     fixture.detectChanges();
     tick();
     expect(pdf.find.calls.mostRecent().args[0]).toBe('');
+  }));
+
+  it('says that the cited text is marked only when the file holds it', fakeAsync(() => {
+    open({ highlight: 'Price | $36.00' });
+    pagesLoaded();
+    tick();
+    library().updateFindMatchesCount.emit({ total: 0 });
+    fixture.detectChanges();
+    expect(page(fixture).has('viewer-marked')).toBeFalse();
+    library().updateFindMatchesCount.emit({ total: 1 });
+    fixture.detectChanges();
+    expect(page(fixture).has('viewer-marked')).toBeTrue();
   }));
 
   it('A call fails: the file cannot be loaded, and the user tries again', () => {

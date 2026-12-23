@@ -21,6 +21,7 @@
         (pageChange)="show($event)"
         (pagesLoaded)="loaded($event.pagesCount)"
         (pdfLoadingFailed)="failed = true"
+        (updateFindMatchesCount)="marked = $event.total > 0"
         height="640px"
         zoom="page-width"
         theme="light"
@@ -53,8 +54,8 @@
       >
         Next page
       </button>
-      @if (highlight) {
-        <span class="note">The marked passage is the cited text.</span>
+      @if (highlight && marked) {
+        <span class="note" data-testid="viewer-marked">The marked passage is the cited text.</span>
       }
     </div>
   }

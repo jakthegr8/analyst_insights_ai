@@ -163,7 +163,7 @@ async def test_the_writer_lists_every_number_and_no_period(
 
 
 async def test_a_canned_reply_comes_before_the_rule(fake: FakeModels) -> None:
-    (row,) = fake.canned["writer"]
+    row, *_ = fake.canned["writer"]
     prompt = json.dumps({"question": row["match"], "passages": [_passage(1, "Other words.")]})
     items = [item async for item in fake.stream_items("writer", "", prompt, {})]
     assert [item.data for item in items[:-1]] == row["reply"]

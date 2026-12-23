@@ -1,90 +1,35 @@
-import type { Page, Route } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 
-import type { SessionState, Turn } from '../../src/app/core/api.types';
-import {
-  conversation,
-  eventsOf,
-  session as signedIn,
-  starter,
-  turn as answered,
-  TURN_ID,
-} from '../../src/app/shared/answer/samples';
+import type { Page } from '@playwright/test';
 
-export interface Server {
-  /** The session, or `null`: nobody is signed in. A test may change it. */
-  session: SessionState | null;
-  /** How the next turns end. */
-  turn: Turn;
-  /** The body of each `createTurn` call. */
-  asked: Record<string, unknown>[];
-  /** The method and the path of each other changing call, with its body. */
-  sent: { call: string; body: unknown }[];
+import { expect } from '../support/app';
+
+/** Signs in through the development sign-in route and opens a screen. */
+export async function openAs(page: Page, name: string, route = '/ask'): Promise<void> {
+  await page.goto(`/dev/login?as=${name}&next=${encodeURIComponent(`/#${route}`)}`);
+  await expect(page.getByTestId('user')).not.toBeEmpty();
 }
 
-const json = (route: Route, status: number, body: unknown, headers = {}) =>
-  route.fulfill({ status, json: body, headers });
+/** Asks on the ask screen and waits for the end of the turn. */
+export async function ask(page: Page, question: string): Promise<void> {
+  await page.getByTestId('question').fill(question);
+  await page.getByTestId('question').press('Enter');
+  const turn = page.locator('.turn').first();
+  await expect(turn.getByTestId('asked')).toHaveText(question);
+  await expect(turn.getByTestId('saved')).toBeVisible();
+}
 
-const error = (code: string) => ({ error: { code, message: 'A fixed text.' } });
-
-/**
- * Answers for the server with replies of contracts/openapi.yaml, typed by its description.
- * A test that calls it moves to the real server when the routes exist.
- */
-export async function answerForTheServer(page: Page, given: Partial<Server> = {}): Promise<Server> {
-  const server: Server = { session: signedIn, turn: answered(), asked: [], sent: [], ...given };
-
-  await page.route('**/api/**', async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    const call = `${request.method()} ${path}`;
-    const body: unknown = request.postDataJSON();
-    if (request.method() !== 'GET' && path !== '/api/turns') server.sent.push({ call, body });
-
-    if (call === 'POST /api/session') {
-      server.session = signedIn;
-      return json(route, 200, signedIn);
-    }
-    if (call === 'DELETE /api/session') {
-      server.session = null;
-      return route.fulfill({ status: 204 });
-    }
-    if (!server.session) return json(route, 401, error('not_signed_in'));
-
-    switch (call) {
-      case 'GET /api/session':
-        return json(route, 200, server.session);
-      case 'POST /api/session/password':
-        return route.fulfill({ status: 204 });
-      case 'GET /api/starters':
-        return json(route, 200, { items: [starter] });
-      case 'GET /api/conversations':
-        return json(route, 200, { items: server.asked.length ? [conversation] : [] });
-      case 'GET /api/companies':
-        return json(route, 200, {
-          items: [{ company_key: 'ZZRL:XZZA', name: 'Sample Rail Co.', ticker: 'ZZRL' }],
-        });
-      case 'POST /api/turns': {
-        server.asked.push(body as Record<string, unknown>);
-        const { turn_id, conversation_id } = server.turn;
-        return json(route, 202, { turn_id, conversation_id });
-      }
-      case `GET /api/turns/${TURN_ID}/events`:
-        return route.fulfill({
-          status: 200,
-          contentType: 'text/event-stream',
-          body: eventsOf(server.turn)
-            .map(({ event, data }, at) => {
-              return `id: ${at + 1}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-            })
-            .join(''),
-        });
-      case `POST /api/turns/${TURN_ID}/feedback`:
-      case `POST /api/turns/${TURN_ID}/copy`:
-        return route.fulfill({ status: 204 });
-      default:
-        // The report screen belongs to session S8 and shows its own failed state.
-        return json(route, 404, error('not_found'));
-    }
-  });
-  return server;
+/** Creates an account with the account tool. Nobody knows a password of the sample accounts. */
+export function newAccount(): { name: string; password: string } {
+  const name = `e2e-${randomUUID().slice(0, 8)}`;
+  const output = execFileSync(
+    'uv',
+    `run python -m app.cli.accounts create --by e2e ${name} --role analyst --side sell`.split(' '),
+    // The store of playwright.config.ts.
+    { cwd: '..', env: { ...process.env, AIA_STORE_ROOT: 'data/e2e-store' }, encoding: 'utf8' },
+  );
+  const password = /shown once: (\S+)/.exec(output)?.[1];
+  if (!password) throw new Error('The account tool gave no password.');
+  return { name, password };
 }

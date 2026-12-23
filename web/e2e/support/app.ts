@@ -28,7 +28,7 @@ export { expect };
 export const SCREENS = [
   ['/sign-in', 'sign-in'],
   ['/ask', 'ask'],
-  ['/reports/RPT000123', 'report'],
+  ['/reports/RPT000124', 'report'], // RPT000123 names a restricted company and does not open
   ['/reports', 'search'],
   ['/coverage', 'coverage'],
 ] as const;

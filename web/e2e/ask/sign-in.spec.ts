@@ -1,0 +1,98 @@
+import { expect, test } from '../support/app';
+import { accessibilityFindings } from './accessibility';
+import { newAccount, openAs } from './server';
+
+// One after the other: the account tool and the server both write the file of the accounts.
+test.describe.configure({ mode: 'serial' });
+
+const CHOSEN = 'a sample text';
+
+test('The real session routes: development sign-in, sign-out and a refused sign-in', async ({
+  page,
+}) => {
+  await openAs(page, 'P01');
+  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'ask');
+  await page.getByTestId('sign-out').click();
+  await page.getByTestId('user-name').fill('P01');
+  await page.getByTestId('password').fill('not the password');
+  await page.getByTestId('sign-in').click();
+  await expect(page.getByTestId('message')).toHaveText(
+    'The user name or the password is not correct.',
+  );
+  await page.reload();
+  await expect(page.getByTestId('sign-in-form')).toBeVisible();
+  await expect(page.getByTestId('user')).toHaveCount(0);
+});
+
+test('A deep link and a temporary password: sign-in, the change form, then the wanted screen', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const account = newAccount();
+  await page.goto('/#/reports/RPT000124');
+  await expect(page).toHaveURL(/#\/sign-in/);
+  await expect(page.getByTestId('capability')).toHaveCount(6);
+  await expect(page.getByTestId('navigation')).toHaveCount(0);
+  await page.getByTestId('user-name').fill(account.name);
+  await page.getByTestId('password').fill(account.password);
+  await page.getByTestId('sign-in').click();
+
+  await expect(page.getByTestId('change-password')).toBeDisabled();
+  expect(await accessibilityFindings(page)).toEqual([]);
+  await page.getByTestId('current-password').fill(account.password);
+  await page.getByTestId('new-password').fill(CHOSEN);
+  await page.getByTestId('repeated-password').fill(CHOSEN);
+  await page.getByTestId('change-password').click();
+  await expect(page).toHaveURL(/#\/reports\/RPT000124$/);
+  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'report');
+  await expect(page.getByTestId('user')).toContainText('Sell side');
+});
+
+test('Keyboard only: sign in, ask, open a source and open the report', async ({ page }) => {
+  const account = newAccount();
+  await page.goto('/#/ask');
+  await expect(page.getByTestId('sign-in-form')).toBeVisible();
+
+  /** Presses Tab until the part has the focus, and checks that the focus is visible. */
+  const reach = async (id: string, part = page.getByTestId(id).first()) => {
+    await expect(part).toBeVisible();
+    for (let presses = 0; presses < 60; presses += 1) {
+      if (await part.evaluate((element) => element === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(part).toBeFocused();
+    expect(await part.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
+  };
+
+  await reach('user-name');
+  await page.keyboard.type(account.name);
+  await reach('password');
+  await page.keyboard.type(account.password);
+  await page.keyboard.press('Enter');
+  await reach('current-password');
+  await page.keyboard.type(account.password);
+  await reach('new-password');
+  await page.keyboard.type(CHOSEN);
+  await reach('repeated-password');
+  await page.keyboard.type(CHOSEN);
+  await page.keyboard.press('Enter');
+
+  await reach('question');
+  await page.keyboard.type('What is our target on ZZRL');
+  await expect(page.getByTestId('companies')).toContainText('Sample Rail Co.');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('question')).toHaveValue(
+    'What is our target on Sample Rail Co. (ZZRL) ',
+  );
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('saved')).toBeVisible();
+  await reach('citation');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('source').first()).toBeFocused();
+  const opens = page.getByTestId('source').filter({ hasText: 'Target raised' }).first();
+  await reach('open-report', opens.getByTestId('open-report'));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/reports\/RPT000124\?page=\d+$/);
+  await expect(page.getByTestId('report-title')).toContainText('Target raised');
+});

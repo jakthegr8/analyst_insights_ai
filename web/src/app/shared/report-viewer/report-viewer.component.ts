@@ -34,6 +34,8 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
   failed = false;
   /** 0 until the pages are loaded. */
   pageCount = 0;
+  /** The cited text was found. Text of a table or over two pages is not in the file as quoted. */
+  marked = false;
 
   private loading = Subscription.EMPTY;
   private marking?: ReturnType<typeof setTimeout>;
@@ -76,6 +78,7 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
   /** Marks the cited text after the viewer has moved to the page: the search starts there. */
   private mark(): void {
     clearTimeout(this.marking);
+    this.marked = false;
     this.marking = setTimeout(() => {
       if (this.pageCount) this.pdf.find(this.highlight ?? '', { highlightAll: true });
     });
