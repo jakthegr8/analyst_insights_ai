@@ -1,6 +1,6 @@
 # Build contract: the common core
 
-This file is the build contract for the agent team: a technical lead, two senior developers, a QA
+This file is the build contract for the agent team: a technical lead, four senior developers, a QA
 engineer and a security engineer. It covers the common core of Analyst Insights AI: everything
 that is the same whether the application runs on a developer's machine or on Azure.
 
@@ -240,20 +240,20 @@ Differences from the mockup. The contract wins:
 
 ## 9. Sessions of work and file ownership
 
-A session is one piece of work for one team member. Two sessions of the same wave run in parallel
+A session is one piece of work for one team member. The sessions of one wave run in parallel
 and share no file. A session touches only the files it owns.
 
 | Session | Who | Owns | Delivers | Specification |
 |---|---|---|---|---|
-| S0 Skeleton | Technical lead | Project and lock files, `app/main.py`, `app/settings.py`, `app/texts.py`, `app/clock.py`, `tests/conftest.py`, `tests/contract/`, `fixtures/`, the `web/` workspace files outside `web/src/app/`, and a stub of every module that section 10 names | A build that starts and passes the contract tests. The fixture set of [specs/02-interfaces-and-fakes.md](specs/02-interfaces-and-fakes.md): 10 invented sample reports (8 on equities with 4 invented companies, 1 on economics, 1 on FICC) with their lists, a rating scale and the test accounts P01 to P04 | All |
+| S0 Skeleton | Technical lead | Project and lock files, `app/main.py`, `app/settings.py`, `app/texts.py`, `app/clock.py`, `app/log.py`, `app/ports.py`, `app/models/`, `app/api/errors.py`, `app/api/health.py`, `app/cli/__init__.py`, `tests/conftest.py`, `tests/contract/`, `fixtures/`, the `web/` workspace files outside `web/src/app/`, the root module, the root component and the route table in `web/src/app/`, the generated API types in `web/src/app/core/`, `web/e2e/support/`, `web/e2e/smoke/`, and a stub of every module that section 10 names | A build that starts and passes the contract tests. The fixture set of [specs/02-interfaces-and-fakes.md](specs/02-interfaces-and-fakes.md): 10 invented sample reports (8 on equities with 4 invented companies, 1 on economics, 1 on FICC) with their lists, a rating scale and the test accounts P01 to P04 | All |
 | S1 Interfaces | Senior developer A | `app/adapters/`, `tests/adapters/`, `tests/ports/` | The fakes, the local folder file store, and a conformance test set that every later adapter must pass | 02 |
 | S2 Accounts | Senior developer B | `app/auth/`, `app/api/session.py`, `app/api/dev_login.py`, `app/cli/accounts.py`, `tests/auth/` | Sign-in, sessions, request guards, the account tool with its admin events, the development sign-in route | 03, 13 |
 | S3 Loading | Senior developer A | `app/loading/`, `app/cli/load.py`, `app/cli/review.py`, `tests/loading/` | The loader, from a file in `raw` to live passages, with the duplicate rules, the rule of one run at a time and the review tool | 01, 04, 05, 14 |
 | S4 Lists and lookups | Senior developer B | `app/policy/`, `app/facts/`, `app/cli/check_lists.py`, `app/api/reports.py`, `app/api/coverage.py`, `app/api/companies.py`, `app/api/my_list.py`, `tests/policy/`, `tests/facts/` | The policy snapshot, company matching, the list check, coverage and catalogue lookups, type-ahead, their routes | 01, 11, 13, 14, and the matching rule of 06 |
-| S5 Answering | Senior developer A | `app/answer/`, `app/prompts/`, `tests/answer/` | `run_turn`: every path, the gate, the ten checks, the release order | 06, 13, 14 |
-| S6 Turns | Senior developer B | `app/turns/`, `app/records/`, `app/suggestions/`, `app/api/turns.py`, `app/api/starters.py`, `app/api/conversations.py`, `app/cli/records.py`, `tests/turns/`, `tests/records/`, `tests/suggestions/` | Turn routes, the event stream, rate limits, the cost cap, records, the records tool, history, suggestions and starters | 07, 08, 13, 14 |
-| S7 Web: shell and ask | Senior developer A | `web/src/app/core/`, `web/src/app/shared/answer/`, `web/src/app/sign-in/`, `web/src/app/ask/`, their tests | The shell, the API and event clients, the answer components, two screens | 09 |
-| S8 Web: reports and coverage | Senior developer B | `web/src/app/shared/report-viewer/`, `web/src/app/report/`, `web/src/app/search/`, `web/src/app/coverage/`, their tests | Three screens and the PDF viewer wrapper | 09, 14 |
+| S5 Answering | Senior developer C | `app/answer/`, `app/prompts/`, `tests/answer/` | `run_turn`: every path, the gate, the ten checks, the release order | 06, 13, 14 |
+| S6 Turns | Senior developer D | `app/turns/`, `app/records/`, `app/suggestions/`, `app/api/turns.py`, `app/api/starters.py`, `app/api/conversations.py`, `app/cli/records.py`, `tests/turns/`, `tests/records/`, `tests/suggestions/` | Turn routes, the event stream, rate limits, the cost cap, records, the records tool, history, suggestions and starters | 07, 08, 13, 14 |
+| S7 Web: shell and ask | Senior developer C | `web/src/app/core/` but the generated API types, `web/src/app/shared/answer/`, `web/src/app/sign-in/`, `web/src/app/ask/`, their tests, `web/e2e/ask/` | The shell, the API and event clients, the answer components, two screens | 09 |
+| S8 Web: reports and coverage | Senior developer D | `web/src/app/shared/report-viewer/`, `web/src/app/report/`, `web/src/app/search/`, `web/src/app/coverage/`, their tests, `web/e2e/reports/` | Three screens and the PDF viewer wrapper | 09, 14 |
 | S9 Acceptance | Senior developer A | `eval/`, `tests/eval/` | The load check, the answer run, the grounding rule, the result file | 10 |
 
 Order:
@@ -261,21 +261,29 @@ Order:
 | Wave | Sessions | Gate before the next wave | Working days |
 |---|---|---|---|
 | 1 | S0 | The lead's own check of section 11 | 1.5 |
-| 2 | S1 and S2 | The lead: items 1 to 4 and 6 of section 11 | 1.5 |
-| 3 | S3 and S4 | The lead: the same items | 3 |
-| 4 | S5 and S6 | The lead: the same items | 3 |
-| 5 | S7 and S8 | The lead: the same items | 1.5 |
-| 6 | S9 | QA: one pass over every session: conformance tests, sign-in, the sample reports loaded twice, lookups, every path through the API on the fakes, each screen in the browser against its artboard. Security: one review of the whole branch, with S2, the answer path and the records first. The lead lands the branch | 1 |
+| 2 | S1, S2, S7 and S8 | The lead: items 1 to 4 and 6 of section 11 | 1.5 |
+| 3 | S3, S4, S5 and S6 | The lead: the same items | 3 |
+| 4 | S9 | QA: one pass over every session: conformance tests, sign-in, the sample reports loaded twice, lookups, every path through the API on the fakes, each screen in the browser against its artboard. Security: one review of the whole branch, with S2, the answer path and the records first. The lead lands the branch | 1 |
 
-QA and the security review run once, after wave 6, and not after each wave (owner call of
+QA and the security review run once, after wave 4, and not after each wave (owner call of
 23 December 2026). A defect they find goes back to the developer who owns the file. The cost of
 this call: a defect of an early wave is found late, after later sessions are built on it.
 
-Total: 11.5 working days. Specifications 13 and 14 add half a day to wave 3 and half a day to
-wave 4 (estimate of 23 December 2026). The gap fixes of the same day add half a day to wave 3
-(one run at a time, reports with no text, the review tool, policy events) and half a day to
-wave 4 (cost cap, records tool, admin events of the tools); this is an estimate. Wave 5 can start after wave 2, against the API description, if a
-third developer joins.
+Total: 7 working days, with four developers at a time. The first plan had two developers at a
+time, six waves and 11.5 working days; the lead shortened it on 23 December 2026, when the owner
+asked for a shorter build. One of the three days of wave 3 is an estimate of the same day: half
+a day for specifications 13 and 14 and half a day for the gap fixes (S3 and S4: one run at a
+time, reports with no text, the review tool, policy events; S5 and S6: cost cap, records tool,
+admin events of the tools).
+
+The cost of the shorter order: S7 and S8 build against the API description and the stubs of
+section 10 before the server routes exist, and S5 and S6 build against the stubs of S3 and S4.
+A mismatch between two sessions of one wave shows at the gate of the wave, and not earlier.
+
+All sessions of a wave run on one machine and in one working tree. The lead starts them only
+while at least 30% of the memory is free and the use of swap is not growing. One build or test
+run of the Angular workspace runs at a time. A session runs the checks of its own folders; the
+lead runs the one command of section 11 at the gate.
 
 Not in these waves: the SharePoint fetch tool of
 [specs/12-sharepoint-intake.md](specs/12-sharepoint-intake.md). One senior developer builds it
@@ -307,7 +315,7 @@ calling session builds against the stub.
 
 A session is done when items 1 to 4 and 6 hold. The technical lead confirms them with the one
 command; a developer's own word is not enough. Items 5 and 7 are confirmed once for the whole
-branch, after wave 6, by the QA engineer and the security engineer (section 9). The branch does
+branch, after wave 4, by the QA engineer and the security engineer (section 9). The branch does
 not land before they hold.
 
 1. One command runs every check and passes: lint and type check of the Python code; all Python
