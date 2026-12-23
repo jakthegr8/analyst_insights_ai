@@ -1,5 +1,6 @@
 """The lookup routes (docs/specs/11-lookups.md, 13 and 14)."""
 
+import hashlib
 import json
 from typing import Any
 
@@ -90,6 +91,37 @@ def test_a_ficc_report_that_names_a_restricted_company(site: Site) -> None:
     site.run(put_rows, site.files, RESTRICTED, [row])
     assert "RPT000602" not in ids(site)
     failed(site.get("/api/reports/RPT000602"), 403, "restricted")
+
+
+def test_a_company_that_enters_the_lists_after_its_report_was_loaded(site: Site) -> None:
+    async def load() -> None:
+        # What the loader leaves for a ticker that the company list does not have.
+        late = document("RPT000701", company_keys=[], tickers=["zznw"])
+        content = b"%PDF late"
+        late["file_hash"] = hashlib.sha256(content).hexdigest()
+        stated = box(late | {"company_keys": [None]}, 1, 12.0, ticker="ZZNW", exchange="XZZA")
+        await put_rows(site.files, CATALOGUE, [*await rows_of(site.files, CATALOGUE), late])
+        await put_rows(site.files, BOXES, [*await rows_of(site.files, BOXES), stated])
+        await site.files.put("raw", "reports/RPT000701.pdf", content)
+
+    async def restrict() -> None:
+        companies = await rows_of(site.files, "companies.jsonl")
+        new = {"company_key": "ZZNW:XZZA", "ticker": "ZZNW", "name": "Sample New Co."}
+        companies.append(companies[0] | new | {"aliases": []})
+        await put_rows(site.files, "companies.jsonl", companies)
+        row = {"company_key": "ZZNW:XZZA", "effective_from": "2025-01-01T00:00:00Z"}
+        await put_rows(site.files, RESTRICTED, [row | {"effective_to": None}])
+
+    site.run(load)
+    assert "RPT000701" in ids(site)
+    # A box with no company key is not shown, also while nothing is restricted.
+    assert site.get("/api/reports/RPT000701").json()["key_facts"] == []
+    assert site.get("/api/reports/RPT000701/file").status_code == 200
+
+    site.run(restrict)
+    assert "RPT000701" not in ids(site)
+    failed(site.get("/api/reports/RPT000701"), 403, "restricted")
+    failed(site.get("/api/reports/RPT000701/file"), 403, "restricted")
 
 
 def test_a_restriction_ends(site: Site, clock: TestClock) -> None:
@@ -233,6 +265,16 @@ def test_the_report_file(site: Site) -> None:
     assert reply.headers["cache-control"] == "no-store"
     site.run(put_rows, site.files, CATALOGUE, [document("RPT999999")])
     failed(site.get("/api/reports/RPT999999/file"), 404, "not_found")
+
+
+def test_a_file_that_was_replaced_and_not_loaded(site: Site) -> None:
+    async def replace() -> None:
+        restricted = await site.files.get("raw", "reports/RPT000301.pdf")
+        await site.files.put("raw", "reports/RPT000124.pdf", restricted, overwrite=True)
+
+    assert site.get("/api/reports/RPT000124/file").status_code == 200
+    site.run(replace)
+    failed(site.get("/api/reports/RPT000124/file"), 404, "not_found")
 
 
 @pytest.fixture

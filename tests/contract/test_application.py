@@ -76,6 +76,22 @@ def test_a_request_that_is_not_valid_replies_invalid_request(client: TestClient)
     }
 
 
+def test_a_body_that_is_too_large(client: TestClient) -> None:
+    """Scenario: A body that is too large (docs/specs/03-accounts-and-sessions.md)."""
+    json_body = {"content-type": "application/json"}
+    reply = client.post("/api/turns", content=b"x" * (1024 * 1024), headers=json_body)
+    assert reply.status_code == 413
+    check_api("Error", reply.json())
+    assert reply.json()["error"]["code"] == "invalid_request"
+
+    # A body with no declared length is counted as it arrives.
+    pieces = (b"x" * 40_000 for _ in range(2))
+    assert client.post("/api/turns", content=pieces, headers=json_body).status_code == 413
+    # A body under the limit reaches its route.
+    small = client.post("/api/session", json={"sign_in_name": "", "password": "x", "more": 1})
+    assert small.status_code == 422
+
+
 def test_an_unexpected_fault(client: TestClient, log_lines: list[dict[str, Any]]) -> None:
     """Scenario: An unexpected fault (docs/specs/03-accounts-and-sessions.md)."""
 

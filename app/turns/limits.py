@@ -1,4 +1,4 @@
-"""The rate limit of each user and the cost cap of a day.
+"""The rate limits of each user and the cost cap of a day.
 
 Rules: docs/specs/08-turns-and-records.md.
 
@@ -14,9 +14,11 @@ from app import clock
 from app.log import log
 from app.settings import settings
 
+EVENTS_PER_MINUTE = 30  # feedback and copy together, for each user
 _MINUTE = timedelta(minutes=1)
 
 _accepted: dict[str, list[datetime]] = {}  # user key to the times of the accepted turns
+_events: dict[str, list[datetime]] = {}  # the same for the feedback and copy events
 _spent: tuple[date | None, float] = (None, 0.0)  # a UTC day and the cost of its turns
 
 
@@ -24,6 +26,7 @@ def reset() -> None:
     """The state of a start: nothing accepted, nothing spent."""
     global _spent
     _accepted.clear()
+    _events.clear()
     _spent = (None, 0.0)
 
 
@@ -44,6 +47,24 @@ def add_cost(created_at: datetime, usd: float) -> None:
         log("spend_cap", level=logging.ERROR, cap_usd=cap, spent_usd=round(before + usd, 6))
 
 
+def _wait_s(times: list[datetime], per_minute: int, now: datetime) -> int | None:
+    """The seconds until the last minute holds fewer than `per_minute` of the times."""
+    last_minute = [t for t in times if t > now - _MINUTE]
+    if len(last_minute) < per_minute:
+        return None
+    return math.ceil((last_minute[-per_minute] + _MINUTE - now).total_seconds())
+
+
+def take_event(user_key: str) -> int | None:
+    """Count one feedback or copy. None when it is accepted, otherwise the seconds to wait."""
+    now = clock.now()
+    times = _events[user_key] = [t for t in _events.get(user_key, []) if t > now - _MINUTE]
+    wait_s = _wait_s(times, EVENTS_PER_MINUTE, now)
+    if wait_s is None:
+        times.append(now)
+    return wait_s
+
+
 def take_turn(user_key: str) -> int | None:
     """Count one turn of the user. None when it is accepted, otherwise the seconds to wait."""
     now = clock.now()
@@ -56,9 +77,7 @@ def take_turn(user_key: str) -> int | None:
     _accepted[user_key] = times
     if sum(t >= midnight for t in times) >= settings.turns_per_day:
         return to_midnight
-    last_minute = [t for t in times if t > now - _MINUTE]
-    if len(last_minute) >= settings.turns_per_minute:
-        oldest = last_minute[-settings.turns_per_minute]
-        return math.ceil((oldest + _MINUTE - now).total_seconds())
-    times.append(now)
-    return None
+    wait_s = _wait_s(times, settings.turns_per_minute, now)
+    if wait_s is None:
+        times.append(now)
+    return wait_s

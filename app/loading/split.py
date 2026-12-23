@@ -94,6 +94,11 @@ def body(parsed: ParsedDocument) -> list[ParsedElement]:
     return [e for e in parsed.elements if e.kind not in ("page_header", "page_footer")]
 
 
+def texts_of(element: ParsedElement) -> list[str]:
+    """Each text of an element on its own: its words or its caption, and every cell."""
+    return [element.text, *(cell for row in element.rows or () for cell in row)]
+
+
 def _words(element: ParsedElement) -> str:
     cells = (" ".join(row) for row in element.rows or ())
     return "\n".join(filter(None, (element.text, *cells)))

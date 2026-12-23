@@ -203,6 +203,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /api/turns/{turn_id}/copy:
     post:
       tags: [turns]
@@ -215,6 +216,7 @@ paths:
         "401": { $ref: "#/components/responses/NotSignedIn" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /api/conversations:
     get:
       tags: [turns]

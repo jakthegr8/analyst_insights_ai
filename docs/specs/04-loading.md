@@ -33,14 +33,14 @@ job. It SHALL take the first row of the second table that fits.
 | `file_hash` | The SHA-256 of the PDF bytes |
 | `text_hash` | The SHA-256 of the parsed text after page headers and footers are removed, white space is collapsed and letters are lowered |
 | `metadata_hash` | The SHA-256 of the row of the publishing record and of the saved web page, in that order; of an empty input when neither exists |
-| `loader_version` | The setting of that name. The lead raises it when a change of the loader must reach every report |
+| `loader_version` | The setting of that name, then `+`, then the first 16 hexadecimal characters of the SHA-256 of `facts/companies.jsonl`. The lead raises the setting when a change of the loader must reach every report. A change of the company list reaches every report in the same way, so that a company that enters the list later is found in the reports that were loaded before |
 
 | Case | Test | Decided in | Outcome | Work done |
 |---|---|---|---|---|
 | Withdrawn | The publishing record has `withdrawn: true` | Step 1 | `withdrawn` | The passages of a live version are deleted from the index, and its status is `withdrawn`. A report never seen is not loaded |
 | Same content, other identifier | `file_hash` or `text_hash` equals that of a live version of another `document_id` | Step 2 by bytes; step 4 by text | `duplicate_content` | Not loaded. `duplicate_of` names the other report. A review item is opened |
 | A report never seen | No catalogue row | Step 2 | `loaded` | Steps 3 to 9 for version 1 |
-| A forced load | The option `--force <document_id>` names the report, or `loader_version` differs from that of the live version | Step 2 | `new_version` | Steps 3 to 9 for version n+1 |
+| A forced load | The option `--force <document_id>` names the report, or `loader_version` differs from that of the live version: the setting was raised, or the company list changed | Step 2 | `new_version` | Steps 3 to 9 for version n+1 |
 | Same file again | `file_hash` and `metadata_hash` equal those of the live version | Step 2 | `unchanged` | None. No parse, no model call, no index write |
 | Changed metadata | `metadata_hash` differs: the publishing record or the web page changed | Step 2 | `new_version` | Steps 3 to 9 for version n+1 |
 | Same report, new bytes, same text | `text_hash` equals that of the live version | Step 4 | `unchanged_text` | Parse only. The catalogue row gets the new `file_hash` |
@@ -275,8 +275,18 @@ After the split, the loader SHALL set two fields of every passage by code. No mo
 
 `company_keys` holds the companies of the report, from the publishing record or the first-page
 box, and every company that `find_companies` finds with a strong match in the `title` and the
-`answer_text` of the passage. The catalogue row holds the companies of the report in
-`company_keys`, and every company key of every passage in `named_company_keys`.
+`answer_text` of the passage, in its section headings and, for a table or a chart, in its title,
+its caption and its cells. The catalogue row holds the companies of the report in
+`company_keys`. Its `named_company_keys` holds every company that `find_companies` finds in any
+parsed text of the report: headings, paragraphs, tables, captions, page headers and footers, and
+the parts that are stored and not indexed. A report that names a restricted company anywhere is
+a restricted report.
+
+`shortcut: a change of the company list loads every report again, with its parser and model
+calls. That is fine for the sample reports. Before the first load on paid services, tag again
+from the stored parsed text instead, with no parser and no model call.` Until the run after a
+change of the company list, the screen by ticker of [11-lookups.md](11-lookups.md) covers the
+company of a report, and a company that a report only names in its text is not yet found.
 
 `view` follows from the sentences of the `answer_text` and the two term lists of
 [contracts.md](../contracts.md), section 7. A table and a chart take the rule on their caption

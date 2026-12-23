@@ -82,7 +82,7 @@ class Store:
                 "must_change_password": False,
                 "failed_sign_ins": 0,
                 "locked_until": None,
-                "creator_id": "test",
+                "creator_id": "fixture",
                 "created_at": "2025-09-01T00:00:00Z",
                 "last_sign_in_at": None,
                 **values,
@@ -108,7 +108,7 @@ def store(ports: Ports, monkeypatch: pytest.MonkeyPatch) -> Iterator[Store]:
     monkeypatch.setattr(app.main, "build_ports", lambda: in_use)
     monkeypatch.setattr(tool, "build_ports", lambda: in_use)
     # The handler of `configure` would keep the output of one test. The tests use `log_lines`.
-    monkeypatch.setattr(app.main, "configure", lambda: None)
+    monkeypatch.setattr(app.main, "configure", lambda *_: None)
     monkeypatch.setattr(tool, "configure", lambda: None)
     monkeypatch.setattr(accounts, "_write_lock", asyncio.Lock())  # one event loop per test
     sessions._sessions.clear()

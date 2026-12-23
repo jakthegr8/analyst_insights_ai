@@ -70,7 +70,7 @@ def base_url(loaded: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
     monkeypatch.setattr(settings, "store_root", tmp_path / "store")
     monkeypatch.setattr(settings, "fixtures_dir", loaded / "fixtures")
     monkeypatch.setattr(settings, "turns_per_minute", 1000)  # the clock of a test stands still
-    monkeypatch.setattr(app.main, "configure", lambda: None)  # the console is that of the runner
+    monkeypatch.setattr(app.main, "configure", lambda *_: None)  # the console is that of the runner
     limits.reset()
     server = uvicorn.Server(
         uvicorn.Config(app.main.create_app(), host="127.0.0.1", port=0, log_config=None)

@@ -15,7 +15,10 @@ status.
 Every lookup SHALL take the current snapshot and SHALL know only live document versions of
 reports that the user may read ([13-users-and-entitlements.md](13-users-and-entitlements.md)). A
 report is restricted when the `named_company_keys` of its catalogue row hold a restricted
-company. The table gives what each lookup does with a restricted company.
+company, or when one of its `tickers` is the ticker of a restricted company: the second rule
+covers a company that entered the company list after the report was loaded. Two companies that
+share a ticker on two exchanges are closed together. The table gives what each lookup does with
+a restricted company.
 
 | Lookup | A restricted company |
 |---|---|

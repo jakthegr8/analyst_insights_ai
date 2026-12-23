@@ -1,11 +1,14 @@
 """The development sign-in route (docs/specs/03-accounts-and-sessions.md)."""
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 
 from app.api.dev_login import HOSTING_VARIABLES
+from app.auth.accounts import ACCOUNTS_PATH
+from app.cli.accounts import main
 from app.main import create_app
 from tests.auth.conftest import Browser, Store
 
@@ -84,7 +87,9 @@ def test_gate_2_the_host_is_another_one(application: FastAPI, host: str) -> None
     assert _refused(_open(application, headers={"Host": host})[0])
 
 
-@pytest.mark.parametrize("name", ["Forwarded", "X-Forwarded-Proto", "x-forwarded-anything"])
+@pytest.mark.parametrize(
+    "name", ["Forwarded", "X-Forwarded-Proto", "x-forwarded-anything", "Via", "X-Real-IP"]
+)
 def test_gate_3_a_header_of_a_proxy(application: FastAPI, name: str) -> None:
     assert _refused(_open(application, headers={name: "x"})[0])
 
@@ -116,6 +121,24 @@ def test_gate_6_the_account_is_not_active(
     if status:
         store.add("p05", password_hash, status=status)
     assert _refused(_open(application, "/dev/login?as=p05")[0])
+
+
+def test_an_account_of_the_tool_is_refused(application: FastAPI, store: Store) -> None:
+    """A proxy that adds no header passes every other gate: only sample accounts sign in."""
+    assert main(["create", "p05", "--by", "Engineer A", "--role", "sales"]) == 0
+    reply, browser = _open(application, "/dev/login?as=p05")
+    assert _refused(reply)
+    assert reply.json() == browser.get("/no-such-path").json()
+    assert _open(application)[0].status_code == 303
+
+
+def test_the_sample_accounts_sign_in(
+    application: FastAPI, store: Store, fixtures_dir: Path
+) -> None:
+    sample = fixtures_dir / "store" / "facts" / ACCOUNTS_PATH
+    store.files["facts", ACCOUNTS_PATH] = sample.read_bytes()
+    for name in ("p01", "p02", "p03", "p04"):
+        assert _open(application, f"/dev/login?as={name}")[0].status_code == 303, name
 
 
 def test_the_route_behind_a_proxy(application: FastAPI) -> None:

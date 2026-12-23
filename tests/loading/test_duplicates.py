@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from app.loading import load
+from app.policy import snapshot
 from app.settings import settings
 from contracts.ports import Clause, Unavailable
 from tests.contract.schemas import check
@@ -119,6 +120,53 @@ async def test_the_loader_rules_change(world: World, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(settings, "loader_version", "2")
     assert {o.outcome for o in (await world.run()).values()} == {"new_version"}
     assert {o.outcome for o in (await world.run()).values()} == {"unchanged"}
+
+
+async def add_company(world: World) -> None:
+    rows = await world.rows("facts", "companies.jsonl")
+    new = {**rows[0], "company_key": "ZZNW:XZZA", "ticker": "ZZNW"}
+    new.update(name="Sample New Co.", aliases=[])
+    content = "\n".join(json.dumps(row) for row in [*rows, new]).encode()
+    await world.files.put("facts", "companies.jsonl", content, overwrite=True)
+
+
+async def test_a_company_enters_the_list_after_its_report_was_loaded(world: World) -> None:
+    await world.only("RPT000123", "RPT000401")
+
+    def change(parsed: Any) -> Any:
+        elements = [
+            dataclasses.replace(
+                e, rows=tuple((a, "ZZNW" if a == "Ticker" else b) for a, b in e.rows)
+            )
+            if e.rows and e.page == 1
+            else e
+            for e in parsed.elements
+        ]
+        return dataclasses.replace(parsed, elements=tuple(elements))
+
+    await world.edit("RPT000401", change)
+    await world.run()
+    (row,) = await world.catalogue("RPT000401")
+    assert "ZZNW:XZZA" not in row["named_company_keys"]
+
+    await add_company(world)
+    outcomes = await world.run()
+    assert {(o.outcome, o.version) for o in outcomes.values()} == {("new_version", 2)}
+    row = (await world.catalogue("RPT000401"))[-1]
+    assert row["status"] == "live" and "ZZNW:XZZA" in row["named_company_keys"]
+    assert all("ZZNW:XZZA" in p["company_keys"] for p in await world.passages("RPT000401", 2))
+    assert {o.outcome for o in (await world.run()).values()} == {"unchanged"}
+
+
+async def test_the_company_list_is_replaced_while_a_run_starts(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The tags may come from either list, so the next run loads the report again."""
+    await world.only("RPT000123")
+    with monkeypatch.context() as patch:
+        patch.setattr(snapshot, "startup", lambda: add_company(world))
+        assert (await world.run())["RPT000123"].outcome == "loaded"
+    assert (await world.run())["RPT000123"].outcome == "new_version"
 
 
 async def test_one_report_is_forced(world: World) -> None:

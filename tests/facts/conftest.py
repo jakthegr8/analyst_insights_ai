@@ -67,7 +67,7 @@ def site(ports: Ports, monkeypatch: pytest.MonkeyPatch) -> Iterator[Site]:
     asyncio.run(fill())
     monkeypatch.setattr(app.main, "build_ports", lambda: ports)
     # The handler of `configure` would keep the output of one test.
-    monkeypatch.setattr(app.main, "configure", lambda: None)
+    monkeypatch.setattr(app.main, "configure", lambda *_: None)
     application: FastAPI = app.main.create_app()
     with TestClient(application, raise_server_exceptions=False) as client:
         held = Site(client, ports.files)

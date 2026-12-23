@@ -147,6 +147,10 @@ class Answer:
     def any_restricted(self, company_keys: Sequence[str]) -> bool:
         return not self.snapshot.restricted_keys().isdisjoint(company_keys)
 
+    def passage_is_restricted(self, passage: Passage) -> bool:
+        restricted = self.snapshot.restricted_keys()
+        return lookups.names_restricted(restricted, passage["company_keys"], passage["tickers"])
+
     def names_restricted(self, text: str) -> bool:
         """Check 6: the matching rule finds a restricted company in the text."""
         return any(
@@ -343,7 +347,7 @@ class Answer:
 
     # --- Sources ---------------------------------------------------------------------------
 
-    def _can_open(self, document_id: str) -> bool:
+    def can_open(self, document_id: str) -> bool:
         """Whether `getReport` gives the report. One that names a restricted company may be cited,
         but it does not open."""
         try:
@@ -354,7 +358,7 @@ class Answer:
 
     async def _send_source(self, key: tuple[str, bool], source: Source) -> int:
         # A source does not change after it is sent: this is the value at the time of the answer.
-        source.can_open = source.document_id is None or self._can_open(source.document_id)
+        source.can_open = source.document_id is None or self.can_open(source.document_id)
         self.shown.sources.append(source)
         self._sources[key] = source.no
         await self.emit("source", source.as_json())
@@ -534,7 +538,7 @@ class Answer:
         """
         text = plain(text)
         if self.names_restricted(text.removeprefix(restricted_tickers)) or (
-            passage and self.any_restricted(passage["company_keys"])
+            passage and self.passage_is_restricted(passage)
         ):
             await self.stop_restricted()
         if not all(map(self.fact_is_live, facts)) or (
@@ -571,7 +575,7 @@ class Answer:
             if (
                 not text
                 or not self.passage_is_live(passage)
-                or self.any_restricted(passage["company_keys"])
+                or self.passage_is_restricted(passage)
                 or not self.screened(text)
             ):
                 continue

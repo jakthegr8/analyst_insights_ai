@@ -108,7 +108,7 @@ def _passes_check_digit(digits: str) -> bool:
 
 
 def _card_numbers(text: str) -> list[PersonalDataSpan]:
-    """13 to 19 digits that pass the check-digit test, in groups with one space or hyphen between.
+    """13 to 19 digits that pass the check-digit test. One space, hyphen or dot may part two groups.
 
     Every row of groups is tried, longest first, so that a number before the card hides nothing.
     """
@@ -116,12 +116,14 @@ def _card_numbers(text: str) -> list[PersonalDataSpan]:
     spans = []
     for first, (start, _) in enumerate(groups):
         ends = []
-        for place, (group_start, end) in enumerate(groups[first:], start=first):
-            if place > first and text[groups[place - 1][1] : group_start] not in (" ", "-"):
+        # A card number has at most 19 digits, so at most 19 groups. Without this limit, a long
+        # row of single digits holds up the server for seconds.
+        for place, (group_start, end) in enumerate(groups[first : first + 19], start=first):
+            if place > first and text[groups[place - 1][1] : group_start] not in (" ", "-", "."):
                 break
             ends.append(end)
         for end in reversed(ends):
-            digits = re.sub(r"[ -]", "", text[start:end])
+            digits = re.sub(r"[ .-]", "", text[start:end])
             if 13 <= len(digits) <= 19 and _passes_check_digit(digits):
                 spans.append(PersonalDataSpan(start, end, "card_number"))
                 break

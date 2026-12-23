@@ -196,7 +196,7 @@
         "file_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "text_hash": { "type": ["string", "null"] },
         "metadata_hash": { "description": "SHA-256 of the publishing record row and of the saved web page of the report, in that order; of an empty input when neither exists. A change makes a new version, also when the PDF is the same.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
-        "loader_version": { "description": "The version of the loading rules that built this version: the setting `loader_version`. A change makes a new version at the next load.", "type": "string", "minLength": 1 },
+        "loader_version": { "description": "The loading rules and the company list that built this version: the setting `loader_version`, then `+` and the first 16 hexadecimal characters of the SHA-256 of the company list. A change of either makes a new version at the next load.", "type": "string", "minLength": 1 },
         "format": { "enum": ["pdf"] },
         "load_job_id": { "type": "string" },
         "loaded_at": { "$ref": "input.schema.json#/$defs/date_time" },

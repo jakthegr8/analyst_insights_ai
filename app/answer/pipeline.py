@@ -115,6 +115,7 @@ async def run_turn(context: TurnContext, emit: Emit) -> TurnOutcome:
         ),
     )
     shown = context.turn.shown
+    decline: Decline | None = None
     try:
         a = Answer(context, emit, outcome)
         await a.status("checks")
@@ -122,11 +123,8 @@ async def run_turn(context: TurnContext, emit: Emit) -> TurnOutcome:
         outcome.control.snapshot_at = clock.to_text(built_at)
         outcome.control.snapshot_age_s = max((now - built_at).total_seconds(), 0)
         await _answer(a, context.history)
-        shown.status = "answered"
-        return outcome
     except Finished:
-        shown.status = "answered"
-        return outcome
+        pass
     except Declined as end:
         decline = end.decline
     except policy.SnapshotStale:
@@ -135,8 +133,36 @@ async def run_turn(context: TurnContext, emit: Emit) -> TurnOutcome:
         outcome.fault = type(fault).__name__
         log_fault(fault, shown.turn_id)
         decline = declined("service_problem").decline
-    await _end_declined(shown, outcome, decline, emit)
+    if decline:
+        await _end_declined(shown, outcome, decline, emit)
+    else:
+        shown.status = "answered"
+    _drop_restricted_facts(shown)
     return outcome
+
+
+def _drop_restricted_facts(shown: Turn) -> None:
+    """Take out the facts of a company that became restricted during the turn, and the sources
+    that only they used. With a stale snapshot nobody knows, so every company counts."""
+    try:
+        restricted = policy.current_snapshot().restricted_keys()
+    except policy.SnapshotStale:
+        restricted = frozenset(fact.company_key for fact in shown.facts if fact.company_key)
+    cited = {no for block in shown.blocks for no in block.citations}
+    # On B and F a released sentence may be the only trace of its company, and `records/history.py`
+    # finds that company by its fact. Without the fact, a restricted answer would show again later.
+    needed = {source.fact_id for source in shown.sources if source.no in cited}
+    if shown.path not in ("B", "F"):
+        needed = set()
+    shown.facts = [
+        fact for fact in shown.facts if fact.company_key not in restricted or fact.fact_id in needed
+    ]
+    left = {fact.fact_id for fact in shown.facts}
+    shown.sources = [
+        source
+        for source in shown.sources
+        if source.no in cited or source.fact_id is None or source.fact_id in left
+    ]
 
 
 async def _end_declined(shown: Turn, outcome: TurnOutcome, decline: Decline, emit: Emit) -> None:
@@ -509,7 +535,7 @@ async def _path_c2(a: Answer) -> None:
     for hit in gate(a, hits, found, drop_under=settings.gate_pass):
         row = a.live_report(hit.passage["document_id"])
         # A report that names a restricted company is not listed (docs/specs/11-lookups.md).
-        if row and not a.any_restricted([*row.company_keys, *row.named_company_keys]):
+        if row and a.can_open(row.document_id):
             best.setdefault(row.document_id, (row, hit.passage, hit.ranker_score))
     if not best:
         raise declined("no_evidence")
@@ -548,7 +574,7 @@ async def _release_hit(a: Answer, hit: ReportHit) -> None:
     """The checks 6 and 8, then the block. A hit that fails is left out."""
     snippet = hit.snippet
     text = f"{snippet.pre}{snippet.hit}{snippet.post}" if snippet else ""
-    if a.live_report(hit.document_id) and a.screened(f"{hit.title}\n{text}"):
+    if a.can_open(hit.document_id) and a.screened(f"{hit.title}\n{text}"):
         await a.release("report_hit", hit.title, report_hit=hit)
 
 
@@ -577,15 +603,16 @@ def _named_report(a: Answer, router: RouterOutput | None) -> str:
 
 
 async def _answer_on_report(a: Answer, router: RouterOutput | None, document_id: str) -> None:
-    row = a.live_report(document_id)
     not_available = texts.text("decline.restricted_report")
-    if row is None:  # withdrawn since the turn was created
-        raise Declined("no_evidence", not_available)
-    if a.any_restricted(row.company_keys):
+    try:
+        row = lookups.readable_report(a.snapshot, a.user.role, document_id)
+    except lookups.ReportNotFound:  # withdrawn since the turn was created
+        raise Declined("no_evidence", not_available) from None
+    except lookups.ReportRestricted:
         assert a.checks
         a.checks.restricted_list = "blocked"
         a.hit("question")
-        raise Declined("restricted", not_available)
+        raise Declined("restricted", not_available) from None
 
     action, type_ = a.request.action, router.type if router else None
     if action == "summary_short" or (action is None and type_ == "summary_stored"):
@@ -611,8 +638,7 @@ async def _load(a: Answer, row: CatalogDocument) -> tuple[PassageFile, list[Pass
     with a.timed("load"):
         content = await ports().files.get("passages", f"{row.document_id}/v{row.version}.json")
         file = PassageFile.model_validate_json(content)
-    restricted = a.snapshot.restricted_keys()
-    entries = [e for e in file.passages if restricted.isdisjoint(e.index_doc.company_keys)]
+    entries = [e for e in file.passages if not a.passage_is_restricted(_as_found(e))]
     if len(entries) < len(file.passages):
         a.hit("passages")
     return file, sorted(entries, key=lambda entry: entry.seq)

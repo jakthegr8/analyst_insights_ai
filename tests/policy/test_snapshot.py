@@ -26,6 +26,11 @@ from tests.facts.catalogue import (
 )
 
 RESTRICTED, ENTITLEMENTS = "restricted.jsonl", "entitlements.jsonl"
+ENDED = {
+    "company_key": BANK,
+    "effective_from": "2025-01-01T00:00:00Z",
+    "effective_to": "2025-02-01T00:00:00Z",
+}
 BAD_ROW = b'{"company_key": "ZZPL:XZZA", "effective_from": "private words", "effective_to": null}\n'
 
 
@@ -89,6 +94,55 @@ async def test_an_invalid_list_is_replaced(
     assert [(line["event"], line["level"]) for line in log_lines] == [("policy", "error")] * 2
 
     await files.put("facts", RESTRICTED, good, overwrite=True)
+    await snapshot.refresh()
+    assert current_snapshot().is_restricted(BANK)
+
+
+@pytest.mark.parametrize(
+    ("rows", "rule"),
+    [
+        ([], "no_row"),
+        ([ENDED | {"company_key": "ZZBK:XZZ"}], "company_key: not_in_the_company_list"),
+    ],
+)
+async def test_a_restricted_list_that_restricts_nothing_by_mistake(
+    files: FileStore,
+    clock: TestClock,
+    log_lines: list[dict[str, Any]],
+    rows: list[dict[str, Any]],
+    rule: str,
+) -> None:
+    await put_rows(files, RESTRICTED, rows)
+    clock.advance(seconds=5)
+    await snapshot.refresh()
+    assert current_snapshot().is_restricted(BANK)  # the held rows stay
+    assert [line["rule"] for line in log_lines if "rule" in line] == [rule]
+    assert not listed((await events(files))[-1], "facts/restricted.jsonl")["valid"]
+    clock.advance(seconds=55)
+    await snapshot.refresh()
+    assert (await get_health()).status == "degraded"
+
+    await snapshot.startup()  # at start there are no held rows
+    with pytest.raises(SnapshotStale):
+        current_snapshot()
+
+    await put_rows(files, RESTRICTED, [ENDED])  # a firm with no restriction
+    await snapshot.refresh()
+    assert current_snapshot().restricted_keys() == frozenset()
+
+
+async def test_a_company_list_that_loses_a_restricted_company(
+    files: FileStore, clock: TestClock
+) -> None:
+    companies = await rows_of(files, "companies.jsonl")
+    without = [row for row in companies if row["company_key"] != BANK]
+    await put_rows(files, "companies.jsonl", without)
+    clock.advance(seconds=60)
+    await snapshot.refresh()
+    with pytest.raises(SnapshotStale):
+        current_snapshot()
+    # The restricted list is valid again with the company list, and its file did not change.
+    await put_rows(files, "companies.jsonl", companies)
     await snapshot.refresh()
     assert current_snapshot().is_restricted(BANK)
 
@@ -236,7 +290,7 @@ async def test_an_event_that_could_not_be_written_is_written_later(
     async def fail(*_: Any, **__: Any) -> None:
         raise Unavailable
 
-    await put_rows(files, RESTRICTED, [])
+    await put_rows(files, RESTRICTED, [ENDED])
     with monkeypatch.context() as patched:
         patched.setattr(files, "put", fail)
         await snapshot.refresh()

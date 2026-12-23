@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from app.facts import lookups
 from app.models.answer import Fact
 from app.policy import snapshot
@@ -145,3 +147,20 @@ async def test_a_screen_for_the_highest_upside(files: FileStore) -> None:
     assert facts["upside"].value == 150.0
     assert facts["price"].as_of == "2025-09-26"
     assert "ZZBK" not in str(answer)
+
+
+@pytest.mark.parametrize(
+    ("company_keys", "tickers", "named"),
+    [
+        ([BANK], [], True),
+        ([], ["zzbk"], True),
+        ([], ["ZZBK"], True),
+        ([RAIL], ["zzrl"], False),
+        ([], [], False),
+    ],
+)
+def test_a_restricted_company_is_found_by_its_key_or_its_ticker(
+    company_keys: list[str], tickers: list[str], named: bool
+) -> None:
+    assert lookups.names_restricted(frozenset([BANK]), company_keys, tickers) is named
+    assert not lookups.names_restricted(frozenset(), company_keys, tickers)

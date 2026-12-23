@@ -161,8 +161,11 @@ of the restricted list: from `effective_from`, included, to `effective_to`, not 
 
 #### Scenario: A report on a restricted company is in scope
 
-- **WHEN** a turn has a scope whose report covers a restricted company
+- **WHEN** a turn has a scope whose report covers or names a restricted company, by the rule of
+  `getReport` in [11-lookups.md](11-lookups.md)
 - **THEN** the turn declines with `restricted` and the text `decline.restricted_report`
+- **AND** this holds for a sector note that names the company in one section: a question on all
+  reports may still cite its other passages, and their source has `can_open` false
 - **AND** the text names no company, as the report screen names none
 
 #### Scenario: A restriction that starts later

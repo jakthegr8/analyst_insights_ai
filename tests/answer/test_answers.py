@@ -6,8 +6,11 @@ from typing import Any
 import pytest
 
 from app import texts
+from app.answer import search
+from app.answer.state import Answer
 from app.policy import snapshot
 from app.prompts import system_prompt
+from app.records import history
 from app.settings import settings
 from tests.answer.conftest import BANK, PIPELINES, RAIL, Desk, claim, rating, user
 
@@ -92,7 +95,44 @@ async def test_the_clauses_of_a_query(desk: Desk) -> None:
     assert clause(query, "collection") == ["published"]
     assert clause(query, "research_area") == ["equity"]
     assert clause(query, "content_type") == ["disclosure"]
-    assert [c.value for c in query.filter if c.op == "none_in"] == [[BANK]]
+    assert [c.value for c in query.filter if c.op == "none_in"] == [[BANK], ["zzbk"]]
+
+
+@pytest.mark.parametrize("screen", ["filter", "hits"])
+async def test_a_passage_with_the_ticker_of_a_restricted_company_and_no_key(
+    desk: Desk, screen: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    question = "weekly carloads harvest started two weeks early intermodal"
+    desk.fakes.canned["writer"] = []
+    assert "RPT000124" in (await desk.ask(question)).cited
+
+    # As a report is that was loaded before its company was in the company list.
+    unknown = {"company_keys": [], "tickers": ["zzbk"]}
+    for passage in desk.search._passages.values():
+        if passage["document_id"] == "RPT000124":
+            passage.update(unknown)
+    await desk.change(
+        "catalog/documents.jsonl",
+        lambda rows: [
+            row | unknown | {"named_company_keys": []} if row["document_id"] == "RPT000124" else row
+            for row in rows
+        ],
+    )
+    # Each of the two screens holds when the other one is not there.
+    if screen == "filter":
+        monkeypatch.setattr(Answer, "passage_is_restricted", lambda *_: False)
+    else:
+        built = search._clauses
+        monkeypatch.setattr(
+            search,
+            "_clauses",
+            lambda *a, **k: [c for c in built(*a, **k) if c.field != "tickers"],
+        )
+    result = await desk.ask(question)
+    found = {hit.document_id for hit in result.outcome.retrieved}
+    assert ("RPT000124" in found) == (screen == "hits")
+    assert result.sentences and "RPT000124" not in result.cited
+    assert not any(passage["document_id"] == "RPT000124" for passage in result.outcome.passages)
 
 
 async def test_a_role_with_no_row_gets_no_query(desk: Desk) -> None:
@@ -246,20 +286,59 @@ async def test_a_grant_ends_during_a_turn(desk: Desk) -> None:
     assert result.decline[0] == "no_evidence" and "status" in result.failed()
 
 
-async def test_a_company_becomes_restricted_during_a_turn(desk: Desk) -> None:
+def restrict_at(
+    desk: Desk, event: str, count: int = 1, *, key: str = RAIL, then: Exception | None = None
+) -> None:
+    """The company becomes restricted right after the event `event` was sent `count` times."""
+    seen = 0
+
     async def restrict(name: str) -> None:
-        if name == "source_line":
+        nonlocal seen
+        seen += name == event
+        if seen == count:
             desk.emitted = None
-            row = {"company_key": RAIL, "effective_from": "2025-09-01T00:00:00Z"}
+            row = {"company_key": key, "effective_from": "2025-09-01T00:00:00Z"}
             await desk.change(
                 "restricted.jsonl", lambda rows: [*rows, row | {"effective_to": None}]
             )
+            if then:
+                raise then
 
     desk.emitted = restrict
+
+
+async def test_a_company_becomes_restricted_during_a_turn(desk: Desk) -> None:
+    restrict_at(desk, "source_line")
     desk.write(FLAT)
     result = await desk.ask(QUESTION)
     assert result.decline == ("restricted", texts.text("decline.restricted_content"))
     assert not result.shown.blocks and not result.shown.sources
+
+
+async def test_the_facts_of_a_company_that_became_restricted_leave_the_turn(desk: Desk) -> None:
+    fuel = claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"])
+    target = claim("The price target is [[fact:f2]].", fact_ids=["f2"])
+    assert (await on_report(desk, fuel, target)).shown.facts
+    restrict_at(desk, "block", 2)
+    result = await on_report(desk, fuel, target, fuel)
+    assert len(result.sentences) == 2 and result.notices == ["answer_stopped"]
+    assert result.shown.facts == []
+    assert len(result.shown.sources) == 2  # the released sentences cite them
+
+
+async def test_a_source_that_only_a_removed_fact_used_leaves_the_turn(desk: Desk) -> None:
+    restrict_at(desk, "source", then=ConnectionError())
+    result = await on_report(desk, claim("The price target is [[fact:f2]].", fact_ids=["f2"]))
+    assert "source" in result.names
+    assert result.shown.facts == [] and result.shown.sources == []
+
+
+async def test_a_list_that_names_a_company_restricted_later_stays_hidden(desk: Desk) -> None:
+    desk.route("coverage_fact", lookup="highest_upside", list_owner="firm")
+    restrict_at(desk, "block")
+    result = await desk.ask("Which company has the highest upside?")
+    assert "ZZRL" in result.text
+    assert not history.screen(result.shown, result.outcome.router).blocks
 
 
 # --- Facts in a sentence ----------------------------------------------------------------
@@ -342,8 +421,8 @@ async def test_a_sector_note_that_names_a_restricted_company(desk: Desk) -> None
 async def test_a_fact_of_a_report_that_does_not_open(desk: Desk) -> None:
     target = claim("The price target is [[fact:f2]].", fact_ids=["f2"])
     assert (await on_report(desk, target)).shown.sources[0].can_open
-    row = {"company_key": PIPELINES, "effective_from": "2025-09-01T00:00:00Z", "effective_to": None}
-    await desk.change("restricted.jsonl", lambda rows: [*rows, row])
+    # The report names ZZPL. A scope on it was accepted before ZZPL became restricted.
+    restrict_at(desk, "source_line", key=PIPELINES)
     (source,) = (await on_report(desk, target)).shown.sources
     assert source.kind == "fact" and not source.can_open
 

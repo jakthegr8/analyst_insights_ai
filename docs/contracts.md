@@ -206,6 +206,7 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `decline.restricted` | Restricted: {tickers}. No rating, target or opinion is shown for a company on the restricted list. |
 | `decline.restricted_content` | The answer would cover a company on the restricted list. No answer is shown. |
 | `decline.restricted_report` | This report is not available at the moment. No answer is shown from it. |
+| `decline.withdrawn_content` | This answer is no longer shown: a report that it used was withdrawn. |
 | `decline.nothing_passed` | No part of the answer passed the checks. No answer is shown. |
 | `decline.no_evidence` | The published research that you can read does not hold an answer to this question. |
 | `decline.no_evidence_report` | This report does not cover that. No answer is shown from outside the report. |
@@ -376,7 +377,8 @@ other answer. The questions are in [../intent.md](../intent.md), section 10, gro
 | Q105 "My names" of a sell-side analyst | The linked analyst's companies in the coverage list | `my_company_keys` |
 | NQ12 Which personal data blocks a question | Government identifiers, bank and card numbers | `app/answer/` pre-checks |
 | May an answer cite a passage of a report that the user cannot open, because another passage of it names a restricted company | Yes, as [specs/11-lookups.md](specs/11-lookups.md) says. The source shows the quote and the page, has `can_open` false, and shows "This report is not available." in place of the link | `app/answer/`, `aia-sources` |
-| Is a restricted list with no row accepted | Yes: it lifts every restriction. A file cut at a line end does the same for the rows it lost. The policy event of each change holds the row counts | `app/policy/lists.py` |
+| Is a restricted list with no row accepted | No. A list with no row, or with a key that the company list lacks, is not valid: the held rows stay, and after 60 seconds nothing is answered. A firm with no restriction keeps one row that has ended | `app/policy/lists.py` |
+| Does the history keep an answer whose report the user can no longer read | After a change of role: yes, the history is what the person saw. After the report was withdrawn: no, the turn is shown as a decline | `app/records/history.py` |
 | Does an answer on a rating or a target also give the horizon and the upside | Yes, when the coverage list holds a price | `app/answer/templates.py` |
 | Which wording counts as the assistant's own view | The list `OWN_VIEW_PATTERNS` of section 7 | `app/settings.py` |
 | A report on one company that also names a restricted company | Not listed and not opened. Its passages that do not name the restricted company can still be cited | [specs/11-lookups.md](specs/11-lookups.md) |
@@ -389,6 +391,12 @@ other answer. The questions are in [../intent.md](../intent.md), section 10, gro
 | Who produces `publishing.jsonl`, and who keeps the earlier versions of a list file | An engineer, by hand or into the SharePoint folder; nobody keeps earlier versions: a policy event holds the hash of each | Data |
 | Who may ask for the turn of another user | A compliance officer, through an engineer with the records tool | `app/cli/records.py` |
 | Hosting region; the date of the move to a supported Angular version | Not needed by the common core | Azure phase |
+
+Accepted after the security review of 23 December 2026: the time of a refused sign-in differs by
+about 1 ms between a known and an unknown name; the limit of 10 tries a minute for each address
+covers it. The development sign-in signs in only the accounts of the sample data, so a store
+that holds real reports must not hold those accounts. A rule for the adapter phase: the application refuses to start when a model that is
+not a fake has no price, because the daily cost cap counts a model with no price as 0.
 
 ## 13. Stays out of the common core
 

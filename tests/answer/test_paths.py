@@ -11,6 +11,7 @@ from app.settings import settings
 from tests.answer.conftest import HOLDINGS, PIPELINES, RAIL, SCALE, Desk, claim, rating, user
 
 VOLUMES = "RPT000123_v1_0003"
+RESTRICTED = "restricted.jsonl"
 FUEL = claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"])
 
 
@@ -201,12 +202,50 @@ async def test_the_search_service_is_down(desk: Desk) -> None:
     assert result.text == "Fuel costs fell 4%." and not desk.queries
 
 
-async def test_a_passage_on_a_restricted_company_is_not_read(desk: Desk) -> None:
-    desk.write(claim("Household spending is not covered.", "RPT000501_v1_0003"))
-    await desk.ask("What of banks?", report="RPT000501")
+async def test_a_passage_on_a_company_restricted_during_the_turn_is_not_read(desk: Desk) -> None:
+    async def start(moment: str) -> None:
+        await desk.change(
+            RESTRICTED, lambda rows: [row | {"effective_from": moment} for row in rows]
+        )
+
+    await start("2026-01-01T00:00:00Z")
+    desk.route("coverage_fact", lookup="current_rating")
+    desk.write()
+    steps = 0
+
+    async def restrict(_: str) -> None:
+        nonlocal steps
+        steps += 1
+        if steps == 3:  # the step `lookup`: the report was accepted, and is not read yet
+            await start("2025-08-01T00:00:00Z")
+
+    desk.emitted = restrict
+    await desk.ask("What is the rating?", report="RPT000501")
     prompt = json.loads(desk.called("writer")[0])
     sent = {passage["passage_id"] for passage in prompt["passages"]}
     assert "RPT000501_v1_0002" in sent and "RPT000501_v1_0003" not in sent
+
+
+async def test_a_report_with_the_ticker_of_a_restricted_company_and_no_key(desk: Desk) -> None:
+    # As a report is that was loaded before its company was in the company list.
+    unknown = {"company_keys": [], "named_company_keys": [], "tickers": ["zzbk"]}
+    await desk.change(
+        "catalog/documents.jsonl",
+        lambda rows: [row | unknown if row["document_id"] == "RPT000124" else row for row in rows],
+    )
+    results = [
+        await desk.ask("What are the risks?", report="RPT000124"),
+        await desk.ask(report="RPT000124", action="summary_short"),
+        await desk.ask(report="RPT000124", action="summary_long"),
+    ]
+    for result in results:
+        assert result.decline == ("restricted", texts.text("decline.restricted_report"))
+        assert not result.shown.blocks and not result.shown.sources
+    assert not desk.called("writer")
+    result = await desk.ask("carloads grain harvest", action="topic_search")
+    assert "RPT000124" not in {
+        b.report_hit and b.report_hit.document_id for b in result.shown.blocks
+    }
 
 
 async def test_a_report_over_the_cap(desk: Desk) -> None:

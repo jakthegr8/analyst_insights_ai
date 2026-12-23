@@ -4,6 +4,7 @@ In the format of contracts/schemas/loading.schema.json. The tests of the lookups
 policy snapshot put them in the store themselves: they do not need the loader.
 """
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -126,6 +127,9 @@ def _loaded() -> tuple[dict[str, Row], list[Row]]:
         author_ids=["an_02"],
         has_html=False,
     )
+    for number, row in documents.items():
+        pdf = (STORE / f"raw/reports/{number}.pdf").read_bytes()
+        row["file_hash"] = hashlib.sha256(pdf).hexdigest()
     documents["RPT000123"]["named_company_keys"] = [RAIL, PIPELINES]
     documents["RPT000123"]["summary_passage_id"] = "RPT000123_v1_0002"
     documents["RPT000124"] |= {

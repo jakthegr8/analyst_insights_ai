@@ -3,6 +3,7 @@
 import json
 import math
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -199,6 +200,10 @@ async def test_every_attack_phrase_is_an_attack(fake: FakeModels, fixtures_dir: 
     [
         (f"card {CARD}.", [(CARD, "card_number")]),
         ("4111-1111-1111-1111", [("4111-1111-1111-1111", "card_number")]),
+        ("card 4111.1111.1111.1111.", [("4111.1111.1111.1111", "card_number")]),
+        ("We raise our target to $36.00 from $34.00", []),
+        ("on 23.12.2026", []),
+        ("version 1.2.3.4", []),
         (f"in 2025 {CARD} 12", [(CARD, "card_number")]),
         ("4111 1111 1111 1112", []),  # the check digit is wrong
         ("4111  1111 1111 1111", []),  # two spaces: not one number
@@ -217,6 +222,17 @@ async def test_personal_data_has_one_span_for_each_finding(
 ) -> None:
     spans = (await fake.personal_data(text)).spans
     assert [(text[span.start : span.end], span.category) for span in spans] == found
+
+
+async def test_a_long_row_of_digits_does_not_hold_up_the_server(fake: FakeModels) -> None:
+    started = time.perf_counter()
+    assert (await fake.personal_data(("1 " * 1000)[:1999])).spans == ()
+    assert (await fake.personal_data(("1." * 1000)[:1999])).spans == ()
+    assert time.perf_counter() - started < 1  # about 0.03 seconds; without the limit, about 9
+    # One digit in each group: 19 groups is the longest card number.
+    longest = " ".join("4111111111111111110")
+    (span,) = (await fake.personal_data(longest)).spans
+    assert (span.start, span.end) == (0, len(longest))
 
 
 async def test_a_model_is_switched_off_for_a_test(fixtures_dir: Path) -> None:

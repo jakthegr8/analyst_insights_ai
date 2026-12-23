@@ -25,6 +25,10 @@ HOSTING_VARIABLES = (
     "CONTAINER_APP_NAME",
     "KUBERNETES_SERVICE_HOST",
 )
+PROXY_HEADERS = ("forwarded", "via", "x-real-ip")  # and each that starts with `x-forwarded-`
+# `creator_id` of the accounts of `fixtures/store/`. The account tool writes another value.
+# A proxy that adds no header cannot be seen here, so no real account may sign in this way.
+SAMPLE_CREATOR = "fixture"
 _LOCAL_HOST = re.compile(r"(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?", re.IGNORECASE)
 
 
@@ -52,7 +56,7 @@ async def dev_login(
         and _is_loopback(request.client.host)
         and _LOCAL_HOST.fullmatch(request.headers.get("host", "")) is not None
         and not any(
-            name == "forwarded" or name.startswith("x-forwarded-") for name in request.headers
+            name in PROXY_HEADERS or name.startswith("x-forwarded-") for name in request.headers
         )
         and not any(name in os.environ for name in HOSTING_VARIABLES)
     )
@@ -60,7 +64,12 @@ async def dev_login(
     if not on_this_machine or not next.startswith("/") or next.startswith(("//", "/\\")):
         raise ApiError(404, "not_found")
     account = await accounts.by_name(as_)
-    if account is None or account.status != "active" or accounts.is_locked(account):
+    if (
+        account is None
+        or account.creator_id != SAMPLE_CREATOR
+        or account.status != "active"
+        or accounts.is_locked(account)
+    ):
         raise ApiError(404, "not_found")
     reply = RedirectResponse(next, status_code=303)
     await start_session(reply, account, must_change_password=False)

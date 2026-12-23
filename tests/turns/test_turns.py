@@ -217,9 +217,10 @@ def test_a_stream_is_opened_late(web: Any, run_as: Any, clock: Any) -> None:
     run_as(answers())
     turn = web.ask_and_wait()
     clock.advance(minutes=9)
+    # The application checks its lists each 5 seconds; the test clock jumped.
+    asyncio.run(refresh())
     assert len(web.events(turn.turn_id)) > 1
     clock.advance(minutes=1, seconds=1)
-    # The application checks its lists each 5 seconds; the test clock jumped.
     asyncio.run(refresh())
     assert web.events(turn.turn_id) == [(1, "done", turn.as_json())]
     assert turn.turn_id not in runner._turns
@@ -363,3 +364,22 @@ def test_a_sign_in_fails(web: Any, log_lines: Any) -> None:
     (line,) = [line for line in log_lines if line["event"] == "sign_in"]
     assert line == {"level": "info", "event": "sign_in", "result": "sign_in_failed"}
     assert not any(word in str(log_lines) for word in ("giraffe", "zebra"))
+
+
+def test_a_decline_on_a_stale_snapshot_reaches_the_screen(
+    web: Any, run_as: Any, clock: Any
+) -> None:
+    """The turn has often ended before its stream is opened. An answer needs the lists."""
+    run_as(answers())
+    answered = web.ask_and_wait()
+    clock.advance(seconds=61)
+    run_as(declines("service_problem"))
+    turn_id = web.ask().json()["turn_id"]
+    for _ in range(2):
+        names = [name for _, name, _ in web.events(turn_id)]
+        assert names == ["status", "decline", "done"]
+    assert web.get(f"/api/turns/{turn_id}").status_code == 200
+    for path in ("", "/events"):
+        reply = web.get(f"/api/turns/{answered.turn_id}{path}")
+        assert reply.status_code == 500
+        assert reply.json()["error"]["code"] == "service_problem"

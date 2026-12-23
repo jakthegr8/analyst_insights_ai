@@ -107,10 +107,11 @@ async def change_password(
         or len(body.new_password) < settings.password_min_chars
     ):
         raise ApiError(422, "invalid_request")
+    account = await accounts.by_key(user.user_key)
+    if account is None or accounts.is_locked(account):  # a locked account costs no hashing
+        raise ApiError(422, "invalid_request")
     # A wrong current password counts like a failed sign-in, so it cannot be guessed here.
-    result, account = await accounts.check_password(
-        await accounts.by_key(user.user_key), body.current_password, signs_in=False
-    )
+    result, account = await accounts.check_password(account, body.current_password, signs_in=False)
     if result != "ok" or account is None:
         raise ApiError(422, "invalid_request")
     new_hash = await accounts.hash_password(body.new_password)

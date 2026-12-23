@@ -82,7 +82,7 @@ def test_two_feedback_events_on_one_turn(
         web.post(f"/api/turns/{turn_id}/feedback", json=body)
     web.post(f"/api/turns/{liked}/feedback", json={"rating": "up"}, headers=as_user(P02))
     clock.advance(days=2)
-    run_as(answers())
+    run_as(declines("no_evidence"))
     web.ask_and_wait()  # outside the range
 
     assert run("feedback", "--from", "2025-09-25", "--to", "2025-09-26") == 0

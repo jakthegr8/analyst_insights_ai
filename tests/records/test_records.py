@@ -12,7 +12,7 @@ from app.records import store
 from app.turns.release import Emit
 from contracts.ports import FileExists
 from tests.contract.schemas import check, check_api
-from tests.turns.support import P01, P02, answers, as_user, declines, put_rows, records
+from tests.turns.support import P01, P02, answers, as_user, block, declines, put_rows, records
 
 
 def router(question: str, *companies: str) -> RouterOutput:
@@ -322,3 +322,139 @@ async def test_a_person_moves_to_another_role(web: Any, loaded: Any, run_as: Any
     opened = web.get(f"/api/conversations/{turn.conversation_id}").json()
     assert opened["turns"] == [turn.as_json()]
     assert web.ask(scope={"document_id": "RPT000123"}).status_code == 404
+
+
+async def withdraw(files: Any, document_id: str) -> None:
+    from app.policy import snapshot
+    from tests.turns.support import REPORTS
+
+    rows = [
+        {**row, "status": "withdrawn"} if row["document_id"] == document_id else row
+        for row in REPORTS
+    ]
+    await put_rows(files, "catalog/documents.jsonl", rows)
+    await snapshot.refresh()
+
+
+async def test_the_stream_of_an_ended_turn_passes_the_screen_of_the_history(
+    web: Any, loaded: Any, run_as: Any
+) -> None:
+    run_as(answers("ZZRL volumes recovered."))
+    turn = web.ask_and_wait()
+    replay = web.events(turn.turn_id)
+    assert [name for _, name, _ in replay].count("block") == 1
+    await restrict(loaded, "ZZPL:XZZA")  # another company: the replay stays as it was
+    assert web.events(turn.turn_id) == replay
+    await restrict(loaded, "ZZRL:XZZA")
+    now = web.get(f"/api/turns/{turn.turn_id}").json()
+    assert now["decline"]["reason"] == "restricted"
+    for headers in ({}, {"Last-Event-ID": "1"}):
+        assert web.events(turn.turn_id, **headers) == [(1, "done", now)]
+
+
+async def test_a_failed_turn_passes_the_screen_as_well(
+    web: Any, loaded: Any, run_as: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fails(record: Any) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(store, "save_turn_record", fails)
+    run_as(answers("ZZRL volumes recovered."))
+    turn_id = web.ask().json()["turn_id"]
+    for _ in range(2):
+        names = [name for _, name, _ in web.events(turn_id)]
+        assert "block" in names and names[-1] == "failed"
+    await restrict(loaded, "ZZRL:XZZA")
+    ((_, name, now),) = web.events(turn_id)
+    assert (name, now["blocks"]) == ("done", [])
+    assert web.get(f"/api/turns/{turn_id}").json() == now
+
+
+def lists(document_id: str) -> Any:
+    """A turn of path C1: a report as a hit, and no source."""
+
+    def change(shown: Turn) -> None:
+        hit = {
+            "document_id": document_id,
+            "title": "A steady year",
+            "doc_kind": "Company report",
+            "published_at": "2025-09-25T11:30:00Z",
+            "company_names": [],
+            "page_count": 3,
+            "page": None,
+            "snippet": None,
+            "ranker_score": None,
+        }
+        shown.blocks = [block(1, "A steady year", kind="report_hit", report_hit=hit)]
+
+    return change
+
+
+@pytest.mark.parametrize("change", [cites("RPT000123", "A steady year"), lists("RPT000123")])
+async def test_an_earlier_answer_from_a_report_withdrawn_since(
+    web: Any, loaded: Any, run_as: Any, change: Any
+) -> None:
+    from app.policy import snapshot
+    from tests.turns.support import REPORTS
+
+    run_as(answers(change=change))
+    turn = web.ask_and_wait()
+    path = f"/api/conversations/{turn.conversation_id}"
+    # A newer version: the report is still live, and the turn stays.
+    rows = [{**row, "version": 2} for row in REPORTS]
+    await put_rows(loaded, "catalog/documents.jsonl", rows)
+    await snapshot.refresh()
+    assert web.get(path).json()["turns"] == [turn.as_json()]
+
+    await withdraw(loaded, "RPT000202")  # another report
+    assert web.get(path).json()["turns"] == [turn.as_json()]
+    await withdraw(loaded, "RPT000123")
+    (shown,) = web.get(path).json()["turns"]
+    check("answer", "turn", shown)
+    assert (shown["status"], shown["blocks"], shown["sources"]) == ("declined", [], [])
+    assert shown["decline"] == {
+        "reason": "no_evidence",
+        "text": texts.text("decline.withdrawn_content"),
+        "offer": None,
+    }
+    assert web.events(turn.turn_id) == [(1, "done", shown)]
+
+
+def test_feedback_and_copy_share_a_limit(web: Any, loaded: Any, run_as: Any, clock: Any) -> None:
+    run_as(answers())
+    turn_id = web.ask_and_wait().turn_id
+    other = web.ask_and_wait(headers=as_user(P02)).turn_id
+    for _ in range(15):
+        assert feedback(web, turn_id, rating="up") == 204
+        assert web.post(f"/api/turns/{turn_id}/copy").status_code == 204
+    clock.advance(seconds=20)
+    for reply in (
+        web.post(f"/api/turns/{turn_id}/copy"),
+        web.post(f"/api/turns/{turn_id}/feedback", json={"rating": "up"}),
+    ):
+        assert reply.status_code == 429
+        assert reply.json()["error"]["code"] == "rate_limited"
+        assert reply.headers["retry-after"] == "40"
+    assert len(records(loaded, "events")) == 30
+    assert feedback(web, other, as_user(P02), rating="up") == 204
+    clock.advance(seconds=40)
+    assert feedback(web, turn_id, rating="up") == 204
+
+
+def test_personal_data_in_a_comment(web: Any, loaded: Any, ports: Any, run_as: Any) -> None:
+    run_as(answers())
+    turn_id = web.ask_and_wait().turn_id
+    card = "4111 1111 1111 1111"  # a published test number
+
+    def stored(comment: str) -> Any:
+        before = set(records(loaded, "events"))
+        assert feedback(web, turn_id, rating="down", comment=comment) == 204
+        (path,) = set(records(loaded, "events")) - before
+        return records(loaded, "events")[path]["feedback"]["comment"]
+
+    assert stored("Not useful.") == "Not useful."
+    assert stored(f"My card {card} is here, and {card}.") == (
+        "My card [removed] is here, and [removed]."
+    )
+    ports.models.unavailable = frozenset({"personal_data"})
+    assert stored("Not useful.") == "[removed]"

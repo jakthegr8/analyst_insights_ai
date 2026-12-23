@@ -22,9 +22,17 @@ from typing import Any, Protocol
 from app import clock
 from app.log import log
 from app.models.base import ResearchArea, Role
-from app.models.input import EntitlementRow
+from app.models.input import Company, EntitlementRow
 from app.models.records import ListStatus, PolicyEvent
-from app.policy.lists import LIST_FILES, LOADER_FILES, Failure, ListFile, Lists, read_list
+from app.policy.lists import (
+    LIST_FILES,
+    LOADER_FILES,
+    Failure,
+    ListFile,
+    Lists,
+    read_list,
+    unknown_companies,
+)
 from app.ports import ports
 from app.settings import settings
 from contracts.ports import FileExists, FileMissing, PortError
@@ -160,10 +168,13 @@ def was_read(name: str) -> bool:
     return name in _state.read
 
 
-async def _look(file: ListFile, before: ListStatus | None) -> tuple[ListStatus, Any] | None:
+async def _look(
+    file: ListFile, before: ListStatus | None, companies: Sequence[Company]
+) -> tuple[ListStatus, Any] | None:
     """The file as it is now with its rows, or None when its entity tag did not change.
 
-    The rows are None for a file that is missing or not valid.
+    The rows are None for a file that is missing or not valid. `companies` is the company list
+    in force: a restricted row that names no company of it would restrict nothing.
     """
     files = ports().files
     info = await files.stat(file.area, file.path)
@@ -185,6 +196,8 @@ async def _look(file: ListFile, before: ListStatus | None) -> tuple[ListStatus, 
         )
         return missing, None
     rows, failures = read_list(file, content)
+    if file is LIST_FILES["restricted"]:
+        failures += unknown_companies(rows, companies)
     if failures:
         _log_failure(file, failures[0], len(failures))
     status = ListStatus(
@@ -217,7 +230,11 @@ async def _check() -> None:
     changed = set()
     # A fault of the store ends the check here, and nothing of it is used.
     for name, file in (LIST_FILES | LOADER_FILES).items():
-        found = await _look(file, status.get(name))
+        before = status.get(name)
+        if name == "restricted" and "companies" in changed:  # `companies` comes first
+            before = None  # valid or not depends on the company list as well
+        companies = rows.get("companies", _state.lists.companies)
+        found = await _look(file, before, companies)
         if found:
             changed.add(name)
             status[name], read = found

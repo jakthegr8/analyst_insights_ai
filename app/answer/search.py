@@ -53,6 +53,8 @@ def _clauses(
         clauses.append(Clause("doc_kind", "in", list(row.doc_kinds)))
     if restricted := snapshot.restricted_keys():
         clauses.append(Clause("company_keys", "none_in", sorted(restricted)))
+        tickers = {key.partition(":")[0].lower() for key in restricted}
+        clauses.append(Clause("tickers", "none_in", sorted(tickers)))
     if not disclosure:
         clauses.append(Clause("content_type", "not_in", ["disclosure"]))
     if company_keys:
@@ -132,7 +134,7 @@ async def query(
         )
         if not a.passage_is_live(passage):
             continue
-        if a.any_restricted(passage["company_keys"]):
+        if a.passage_is_restricted(passage):
             a.hit("passages")
             continue
         if is_generated(passage) and not content_types:  # it may be found, but not cited

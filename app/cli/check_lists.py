@@ -14,7 +14,7 @@ from pathlib import Path
 
 from app import __version__, prompts
 from app.log import configure, log
-from app.policy.lists import LIST_FILES, Failure, Row, read_list
+from app.policy.lists import LIST_FILES, Failure, Row, read_list, unknown_companies
 from app.settings import settings
 
 _COMPANIES = "companies"
@@ -38,16 +38,12 @@ def check(folder: Path) -> bool:
         return False
 
     # Without a valid company list no key can be checked, and that is a failure as well.
-    known = {row.value.company_key for row in rows.get(_COMPANIES, ())}
+    companies = [row.value for row in rows.get(_COMPANIES, ())]
     for name in _NAME_A_COMPANY:
         if name in rows and _COMPANIES not in rows:
             failures[name].append(Failure(1, f"company_key: no {paths[_COMPANIES]} to compare"))
         elif name in rows and not failures[_COMPANIES]:
-            failures[name] += [
-                Failure(row.line, "company_key: not_in_the_company_list")
-                for row in rows[name]
-                if row.value.company_key not in known
-            ]
+            failures[name] += unknown_companies(rows[name], companies)
 
     for name, path in paths.items():
         if name not in rows:

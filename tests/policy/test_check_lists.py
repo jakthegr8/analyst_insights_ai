@@ -53,6 +53,11 @@ def test_a_row_that_names_an_unknown_company(folder: Path, capsys: Capture) -> N
     assert len(failures(folder, capsys)) == 2
 
 
+def test_a_restricted_list_with_no_row(folder: Path, capsys: Capture) -> None:
+    (folder / "restricted.jsonl").write_text("\n")
+    assert failures(folder, capsys) == ["restricted.jsonl: line 1: no_row"]
+
+
 def test_two_rows_for_one_role(folder: Path, capsys: Capture) -> None:
     file = folder / "entitlements.jsonl"
     file.write_text(

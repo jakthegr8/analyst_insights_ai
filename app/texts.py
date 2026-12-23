@@ -22,6 +22,9 @@ TEXTS: Final[dict[str, str]] = {
     "decline.restricted_report": (
         "This report is not available at the moment. No answer is shown from it."
     ),
+    "decline.withdrawn_content": (
+        "This answer is no longer shown: a report that it used was withdrawn."
+    ),
     "decline.nothing_passed": ("No part of the answer passed the checks. No answer is shown."),
     "decline.no_evidence": (
         "The published research that you can read does not hold an answer to this question."

@@ -76,7 +76,9 @@ holds the suggestions as shown.
 ### Requirement: A turn does not depend on its stream
 
 The turn SHALL run to its end and write its record whether or not a browser reads the stream.
-The events of a turn SHALL be kept in memory for 10 minutes after it ends.
+The events of a turn SHALL be kept in memory for 10 minutes after it ends. A stream that is
+opened for a turn that has ended passes the screen of the history first: when the turn would be
+shown as a decline now, the stream gives that turn in `done` and no block.
 
 #### Scenario: The browser reconnects
 
@@ -205,7 +207,10 @@ of each interface.
 ### Requirement: Feedback and copy are events
 
 `POST /api/turns/{turn_id}/feedback` and `POST /api/turns/{turn_id}/copy` SHALL each write one
-`event_record` with `overwrite=False`. They SHALL change no turn record.
+`event_record` with `overwrite=False`. They SHALL change no turn record. Together they are
+limited to 30 a minute for each user: the reply is then 429 `rate_limited`. The comment of a
+feedback passes the personal-data check as a question does, and each finding is stored as
+`[removed]`.
 
 #### Scenario: A thumbs-down with a reason
 
@@ -227,7 +232,9 @@ of each interface.
 `GET /api/conversations` SHALL list the user's conversations, newest first.
 `GET /api/conversations/{conversation_id}` SHALL return its turns as shown, in order, each
 screened again against the restricted list in force now: an earlier answer on a company that is
-restricted now is shown as a decline, and its record file does not change. The index
+restricted now is shown as a decline, and its record file does not change. An answer that used
+a report with no live version now is shown as a decline with the text
+`decline.withdrawn_content`. A change of the user's role does not change the history. The index
 of conversations is held in memory and built at start from the record files.
 
 `shortcut: the start reads every record file; fine for the record count of a pilot. Keep an

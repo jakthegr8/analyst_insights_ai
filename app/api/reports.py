@@ -1,5 +1,6 @@
 """The report routes. Rules: docs/specs/11-lookups.md."""
 
+import hashlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -98,8 +99,11 @@ async def get_report_file(document_id: DocumentId, user: User = Depends(require_
         content = await ports().files.get("raw", f"reports/{report.document_id}.pdf")
     except FileMissing as error:
         raise ApiError(404, "not_found") from error
-    # shortcut: this is the file that is in `raw` now. Between a replaced file and its load, the
-    # viewer can show pages that the passages do not match: run the loader after a replacement.
+    # The screens above are those of the file that was loaded, so no other file is sent.
+    # shortcut: a replaced file cannot be opened until it is loaded. Run the loader directly
+    # after a file is replaced.
+    if hashlib.sha256(content).hexdigest() != report.file_hash:
+        raise ApiError(404, "not_found")
     return Response(
         content,
         media_type="application/pdf",

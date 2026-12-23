@@ -259,13 +259,18 @@ def test_a_weak_new_password(p01: Store, browser: Browser, password: str) -> Non
 
 
 def test_the_current_password_cannot_be_guessed(
-    p01: Store, browser: Browser, password: str
+    p01: Store, browser: Browser, password: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert browser.sign_in("p01", password).status_code == 200
     before = p01.account("p01")["password_hash"]
     for _ in range(5):
         assert _code(_change(browser, WRONG, "x" * 12)) == (422, "invalid_request")
+    # Locked now: the right password changes nothing, and nothing is hashed or verified.
+    hashed: list[str] = []
+    monkeypatch.setattr(accounts, "_matches", lambda stored, tried: hashed.append(tried))
+    monkeypatch.setattr(accounts, "hash_password", hashed.append)
     assert _code(_change(browser, password, "x" * 12)) == (422, "invalid_request")
+    assert not hashed
     assert p01.account("p01")["password_hash"] == before
 
 

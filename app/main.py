@@ -91,9 +91,44 @@ def _place(filename: str) -> str:
     return Path(filename).name
 
 
+# The largest valid body is a question of 2,000 characters.
+_MAX_BODY_BYTES = 64 * 1024
+
+
+async def _read_body(scope: Scope, receive: Receive) -> bytes | None:
+    """The whole body of the request. None when it is over the limit: it is then not read on."""
+    declared = dict(scope["headers"]).get(b"content-length", b"0")
+    if declared.isdigit() and int(declared) > _MAX_BODY_BYTES:
+        return None
+    body = b""
+    while True:
+        message = await receive()
+        if message["type"] != "http.request":
+            return body
+        body += bytes(message.get("body", b""))
+        if len(body) > _MAX_BODY_BYTES:
+            return None
+        if not message.get("more_body", False):
+            return body
+
+
+def _replay(body: bytes, receive: Receive) -> Receive:
+    """Gives the body that was read, then what the connection gives."""
+    sent = False
+
+    async def replayed() -> Message:
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return await receive()
+
+    return replayed
+
+
 class RequestEnvelope:
-    """Around every request: the request identifier, the safe headers, the `request` line of
-    the log, and the reply to a fault that no code handles."""
+    """Around every request: the request identifier, the safe headers, the size limit of the
+    body, the `request` line of the log, and the reply to a fault that no code handles."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -128,8 +163,29 @@ class RequestEnvelope:
                 message = {**message, "headers": kept + extra}
             await send(message)
 
+        async def reply(status_code: int, code: str) -> None:
+            body = json.dumps(
+                {"error": {"code": code, "message": texts.ERROR_MESSAGES[code]}}
+            ).encode()
+            await send_with_headers(
+                {
+                    "type": "http.response.start",
+                    "status": status_code,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(body)).encode()),
+                    ],
+                }
+            )
+            await send_with_headers({"type": "http.response.body", "body": body})
+
         try:
-            await self.app(scope, receive, send_with_headers)
+            # Read before any route, and before the session check: a body cannot fill the memory.
+            body = await _read_body(scope, receive)
+            if body is None:
+                await reply(413, "invalid_request")
+            else:
+                await self.app(scope, _replay(body, receive), send_with_headers)
         except Exception as fault:
             # The class and the places of the stack: no message and no value of a variable.
             stack = [
@@ -144,21 +200,7 @@ class RequestEnvelope:
                 stack=stack,
             )
             if not replied:
-                code = "service_problem"
-                body = json.dumps(
-                    {"error": {"code": code, "message": texts.ERROR_MESSAGES[code]}}
-                ).encode()
-                await send_with_headers(
-                    {
-                        "type": "http.response.start",
-                        "status": 500,
-                        "headers": [
-                            (b"content-type", b"application/json"),
-                            (b"content-length", str(len(body)).encode()),
-                        ],
-                    }
-                )
-                await send_with_headers({"type": "http.response.body", "body": body})
+                await reply(500, "service_problem")
         finally:
             route = scope.get("route")
             log(

@@ -1,5 +1,6 @@
 """Passages, their tags and the texts that a model writes (docs/specs/04-loading.md)."""
 
+import dataclasses
 import json
 from typing import Any
 
@@ -196,6 +197,79 @@ async def test_a_passage_names_a_second_company(world: World) -> None:
     assert not any("ZZPL:XZZA" in p["company_keys"] for p in others)
     (row,) = await world.catalogue("RPT000123")
     assert row["company_keys"] == ["ZZRL:XZZA"] and "ZZPL:XZZA" in row["named_company_keys"]
+
+
+async def test_a_report_names_a_company_only_outside_its_prose(world: World) -> None:
+    """A heading and a caption: the case of the security review."""
+    await world.only("RPT000125")
+    named = {"Traffic": "Traffic and Sample Bank Co.", "Figure 1": "Figure 1, Sample Zinc Co."}
+
+    def change(parsed: Any) -> Any:
+        elements = list(parsed.elements)
+        for place, e in enumerate(elements):
+            for old, new in named.items():
+                if e.kind in ("heading", "figure") and e.text.startswith(old):
+                    elements[place] = dataclasses.replace(e, text=e.text.replace(old, new))
+        return document(elements, parsed.page_count)
+
+    await world.edit("RPT000125", change)
+    await world.run()
+    (row,) = await world.catalogue("RPT000125")
+    assert {"ZZBK:XZZA", "ZZ:XZZA"} <= set(row["named_company_keys"])
+    assert row["company_keys"] == ["ZZRL:XZZA"]
+    file = await world.passage_file("RPT000125")
+    for entry in file["passages"]:
+        keys, passage = entry["index_doc"]["company_keys"], entry["index_doc"]
+        assert ("ZZBK:XZZA" in keys) == (entry["section_path"] == ["Traffic and Sample Bank Co."])
+        assert ("ZZ:XZZA" in keys) == (passage["content_type"] == "chart")
+
+
+@pytest.mark.parametrize(
+    "named",
+    [
+        element("page_header", "Sample Bank Co. | Company report | 2025-09-25"),
+        element("page_footer", "For Sample Bank Co."),
+        element("heading", "Sample Bank Co.", level=1),  # a section with no text
+        element("table", rows=(("a", "b"), ("1", "Sample Bank Co."))),
+        element("heading", "Legal notice: Sample Bank Co.", level=2),
+        element("footnote", "Sample Bank Co. is a client."),
+    ],
+    ids=lambda e: e.kind,
+)
+async def test_every_parsed_text_names_the_companies_of_a_report(
+    world: World, named: ParsedElement
+) -> None:
+    """The element stands at the end, after "Legal notice": in a part that is not indexed."""
+    await world.only("RPT000123")
+
+    def change(parsed: Any) -> Any:
+        last = dataclasses.replace(named, page=parsed.page_count)
+        return document([*parsed.elements, last], parsed.page_count)
+
+    await world.edit("RPT000123", change)
+    await world.run()
+    (row,) = await world.catalogue("RPT000123")
+    assert "ZZBK:XZZA" in row["named_company_keys"]
+    passages = await world.passages("RPT000123")
+    assert not any("ZZBK:XZZA" in p["company_keys"] for p in passages)
+
+
+async def test_a_table_cell_names_a_company_on_every_piece(world: World) -> None:
+    await world.only("RPT000125")
+
+    def change(parsed: Any) -> Any:
+        elements = [
+            dataclasses.replace(e, rows=(*e.rows[:-1], ("Sample Bank Co.", *e.rows[-1][1:])))
+            if e.rows and len(e.rows) > 100
+            else e
+            for e in parsed.elements
+        ]
+        return document(elements, parsed.page_count)
+
+    await world.edit("RPT000125", change)
+    await world.run()
+    tables = by_type(await world.passages("RPT000125"), "table")[1:]
+    assert len(tables) > 1 and all("ZZBK:XZZA" in p["company_keys"] for p in tables)
 
 
 async def test_the_words_of_management(world: World) -> None:

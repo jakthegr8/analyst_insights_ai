@@ -7,7 +7,7 @@ a rule, and never the content of a row. Rules: docs/specs/01-input.md.
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -37,6 +37,7 @@ class ListFile:
     # The patterns of the schemas let 30 February pass. These fields must be a real date.
     dates: tuple[str, ...] = ()
     unique: str | None = None  # two rows with the same value make the file invalid
+    needs_a_row: bool = False  # an empty file is a fault, and not an empty list
 
     @property
     def name(self) -> str:
@@ -65,7 +66,11 @@ LIST_FILES: dict[str, ListFile] = {
     "analysts": ListFile("facts", "analysts.jsonl", Analyst),
     "coverage": ListFile("facts", "coverage.jsonl", CoverageRow, dates=("as_of", "price_as_of")),
     "restricted": ListFile(
-        "facts", "restricted.jsonl", RestrictedRow, dates=("effective_from", "effective_to")
+        "facts",
+        "restricted.jsonl",
+        RestrictedRow,
+        dates=("effective_from", "effective_to"),
+        needs_a_row=True,
     ),
     "entitlements": ListFile("facts", "entitlements.jsonl", EntitlementRow, unique="role"),
     "ratings": ListFile("facts", "ref/rating_scale.json", Rating),
@@ -158,4 +163,16 @@ def read_list(file: ListFile, content: bytes) -> tuple[list[Row], list[Failure]]
         failures.append(Failure(content.count(b"\n", 0, error.start) + 1, "not_utf_8"))
     except json.JSONDecodeError as error:
         failures.append(Failure(error.lineno, "json_invalid"))
+    if file.needs_a_row and not rows and not failures:
+        failures.append(Failure(1, "no_row"))
     return rows, failures
+
+
+def unknown_companies(rows: Iterable[Row], companies: Iterable[Company]) -> list[Failure]:
+    """The rows whose company key the company list does not have."""
+    known = {company.company_key for company in companies}
+    return [
+        Failure(row.line, "company_key: not_in_the_company_list")
+        for row in rows
+        if row.value.company_key not in known
+    ]

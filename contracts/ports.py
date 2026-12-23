@@ -77,9 +77,7 @@ class FileStore(Protocol):
         """Return the content. Raise `FileMissing` if the path does not exist."""
         ...
 
-    async def put(
-        self, area: Area, path: str, data: bytes, *, overwrite: bool = False
-    ) -> FileInfo:
+    async def put(self, area: Area, path: str, data: bytes, *, overwrite: bool = False) -> FileInfo:
         """Store the content.
 
         With `overwrite=False` the call must fail with `FileExists` when the

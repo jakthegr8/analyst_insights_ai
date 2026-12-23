@@ -12,7 +12,9 @@ Basic sign-in with the application's own accounts. API:
 `python -m app.cli.accounts` SHALL create, list, lock, unlock, remove and reset accounts, and set
 the role of an account. There is no self-registration and no route that creates an account. The
 roles are those of [13-users-and-entitlements.md](13-users-and-entitlements.md). An account
-whose role is not `analyst` SHALL have the side `none`: the tool refuses another side.
+whose role is not `analyst` SHALL have the side `none`: the tool refuses another side. The tool
+SHALL refuse an analyst key that the analyst list in force lacks, and it refuses every analyst
+key when that list cannot be read.
 
 #### Scenario: An account is created
 
@@ -305,11 +307,13 @@ holds. No setting, variable or flag turns the route on.
 
 1. The peer address of the connection is a loopback address.
 2. The `Host` header is `localhost`, `127.0.0.1` or `[::1]`, with any port.
-3. The request has no `Forwarded` header and no header that starts with `X-Forwarded-`.
+3. The request has no `Forwarded`, `Via` or `X-Real-IP` header and no header that starts with
+   `X-Forwarded-`.
 4. The process has no environment variable that a hosting platform sets. The list is in the
    handler and starts with `WEBSITE_SITE_NAME`. The Azure phase confirms the list.
 5. `next`, after URL decoding, starts with one `/` and not with `//` or `/\`.
-6. The account exists and is active.
+6. The account exists, is active and is an account of the sample data. An account that the
+   account tool made is never signed in without its password.
 
 A session from this route is not held by the password-change rule.
 
@@ -330,3 +334,13 @@ A session from this route is not held by the password-change rule.
 
 - **WHEN** the request carries `X-Forwarded-For`, even from a loopback peer
 - **THEN** the reply is 404
+
+### Requirement: A request body has a size limit
+
+The application SHALL refuse a request whose body is larger than 64 KiB with 413 and the code
+`invalid_request`, before any route reads it and whether or not the request has a session.
+
+#### Scenario: A body that is too large
+
+- **WHEN** a request with no session sends a body of 1 MiB
+- **THEN** the reply is 413 with the code `invalid_request`

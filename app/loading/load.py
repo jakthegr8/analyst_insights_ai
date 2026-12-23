@@ -28,7 +28,7 @@ from app.loading import review
 from app.loading.enrich import describe, summarise
 from app.loading.lists import CannotLoad, Lists, read_lists, read_rows
 from app.loading.runs import claim_run, keep_seen, open_runs
-from app.loading.split import Draft, body, normalised_text, sentences, split, view_of
+from app.loading.split import Draft, body, normalised_text, sentences, split, texts_of, view_of
 from app.log import log
 from app.models.base import Model
 from app.models.input import Company, PublishingRecord
@@ -135,8 +135,10 @@ async def _detect(lists: Lists) -> list[Source]:
 class Loader:
     """One run over the reports. It holds the catalogue and the report boxes in memory."""
 
-    def __init__(self, job_id: str, force: Collection[str]) -> None:
+    def __init__(self, job_id: str, force: Collection[str], companies: bytes) -> None:
         self.job_id = job_id
+        # What decides the tags of a report: the rules of the loader and the company list.
+        self.loader_version = f"{settings.loader_version}+{_sha256(companies)[:16]}"
         self.force = force
         self.step = ""  # for the error of a file: which step failed
         self.index_ready = False
@@ -208,7 +210,10 @@ class Loader:
             live is None
             or unfinished
             or source.document_id in self.force
-            or live.loader_version != settings.loader_version
+            # shortcut: a change of the company list loads every report again, with its parser and
+            # model calls; tag again from the stored parsed text before the first load on paid
+            # services.
+            or live.loader_version != self.loader_version
             or live.metadata_hash != metadata_hash
         )
         if live and not must_load and live.file_hash == file_hash:
@@ -322,13 +327,17 @@ class Loader:
             for entry, vector in zip(entries, vectors, strict=True):
                 entry.index_doc.vector = vector
 
+        # The restricted screen of a report uses these keys, and the PDF shows all of its text:
+        # also the headings, the page headers and footers and the parts that no passage holds.
+        whole = [text for element in parsed.elements for text in texts_of(element)]
         named = dict.fromkeys(key for entry in entries for key in entry.index_doc.company_keys)
+        named.update(dict.fromkeys(_named_companies([tags.title, *whole])))
         row = CatalogDocument(
             **tags.shared,
             tickers=_tickers(tags.ticker, []),
             **hashes,
             status="loading",
-            loader_version=settings.loader_version,
+            loader_version=self.loader_version,
             format="pdf",
             loaded_at=clock.to_text(clock.now()),
             title=tags.title,
@@ -510,10 +519,10 @@ class Loader:
         """The passage of a draft: its key, header, companies and dates (steps 6 and 7)."""
         shared, company = tags.shared, tags.company
         keys = [company.company_key] if company else []
-        for mention in matching.find_companies(f"{tags.title}\n{draft.answer_text}"):
-            if mention.strength == "strong":
-                keys += mention.company_keys
-        keys = list(dict.fromkeys(keys))
+        description = descriptions.get(draft.source.order) if draft.source else None
+        cells = texts_of(draft.source) if draft.source else []
+        texts = [tags.title, *draft.section_path, description or "", draft.answer_text, *cells]
+        keys = list(dict.fromkeys(keys + _named_companies(texts)))
 
         pages = f"page {draft.page_from}"
         if draft.page_to != draft.page_from:
@@ -526,7 +535,6 @@ class Loader:
             " > ".join(draft.section_path),
             pages,
         )
-        description = descriptions.get(draft.source.order) if draft.source else None
         # A description that repeats the caption is not written twice.
         search_text = dict.fromkeys(filter(None, (description, draft.search_text)))
         text = "\n".join((" | ".join(filter(None, header)), *search_text))
@@ -621,6 +629,12 @@ def _tickers(ticker: str | None, company_keys: Sequence[str]) -> list[str]:
     return [t for t in dict.fromkeys(map(str.lower, found)) if _TICKER.fullmatch(t)]
 
 
+def _named_companies(texts: Sequence[str]) -> list[str]:
+    """The companies with a strong match. The bar keeps a name from running over two texts."""
+    mentions = matching.find_companies("\n|\n".join(filter(None, texts)))
+    return [key for m in mentions if m.strength == "strong" for key in m.company_keys]
+
+
 async def _write_rows(path: str, rows: Sequence[Model]) -> None:
     content = "".join(f"{row.model_dump_json()}\n" for row in rows)
     await ports().files.put("facts", path, content.encode(), overwrite=True)
@@ -632,6 +646,12 @@ async def _count(document_id: str, version: int) -> int:
 
 
 async def _load_all(job_id: str, force: Collection[str], outcomes: list[LoadOutcome]) -> None:
+    try:
+        # Read before the snapshot reads it: a list that is replaced in between makes the next
+        # run load the reports again, and never leaves them under the hash of a newer list.
+        companies = await ports().files.get("facts", "companies.jsonl")
+    except FileMissing:
+        raise CannotLoad("facts/companies.jsonl does not exist.") from None
     await snapshot.startup()  # `find_companies` reads the lists that the snapshot holds
     try:
         try:
@@ -639,7 +659,7 @@ async def _load_all(job_id: str, force: Collection[str], outcomes: list[LoadOutc
             snapshot.current_snapshot()
         except snapshot.SnapshotStale:
             raise CannotLoad("A list file is missing or not valid. Check the lists.") from None
-        loader = Loader(job_id, force)
+        loader = Loader(job_id, force, companies)
         for source in await loader.start():
             outcomes.append(await loader.load(source))
     finally:

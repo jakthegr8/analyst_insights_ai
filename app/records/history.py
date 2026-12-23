@@ -1,24 +1,23 @@
 """The turns of a user, read from the records.
 
-A turn comes back as it was shown. The one change: a turn that covers a company of the
-restricted list in force now keeps its question and loses its answer.
+A turn comes back as it was shown, with one change. A turn that covers a company of the
+restricted list in force now, or that used a report that was withdrawn since, keeps its
+question and loses its answer.
 """
 
 from app import texts
 from app.facts.companies import find_companies
-from app.models.answer import Decline, Turn
-from app.models.records import TurnRecord
+from app.models.answer import Decline, DeclineReason, RouterOutput, Turn
 from app.policy.snapshot import Snapshot, current_lists, current_snapshot
 from app.records import store
 
 
-def _covers_restricted(record: TurnRecord, snapshot: Snapshot) -> bool:
-    shown = record.shown
+def _covers_restricted(shown: Turn, router: RouterOutput | None, snapshot: Snapshot) -> bool:
     keys = {fact.company_key for fact in shown.facts if fact.company_key}
     words = [shown.question, shown.source_line, *(s.text for s in shown.suggestions)]
-    if record.router:
-        keys.update(record.router.companies)
-        words.append(record.router.standalone_question)
+    if router:
+        keys.update(router.companies)
+        words.append(router.standalone_question)
     reports = {shown.scope.document_id} if shown.scope else set()
     for source in shown.sources:
         words += [source.title, source.quote, source.label]
@@ -44,32 +43,42 @@ def _covers_restricted(record: TurnRecord, snapshot: Snapshot) -> bool:
     return any(snapshot.is_restricted(key) for key in keys)
 
 
-async def read_turns(entries: list[store.Entry]) -> list[Turn]:
-    """The turns as shown, screened against the restricted list in force now.
+def _uses_withdrawn(shown: Turn, snapshot: Snapshot) -> bool:
+    """A report that got a newer version is still live."""
+    reports = {s.document_id for s in shown.sources if s.kind == "passage" and s.document_id}
+    reports |= {block.report_hit.document_id for block in shown.blocks if block.report_hit}
+    return any(not snapshot.is_live(report) for report in reports)
 
-    Raises `SnapshotStale`: without the list nothing is shown.
+
+def screen(shown: Turn, router: RouterOutput | None = None) -> Turn:
+    """The turn itself when it may still be shown, otherwise a copy with a decline.
+
+    Raises `SnapshotStale` for a turn with an answer: without the lists none is shown.
     """
+    if not (shown.blocks or shown.sources or shown.facts or shown.source_line):
+        return shown  # also the decline of a question that was asked on a stale snapshot
     snapshot = current_snapshot()
-    turns = []
-    for entry in entries:
-        record = await store.read_record(entry.path)
-        shown = record.shown
-        has_answer = shown.blocks or shown.sources or shown.facts or shown.source_line
-        if has_answer and _covers_restricted(record, snapshot):
-            shown = shown.model_copy(
-                update={
-                    "status": "declined",
-                    "source_line": None,
-                    "blocks": [],
-                    "sources": [],
-                    "facts": [],
-                    "suggestions": [],
-                    "decline": Decline(
-                        reason="restricted",
-                        text=texts.text("decline.restricted_content"),
-                        offer=None,
-                    ),
-                }
-            )
-        turns.append(shown)
-    return turns
+    reason: DeclineReason
+    if _covers_restricted(shown, router, snapshot):
+        reason, key = "restricted", "decline.restricted_content"
+    elif _uses_withdrawn(shown, snapshot):
+        reason, key = "no_evidence", "decline.withdrawn_content"
+    else:
+        return shown
+    return shown.model_copy(
+        update={
+            "status": "declined",
+            "source_line": None,
+            "blocks": [],
+            "sources": [],
+            "facts": [],
+            "suggestions": [],
+            "decline": Decline(reason=reason, text=texts.text(key), offer=None),
+        }
+    )
+
+
+async def read_turns(entries: list[store.Entry]) -> list[Turn]:
+    """The recorded turns, each screened against the lists in force now."""
+    records = [await store.read_record(entry.path) for entry in entries]
+    return [screen(record.shown, record.router) for record in records]

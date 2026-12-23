@@ -198,7 +198,7 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
 
     entity = _entity_fault(a, v)
     about_restricted = a.names_restricted(v.text) or any(
-        a.any_restricted(passage["company_keys"]) for passage in v.passages
+        a.passage_is_restricted(passage) for passage in v.passages
     )
     own_view = _own_view_fault(v)
     if not v.failed() and not about_restricted and own_view is None:

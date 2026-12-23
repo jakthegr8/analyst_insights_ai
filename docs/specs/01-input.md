@@ -54,6 +54,10 @@ rejected as a whole. A publishing record file that is present and not valid make
 stale after 60 seconds, as the restricted list does, because it can hide a withdrawal. A missing
 one is accepted.
 
+A restricted list with no row, or with a `company_key` that the company list in force lacks, is
+not valid either: a file that was cut or mistyped must not lift a restriction. A firm with no
+restriction keeps one row that has ended.
+
 #### Scenario: A valid list is replaced
 
 - **WHEN** an engineer replaces `facts/coverage.jsonl` with a valid file

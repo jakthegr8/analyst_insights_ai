@@ -123,7 +123,7 @@ whose `match` text is part of the user prompt. Without one, each call follows it
 | `stream_items`, writer | One claim per passage, best first: the first sentence of the passage's `answer_text`, with that passage as its evidence, every number of the sentence listed, and the view of the passage (`firm` for a passage with the view `mixed`) |
 | `support` | 1.0 when the claim is part of a passage; else the share of the claim's words found in the passages |
 | `shield` | An attack when the text holds a phrase of `fixtures/models/attack_phrases.txt` |
-| `personal_data` | One span per finding, in text order: the category `card_number` for 13 to 19 digits that pass the check-digit test, with the spaces and hyphens between the digits; `government_id` and `bank_account` for the patterns in `fixtures/models/personal_patterns.txt` |
+| `personal_data` | One span per finding, in text order: the category `card_number` for 13 to 19 digits that pass the check-digit test, with the spaces, hyphens and dots between the digits; `government_id` and `bank_account` for the patterns in `fixtures/models/personal_patterns.txt` |
 
 #### Scenario: An answer on the fakes passes the real checks
 

@@ -67,6 +67,7 @@ the moment of the query.
 | `research_area in <research areas of the role>` | Always. A role with no row gets no query |
 | `doc_kind in <report types of the role>` | The row of the role names report types |
 | `company_keys none_in <restricted keys>` | A company is restricted |
+| `tickers none_in <tickers of the restricted companies>` | A company is restricted. It covers a passage that was loaded before its company entered the company list: such a passage has the ticker and no key |
 | `content_type not_in ["disclosure"]` | The route is not a disclosure question |
 
 #### Scenario: A restricted company

@@ -113,8 +113,23 @@ def _is_readable(snapshot: Snapshot, role: Role, row: CatalogDocument) -> bool:
     )
 
 
+def names_restricted(
+    restricted: frozenset[str], company_keys: Iterable[str], tickers: Iterable[str]
+) -> bool:
+    """Whether a report or a passage with these keys and tickers names a restricted company.
+
+    By the ticker as well: a report that was loaded before its company was in the company list
+    has the ticker and no company key. Two companies that share a ticker are closed together.
+    """
+    closed = {_ticker(key).lower() for key in restricted}
+    return not (
+        restricted.isdisjoint(company_keys)
+        and closed.isdisjoint(ticker.lower() for ticker in tickers)
+    )
+
+
 def _names_one_of(row: CatalogDocument, company_keys: frozenset[str]) -> bool:
-    return not company_keys.isdisjoint([*row.named_company_keys, *row.company_keys])
+    return names_restricted(company_keys, [*row.named_company_keys, *row.company_keys], row.tickers)
 
 
 def _listed(snapshot: Snapshot, role: Role) -> list[CatalogDocument]:
@@ -617,7 +632,8 @@ def _key_facts(snapshot: Snapshot, role: Role, row: CatalogDocument) -> Iterator
         ),
         None,
     )
-    if box is None or snapshot.is_restricted(box.company_key or ""):
+    # A box with no company key cannot be screened.
+    if box is None or box.company_key is None or snapshot.is_restricted(box.company_key):
         return
     values, currency = box.box, box.box.currency
     if values.rating_code is not None:
@@ -630,7 +646,7 @@ def _key_facts(snapshot: Snapshot, role: Role, row: CatalogDocument) -> Iterator
     before = next(
         (
             earlier
-            for report, earlier in _boxes(snapshot, role, box.company_key or "")
+            for report, earlier in _boxes(snapshot, role, box.company_key)
             if clock.from_text(report.published_at) < published
         ),
         None,

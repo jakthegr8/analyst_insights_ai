@@ -5,7 +5,7 @@ Rules: docs/specs/08-turns-and-records.md.
 
 import json
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Path
 from fastapi.responses import StreamingResponse
@@ -26,10 +26,14 @@ from app.models.answer import Turn
 from app.models.api import FeedbackRequest, TurnAccepted, TurnRequest, User
 from app.models.records import EventRecord, Feedback
 from app.policy.snapshot import current_snapshot
+from app.ports import ports
 from app.records import history, store
 from app.turns import limits, runner
+from contracts.ports import Unavailable
 
 router = APIRouter(prefix="/api/turns", tags=["turns"])
+
+_COMMENT_MAX_CHARS = 1000  # `feedback.comment` of records.schema.json
 
 TurnId = Annotated[str, Path(pattern=r"^[0-9a-f\-]{36}$")]
 
@@ -52,11 +56,31 @@ def _is_valid(body: TurnRequest) -> bool:
     return has_question and body.company_key in known
 
 
-async def _save(
-    kind: Literal["feedback", "copy"], turn_id: str, user: User, feedback: Feedback | None
-) -> None:
+def _limited(wait_s: int | None) -> None:
+    if wait_s is not None:
+        raise ApiError(429, "rate_limited", headers={"Retry-After": str(wait_s)})
+
+
+async def _without_personal_data(comment: str) -> str:
+    """The comment with each finding replaced, as the pipeline does it for a question."""
+    try:
+        found = await ports().models.personal_data(comment)
+    except Unavailable:
+        return "[removed]"  # nothing has looked at the comment, so no record may hold it
+    for span in reversed(found.spans):
+        comment = f"{comment[: span.start]}[removed]{comment[span.end :]}"
+    return comment[:_COMMENT_MAX_CHARS]
+
+
+async def _save_event(turn_id: str, user: User, body: FeedbackRequest | None) -> None:
+    """One event record: of the feedback in `body`, otherwise of a copy."""
     if not runner.owns_turn(user.user_key, turn_id):
         raise ApiError(404, "not_found")
+    _limited(limits.take_event(user.user_key))
+    feedback = None
+    if body:
+        comment = await _without_personal_data(body.comment) if body.comment else body.comment
+        feedback = Feedback(rating=body.rating, reason=body.reason, comment=comment)
     await store.save_event(
         EventRecord(
             record_version=1,
@@ -64,18 +88,23 @@ async def _save(
             turn_id=turn_id,
             user_key=user.user_key,
             at=clock.to_text(clock.now()),
-            kind=kind,
+            kind="feedback" if body else "copy",
             feedback=feedback,
         )
     )
 
 
-async def _recorded(turn_id: str, user: User) -> Turn:
+async def _own_turn(turn_id: str, user: User) -> Turn:
+    """The turn as it may be shown now. A turn that has ended passes the screen of the history."""
     entry = store.entry(turn_id)
-    if entry is None or entry.user_key != user.user_key:
+    if entry and entry.user_key == user.user_key:
+        (turn,) = await history.read_turns([entry])
+        return turn
+    held = runner.find(turn_id)
+    if held is None or held.user_key != user.user_key:
         raise ApiError(404, "not_found")
-    (turn,) = await history.read_turns([entry])
-    return turn
+    # It runs, or it failed and has no record.
+    return history.screen(held.shown) if held.ended_at else held.shown
 
 
 @router.post(
@@ -98,9 +127,7 @@ async def create_turn(body: TurnRequest, user: User = Depends(require_user)) -> 
             raise ApiError(404, "not_found") from None
         except lookups.ReportRestricted:
             pass  # the turn declines, and its record holds the hit
-    wait_s = limits.take_turn(user.user_key)
-    if wait_s is not None:
-        raise ApiError(429, "rate_limited", headers={"Retry-After": str(wait_s)})
+    _limited(limits.take_turn(user.user_key))
     shown = runner.start(user, body).shown
     return TurnAccepted(turn_id=shown.turn_id, conversation_id=shown.conversation_id)
 
@@ -109,10 +136,7 @@ async def create_turn(body: TurnRequest, user: User = Depends(require_user)) -> 
     "/{turn_id}", operation_id="getTurn", responses={**NOT_SIGNED_IN, **FORBIDDEN, **NOT_FOUND}
 )
 async def get_turn(turn_id: TurnId, user: User = Depends(require_user)) -> Turn:
-    running = runner.find(turn_id)
-    if running and running.user_key == user.user_key and store.entry(turn_id) is None:
-        return running.shown  # it runs, or it failed and has no record
-    return await _recorded(turn_id, user)
+    return await _own_turn(turn_id, user)
 
 
 @router.get(
@@ -131,34 +155,33 @@ async def stream_turn(
     last_event_id: Annotated[int | None, Header(alias="Last-Event-ID", ge=0)] = None,
     user: User = Depends(require_user),
 ) -> StreamingResponse:
-    running = runner.find(turn_id)
-    if running and running.user_key == user.user_key:
-        events = runner.stream(running, last_event_id or 0)
-    else:
-        turn = await _recorded(turn_id, user)
-        done = runner.as_event(1, "done", json.dumps(turn.as_json(), ensure_ascii=False))
-        return StreamingResponse(iter([done]), media_type="text/event-stream")
-    return StreamingResponse(events, media_type="text/event-stream")
+    turn = await _own_turn(turn_id, user)
+    held = runner.find(turn_id)
+    # The events of an ended turn are sent again only while the whole turn may still be shown.
+    if held and (held.ended_at is None or turn == held.shown):
+        events = runner.stream(held, last_event_id or 0)
+        return StreamingResponse(events, media_type="text/event-stream")
+    done = runner.as_event(1, "done", json.dumps(turn.as_json(), ensure_ascii=False))
+    return StreamingResponse(iter([done]), media_type="text/event-stream")
 
 
 @router.post(
     "/{turn_id}/feedback",
     operation_id="sendFeedback",
     status_code=204,
-    responses={**NOT_SIGNED_IN, **FORBIDDEN, **NOT_FOUND, **INVALID},
+    responses={**NOT_SIGNED_IN, **FORBIDDEN, **NOT_FOUND, **INVALID, **RATE_LIMITED},
 )
 async def send_feedback(
     turn_id: TurnId, body: FeedbackRequest, user: User = Depends(require_user)
 ) -> None:
-    feedback = Feedback(rating=body.rating, reason=body.reason, comment=body.comment)
-    await _save("feedback", turn_id, user, feedback)
+    await _save_event(turn_id, user, body)
 
 
 @router.post(
     "/{turn_id}/copy",
     operation_id="recordCopy",
     status_code=204,
-    responses={**NOT_SIGNED_IN, **FORBIDDEN, **NOT_FOUND},
+    responses={**NOT_SIGNED_IN, **FORBIDDEN, **NOT_FOUND, **RATE_LIMITED},
 )
 async def record_copy(turn_id: TurnId, user: User = Depends(require_user)) -> None:
-    await _save("copy", turn_id, user, None)
+    await _save_event(turn_id, user, None)

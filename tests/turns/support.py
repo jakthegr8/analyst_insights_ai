@@ -128,7 +128,7 @@ def loaded(ports: Ports) -> Any:
 def web(loaded: Any, ports: Ports, monkeypatch: pytest.MonkeyPatch) -> Iterator["Web"]:
     """The running application. The header `X-Test-User` says who is signed in."""
     monkeypatch.setattr(app.main, "build_ports", lambda: ports)
-    monkeypatch.setattr(app.main, "configure", lambda: None)
+    monkeypatch.setattr(app.main, "configure", lambda *_: None)
 
     def signed_in(request: Request) -> User:
         user = USERS[request.headers.get("X-Test-User", P01.user_key)]
