@@ -1,0 +1,303 @@
+"""Accounts and passwords: the only writer of `facts/identity/accounts.json`.
+
+Rules: docs/specs/03-accounts-and-sessions.md. The sign-in, the password change
+and the account tool (`app/cli/accounts.py`) all call this module.
+"""
+
+import asyncio
+import json
+import secrets
+import string
+import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from typing import Any, Literal
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+from pydantic import ValidationError
+
+from app import clock
+from app.log import log
+from app.models.base import Role, Side
+from app.models.input import Account, AccountsFile
+from app.models.records import AdminEvent
+from app.ports import ports
+from app.settings import settings
+from contracts.ports import FileMissing
+
+ACCOUNTS_PATH = "identity/accounts.json"  # in the area `facts`
+TEMPORARY_PASSWORD_CHARS = 20
+
+CheckResult = Literal["ok", "sign_in_failed", "locked"]
+AccountAction = Literal[
+    "account_create",
+    "account_lock",
+    "account_unlock",
+    "account_remove",
+    "account_reset",
+    "account_set_role",
+]
+
+_hasher = PasswordHasher()
+# Each hash takes about 64 MiB: the size of the pool is the limit, and a further one waits.
+_pool = ThreadPoolExecutor(settings.password_checks_at_once, thread_name_prefix="password")
+# An unknown name is verified against this hash, so that it costs the same work.
+_DUMMY_HASH = _hasher.hash(secrets.token_urlsafe())
+# shortcut: this lock covers one process, and the write is not conditional: the account tool and
+# the application can lose one change when both write in the same second. Use a conditional
+# write when the accounts move to a database.
+_write_lock = asyncio.Lock()
+
+
+class AccountError(Exception):
+    """A change that the rules do not allow: nothing was changed."""
+
+
+# --- The file -------------------------------------------------------------
+
+
+async def read() -> list[Account]:
+    try:
+        content = await ports().files.get("facts", ACCOUNTS_PATH)
+    except FileMissing:
+        return []
+    return AccountsFile.model_validate_json(content).accounts
+
+
+async def _write(accounts: list[Account]) -> None:
+    content = json.dumps(AccountsFile(accounts=accounts).as_json(), indent=2)
+    await ports().files.put("facts", ACCOUNTS_PATH, content.encode(), overwrite=True)
+
+
+async def by_name(sign_in_name: str) -> Account | None:
+    """The account with this sign-in name, in any letter case."""
+    name = sign_in_name.lower()
+    return next((account for account in await read() if account.sign_in_name == name), None)
+
+
+async def by_key(user_key: str) -> Account | None:
+    return next((account for account in await read() if account.user_key == user_key), None)
+
+
+def is_locked(account: Account) -> bool:
+    """Locked by an administrator, or for a time after too many failures."""
+    return account.status == "locked" or (
+        account.locked_until is not None and clock.now() < clock.from_text(account.locked_until)
+    )
+
+
+# --- Passwords --------------------------------------------------------------
+
+
+def _matches(stored: str, password: str) -> bool:
+    try:
+        return _hasher.verify(stored, password)
+    except (VerificationError, InvalidHashError):
+        return False
+
+
+async def hash_password(password: str) -> str:
+    return await asyncio.get_running_loop().run_in_executor(_pool, _hasher.hash, password)
+
+
+async def check_password(
+    account: Account | None, password: str, *, signs_in: bool
+) -> tuple[CheckResult, Account | None]:
+    """Verify a password, count a failure, and give the account as it is afterwards.
+
+    `account` is None for an unknown name: the same work is done, and the result is a failure.
+    """
+    stored = account.password_hash if account else _DUMMY_HASH
+    good = await asyncio.get_running_loop().run_in_executor(_pool, _matches, stored, password)
+    if account is None:
+        return "sign_in_failed", None
+
+    async with _write_lock:
+        # Read again: other tries of the same moment may have locked the account meanwhile.
+        accounts = await read()
+        place = next((i for i, a in enumerate(accounts) if a.user_key == account.user_key), None)
+        if place is None:
+            return "sign_in_failed", None
+        account = accounts[place]
+        if is_locked(account):
+            return "locked", account
+        if account.status != "active" or account.password_hash != stored:
+            return "sign_in_failed", account
+
+        result: CheckResult = "ok"
+        change: dict[str, Any] = {"failed_sign_ins": 0, "locked_until": None}
+        if good:
+            if signs_in:
+                change["last_sign_in_at"] = clock.to_text(clock.now())
+            if _hasher.check_needs_rehash(stored):
+                change["password_hash"] = await hash_password(password)
+        else:
+            # A lock that has ended starts a new count.
+            failures = 1 if account.locked_until else account.failed_sign_ins + 1
+            change["failed_sign_ins"] = failures
+            result = "sign_in_failed"
+            if failures >= settings.sign_in_failures_before_lock:
+                until = clock.now() + timedelta(seconds=settings.sign_in_lock_s)
+                change["locked_until"] = clock.to_text(until)
+                result = "locked"
+        accounts[place] = account.model_copy(update=change)
+        await _write(accounts)
+        return result, accounts[place]
+
+
+async def set_password(user_key: str, old_hash: str, new_hash: str) -> bool:
+    """Store the password that a user chose. False when the old one was replaced meanwhile."""
+    async with _write_lock:
+        accounts = await read()
+        for place, account in enumerate(accounts):
+            if account.user_key == user_key and account.password_hash == old_hash:
+                accounts[place] = account.model_copy(
+                    update={"password_hash": new_hash, "must_change_password": False}
+                )
+                await _write(accounts)
+                return True
+    return False
+
+
+# --- What the account tool changes --------------------------------------------
+
+
+def _access(account: Account) -> dict[str, Any]:
+    return account.model_dump(include={"role", "side", "analyst_key"})
+
+
+def _check_side(role: Role, side: Side) -> None:
+    if role == "analyst" and side == "none":
+        raise AccountError("An analyst needs the side buy or sell.")
+    if role != "analyst" and side != "none":
+        raise AccountError(f"The role {role} has the side none.")
+
+
+async def _save_admin_event(
+    by: str, action: AccountAction, user_key: str, detail: dict[str, Any]
+) -> None:
+    now = clock.now()
+    try:
+        event = AdminEvent(
+            record_version=1,
+            event_id=str(uuid.uuid4()),
+            at=clock.to_text(now),
+            by=by.strip(),
+            action=action,
+            user_key=user_key,
+            turn_id=None,
+            detail=detail,
+        )
+    except ValidationError as error:
+        raise AccountError("The name after --by needs 1 to 100 characters.") from error
+    path = f"admin/{now:%Y/%m/%d}/{event.event_id}.json"
+    content = json.dumps(event.as_json(), indent=2).encode()
+    await ports().files.put("records", path, content, overwrite=False)
+    log("admin", event_id=event.event_id, action=action)
+
+
+async def _temporary_password() -> tuple[str, str]:
+    """A random password and its hash."""
+    letters = string.ascii_letters + string.digits
+    password = "".join(secrets.choice(letters) for _ in range(TEMPORARY_PASSWORD_CHARS))
+    return password, await hash_password(password)
+
+
+async def create(
+    by: str, sign_in_name: str, role: Role, side: Side, analyst_key: str | None
+) -> tuple[Account, str]:
+    """Add an account. Gives it and its temporary password, which is stored nowhere."""
+    _check_side(role, side)
+    password, password_hash = await _temporary_password()
+    try:
+        account = Account(
+            user_key=f"u_{secrets.token_hex(8)}",
+            sign_in_name=sign_in_name.lower(),
+            password_hash=password_hash,
+            role=role,
+            side=side,
+            analyst_key=analyst_key,
+            status="active",
+            must_change_password=True,
+            failed_sign_ins=0,
+            locked_until=None,
+            creator_id="cli",
+            created_at=clock.to_text(clock.now()),
+            last_sign_in_at=None,
+        )
+    except ValidationError as error:
+        raise AccountError(
+            "A sign-in name has 3 to 64 characters: letters, digits, dot, underscore, hyphen."
+        ) from error
+    async with _write_lock:
+        accounts = await read()
+        if any(other.sign_in_name == account.sign_in_name for other in accounts):
+            raise AccountError(f"The sign-in name {account.sign_in_name} is taken.")
+        detail = {"before": None, "after": _access(account)}
+        await _save_admin_event(by, "account_create", account.user_key, detail)
+        await _write([*accounts, account])
+    return account, password
+
+
+async def _change(
+    by: str,
+    action: AccountAction,
+    sign_in_name: str,
+    values: dict[str, Any],
+    detail: Callable[[Account, Account], dict[str, Any]] = lambda before, after: {},
+) -> None:
+    """Write the admin event, then the account with its new values."""
+    async with _write_lock:
+        accounts = await read()
+        name = sign_in_name.lower()
+        place = next((i for i, a in enumerate(accounts) if a.sign_in_name == name), None)
+        if place is None:
+            raise AccountError(f"No account has the sign-in name {name}.")
+        before = accounts[place]
+        if before.status == "removed":
+            raise AccountError(f"The account {name} is removed and cannot be changed.")
+        after = before.model_copy(update=values)
+        await _save_admin_event(by, action, before.user_key, detail(before, after))
+        accounts[place] = after
+        await _write(accounts)
+
+
+async def lock(by: str, sign_in_name: str) -> None:
+    await _change(by, "account_lock", sign_in_name, {"status": "locked"})
+
+
+async def unlock(by: str, sign_in_name: str) -> None:
+    values = {"status": "active", "failed_sign_ins": 0, "locked_until": None}
+    await _change(by, "account_unlock", sign_in_name, values)
+
+
+async def remove(by: str, sign_in_name: str) -> None:
+    await _change(by, "account_remove", sign_in_name, {"status": "removed"})
+
+
+async def reset(by: str, sign_in_name: str) -> str:
+    """Give the account a new temporary password. A lock by an administrator stays."""
+    password, password_hash = await _temporary_password()
+    values = {
+        "password_hash": password_hash,
+        "must_change_password": True,
+        "failed_sign_ins": 0,
+        "locked_until": None,
+    }
+    await _change(by, "account_reset", sign_in_name, values)
+    return password
+
+
+async def set_role(
+    by: str, sign_in_name: str, role: Role, side: Side, analyst_key: str | None
+) -> None:
+    _check_side(role, side)
+    await _change(
+        by,
+        "account_set_role",
+        sign_in_name,
+        {"role": role, "side": side, "analyst_key": analyst_key},
+        lambda before, after: {"before": _access(before), "after": _access(after)},
+    )

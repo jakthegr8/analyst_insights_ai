@@ -1,0 +1,165 @@
+"""The account tool and its admin events (docs/specs/03-accounts-and-sessions.md)."""
+
+import re
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from argon2 import PasswordHasher
+
+from app.cli.accounts import main
+from tests.auth.conftest import Browser, Store
+from tests.contract.schemas import check
+
+BY = ("--by", "Engineer A")
+
+
+def _temporary_password(output: str) -> str:
+    found = re.findall(r"^Temporary password, shown once: (\S+)$", output, re.M)
+    assert len(found) == 1
+    return str(found[0])
+
+
+def test_an_account_is_created(store: Store, capsys: pytest.CaptureFixture[str]) -> None:
+    command = ["create", "P05", *BY, "--role", "analyst", "--side", "buy", "--analyst-key", "an_01"]
+    assert main(command) == 0
+    password = _temporary_password(capsys.readouterr().out)
+    account = store.account("p05")
+    check("input", "account", account)
+    assert len(password) == 20
+    assert account["must_change_password"] is True
+    assert (account["role"], account["side"], account["analyst_key"]) == ("analyst", "buy", "an_01")
+    assert PasswordHasher().verify(account["password_hash"], password)
+    assert not any(password.encode() in data for data in store.files.values())
+
+    ((path, event),) = store.events()
+    check("records", "admin_event", event)
+    assert path == f"admin/2025/09/26/{event['event_id']}.json"
+    assert (event["action"], event["user_key"]) == ("account_create", account["user_key"])
+    after = {"role": "analyst", "side": "buy", "analyst_key": "an_01"}
+    assert event["detail"] == {"before": None, "after": after}
+
+
+def test_a_sign_in_name_is_taken(p01: Store) -> None:
+    before = dict(p01.files)
+    assert main(["create", "P01", *BY, "--role", "sales"]) == 1
+    assert p01.files == before
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        ("p05", "--role", "sales", "--side", "buy"),
+        ("p05", "--role", "analyst"),
+        ("p 5", "--role", "sales"),
+    ],
+)
+def test_values_that_the_rules_refuse(store: Store, values: tuple[str, ...]) -> None:
+    before = dict(store.files)
+    assert main(["create", *values, *BY]) == 1
+    assert store.files == before
+
+
+def test_an_account_is_removed(p01: Store, browser: Browser, password: str) -> None:
+    assert browser.sign_in("p01", password).status_code == 200
+    assert main(["remove", "p01", *BY]) == 0
+    assert p01.account("p01")["status"] == "removed"
+    assert browser.get("/api/session").status_code == 401
+    # A removed account stays removed.
+    before = dict(p01.files)
+    for command in ("unlock", "lock", "reset"):
+        assert main([command, "p01", *BY]) == 1
+    assert p01.files == before
+
+
+@pytest.mark.parametrize("command", ["lock", "reset"])
+def test_an_account_is_locked_or_reset(
+    p01: Store,
+    new_browser: Callable[[], Browser],
+    password: str,
+    command: str,
+    capsys: pytest.CaptureFixture[str],
+    log_lines: list[dict[str, Any]],
+) -> None:
+    """Scenario: An account is locked or reset."""
+    browsers = [new_browser(), new_browser()]
+    for browser in browsers:
+        assert browser.sign_in("p01", password).status_code == 200
+    capsys.readouterr()
+    assert main([command, "p01", *BY]) == 0
+    assert [browser.get("/api/session").status_code for browser in browsers] == [401, 401]
+    ended = [line for line in log_lines if line["event"] == "session_end"]
+    assert [line["cause"] for line in ended] == ["lock", "lock"]
+    account = p01.account("p01")
+    if command == "lock":
+        assert browsers[0].sign_in("p01", password).status_code == 401
+        assert main(["unlock", "p01", *BY]) == 0
+        assert browsers[0].sign_in("p01", password).status_code == 200
+    else:
+        assert account["must_change_password"] is True
+        assert browsers[0].sign_in("p01", password).status_code == 401
+        new = _temporary_password(capsys.readouterr().out)
+        assert browsers[0].sign_in("p01", new).json()["must_change_password"] is True
+
+
+def test_a_person_changes_role(p01: Store, browser: Browser, password: str) -> None:
+    before = p01.account("p01")
+    assert browser.sign_in("p01", password).status_code == 200
+    assert main(["set-role", "p01", *BY, "--role", "sales"]) == 0
+    changed = {"role": "sales", "side": "none", "analyst_key": None}
+    after = p01.account("p01")
+    assert after["user_key"] == before["user_key"]
+    assert {name: after[name] for name in changed} == changed
+    assert browser.get("/api/session").status_code == 401
+
+
+def test_a_role_is_changed(p01: Store, log_lines: list[dict[str, Any]]) -> None:
+    assert main(["set-role", "p01", *BY, "--role", "sales"]) == 0
+    ((_, event),) = p01.events()
+    check("records", "admin_event", event)
+    assert (event["action"], event["by"]) == ("account_set_role", "Engineer A")
+    assert event["detail"] == {
+        "before": {"role": "analyst", "side": "sell", "analyst_key": "an_01"},
+        "after": {"role": "sales", "side": "none", "analyst_key": None},
+    }
+    (line,) = [line for line in log_lines if line["event"] == "admin"]
+    assert (line["event_id"], line["action"]) == (event["event_id"], "account_set_role")
+    assert "Engineer A" not in str(log_lines)
+
+
+def test_the_name_is_left_out(p01: Store) -> None:
+    before = dict(p01.files)
+    with pytest.raises(SystemExit) as stopped:
+        main(["lock", "p01"])
+    assert stopped.value.code != 0
+    assert main(["lock", "p01", "--by", " "]) == 1
+    assert p01.files == before
+
+
+def test_a_reset(p01: Store, capsys: pytest.CaptureFixture[str]) -> None:
+    """Scenario: A reset."""
+    assert main(["reset", "p01", *BY]) == 0
+    password = _temporary_password(capsys.readouterr().out)
+    ((_, event),) = p01.events()
+    check("records", "admin_event", event)
+    assert (event["action"], event["detail"]) == ("account_reset", {})
+    assert password not in str(event) and "argon2" not in str(event)
+
+
+def test_no_change_without_its_event(p01: Store) -> None:
+    p01.fail = "records"
+    before = dict(p01.files)
+    for command in ("lock", "remove", "reset"):
+        assert main([command, "p01", *BY]) == 1
+    assert main(["create", "p05", *BY, "--role", "sales"]) == 1
+    assert p01.files == before
+
+
+def test_list_shows_no_hash_and_writes_nothing(
+    p01: Store, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before = dict(p01.files)
+    assert main(["list"]) == 0
+    output = capsys.readouterr().out
+    assert "sign_in_name=p01" in output and "argon2" not in output
+    assert p01.files == before
