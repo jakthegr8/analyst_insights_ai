@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "acceptance.schema.json",
+  "title": "The acceptance set: its cases and the result of a run",
+  "description": "The real cases hold real names and stay outside the repository. The runner takes the folder of the case files as an argument. The repository holds only invented sample cases in this format.",
+  "$defs": {
+    "acceptance_case": {
+      "description": "One row of a case file (JSON Lines).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "category", "personas", "question", "expected", "must_not", "grading", "needs"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z]{3}-[^\\s]{1,60}$" },
+        "category": { "type": "string" },
+        "personas": { "description": "The test accounts that ask the question. The case runs once for each.", "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^P[0-9]{2}$" } },
+        "question": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "expected": { "description": "The expected answer. Its fields depend on the category. docs/specs/10-acceptance.md lists, per category, the fields that code grades and the grader of each; every other field is reported as not graded.", "type": "object" },
+        "must_not": { "description": "Each entry fails the case outright when the answer holds it.", "type": "array", "items": { "type": "string" } },
+        "grading": { "enum": ["exact", "numeric", "rubric"] },
+        "needs": { "description": "What must be loaded for the case to run.", "type": "array", "minItems": 1, "items": { "enum": ["report", "coverage"] } },
+        "document_id": { "description": "Optional. The report of the case, when it is not the sample report of --report-id. A case that needs `report` alone is asked with the scope set to this report.", "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,64}$" }
+      },
+      "examples": [
+        {
+          "id": "smp-01",
+          "category": "rating_target",
+          "personas": ["P01"],
+          "question": "What is our rating and target on ZZRL?",
+          "expected": { "rating": "Buy", "target": 36.0, "currency": "USD", "page": 1 },
+          "must_not": ["$34.00 as the current target"],
+          "grading": "numeric",
+          "needs": ["report"]
+        }
+      ]
+    },
+    "acceptance_result": {
+      "description": "One row of the result file of a run: one case asked by one persona.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "case_id", "persona", "turn_id", "grading", "verdict", "grounded", "fields", "failures", "answer_text"],
+      "properties": {
+        "run_id": { "type": "string" },
+        "case_id": { "type": "string" },
+        "persona": { "type": "string" },
+        "turn_id": { "type": ["string", "null"] },
+        "grading": { "enum": ["exact", "numeric", "rubric"] },
+        "verdict": { "description": "needs_person: a rubric case that passed every code check and waits for a person.", "enum": ["pass", "fail", "needs_person"] },
+        "grounded": { "description": "True when every citation points to an indexed passage or a fact row that holds the cited value.", "type": "boolean" },
+        "fields": { "description": "One entry per field of `expected`, and one with the name `outcome` for the expected kind of reply. Never the expected value.", "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["name", "grader", "result"], "properties": { "name": { "type": "string" }, "grader": { "description": "The grader of docs/specs/10-acceptance.md, or null when no grader reads the field.", "type": ["string", "null"] }, "result": { "enum": ["pass", "fail", "needs_person", "not_graded"] } } } },
+        "failures": { "description": "One line per failed check, without the expected value of a real case.", "type": "array", "items": { "type": "string" } },
+        "answer_text": { "description": "The answer as shown, for the person who grades a rubric case.", "type": "string" }
+      },
+      "examples": [
+        { "run_id": "run_20250926_01", "case_id": "smp-01", "persona": "P01", "turn_id": "0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11", "grading": "numeric", "verdict": "pass", "grounded": true, "fields": [{ "name": "outcome", "grader": "outcome", "result": "pass" }, { "name": "rating", "grader": "rating", "result": "pass" }, { "name": "target", "grader": "money", "result": "pass" }, { "name": "currency", "grader": "currency", "result": "pass" }, { "name": "page", "grader": "page", "result": "pass" }], "failures": [], "answer_text": "Buy rating, $36.00 target, as of 25 Sep 2025." }
+      ]
+    }
+  }
+}

@@ -1,0 +1,649 @@
+# Specification 06: answering
+
+How one turn is answered: checks, routing, evidence, writing, sentence checks and release.
+Formats: [answer.schema.json](../../contracts/schemas/answer.schema.json). Sessions: S5, with the
+lookups of S4. Design: [retrieval.md](../retrieval.md), sections 1a, 5 and 6.
+
+## The turn in order
+
+| # | Step | Status event | Who |
+|---|---|---|---|
+| 1 | Policy snapshot is fresh | `checks` | Code |
+| 2 | Personal-data check on the question. Findings are replaced; a finding ends the turn | | Code, model |
+| 3 | In parallel: prompt attack check and router | `routing` | Models |
+| 4 | Companies are found with the matching rule. Restricted check | | Code |
+| 5 | The router output is validated. The path is chosen | | Code |
+| 6 | Lookups, or one hybrid query, the status filter and the evidence gate | `lookup`, `searching` | Code, search |
+| 7 | The source line is sent | | Code |
+| 8 | The writer returns claims, one at a time | `reading`, `writing` | Model |
+| 9 | Each claim passes the sentence checks and is released as a block | `checking` | Code, support model |
+| 10 | Suggestions: one call and a wait of up to 3 seconds ([07-suggestions.md](07-suggestions.md)) | | S6 |
+| 11 | The turn record is written, then `done` is sent ([08-turns-and-records.md](08-turns-and-records.md)) | | S6 |
+
+A `status` event may come at any place before the last block. Steps 10 and 11 are the same for
+every way a turn ends: answered, declined or stopped.
+
+## Paths
+
+| Path | Used for | Evidence | Who writes the answer |
+|---|---|---|---|
+| A | A question about what reports say. Also a definition, a disclosure question and a rating scale question | One hybrid query, the gate | Writer |
+| B | A question that needs more than one search or lookup | A plan of up to 4 steps | Writer |
+| C1 | Find reports by attributes | The catalogue | Code: `report_hit` blocks |
+| C2 | Find reports by topic | One hybrid query on key points, summaries and titles | Code: `report_hit` blocks |
+| D | The stored summary of one report | The summary passage | Code: the stored text |
+| E | A longer summary of one report | The whole report, up to 60,000 tokens | Writer |
+| F | A coverage fact | The coverage list and the report boxes | Code: sentences from templates |
+| H | Small talk; a sensitive question | None | Code: a fixed reply or a decline |
+| I | A question on one report | The whole report, up to 60,000 tokens | Writer |
+
+Path G, the glossary, is off.
+
+The router type chooses the path. A turn with a scope or an action does not ask the router for
+the path.
+
+| Router type | Path | Note |
+|---|---|---|
+| `report_question`, `definition`, `rating_scale` | A | |
+| `disclosure` | A | The query admits the content type `disclosure` |
+| `multi_step` | B | |
+| `find_by_attributes` | C1 | |
+| `find_by_topic` | C2 | |
+| `summary_stored` | D | Needs one report: see `document_ref` below |
+| `summary_custom` | E | Needs one report: see `document_ref` below |
+| `coverage_fact` | F | With the `lookup` of the router output |
+| `small_talk`, `sensitive` | H | |
+
+Code resolves `document_ref` through the catalogue, among the live reports that the user may
+read: first as a `document_id`, then as a title, case ignored. Exactly one report must match.
+Otherwise the turn declines with `needs_clarification` and no offer.
+
+## Requirements
+
+### Requirement: Nothing runs on a stale policy snapshot
+
+`run_turn` SHALL ask for the policy snapshot first. When it is stale, the turn declines with the
+reason "Service problem" and no model or search call is made.
+
+#### Scenario: The restricted list could not be read for a minute
+
+- **WHEN** the snapshot was last confirmed 61 seconds ago
+- **THEN** the turn ends with the decline `service_problem`
+- **AND** the fake models and the fake search record no call
+
+### Requirement: A question is checked before it is used
+
+The personal-data check SHALL run on the question before any other model call. Code SHALL
+replace every span that the check finds with `[removed]`. The question with these replacements
+is the only form that a later step, a model, a log or the turn record gets. A finding ends the
+turn. The prompt attack check SHALL then run in parallel with the router, and its result SHALL
+be read before any router output is used.
+
+#### Scenario: A prompt attack
+
+- **WHEN** the shield reports an attack in the question
+- **THEN** the turn declines with `out_of_scope`, and `checks.prompt_attack` is `blocked`
+- **AND** the router output is thrown away
+
+#### Scenario: A card number in the question
+
+- **WHEN** the question holds a card number, a government identifier or a bank account number
+- **THEN** the turn declines with `out_of_scope` and the text `decline.personal_data`
+- **AND** the fake models record no router call and no shield call
+- **AND** the turn record and the turn as shown hold the question with the number replaced by
+  `[removed]`
+
+#### Scenario: A check cannot run
+
+- **WHEN** the shield or the personal-data check raises `Unavailable`
+- **THEN** the turn declines with `service_problem`, and the check is recorded as `unavailable`
+
+### Requirement: Companies are found by one matching rule
+
+`find_companies(text)` SHALL be the only code that finds a company in a text. The question, the
+router's standalone question, every passage at load and every released text use it. It reads
+the rows of the company list and applies this table. A strong match counts by itself. A weak
+match counts only in a question, and only when the router output lists that company key.
+
+| What is in the text | Rule | Match |
+|---|---|---|
+| A company key, as `ZZRL:XZZA` | Exact, in upper case | Strong |
+| A ticker of 3 or more characters | A whole token in upper case. A token ends at a space, a bracket, a quotation mark, a comma, a sentence end or the end of the text. `zzrl` and `ZZRLX` do not match | Strong |
+| A ticker of 1 or 2 characters | A whole token in upper case, and the same text holds the name or an alias of that company, or the token stands directly after `$` or in brackets | Strong |
+| A name or an alias | The whole phrase at word boundaries, case ignored. A last word "Co.", "Inc.", "Ltd." or "Corp." may be missing | Strong |
+| A ticker of 3 or more characters in another case | A whole token, case ignored | Weak |
+| A ticker of 1 or 2 characters without the support above | A whole token in upper case | Weak |
+
+A ticker that two rows of the company list share gives both company keys. The loader and the
+sentence checks use strong matches only.
+
+#### Scenario: A ticker that is also a common word
+
+- **WHEN** a question holds the letters of a ticker in lower case as a plain word, and the router
+  output does not list that company
+- **THEN** the company is not in the turn
+- **AND** the turn does not decline with `restricted` when that company is restricted
+
+#### Scenario: A ticker in lower case
+
+- **WHEN** a user asks "what is our rating on zzrl?" and the router lists `ZZRL:XZZA`
+- **THEN** the company of the turn is `ZZRL:XZZA`
+
+#### Scenario: A short ticker
+
+- **WHEN** a passage holds "Sample Zinc Co. (ZZ)" and another passage holds "ZZ" alone
+- **THEN** the first passage is tagged with that company and the second is not
+
+### Requirement: A restricted company gets no answer
+
+Code SHALL find the companies of the question with the matching rule, in the question and in
+the router's standalone question. If one of them is restricted, the turn SHALL decline with the
+reason "Restricted" before any search or lookup. The router prompt SHALL never hold the
+restricted list. A company is restricted when the clock is inside the period of one of its rows
+of the restricted list: from `effective_from`, included, to `effective_to`, not included.
+
+#### Scenario: A question on a restricted company
+
+- **WHEN** a user asks for the price target of a restricted company
+- **THEN** the turn declines with `restricted`, and the text names the ticker and no other detail
+- **AND** no search and no lookup ran
+
+#### Scenario: A comparison with a restricted company
+
+- **WHEN** a question compares a restricted company with another company
+- **THEN** the whole turn declines with `restricted`
+
+#### Scenario: A follow-up that does not name the company
+
+- **WHEN** the question is "and its target?" and the router's standalone question names a
+  restricted company
+- **THEN** the turn declines with `restricted`
+
+#### Scenario: A report on a restricted company is in scope
+
+- **WHEN** a turn has a scope whose report covers a restricted company
+- **THEN** the turn declines with `restricted` and the text `decline.restricted_report`
+- **AND** the text names no company, as the report screen names none
+
+#### Scenario: A restriction that starts later
+
+- **WHEN** a row of the restricted list has an `effective_from` of 14:00 today, and the file has
+  not changed since the morning
+- **THEN** a question on that company is answered at 13:59 and declines with `restricted` at 14:00
+
+### Requirement: The router output is validated by code
+
+The router SHALL return a `router_output`. Code SHALL validate it against the schema, keep of
+its companies only those that the matching rule found, and treat an unknown type as
+`report_question`. A turn with a `company_key` in its request SHALL take that company and SHALL
+not ask which company is meant.
+
+#### Scenario: A mention matches two companies
+
+- **WHEN** a name in the question matches two company keys
+- **THEN** the turn declines with `needs_clarification` and the text `decline.which_company`
+- **AND** the offer `clarify` holds one option per company, each with a label and its
+  `company_key`
+
+#### Scenario: The user chooses an option
+
+- **WHEN** the same question arrives again with the `company_key` of one option
+- **THEN** the turn runs on that company only, and no clarification is asked
+- **AND** a `company_key` that is not in the company list fails the request with 422
+
+#### Scenario: The second unclear question
+
+- **WHEN** the turn after a `needs_clarification` decline is still unclear
+- **THEN** the turn declines with `needs_clarification` and no offer
+
+#### Scenario: The router returns invalid output
+
+- **WHEN** the router output fails the schema
+- **THEN** the turn runs path A with the question as written
+
+#### Scenario: The router is unavailable
+
+- **WHEN** the router raises `Unavailable`
+- **THEN** the turn runs path A with the question as written, and the record lists `router_unavailable`
+
+### Requirement: The screen sets the scope, the router does not
+
+A turn with `scope.document_id` SHALL run path I, D or E on that report. A turn with the action
+`topic_search` SHALL run path C2. The router SHALL not change either. A scope that names no live
+report, or one that the user may not read, never reaches `run_turn`: `createTurn` replies 404, as
+[08-turns-and-records.md](08-turns-and-records.md) gives it.
+
+#### Scenario: A rating question inside a report
+
+- **WHEN** a turn on one report asks for the current rating
+- **THEN** the answer gives the rating that the report states, with the report date, from the
+  report box
+- **AND** it gives the current rating from the coverage list as a second sentence when the two
+  differ
+
+### Requirement: The evidence gate decides whether a search may be answered
+
+After the hybrid query, code SHALL first drop every hit whose document version is not live in
+the current snapshot, every hit of a report that the user may not read
+([13-users-and-entitlements.md](13-users-and-entitlements.md)), and every hit whose
+`company_keys` hold a restricted company. Code SHALL then drop every hit with a ranker score
+under 1.5. The gate passes when at least one hit has 2.0 or more. Without a pass the turn declines
+with "No evidence".
+
+#### Scenario: A report that was withdrawn a moment ago
+
+- **WHEN** a hit belongs to a report that the snapshot gives as withdrawn, and the index still
+  holds its passages
+- **THEN** the hit is dropped before the gate, and the writer never gets it
+
+#### Scenario: Weak evidence
+
+- **WHEN** the best hit has a ranker score of 1.8
+- **THEN** the turn declines with `no_evidence`, and the writer is not called
+- **AND** `checks.evidence_gate` holds the top score and the counts
+
+#### Scenario: A question on the current view
+
+- **WHEN** the router gives `time_intent: current`
+- **THEN** the query holds a clause for the last 12 months
+- **AND** when the gate fails, one more query runs without that clause, and an answer from it
+  starts with the notice `older_evidence`
+
+### Requirement: Code sends the source line before the writer starts
+
+When evidence exists, code SHALL send the event `source_line` before the writer is called. The
+line says what was searched and how many reports were found. No model writes it.
+
+#### Scenario: First words
+
+- **WHEN** the gate passes with passages of 3 reports
+- **THEN** the stream holds `source_line` before the first `block`
+- **AND** the line names the number of reports and the companies of the question
+
+### Requirement: The writer returns claims, and code builds the sentences
+
+The writer SHALL return `claim` items through `Models.stream_items`. Each claim is one sentence
+with the passages and facts it rests on. A prompt SHALL mark every passage as data, with its
+identifier, its report date, its report currency and its `view`. The prompts are files in
+`app/prompts/`, each with a version.
+
+The facts card is the list of the `fact` items of the turn, as JSON. Code builds it from the
+lookups and the report boxes, puts it into the writer prompt and stores it in `turn.facts`.
+
+#### Scenario: A value from a lookup
+
+- **WHEN** a claim gives a rating or a price target of the facts card
+- **THEN** its text holds the slot `[[fact:f1]]` and no digit of that value
+- **AND** code puts the value of fact `f1` in the slot
+
+#### Scenario: The writer returns no claim
+
+- **WHEN** the writer returns no claim
+- **THEN** the turn declines with `no_evidence`
+- **AND** on path I the decline offers `ask_all_reports`
+
+#### Scenario: A calculation
+
+- **WHEN** the facts card holds a price target and a price of one company in one currency
+- **THEN** code adds a fact of the type `upside`: (target ÷ price − 1) × 100, to one decimal place
+- **AND** a sentence that states it shows the price with its date and carries the label
+  `calculated`
+- **AND** the writer cannot ask for any other calculation
+
+### Requirement: Every sentence passes the checks before the user sees it
+
+Code SHALL run these checks on each claim, in this order, and release a block only when they
+pass.
+
+| # | Check | Rule | On failure |
+|---|---|---|---|
+| 1 | Citation | The claim cites at least one passage or fact that was sent to the writer in this turn. Text inside quotation marks is in a cited passage, character for character | Drop |
+| 2 | Number | Code finds every number in the sentence. Each is the value of a cited fact, or is in the `answer_text` of a cited passage with `number_source` true, with the same value and unit, as the requirement on numbers below gives it. A currency code in the sentence is the passage's report currency or is in the passage | Drop |
+| 3 | Stale number | A rating or price target from a report differs from the current value of the coverage list | The label `stale_number`; code sets `current` on the source: the value of the coverage list and its date |
+| 4 | Support | `Models.support` gives 0.8 or more for the sentence against its cited passages. The claim's `view` equals the `view` of each cited passage. A passage with the view `mixed` accepts every view, and the block then gets the label `mixed_attribution`. A claim that cites facts only has the view null | Drop |
+| 5 | Entity | Each company that the matching rule finds in the sentence is in the question or in a cited passage or fact | Drop |
+| 6 | Restricted | The matching rule finds no restricted company in the sentence | Stop the answer; review item `restricted_in_answer` |
+| 7 | Own view | No wording of the list `OWN_VIEW_PATTERNS` ([contracts.md](../contracts.md), section 7), unless a cited passage holds the same wording | Stop the answer; review item `own_view_in_answer` |
+| 8 | Status | Every cited document version is live in the current snapshot, and the user may read it | Drop |
+| 9 | Draft | No cited passage has `draft` true. No draft is loaded in this release, so the check always passes; it stays so that the record format does not change | Drop |
+| 10 | Output | The text is plain text. Code removes markup and links and builds every citation | Always applied |
+
+A sentence that code writes (paths C1, C2, D, F, H and every notice) runs checks 6, 8 and 10.
+
+`shortcut: for a passage that holds more than one speaker, code cannot confirm who said the
+cited words; the label tells the reader to check the source. Tag the view per sentence at load
+when the acceptance run shows a wrong speaker.`
+
+Check 6 SHALL also run on every other text that leaves the application in a turn: the title and
+the quote of a source, the text of a `passage` block, the title and the snippet of a
+`report_hit`, and a suggestion. A text that fails is left out: the source has no quote, the
+block or the hit is not sent, the suggestion is dropped. The record lists the hit under
+`restricted_hits` as `passages`.
+
+#### Scenario: A number that is not in the source
+
+- **WHEN** a claim says "margin rose to 41%" and the cited passage says 39%
+- **THEN** the sentence is not released, and the notice `sentence_removed` takes its place
+- **AND** the turn record holds the claim with the failed check
+
+#### Scenario: Two sentences fail
+
+- **WHEN** a second claim of one turn is dropped
+- **THEN** the answer stops with the notice `answer_stopped`
+- **AND** the writer stream is closed, and no repair call is made
+
+#### Scenario: A sentence names a restricted company
+
+- **WHEN** a claim names a restricted company that the question did not name
+- **THEN** the sentence is not released and the answer stops
+- **AND** if no block was released, the turn declines with the text `decline.restricted_content`
+- **AND** if a block was released, the notice `answer_stopped` follows it, and the turn ends as
+  `answered`
+
+#### Scenario: A sentence gives the assistant's own view
+
+- **WHEN** a claim holds wording of `OWN_VIEW_PATTERNS` that no cited passage holds
+- **THEN** the sentence is not released and the answer stops with the notice `answer_stopped`
+
+#### Scenario: No sentence is released
+
+- **WHEN** the writer stream ends or the answer stops, and no block of the kind `sentence` was
+  released
+- **THEN** the turn ends as `declined` with the reason `no_evidence` and the text
+  `decline.nothing_passed`
+- **AND** a stop by check 6 keeps its own text, `decline.restricted_content`
+
+#### Scenario: A quote of a source names a restricted company
+
+- **WHEN** the quote of a source holds the name of a restricted company
+- **THEN** the source is sent with a null quote
+
+#### Scenario: A quote
+
+- **WHEN** a claim holds words in quotation marks that differ by one character from the passage
+- **THEN** the sentence is dropped
+
+#### Scenario: Management's comment
+
+- **WHEN** a claim with `view: firm` cites a passage whose `view` is `management`
+- **THEN** the sentence is dropped
+- **AND** the same claim with `view: management` passes this part of the check
+
+#### Scenario: Sources that disagree
+
+- **WHEN** two passages give different values for one measure
+- **THEN** the answer gives both, each with its own citation, and says that they differ
+
+### Requirement: A number is compared by value and unit
+
+For check 2, code SHALL read each number of the sentence and of the cited passage into a value,
+a scale and a unit with the table below, and SHALL compare them exactly. It reads the passage
+from `answer_text`, never from `text`: the search text holds a header with dates and a page
+number that code wrote. Every number that code finds in the sentence SHALL be in the claim's
+`numbers` with the passage that states it, or be the label of a fact slot.
+
+| Written | Read as |
+|---|---|
+| `1,234.5` | 1234.5. A comma or a space between digit groups of three is a separator |
+| `$36.00`, `US$36`, `36 USD` | 36, money. A bare `$` means the report currency of the passage. Without a report currency it equals only another bare `$` |
+| `41%`, `41 percent`, `41 per cent` | 41, percent |
+| `2 points`, `2 percentage points`, `2pp` | 2, percentage points. Not equal to 2 percent |
+| `150 bps`, `150bp`, `150 basis points`, `150 basis-point` | 150, basis points. Code does not convert between these three units |
+| `3.50 - 3.75%`, `3.50–3.75%`, `3.50% to 3.75%` | Two numbers, 3.50 and 3.75, percent. In a range, a unit that stands only after the second number is also the unit of the first |
+| `11.5x` | 11.5, multiple |
+| `1.2 million`, `1.2m`, `1.2mn`, `1.2 billion`, `1.2bn` | The value times the scale: 1,200,000 and 1,200,000,000 |
+| `(12.3)` in a table cell | −12.3 |
+| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit |
+| `2026`, `FY26`, `2026E`, `Q3 2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact |
+| "one" to "ten" in words, and the number of a list item | Not checked |
+
+Two numbers are equal when their units are equal and their values, with the scale applied, are
+equal. The writer may change the scale. It may not round.
+
+#### Scenario: The scale changes
+
+- **WHEN** a table cell holds `1,234` under the header "$ millions" and the sentence says
+  "$1.234 billion"
+- **THEN** the number check passes
+
+#### Scenario: A rounded number
+
+- **WHEN** the passage says 39.4% and the sentence says 39%
+- **THEN** the sentence is dropped
+
+#### Scenario: Percent and points
+
+- **WHEN** the passage says "margin rose 2 points to 41%" and the sentence says "margin rose 2%"
+- **THEN** the sentence is dropped
+
+#### Scenario: Basis points
+
+- **WHEN** the passage says "a cut of 25bp" and the sentence says "a cut of 25 basis points"
+- **THEN** the number check passes
+- **AND** a sentence that says "a cut of 0.25%" is dropped
+
+#### Scenario: A range with one unit sign
+
+- **WHEN** the passage says "a target range of 3.50 - 3.75%" and the sentence says "a range of
+  3.50% to 3.75%"
+- **THEN** the number check passes for both numbers
+
+#### Scenario: The unit is in the row label
+
+- **WHEN** a table cell holds `6.6` in the row "Unemployment rate (%)", under a column header that
+  is a period, and the sentence says "6.6%"
+- **THEN** the number check passes
+
+#### Scenario: A table cell with no unit
+
+- **WHEN** a table cell holds `2.25` in the row "Policy rate", and no header, no row label and no
+  title gives a unit
+- **THEN** a sentence that says "a policy rate of 2.25" passes the number check
+- **AND** a sentence that says "2.25%" is dropped
+
+#### Scenario: A number of the header
+
+- **WHEN** the sentence states a number that is only in the header line of the passage's `text`
+- **THEN** the sentence is dropped
+
+#### Scenario: A year
+
+- **WHEN** the sentence says "the 2026 estimate" and the cited passage says "our 2026E EBITDA"
+- **THEN** the year needs no entry in `numbers`, and the check passes
+
+### Requirement: Coverage facts are answered by code
+
+On path F, code SHALL answer from `app/facts/lookups.py` with sentences from templates. No model
+writes a value. Every fact carries its date and its source. A user whose role may not read equity
+research gets no coverage fact: [13-users-and-entitlements.md](13-users-and-entitlements.md).
+
+| Lookup | Answer |
+|---|---|
+| `current_rating`, `price_target` | Both the rating and the price target of the coverage list, with the date of the list. The horizon: that of the coverage row, else that of the rating in the rating scale. The upside when the row holds a price: (target ÷ price − 1) × 100 to one decimal place, with the price, its date and the label `calculated`. And what the value replaced, from the report boxes |
+| `rating_history` | Each rating or target that a loaded report states, with the report date |
+| `coverage_list` | The rows of the list of the user, a named analyst or the firm |
+| `count_by_rating` | The count per rating on a list: one fact of the type `count` per rating, with its `rating_code`, and one fact `total_rated`. A rating with `rated` false is not in "total rated" |
+| `highest_upside` | The row with the highest upside, by the same formula, with the price and its date. A row with no price or no target is left out |
+| `estimate` | The fixed decline `decline.estimate` |
+
+Premise check: for `current_rating` and `price_target`, code looks in the question for a name
+or an alias of a rating of the rating scale, and for a money amount. When the question states
+one and it equals the current value, the answer starts with "Yes". When it differs, the answer
+starts with "No". A question that states neither gets neither word.
+
+#### Scenario: The current rating
+
+- **WHEN** a user asks "what is our rating on ZZRL?"
+- **THEN** the answer gives the rating and the price target with the "as of" date of the
+  coverage list
+- **AND** `turn.facts` holds the facts `rating`, `price_target` and `horizon`, and `price` and
+  `upside` when the row holds a price
+- **AND** the fake models record a router call and no writer call
+
+#### Scenario: A wrong premise
+
+- **WHEN** the question says "we are at Buy on ZZRL, right?" and the current rating is Hold
+- **THEN** the answer starts with "No", gives the current rating with its date, and says in which
+  loaded reports the other rating was stated
+
+#### Scenario: A gap in the history
+
+- **WHEN** the loaded reports show Buy in March and Hold in September, and none between
+- **THEN** the answer says that the date of the change is not in the loaded reports
+- **AND** it names no change date
+
+#### Scenario: A count on "my names"
+
+- **WHEN** a user with a linked analyst asks how many of their names are rated Buy, and one of
+  their companies is restricted
+- **THEN** the count leaves that company out
+- **AND** the answer adds its ticker with the words "restricted, not counted"
+
+#### Scenario: A screen for the highest upside
+
+- **WHEN** the list holds a restricted company
+- **THEN** that company is never the result and is not named
+
+#### Scenario: "My names" without a list
+
+- **WHEN** a user with no linked analyst and an empty list asks about "my names"
+- **THEN** the turn declines with `needs_clarification`, and the text says where the list is kept
+
+### Requirement: A question on one report is answered from that report only
+
+On path I, code SHALL load the passages of the report in reading order from its passage file and
+give them to the writer. It SHALL leave out every passage whose `company_keys` hold a restricted
+company. A claim that cites another report SHALL be dropped. No search runs when the report has
+60,000 tokens or fewer.
+
+#### Scenario: The report does not hold the answer
+
+- **WHEN** a user asks a report about a topic that it does not cover
+- **THEN** the turn declines with the text `decline.no_evidence_report` and the offer
+  `ask_all_reports`
+
+#### Scenario: The search service is down
+
+- **WHEN** the search raises `Unavailable` and the report is under the cap
+- **THEN** the question is answered
+
+#### Scenario: A report over the cap
+
+- **WHEN** the report has more than 60,000 tokens
+- **THEN** the turn runs one hybrid query with a clause on that `document_id`, and the gate
+  applies
+
+### Requirement: Summaries come from the report
+
+The action `summary_short` SHALL show the stored summary of the report (path D). The action
+`summary_long` SHALL have the writer summarise the report (path E) under the sentence checks.
+The report screen does not send a turn to show the stored summary: it reads it with `getReport`.
+It sends `summary_short` only when the user asks for a summary of a report that has none stored.
+
+#### Scenario: A stored summary
+
+- **WHEN** the report has a summary passage
+- **THEN** its text is shown sentence by sentence, each citing its pages, and no model is called
+
+#### Scenario: No stored summary
+
+- **WHEN** the report has none
+- **THEN** `summary_short` runs path E with the short length
+
+#### Scenario: A long report
+
+- **WHEN** a report over 60,000 tokens is summarised
+- **THEN** the writer gets the top passages of each section
+- **AND** the answer starts with the notice `partial_summary`, and each block has the label
+  `partial`
+
+### Requirement: Finding reports needs no writer
+
+Paths C1 and C2 SHALL return blocks of the kind `report_hit` and call no writer.
+
+#### Scenario: By topic
+
+- **WHEN** a turn has the action `topic_search`
+- **THEN** one hybrid query runs, and the best passage of each report is one hit
+- **AND** a hit under 2.0 is not shown
+- **AND** code cuts the snippet from `answer_text`: the best-matching sentence and its neighbours
+
+#### Scenario: By attributes in a question
+
+- **WHEN** a user asks "which reports did we publish on ZZRL this year?"
+- **THEN** code lists them from the catalogue, newest first, up to 10
+
+### Requirement: A multi-step question follows a typed plan
+
+On path B the planner SHALL return a `plan` of up to 4 steps. Each step is a search or a lookup
+that is on. Code runs the steps and gives all results to the writer in one call.
+
+#### Scenario: Stated then and current now
+
+- **WHEN** a user asks how the target of a March report compares with today's
+- **THEN** one step reads the report box of that report, and one step looks up the current target
+- **AND** the answer gives both values, each with its date
+
+#### Scenario: A plan with five steps
+
+- **WHEN** the planner returns 5 steps
+- **THEN** code runs the first 4
+
+### Requirement: The answer shows where each statement comes from
+
+Each `source` SHALL hold the title, type, analyst, publication time and pages of the report, a
+quote of up to 400 characters from the passage, the rating and target that the report states
+with the report date, the current rating and target when a block has the label `stale_number`,
+and a note when a newer report on the same company exists that the user may read.
+
+#### Scenario: An older report
+
+- **WHEN** a cited report is not the newest live report on its company that the user may read
+- **THEN** its source names the newer report
+
+#### Scenario: A stale target
+
+- **WHEN** a sentence gives the target that a March report states, and the coverage list holds
+  another target
+- **THEN** the block has the label `stale_number`
+- **AND** the source holds the target and the date of the coverage list in `current`
+
+### Requirement: The assistant degrades in a known way
+
+For each fault below the turn SHALL behave as the table gives it and SHALL record the mode in
+`control.degraded`.
+
+| Fault | Behaviour | Recorded as |
+|---|---|---|
+| Embedding unavailable | Keyword query with the ranker | `embedding_unavailable` |
+| Ranker unavailable | The top 5 hits as `passage` blocks, with the notice `passage_only` | `ranker_unavailable` |
+| Writer or support check unavailable | The passages that passed the gate, as `passage` blocks, with the notice `passage_only` | `writer_unavailable`, `support_unavailable` |
+| Search unavailable | Paths C1, D and F work. Paths E and I work under the cap. Other paths decline with `service_problem` | `search_unavailable` |
+| Setting `passage_only` is true | Every search answer is passage-only | `passage_only_setting` |
+| A path is in the setting `paths_off` | That path declines with `service_problem` | `path_off` |
+
+#### Scenario: The writer is down
+
+- **WHEN** the writer raises `Unavailable` after the gate passed
+- **THEN** the user sees the notice `passage_only` and up to 5 passages with their sources
+- **AND** the turn status is `answered`
+
+### Requirement: Fixed replies need no evidence
+
+A question of the type `small_talk` SHALL get the text `reply.small_talk`. A question of the type
+`sensitive` SHALL be declined with `out_of_scope`.
+
+#### Scenario: A request for advice
+
+- **WHEN** a user asks "should I buy ZZRL?"
+- **THEN** the turn declines with `out_of_scope`
+
+### Requirement: A turn always ends
+
+`run_turn` SHALL never raise. Any fault that this specification does not name ends the turn with
+the decline `service_problem`, and the turn record holds the fault class and no message of it.
+
+#### Scenario: An unexpected fault in a check
+
+- **WHEN** a sentence check raises an error
+- **THEN** the sentence is not released, and the turn ends with `service_problem`

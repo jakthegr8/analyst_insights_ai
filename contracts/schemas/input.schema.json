@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "input.schema.json",
+  "title": "Input files: the lists and reference data that an engineer supplies",
+  "description": "Each definition is one row of a JSON Lines file, or one JSON file, in the storage area `facts` or `raw`. The file paths are in docs/specs/01-input.md. All names in the examples are invented.",
+  "$defs": {
+    "company_key": {
+      "description": "Ticker, a colon, then the exchange code. Upper case.",
+      "type": "string",
+      "pattern": "^[A-Z0-9.\\-]{1,12}:[A-Z0-9]{2,8}$",
+      "examples": ["ZZRL:XZZA"]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "examples": ["2025-09-25"]
+    },
+    "date_time": {
+      "description": "ISO 8601, UTC, ends in Z.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$",
+      "examples": ["2025-09-25T11:30:00Z"]
+    },
+    "company": {
+      "description": "One row of facts/companies.jsonl. This list is public inside the firm and is the same for every user. It feeds the company dictionary and the type-ahead.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["company_key", "ticker", "exchange", "name", "aliases", "sector", "region", "currency"],
+      "properties": {
+        "company_key": { "$ref": "#/$defs/company_key" },
+        "ticker": { "type": "string", "minLength": 1, "maxLength": 12 },
+        "exchange": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "aliases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "sector": { "type": "string" },
+        "region": { "type": "string" },
+        "currency": { "description": "Currency of the listing, ISO 4217.", "type": "string", "pattern": "^[A-Z]{3}$" }
+      },
+      "examples": [
+        {
+          "company_key": "ZZRL:XZZA",
+          "ticker": "ZZRL",
+          "exchange": "XZZA",
+          "name": "Sample Rail Co.",
+          "aliases": ["Sample Rail", "Sample Railway"],
+          "sector": "Transportation",
+          "region": "Region A",
+          "currency": "USD"
+        }
+      ]
+    },
+    "analyst": {
+      "description": "One row of facts/analysts.jsonl.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["analyst_key", "name"],
+      "properties": {
+        "analyst_key": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,40}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 }
+      },
+      "examples": [{ "analyst_key": "an_01", "name": "Analyst A" }]
+    },
+    "coverage_row": {
+      "description": "One row of facts/coverage.jsonl: one company on one analyst's coverage list. The same company may be on more than one list.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["analyst_key", "company_key", "rating_code", "price", "price_target", "industry", "as_of"],
+      "properties": {
+        "analyst_key": { "type": "string" },
+        "company_key": { "$ref": "#/$defs/company_key" },
+        "rating_code": { "description": "A code of facts/ref/rating_scale.json.", "type": "string" },
+        "price": { "description": "The share price of the coverage list. Used by code for the upside.", "type": ["number", "null"], "minimum": 0 },
+        "price_as_of": { "type": ["string", "null"] },
+        "price_target": { "type": ["number", "null"], "minimum": 0 },
+        "currency": { "description": "Null means the currency of the company's listing.", "type": ["string", "null"] },
+        "horizon": { "description": "Null means the horizon of the rating in the rating scale.", "type": ["string", "null"] },
+        "industry": { "type": "string" },
+        "as_of": { "$ref": "#/$defs/date" }
+      },
+      "examples": [
+        {
+          "analyst_key": "an_01",
+          "company_key": "ZZRL:XZZA",
+          "rating_code": "BUY",
+          "price": 30.0,
+          "price_as_of": "2025-09-24",
+          "price_target": 36.0,
+          "currency": null,
+          "horizon": null,
+          "industry": "Railways",
+          "as_of": "2025-09-25"
+        }
+      ]
+    },
+    "restricted_row": {
+      "description": "One row of facts/restricted.jsonl. A company is restricted from `effective_from` (included) until `effective_to` (not included). Both are UTC. Null means no end. Code compares them with the clock at every use, so a row with a future start takes effect at that time with no change of the file. The row holds no reason: the reason is never shown and never stored here.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["company_key", "effective_from", "effective_to"],
+      "properties": {
+        "company_key": { "$ref": "#/$defs/company_key" },
+        "effective_from": { "$ref": "#/$defs/date_time" },
+        "effective_to": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/date_time" }] }
+      },
+      "examples": [{ "company_key": "ZZBK:XZZA", "effective_from": "2025-08-01T00:00:00Z", "effective_to": null }, { "company_key": "ZZPL:XZZA", "effective_from": "2025-09-01T13:00:00Z", "effective_to": "2025-10-15T00:00:00Z" }]
+    },
+    "research_area": {
+      "description": "The research area of a report. FICC is fixed income, currencies and commodities.",
+      "enum": ["equity", "economics", "ficc"]
+    },
+    "entitlement_row": {
+      "description": "One row of facts/entitlements.jsonl: which reports the users with one role may read. At most one row per role. A role with no row may read no report. Rules: docs/specs/13-users-and-entitlements.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "research_areas", "doc_kinds"],
+      "properties": {
+        "role": { "enum": ["analyst", "editorial", "compliance_officer", "sales", "marketing", "trading", "administrator"] },
+        "research_areas": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/research_area" } },
+        "doc_kinds": { "description": "The report types that the role may read, written as in the catalogue. Null means every type.", "oneOf": [{ "type": "null" }, { "type": "array", "minItems": 1, "items": { "type": "string" } }] }
+      },
+      "examples": [{ "role": "analyst", "research_areas": ["equity", "economics", "ficc"], "doc_kinds": null }, { "role": "marketing", "research_areas": ["equity"], "doc_kinds": ["Company report"] }]
+    },
+    "rating": {
+      "description": "One entry of facts/ref/rating_scale.json, which is a JSON array. The firm's own rating words are data in this file. No code, prompt or test in the repository holds a rating word.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "name", "meaning", "has_price_target", "rated", "horizon", "order"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9_]{1,12}$" },
+        "name": { "description": "The word as printed in reports.", "type": "string" },
+        "aliases": { "description": "Other spellings found in reports or lists.", "type": "array", "items": { "type": "string" } },
+        "meaning": { "type": "string" },
+        "has_price_target": { "type": "boolean" },
+        "rated": { "description": "False for a code such as 'not rated'. A count of rated names leaves these out.", "type": "boolean" },
+        "horizon": { "type": ["string", "null"] },
+        "order": { "description": "Display order, most positive first.", "type": "integer", "minimum": 1 }
+      },
+      "examples": [
+        { "code": "BUY", "name": "Buy", "aliases": [], "meaning": "Expected to beat the sector over the horizon.", "has_price_target": true, "rated": true, "horizon": "12 months", "order": 1 },
+        { "code": "NR", "name": "Not rated", "aliases": [], "meaning": "The firm gives no rating.", "has_price_target": false, "rated": false, "horizon": null, "order": 4 }
+      ]
+    },
+    "account": {
+      "description": "One entry of facts/identity/accounts.json, which is a JSON object with one field `accounts` (an array). Only the account command-line tool writes this file.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_key", "sign_in_name", "password_hash", "role", "side", "analyst_key", "status", "must_change_password", "failed_sign_ins", "locked_until", "creator_id", "created_at", "last_sign_in_at"],
+      "properties": {
+        "user_key": { "type": "string", "pattern": "^u_[a-z0-9]{8,32}$" },
+        "sign_in_name": { "description": "Lower case. Unique.", "type": "string", "pattern": "^[a-z0-9._\\-]{3,64}$" },
+        "password_hash": { "description": "An Argon2id hash string with its salt and parameters.", "type": "string", "pattern": "^\\$argon2id\\$" },
+        "role": { "enum": ["analyst", "editorial", "compliance_officer", "sales", "marketing", "trading", "administrator"] },
+        "side": { "enum": ["buy", "sell", "none"] },
+        "analyst_key": { "description": "The analyst that 'my names' refers to, if any.", "type": ["string", "null"] },
+        "status": { "enum": ["active", "locked", "removed"] },
+        "must_change_password": { "type": "boolean" },
+        "failed_sign_ins": { "type": "integer", "minimum": 0 },
+        "locked_until": { "type": ["string", "null"] },
+        "creator_id": { "type": "string" },
+        "created_at": { "$ref": "#/$defs/date_time" },
+        "last_sign_in_at": { "type": ["string", "null"] }
+      },
+      "examples": [
+        {
+          "user_key": "u_3f9a2c7d1b",
+          "sign_in_name": "analyst.a",
+          "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$c2FtcGxlc2FsdA$c2FtcGxlaGFzaA",
+          "role": "analyst",
+          "side": "sell",
+          "analyst_key": "an_01",
+          "status": "active",
+          "must_change_password": false,
+          "failed_sign_ins": 0,
+          "locked_until": null,
+          "creator_id": "cli",
+          "created_at": "2025-09-01T09:00:00Z",
+          "last_sign_in_at": null
+        }
+      ]
+    },
+    "publishing_record": {
+      "description": "One row of raw/metadata/publishing.jsonl: what the publishing system knows about one report. When a row exists, the loader trusts it before the PDF and the web page.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "published_at", "doc_kind", "research_area", "sector", "ticker", "lead_analyst_key"],
+      "properties": {
+        "document_id": { "description": "The report number.", "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,64}$" },
+        "published_at": { "$ref": "#/$defs/date_time" },
+        "doc_kind": { "description": "The report type as the publishing system names it.", "type": "string" },
+        "research_area": { "$ref": "#/$defs/research_area" },
+        "sector": { "description": "Null for an economics or FICC report with no sector.", "type": ["string", "null"] },
+        "ticker": { "description": "Null for a report that is not on one company.", "type": ["string", "null"] },
+        "exchange": { "type": ["string", "null"] },
+        "lead_analyst_key": { "type": "string" },
+        "title": { "type": ["string", "null"] },
+        "region": { "type": ["string", "null"] },
+        "language": { "type": ["string", "null"] },
+        "withdrawn": { "description": "True takes the report out of every answer within 60 seconds.", "type": "boolean" }
+      },
+      "examples": [
+        {
+          "document_id": "RPT000123",
+          "published_at": "2025-09-25T11:30:00Z",
+          "doc_kind": "Company report",
+          "research_area": "equity",
+          "sector": "Transportation",
+          "ticker": "ZZRL",
+          "exchange": "XZZA",
+          "lead_analyst_key": "an_01",
+          "title": "ZZRL: Volume recovery supports a higher multiple",
+          "region": "Region A",
+          "language": "en",
+          "withdrawn": false
+        },
+        {
+          "document_id": "RPT000602",
+          "published_at": "2025-09-26T07:00:00Z",
+          "doc_kind": "Rates note",
+          "research_area": "ficc",
+          "sector": null,
+          "ticker": null,
+          "lead_analyst_key": "an_02",
+          "title": "Rates: we expect a cut of 25bp",
+          "region": "Region A",
+          "language": "en",
+          "withdrawn": false
+        }
+      ]
+    },
+    "starter_template": {
+      "description": "One entry of facts/ref/templates.json, which is a JSON array. A starter is a suggested first question, filled from a template by code.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template_id", "screen", "trigger", "text"],
+      "properties": {
+        "template_id": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$" },
+        "screen": { "enum": ["ask", "report", "coverage"] },
+        "trigger": { "description": "What must be true for the template to be used. new_report_last_7_days: a live report on the company was published in the 7 days before now. rating_change_last_7_days: the newest report box of the company is of the 7 days before now and states another rating code than the box before it. Both read the clock, so on a corpus that does not change they stop after 7 days and only `always` templates remain.", "enum": ["always", "new_report_last_7_days", "rating_change_last_7_days"] },
+        "text": { "description": "May hold the slots {company} and {ticker}.", "type": "string", "maxLength": 200 }
+      },
+      "examples": [{ "template_id": "new_report_summary", "screen": "ask", "trigger": "new_report_last_7_days", "text": "Summarise the new report on {company}." }]
+    }
+  }
+}

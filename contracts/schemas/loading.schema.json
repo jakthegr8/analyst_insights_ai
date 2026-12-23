@@ -1,0 +1,365 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "loading.schema.json",
+  "title": "What the loader writes: passages, passage files, report boxes, the catalogue, review items and load jobs",
+  "description": "The loader is the only writer of these files. Paths are in docs/specs/04-loading.md. All names in the examples are invented.",
+  "$defs": {
+    "passage": {
+      "description": "One document of the search index. Every search engine holds exactly these fields. `vector` is stored in the passage file and in the index; a search result never returns it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passage_id", "document_id", "version", "load_job_id", "collection", "content_type", "company_keys", "research_area", "sector", "region", "doc_kind", "language", "author_ids", "tickers",
+        "published_at", "as_of", "report_date", "report_currency", "title", "text", "text_exact", "answer_text", "page_from", "page_to", "draft", "number_source", "view"
+      ],
+      "properties": {
+        "passage_id": { "description": "Key. `<document_id>_v<version>_<sequence, 4 digits>`. Letters, digits, underscore and dash only, so that every search engine accepts it as a key.", "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,64}_v[0-9]+_[0-9]{4}$" },
+        "document_id": { "description": "Filter.", "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,64}$" },
+        "version": { "description": "Filter.", "type": "integer", "minimum": 1 },
+        "load_job_id": { "description": "Filter.", "type": "string" },
+        "collection": { "description": "Filter. The first release loads `published` only.", "enum": ["published"] },
+        "content_type": { "description": "Filter.", "enum": ["prose", "table", "chart", "key_points", "doc_summary", "disclosure", "transcript"] },
+        "company_keys": { "description": "Filter, list. The companies of the report, plus every company that the matching rule of docs/specs/06-answering.md finds in the passage's `title` and `answer_text`. The restricted filter works on this field, so a passage that only mentions a restricted company is also held back.", "type": "array", "items": { "$ref": "input.schema.json#/$defs/company_key" } },
+        "research_area": { "description": "Filter. Null when no publishing record and no ticker gives it; then no role may read the report.", "oneOf": [{ "type": "null" }, { "$ref": "input.schema.json#/$defs/research_area" }] },
+        "sector": { "description": "Filter.", "type": ["string", "null"] },
+        "region": { "description": "Filter.", "type": ["string", "null"] },
+        "doc_kind": { "description": "Filter.", "type": "string" },
+        "language": { "description": "Filter.", "type": "string" },
+        "author_ids": { "description": "Filter, list. Analyst keys; the lead analyst is first.", "type": "array", "items": { "type": "string" } },
+        "tickers": { "description": "Keyword search with exact match, lower case. Also a filter, list.", "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9.\\-]{1,12}$" } },
+        "published_at": { "description": "Filter and sort.", "$ref": "input.schema.json#/$defs/date_time" },
+        "as_of": { "description": "Filter. The date the passage's facts refer to. Equal to the report date unless the passage states another.", "$ref": "input.schema.json#/$defs/date" },
+        "report_date": { "description": "The date printed on the report. Relative dates in the text are read against it.", "$ref": "input.schema.json#/$defs/date" },
+        "report_currency": { "description": "From the report's currency note. The currency of a bare amount in the text.", "type": ["string", "null"] },
+        "title": { "description": "Keyword search.", "type": "string" },
+        "text": { "description": "Keyword search with the language analyser. The search text: the header that code writes, then the prose, or the description of a table or chart.", "type": "string", "minLength": 1 },
+        "text_exact": { "description": "Keyword search with no stemming. Same content as `text`.", "type": "string", "minLength": 1 },
+        "answer_text": { "description": "Stored only. What the writer reads and what a citation quotes: the prose, or the table as text (one line per row, cells joined by ` | `, header rows first). Empty for a chart.", "type": "string" },
+        "page_from": { "type": "integer", "minimum": 1 },
+        "page_to": { "type": "integer", "minimum": 1 },
+        "draft": { "description": "Filter. Always false in the first release.", "type": "boolean" },
+        "number_source": { "description": "Filter. False for a chart description and for a generated summary: no number may be cited from them.", "type": "boolean" },
+        "view": { "description": "Filter. Whose words the passage holds, set by code at load: firm (the default), management, third_party, or mixed when it holds more than one. The support check compares it with the view of a claim.", "enum": ["firm", "management", "third_party", "mixed"] },
+        "vector": { "description": "1,024 numbers. The embedding of `text`.", "type": "array", "items": { "type": "number" }, "minItems": 1024, "maxItems": 1024 }
+      },
+      "examples": [
+        {
+          "passage_id": "RPT000123_v1_0004",
+          "document_id": "RPT000123",
+          "version": 1,
+          "load_job_id": "load_20250926_01",
+          "collection": "published",
+          "content_type": "prose",
+          "company_keys": ["ZZRL:XZZA"],
+          "research_area": "equity",
+          "sector": "Transportation",
+          "region": "Region A",
+          "doc_kind": "Company report",
+          "language": "en",
+          "author_ids": ["an_01"],
+          "tickers": ["zzrl"],
+          "published_at": "2025-09-25T11:30:00Z",
+          "as_of": "2025-09-25",
+          "report_date": "2025-09-25",
+          "report_currency": "USD",
+          "title": "ZZRL: Volume recovery supports a higher multiple",
+          "text": "Sample Rail Co. (ZZRL) | ZZRL: Volume recovery supports a higher multiple | 2025-09-25 | Company report | Valuation | page 3\nWe raise our target to $36.00 from $34.00 and apply 11.5x to our 2026 EBITDA estimate.",
+          "text_exact": "Sample Rail Co. (ZZRL) | ZZRL: Volume recovery supports a higher multiple | 2025-09-25 | Company report | Valuation | page 3\nWe raise our target to $36.00 from $34.00 and apply 11.5x to our 2026 EBITDA estimate.",
+          "answer_text": "We raise our target to $36.00 from $34.00 and apply 11.5x to our 2026 EBITDA estimate.",
+          "page_from": 3,
+          "page_to": 3,
+          "draft": false,
+          "number_source": true,
+          "view": "firm"
+        }
+      ]
+    },
+    "stored_part": {
+      "description": "Text that is kept but not embedded and not searchable: legal pages.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "page_from", "page_to", "text"],
+      "properties": {
+        "kind": { "enum": ["legal"] },
+        "page_from": { "type": "integer", "minimum": 1 },
+        "page_to": { "type": "integer", "minimum": 1 },
+        "text": { "type": "string" }
+      },
+      "examples": [{ "kind": "legal", "page_from": 7, "page_to": 7, "text": "This report is for the clients of the firm." }]
+    },
+    "passage_file": {
+      "description": "One file per document version: passages/<document_id>/v<version>.json. It is the manifest of the version: the index must hold exactly these passages.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "version", "load_job_id", "file_hash", "text_hash", "page_count", "token_count", "parser", "embedding", "passage_count", "passages", "stored_parts"],
+      "properties": {
+        "document_id": { "type": "string" },
+        "version": { "type": "integer", "minimum": 1 },
+        "load_job_id": { "type": "string" },
+        "file_hash": { "description": "SHA-256 of the PDF as received, lower-case hex.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "text_hash": { "description": "SHA-256 of the parsed text after it is normalised: lower case, runs of white space made one space.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "page_count": { "type": "integer", "minimum": 1 },
+        "token_count": { "description": "Tokens of all `answer_text` in reading order. Decides whether the whole report fits a prompt.", "type": "integer", "minimum": 0 },
+        "parser": { "type": "object", "additionalProperties": false, "required": ["name", "version"], "properties": { "name": { "type": "string" }, "version": { "type": "string" } } },
+        "embedding": { "type": "object", "additionalProperties": false, "required": ["model", "dimensions"], "properties": { "model": { "type": "string" }, "dimensions": { "const": 1024 } } },
+        "passage_count": { "type": "integer", "minimum": 0 },
+        "passages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seq", "section_path", "tokens", "index_doc"],
+            "properties": {
+              "seq": { "description": "Reading order, from 1. The last part of the passage key.", "type": "integer", "minimum": 1 },
+              "section_path": { "type": "array", "items": { "type": "string" } },
+              "tokens": { "type": "integer", "minimum": 1, "maximum": 1024 },
+              "index_doc": { "description": "Pushed to the index as it is, with its vector.", "$ref": "#/$defs/passage" }
+            }
+          }
+        },
+        "stored_parts": { "type": "array", "items": { "$ref": "#/$defs/stored_part" } }
+      },
+      "examples": [
+        {
+          "document_id": "RPT000123",
+          "version": 1,
+          "load_job_id": "load_20250926_01",
+          "file_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          "text_hash": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+          "page_count": 7,
+          "token_count": 0,
+          "parser": { "name": "fake", "version": "1" },
+          "embedding": { "model": "fake-embedding", "dimensions": 1024 },
+          "passage_count": 0,
+          "passages": [],
+          "stored_parts": []
+        }
+      ]
+    },
+    "box_reading": {
+      "description": "The typed fields of the box on a report's first page. Null means the source does not state the field.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rating_code", "price_target", "currency", "horizon", "price", "price_date", "ticker", "exchange", "sector"],
+      "properties": {
+        "rating_code": { "type": ["string", "null"] },
+        "price_target": { "type": ["number", "null"] },
+        "currency": { "type": ["string", "null"] },
+        "horizon": { "type": ["string", "null"] },
+        "price": { "type": ["number", "null"] },
+        "price_date": { "type": ["string", "null"] },
+        "ticker": { "type": ["string", "null"] },
+        "exchange": { "type": ["string", "null"] },
+        "sector": { "type": ["string", "null"] }
+      },
+      "examples": [{ "rating_code": "BUY", "price_target": 36.0, "currency": "USD", "horizon": "12 months", "price": 30.0, "price_date": "2025-09-24", "ticker": "ZZRL", "exchange": "XZZA", "sector": "Transportation" }]
+    },
+    "report_box": {
+      "description": "One row of facts/report_box.jsonl: the first-page box of one document version, read by code. `box` is the value in force. Where the PDF and the web page differ, `box` holds the PDF value and a review item is open.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "version", "company_key", "published_at", "page", "box", "pdf_reading", "html_reading", "differences"],
+      "properties": {
+        "document_id": { "type": "string" },
+        "version": { "type": "integer", "minimum": 1 },
+        "company_key": { "type": ["string", "null"] },
+        "published_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "page": { "const": 1 },
+        "box": { "$ref": "#/$defs/box_reading" },
+        "pdf_reading": { "$ref": "#/$defs/box_reading" },
+        "html_reading": { "description": "Null when the report has no saved web page.", "oneOf": [{ "$ref": "#/$defs/box_reading" }, { "type": "null" }] },
+        "differences": { "description": "Names of the fields where the two readings differ.", "type": "array", "items": { "type": "string" } }
+      },
+      "examples": [
+        {
+          "document_id": "RPT000123",
+          "version": 1,
+          "company_key": "ZZRL:XZZA",
+          "published_at": "2025-09-25T11:30:00Z",
+          "page": 1,
+          "box": { "rating_code": "BUY", "price_target": 36.0, "currency": "USD", "horizon": "12 months", "price": 30.0, "price_date": "2025-09-24", "ticker": "ZZRL", "exchange": "XZZA", "sector": "Transportation" },
+          "pdf_reading": { "rating_code": "BUY", "price_target": 36.0, "currency": "USD", "horizon": "12 months", "price": 30.0, "price_date": "2025-09-24", "ticker": "ZZRL", "exchange": "XZZA", "sector": "Transportation" },
+          "html_reading": null,
+          "differences": []
+        }
+      ]
+    },
+    "catalog_document": {
+      "description": "One row of facts/catalog/documents.jsonl: one document version. The catalogue is the source for report finding by attributes and for the status check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "version", "status", "file_hash", "text_hash", "metadata_hash", "loader_version", "format", "load_job_id", "loaded_at", "published_at", "report_date", "title", "doc_kind", "collection", "company_keys", "named_company_keys", "tickers", "research_area", "sector", "region", "language", "author_ids", "page_count", "has_html", "has_analyst_summary", "summary_passage_id"],
+      "properties": {
+        "document_id": { "type": "string" },
+        "version": { "type": "integer", "minimum": 1 },
+        "status": { "enum": ["loading", "live", "replaced", "withdrawn", "failed"] },
+        "file_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "text_hash": { "type": ["string", "null"] },
+        "metadata_hash": { "description": "SHA-256 of the publishing record row and of the saved web page of the report, in that order; of an empty input when neither exists. A change makes a new version, also when the PDF is the same.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "loader_version": { "description": "The version of the loading rules that built this version: the setting `loader_version`. A change makes a new version at the next load.", "type": "string", "minLength": 1 },
+        "format": { "enum": ["pdf"] },
+        "load_job_id": { "type": "string" },
+        "loaded_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "published_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "report_date": { "$ref": "input.schema.json#/$defs/date" },
+        "title": { "type": "string" },
+        "doc_kind": { "type": "string" },
+        "collection": { "enum": ["published"] },
+        "company_keys": { "description": "The companies that the report is about, from the publishing record or the first-page box.", "type": "array", "items": { "type": "string" } },
+        "named_company_keys": { "description": "Every company key of a passage of this version: the companies of the report and every company that a passage names. The restricted screen of a lookup uses this field.", "type": "array", "items": { "type": "string" } },
+        "tickers": { "type": "array", "items": { "type": "string" } },
+        "research_area": { "description": "Null when no publishing record and no ticker gives it; then no role may read the report.", "oneOf": [{ "type": "null" }, { "$ref": "input.schema.json#/$defs/research_area" }] },
+        "sector": { "type": ["string", "null"] },
+        "region": { "type": ["string", "null"] },
+        "language": { "type": "string" },
+        "author_ids": { "type": "array", "items": { "type": "string" } },
+        "page_count": { "type": "integer", "minimum": 1 },
+        "has_html": { "type": "boolean" },
+        "has_analyst_summary": { "type": "boolean" },
+        "summary_passage_id": { "description": "The stored summary of the document: the analyst's, or the generated one. Null when neither exists.", "type": ["string", "null"] }
+      },
+      "examples": [
+        {
+          "document_id": "RPT000123",
+          "version": 1,
+          "status": "live",
+          "file_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          "text_hash": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+          "metadata_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "loader_version": "1",
+          "format": "pdf",
+          "load_job_id": "load_20250926_01",
+          "loaded_at": "2025-09-26T02:00:00Z",
+          "published_at": "2025-09-25T11:30:00Z",
+          "report_date": "2025-09-25",
+          "title": "ZZRL: Volume recovery supports a higher multiple",
+          "doc_kind": "Company report",
+          "collection": "published",
+          "company_keys": ["ZZRL:XZZA"],
+          "named_company_keys": ["ZZRL:XZZA", "ZZPL:XZZA"],
+          "tickers": ["zzrl"],
+          "research_area": "equity",
+          "sector": "Transportation",
+          "region": "Region A",
+          "language": "en",
+          "author_ids": ["an_01"],
+          "page_count": 14,
+          "has_html": true,
+          "has_analyst_summary": false,
+          "summary_passage_id": "RPT000123_v1_0011"
+        }
+      ]
+    },
+    "review_item": {
+      "description": "One file per item: facts/review/<review_id>.json, written once with `overwrite=False`. Something a person must look at. The loader and the answer checks both write items, so there is no shared file to append to. In the first release an engineer reads the folder; no screen shows it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["review_id", "opened_at", "kind", "document_id", "version", "detail"],
+      "properties": {
+        "review_id": { "description": "`rv_` and 32 random hex characters.", "type": "string", "pattern": "^rv_[0-9a-f]{32}$" },
+        "opened_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "kind": {
+          "enum": ["box_difference", "duplicate_content", "company_not_found", "research_area_missing", "no_text", "summary_rejected", "count_mismatch", "restricted_in_answer", "own_view_in_answer"]
+        },
+        "document_id": { "type": ["string", "null"] },
+        "version": { "type": ["integer", "null"] },
+        "turn_id": { "type": ["string", "null"] },
+        "detail": { "description": "Field names and identifiers. Never a restricted company's rating, target or opinion.", "type": "object" }
+      },
+      "examples": [
+        { "review_id": "rv_3f9a2c7d1b0e4c57a9d581f6f3f0c2a1", "opened_at": "2025-09-26T02:00:05Z", "kind": "box_difference", "document_id": "RPT000123", "version": 1, "turn_id": null, "detail": { "fields": ["price_target"] } }
+      ]
+    },
+    "review_closure": {
+      "description": "One file per closed review item: facts/review/closed/<review_id>.json, written once with `overwrite=False` by the review tool. An item is open while it has no such file.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["review_id", "closed_at", "closed_by", "note"],
+      "properties": {
+        "review_id": { "type": "string", "pattern": "^rv_[0-9a-f]{32}$" },
+        "closed_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "closed_by": { "description": "The name that the engineer gave with `--by`. Not verified.", "type": "string", "minLength": 1, "maxLength": 100 },
+        "note": { "description": "Never a rating, a target or an opinion on a restricted company.", "type": "string", "maxLength": 500 }
+      },
+      "examples": [
+        { "review_id": "rv_3f9a2c7d1b0e4c57a9d581f6f3f0c2a1", "closed_at": "2025-09-27T08:10:00Z", "closed_by": "Engineer A", "note": "The web page was out of date. The PDF value is right." }
+      ]
+    },
+    "run_start": {
+      "description": "One file per run of the loader or of the fetch tool: facts/runs/<job_id>.json. Created with `overwrite=False` to claim the identifier; the run writes `seen_at` again at least once a minute. A run is open while it has no job file and `seen_at` is less than 5 minutes old.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["job_id", "started_at", "seen_at"],
+      "properties": {
+        "job_id": { "type": "string", "pattern": "^(load|fetch)_[0-9]{8}_[0-9]{2,4}$" },
+        "started_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "seen_at": { "$ref": "input.schema.json#/$defs/date_time" }
+      },
+      "examples": [{ "job_id": "load_20250926_01", "started_at": "2025-09-26T02:00:00Z", "seen_at": "2025-09-26T02:02:00Z" }]
+    },
+    "load_outcome": {
+      "description": "What happened to one input file in one load job.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "file_hash", "outcome", "version", "duplicate_of", "passage_count", "error"],
+      "properties": {
+        "document_id": { "type": "string" },
+        "file_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "outcome": {
+          "description": "loaded: a first version went live. new_version: a later version went live and the earlier one was replaced; the cause is a changed text, changed metadata, another loader version or the option `--force`. unchanged: same bytes, same metadata and same loader version as the live version; nothing was done. unchanged_text: new bytes, same text, same metadata and same loader version; only the file hash was updated. duplicate_content: same bytes or same text as another document; not loaded. failed: the version did not go live. withdrawn: the publishing record says that the report is withdrawn; the passages of a live version were deleted from the index, and a report never seen was not loaded.",
+          "enum": ["loaded", "new_version", "unchanged", "unchanged_text", "duplicate_content", "failed", "withdrawn"]
+        },
+        "version": { "type": ["integer", "null"] },
+        "duplicate_of": { "description": "The other document, for the outcome duplicate_content.", "type": ["string", "null"] },
+        "passage_count": { "type": ["integer", "null"] },
+        "error": { "type": ["string", "null"] }
+      },
+      "examples": [{ "document_id": "RPT000123", "file_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "outcome": "unchanged", "version": 1, "duplicate_of": null, "passage_count": null, "error": null }]
+    },
+    "fetch_job": {
+      "description": "One file per run of the SharePoint fetch tool: records/fetches/<fetch_job_id>.json. Written once, at the end of the run. Rules: docs/specs/12-sharepoint-intake.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fetch_job_id", "started_at", "ended_at", "folder", "error", "counts", "files"],
+      "properties": {
+        "fetch_job_id": { "type": "string", "pattern": "^fetch_[0-9]{8}_[0-9]{2,4}$" },
+        "started_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "ended_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "folder": { "description": "The folder path of the setting. Never the address of the site.", "type": "string" },
+        "error": { "description": "source_unavailable: the folder could not be read and no file was listed. already_running: another run of the loader or of the fetch tool was open, and this run did nothing.", "enum": ["source_unavailable", "already_running", null] },
+        "counts": { "description": "Number of files per outcome.", "type": "object" },
+        "files": {
+          "description": "One entry per file that the folder and the folders below it hold.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "outcome", "reason", "size"],
+            "properties": {
+              "name": { "description": "The file name in the folder.", "type": "string" },
+              "outcome": { "enum": ["copied", "unchanged", "skipped", "failed"] },
+              "reason": { "description": "Set for skipped and failed.", "enum": [null, "not_a_report_file", "invalid_name", "malware_flagged", "too_large", "duplicate_name", "download_failed", "size_mismatch", "store_failed", "invalid_publishing_record"] },
+              "size": { "description": "The size that SharePoint gives, in bytes.", "type": ["integer", "null"], "minimum": 0 }
+            }
+          }
+        }
+      },
+      "examples": [{ "fetch_job_id": "fetch_20250926_01", "started_at": "2025-09-26T01:50:00Z", "ended_at": "2025-09-26T01:52:40Z", "folder": "/Reports", "error": null, "counts": { "copied": 1, "unchanged": 1, "skipped": 1, "failed": 0 }, "files": [{ "name": "RPT000123.pdf", "outcome": "copied", "reason": null, "size": 482113 }, { "name": "RPT000124.pdf", "outcome": "unchanged", "reason": null, "size": 501277 }, { "name": "notes.xlsx", "outcome": "skipped", "reason": "not_a_report_file", "size": 20480 }] }]
+    },
+    "load_job": {
+      "description": "One file per run of the loader: records/loads/<load_job_id>.json. Written once, at the end of the run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["load_job_id", "started_at", "ended_at", "error", "counts", "outcomes"],
+      "properties": {
+        "load_job_id": { "type": "string", "pattern": "^load_[0-9]{8}_[0-9]{2,4}$" },
+        "started_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "ended_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "error": { "description": "already_running: another run of the loader or of the fetch tool was open, and this run did nothing.", "enum": ["already_running", null] },
+        "counts": { "description": "Number of files per outcome.", "type": "object" },
+        "outcomes": { "type": "array", "items": { "$ref": "#/$defs/load_outcome" } }
+      },
+      "examples": [{ "load_job_id": "load_20250926_01", "started_at": "2025-09-26T02:00:00Z", "ended_at": "2025-09-26T02:03:10Z", "error": null, "counts": { "loaded": 1, "unchanged": 0 }, "outcomes": [] }]
+    }
+  }
+}

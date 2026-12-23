@@ -1,0 +1,375 @@
+# Specification 09: web front end
+
+Five screens in Angular 19.2. API: [openapi.yaml](../../contracts/openapi.yaml). Routes and
+artboards: [contracts.md](../contracts.md), section 8. Sessions: S7 and S8. Design:
+[architecture.md](../architecture.md), section 1a.
+
+The mockup is the visual reference. Where the mockup and this specification differ, this
+specification wins; [contracts.md](../contracts.md), section 8, lists the differences.
+
+## Stack
+
+| Item | Rule |
+|---|---|
+| Framework | Angular 19.2, pinned to 19.2.25. TypeScript in strict mode |
+| Structure | NgModules. Every component has `standalone: false`. One feature module per screen, loaded with `loadChildren` |
+| Routing | Hash routing: `useHash: true` |
+| Forms | Template-driven, with `ngModel` |
+| State | Component fields and services. No store library |
+| Libraries | `@angular/material` and `@angular/cdk` 19.2.19, `@ng-bootstrap/ng-bootstrap` 18.0.0, `@ng-select/ng-select` 15.0.0, `ngx-ui-loader` 19.0.0, `ngx-extended-pdf-viewer` 32.1.5 |
+| Style | The CSS variables of the mockup, in one file. One self-hosted font with an open licence. No request to another host |
+| HTTP | `HttpClient`, same origin, with the XSRF cookie `XSRF-TOKEN` and the header `X-XSRF-TOKEN` |
+| Tests | Karma and Jasmine for units. Playwright for the end-to-end tests |
+
+## Shared parts
+
+S7 builds these. S8 uses them and changes none.
+
+| Part | Inputs | Outputs | Does |
+|---|---|---|---|
+| `ApiService` | | | One method per operation of the API description, named as its `operationId` |
+| `TurnStreamService` | `turn_id` | An observable of stream events | Opens an `EventSource`, parses each event, completes on the event `done` or `failed`. The `error` of the event source itself means a lost connection: the service reconnects with the last event identifier |
+| `SessionService` | | The session state | Loads the session at start; signs in and out; holds `report_count` |
+| `aia-ask-box` | `placeholder`, `starters`, `busy` | `ask` with the text and an optional `suggestion_id` | A text area of up to 2,000 characters with a counter, the company type-ahead and the starter chips |
+| `aia-turn` | `turn` (a turn, running or ended) | `openSource`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps, the label, the source line, blocks with citation numbers, view tags and labels, notices, a decline with its offer, the saved time |
+| `aia-sources` | `sources`, `active` | `openReport` | The source list with quote, pages, date, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
+| `aia-checks` | `checks` | | The five lines of "Checks on this turn" |
+| `aia-suggestions` | `items` | `pick` | Up to 3 follow-up chips |
+| `aia-report-viewer` (S8) | `document_id`, `page`, `highlight` | `pageChange` | The PDF from `getReportFile`, opened at a page |
+
+## Requirements
+
+### Requirement: Model text is never rendered as markup
+
+Every text from the server SHALL be shown with interpolation. No template SHALL bind `innerHTML`,
+and no code SHALL call a method that bypasses the sanitiser.
+
+#### Scenario: A sentence with markup
+
+- **WHEN** a block text holds `<img src=x onerror=alert(1)>`
+- **THEN** the screen shows those characters as text, and no script runs
+
+#### Scenario: The lint rule
+
+- **WHEN** a template holds `[innerHTML]` or code holds `bypassSecurityTrust`
+- **THEN** the lint step fails
+
+### Requirement: A screen needs a session
+
+A route guard SHALL load the session before any screen but sign-in. Without a session it routes
+to `#/sign-in` and keeps the wanted route. An API reply of 401 on any call SHALL do the same.
+
+#### Scenario: A deep link without a session
+
+- **WHEN** a user opens `#/reports/RPT000123` without a session
+- **THEN** the sign-in screen shows, and after sign-in the report screen opens
+
+#### Scenario: The session ends during use
+
+- **WHEN** a call returns 401
+- **THEN** the sign-in screen shows with the text "Your session ended. Sign in again."
+
+### Requirement: The sign-in screen signs in and changes a temporary password
+
+The screen SHALL have a user name field, a password field and a sign-in button, and the six
+capability cards of the artboard. A failed sign-in shows one text for every cause.
+
+#### Scenario: A failed sign-in
+
+- **WHEN** the server replies 401 `sign_in_failed`
+- **THEN** the screen shows "The user name or the password is not correct." and clears the
+  password field
+
+#### Scenario: A temporary password
+
+- **WHEN** the session state has `must_change_password` true
+- **THEN** the screen shows the change form: current password, new password, the new password
+  again
+- **AND** the button is off until the new password has 12 characters and both entries are equal
+
+### Requirement: The shell shows who is signed in
+
+Every screen after sign-in SHALL show the navigation (Ask, Reports, Coverage and ratings), the
+user's display name with the side, and a sign-out control.
+
+#### Scenario: Sign-out
+
+- **WHEN** the user chooses sign-out
+- **THEN** the session is deleted on the server, and the sign-in screen shows
+
+### Requirement: The ask screen streams a checked answer
+
+The ask screen SHALL send a question with `createTurn` and read the answer with `streamTurn`. It
+SHALL show each block when its event arrives, and nothing that the server did not send.
+
+#### Scenario: A running turn
+
+- **WHEN** a turn is running
+- **THEN** the status step of the latest `status` event is shown, and the ask box is busy
+
+#### Scenario: Blocks arrive
+
+- **WHEN** a `block` event of the kind `sentence` arrives
+- **THEN** the sentence is added to the answer with its citation numbers and its view tag
+- **AND** a screen reader hears it: the answer is a live region
+
+#### Scenario: A labelled sentence
+
+- **WHEN** a sentence block has a label
+- **THEN** the sentence shows the text of the label: "Newer value on the coverage list" for
+  `stale_number`, "Calculated" for `calculated`, "Older source" for `older_evidence`, "Partial"
+  for `partial`, "More than one speaker in the source" for `mixed_attribution`
+- **AND** for `stale_number` the source shows the current value and its date
+
+#### Scenario: A citation is chosen
+
+- **WHEN** the user chooses a citation number
+- **THEN** the sources panel shows that source with its quote, and "Open the report" leads to the
+  report screen at the cited page
+
+#### Scenario: A notice
+
+- **WHEN** a block of the kind `notice` arrives
+- **THEN** it is shown in the notice style at its place in the answer
+
+#### Scenario: A decline
+
+- **WHEN** a `decline` event arrives
+- **THEN** the screen shows "No answer shown", the reason text, and the offer when there is one
+
+#### Scenario: A clarification
+
+- **WHEN** a decline has the offer `clarify` with two options
+- **THEN** each option is a button with the label of the option
+- **AND** a click sends the same question again with the `company_key` of that option, in the
+  same conversation
+
+#### Scenario: The turn ends
+
+- **WHEN** `done` arrives
+- **THEN** the screen shows "Saved to the record" with the time of `record_saved_at`, the checks,
+  and the suggestions
+
+#### Scenario: The stream fails
+
+- **WHEN** the stream ends with the event `failed`, or cannot be opened after 3 tries
+- **THEN** the screen shows "The assistant cannot answer at the moment." and the ask box is free
+  again
+
+#### Scenario: Too many questions
+
+- **WHEN** `createTurn` replies 429
+- **THEN** the screen shows how long to wait, from `Retry-After`: in seconds under 2 minutes, in
+  minutes under 2 hours, and in hours above that
+
+### Requirement: The ask screen keeps the conversations of the user
+
+The ask screen SHALL list the conversations of the user from `listConversations`, newest first,
+with the title and the date. It SHALL open one with `getConversation`, and SHALL have a "New
+conversation" control.
+
+#### Scenario: An earlier conversation is opened
+
+- **WHEN** the user chooses a conversation of the list
+- **THEN** its turns show as they were shown, with their sources, and no model runs
+- **AND** the next question is sent with that `conversation_id`
+
+#### Scenario: A new conversation
+
+- **WHEN** the user chooses "New conversation" and asks a question
+- **THEN** the question is sent with no `conversation_id`
+- **AND** the screen keeps the `conversation_id` of the reply for the questions that follow
+
+#### Scenario: No earlier conversation
+
+- **WHEN** the list is empty
+- **THEN** the panel shows "No earlier conversations."
+
+### Requirement: An answer can be copied with its label
+
+The copy control SHALL put on the clipboard: the label, the released sentences with their
+citation numbers, and the source list. It SHALL then call `recordCopy`.
+
+#### Scenario: Copy
+
+- **WHEN** the user copies an answer
+- **THEN** the first line of the copied text is the label
+- **AND** one copy event is recorded
+
+### Requirement: Feedback is one click and an optional reason
+
+Each ended turn SHALL have a thumbs-up and a thumbs-down control. Thumbs-down opens a reason
+list and a comment field of up to 1,000 characters.
+
+#### Scenario: Thumbs-down
+
+- **WHEN** the user chooses thumbs-down, the reason "Wrong source" and sends
+- **THEN** `sendFeedback` is called with `down` and `wrong_source`
+
+### Requirement: The scope control sets what a question covers
+
+The ask screen SHALL show the scope: all reports with the count of the session, or one report.
+A question with a report scope is sent with `scope.document_id`.
+
+#### Scenario: From a report to all reports
+
+- **WHEN** a turn on one report declines with the offer `ask_all_reports` and the user accepts
+- **THEN** the same question is sent with no scope, and the ask screen shows it
+
+### Requirement: The report screen shows one report
+
+The screen SHALL load `getReport` and show the header, the summary panel, the "Ask about this
+report" panel, the key facts table and the report viewer.
+
+#### Scenario: The summary
+
+- **WHEN** `getReport` gives a `summary`
+- **THEN** the panel shows its text and its pages, with "Analyst summary" for the source
+  `analyst`, and with the label for the source `generated`
+- **AND** no turn is sent when the screen opens
+
+#### Scenario: A report with no stored summary
+
+- **WHEN** `summary` is null
+- **THEN** the panel shows "No summary is stored for this report." and a "Summarise" control
+- **AND** the control sends a turn with the action `summary_short`
+
+#### Scenario: A longer summary
+
+- **WHEN** the user chooses "Longer"
+- **THEN** the screen sends a turn with the action `summary_long` and shows the blocks
+
+#### Scenario: A page link
+
+- **WHEN** the user chooses a page number in a summary, an answer or the key facts
+- **THEN** the viewer shows that page
+
+#### Scenario: Key facts
+
+- **WHEN** the report has a first-page box
+- **THEN** the table shows each key fact with its value and page
+- **AND** a report with no box shows "No key facts were read from this report."
+
+#### Scenario: A restricted report
+
+- **WHEN** `getReport` replies 403 `restricted`
+- **THEN** the screen shows "This report is not available." and no title, company or page
+
+#### Scenario: A newer report exists
+
+- **WHEN** `newer_report` is set
+- **THEN** the header shows a link to it
+
+### Requirement: The search screen finds reports in two ways
+
+"By attributes" SHALL call `listReports` with the chosen company, type, research area, sector,
+region, analyst and dates. "By topic" SHALL send a turn with the action `topic_search`.
+
+#### Scenario: By attributes
+
+- **WHEN** the user chooses a company and a type
+- **THEN** the screen calls `listReports` with `page_size=20`
+- **AND** the table shows date, report, company, type and pages, newest first, 20 a page
+- **AND** each row opens the report screen
+
+#### Scenario: By topic
+
+- **WHEN** the user searches a topic
+- **THEN** each `report_hit` block is a result with its snippet, the matched part marked, and its
+  relevance as "x of 4"
+- **AND** the line "Passages that score below 2.0 of 4 are not shown." is under the results
+
+#### Scenario: No result
+
+- **WHEN** a search returns nothing
+- **THEN** the screen shows "No report matches." and keeps the filters
+
+### Requirement: The coverage screen shows the list and never a restricted value
+
+The screen SHALL load `getCoverage` and show the rating mix, the filters and the table: company,
+ticker, sector, rating, target, previous target, last report and analyst.
+
+#### Scenario: A restricted row
+
+- **WHEN** a row has `restricted` true
+- **THEN** it shows the company, the ticker, the sector, the word "Restricted" and "Not shown"
+  in every other column
+- **AND** the rating mix does not count it
+
+#### Scenario: A coverage question
+
+- **WHEN** the user asks a question in the coverage box
+- **THEN** a turn is sent with the origin `coverage`, and the answer shows above the table
+
+#### Scenario: A user with no linked analyst
+
+- **WHEN** `getMyList` returns `editable` true
+- **THEN** the "My names" panel lets the user add a company with the type-ahead and remove one
+- **AND** each change calls `putMyList`
+
+#### Scenario: The footer
+
+- **WHEN** the list is shown
+- **THEN** the footer gives the date of the coverage list from `as_of`
+
+### Requirement: Every date and time on a screen is in UTC
+
+The application SHALL show each date and each time in UTC, whatever the time zone of the
+browser: a date as `26 Sep 2025`, a time as `26 Sep 2025, 09:15 UTC`. A date filter of the
+search screen is a UTC day, as [11-lookups.md](11-lookups.md) gives it, so the table and the
+filter agree.
+
+`shortcut: a report that is published late or early in the day of the firm's own time zone shows
+the UTC date. Add a display time zone to the settings when the owner names one.`
+
+#### Scenario: A browser in another time zone
+
+- **WHEN** the browser is 10 hours ahead of UTC, and a report has the `published_at`
+  `2025-09-26T22:30:00Z`
+- **THEN** the report table shows `26 Sep 2025`
+- **AND** a filter from 26 Sep 2025 to 26 Sep 2025 keeps the report
+
+#### Scenario: The time of a record
+
+- **WHEN** a turn has the `record_saved_at` `2025-09-26T09:15:10Z`
+- **THEN** the screen shows `26 Sep 2025, 09:15 UTC`
+
+### Requirement: Every screen has its empty, busy and failed state
+
+Each screen SHALL show a loader while its first data loads, an empty state when there is none,
+and a fixed text with a retry control when a call fails.
+
+#### Scenario: A call fails
+
+- **WHEN** a read call returns 500
+- **THEN** the screen shows "This could not be loaded." and a "Try again" button
+- **AND** no error code or server text is shown
+
+### Requirement: The screens work with a keyboard and a screen reader
+
+Every control SHALL be reachable and usable with the keyboard, have a visible focus mark and an
+accessible name. Text and controls SHALL meet a contrast of 4.5 to 1. Motion SHALL stop when the
+user asks for reduced motion.
+
+#### Scenario: Keyboard only
+
+- **WHEN** a user signs in, asks a question, opens a source and opens the report with the
+  keyboard only
+- **THEN** each step works, and the focus is always visible
+
+#### Scenario: The automated check
+
+- **WHEN** the end-to-end tests run
+- **THEN** an accessibility scan of each screen reports no serious finding
+
+### Requirement: The QA engineer can address every part
+
+Each part that a scenario names SHALL carry a `data-testid`. The end-to-end tests SHALL use these
+and run on the fakes, signed in through the development sign-in route.
+
+#### Scenario: The end-to-end run
+
+- **WHEN** the end-to-end tests run on a fresh start with the fixtures
+- **THEN** they cover: sign-in, an answered question with a citation, a restricted decline, a
+  question on one report with the "ask all reports" offer, both searches, and the coverage screen
+  with a restricted row

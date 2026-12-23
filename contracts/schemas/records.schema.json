@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "records.schema.json",
+  "title": "Records: one file per turn, per later event, per admin action and per build of the policy snapshot",
+  "description": "Every record is written once, through `FileStore.put(..., overwrite=False)`, and never changed. Paths: records/turns/<yyyy>/<mm>/<dd>/<turn_id>.json, records/events/<yyyy>/<mm>/<dd>/<event_id>.json, records/admin/<yyyy>/<mm>/<dd>/<event_id>.json and records/policy/<yyyy>/<mm>/<dd>/<event_id>.json, by UTC date.",
+  "$defs": {
+    "clause": {
+      "description": "One filter condition, as `contracts.ports.Clause`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "op", "value"],
+      "properties": {
+        "field": { "type": "string" },
+        "op": { "enum": ["eq", "in", "not_in", "any_in", "none_in", "gte", "lte"] },
+        "value": {}
+      },
+      "examples": [{ "field": "company_keys", "op": "none_in", "value": ["ZZBK:XZZA"] }]
+    },
+    "claim_result": {
+      "description": "One claim of the writer with the result of every check that ran on it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claim", "checks", "released", "block_seq"],
+      "properties": {
+        "claim": { "$ref": "answer.schema.json#/$defs/claim" },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check", "result", "detail"],
+            "properties": {
+              "check": { "enum": ["citation", "number", "stale_number", "support", "entity", "restricted", "own_view", "status", "draft", "output"] },
+              "result": { "enum": ["pass", "fail", "label"] },
+              "detail": { "description": "For support: the score. For a failure: what failed, as identifiers.", "type": ["string", "number", "null"] }
+            }
+          }
+        },
+        "released": { "type": "boolean" },
+        "block_seq": { "type": ["integer", "null"] }
+      },
+      "examples": [
+        {
+          "claim": { "text": "The key risk is weaker grain volumes in the first half of 2026.", "passage_ids": ["RPT000123_v1_0009"], "fact_ids": [], "numbers": [], "view": "firm" },
+          "checks": [{ "check": "citation", "result": "pass", "detail": null }, { "check": "support", "result": "pass", "detail": 0.93 }],
+          "released": true,
+          "block_seq": 4
+        }
+      ]
+    },
+    "turn_record": {
+      "description": "Everything about one turn. Stored when the turn ends, whether it answered, declined or failed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_version", "turn_id", "conversation_id", "user_key", "role", "side", "analyst_key", "created_at", "ended_at", "from_suggestion",
+        "router", "plan", "filters", "retrieved", "claims", "shown", "decline_reason", "control", "versions", "timings_ms", "tokens", "cost_usd"
+      ],
+      "properties": {
+        "record_version": { "const": 1 },
+        "turn_id": { "type": "string" },
+        "conversation_id": { "type": "string" },
+        "user_key": { "type": "string" },
+        "role": { "enum": ["analyst", "editorial", "compliance_officer", "sales", "marketing", "trading", "administrator"] },
+        "side": { "enum": ["buy", "sell", "none"] },
+        "analyst_key": { "type": ["string", "null"] },
+        "created_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "ended_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "from_suggestion": {
+          "description": "Set when the question came from a click on a suggestion or a starter.",
+          "oneOf": [
+            { "type": "null" },
+            { "type": "object", "additionalProperties": false, "required": ["suggestion_id", "kind", "template_id"], "properties": { "suggestion_id": { "type": "string" }, "kind": { "type": "string" }, "template_id": { "type": ["string", "null"] } } }
+          ]
+        },
+        "router": { "description": "Null when the turn stopped before the router, or ran no router.", "oneOf": [{ "type": "null" }, { "$ref": "answer.schema.json#/$defs/router_output" }] },
+        "plan": { "oneOf": [{ "type": "null" }, { "$ref": "answer.schema.json#/$defs/plan" }] },
+        "filters": { "description": "The filter of each search of the turn, in order.", "type": "array", "items": { "type": "array", "items": { "$ref": "#/$defs/clause" } } },
+        "retrieved": {
+          "description": "Every passage a search returned, and whether it went to the writer.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["passage_id", "document_id", "version", "fused_score", "ranker_score", "sent"],
+            "properties": {
+              "passage_id": { "type": "string" },
+              "document_id": { "type": "string" },
+              "version": { "type": "integer" },
+              "fused_score": { "type": "number" },
+              "ranker_score": { "type": ["number", "null"] },
+              "sent": { "type": "boolean" }
+            }
+          }
+        },
+        "claims": { "type": "array", "items": { "$ref": "#/$defs/claim_result" } },
+        "shown": { "description": "The question and the answer exactly as shown.", "$ref": "answer.schema.json#/$defs/turn" },
+        "decline_reason": { "enum": ["no_evidence", "restricted", "out_of_scope", "needs_clarification", "service_problem", null] },
+        "control": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["snapshot_at", "snapshot_age_s", "restricted_hits", "degraded"],
+          "properties": {
+            "snapshot_at": { "description": "When the policy snapshot in force was built.", "$ref": "input.schema.json#/$defs/date_time" },
+            "snapshot_age_s": { "type": "number", "minimum": 0 },
+            "restricted_hits": { "description": "At which of the enforcement points a restricted company was found.", "type": "array", "items": { "enum": ["question", "router_output", "filter", "passages", "sentence", "history"] } },
+            "degraded": { "description": "Degraded modes in force during the turn.", "type": "array", "items": { "enum": ["router_unavailable", "writer_unavailable", "support_unavailable", "ranker_unavailable", "embedding_unavailable", "search_unavailable", "passage_only_setting", "path_off"] } }
+          }
+        },
+        "versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["app", "prompts", "settings_hash", "models", "adapters"],
+          "properties": {
+            "app": { "description": "The version of the application build.", "type": "string" },
+            "prompts": { "description": "Prompt name to prompt version, for every prompt the turn used.", "type": "object" },
+            "settings_hash": { "description": "SHA-256 of the retrieval and check settings in force.", "type": "string" },
+            "models": { "description": "Role to model name and version, for every model the turn called.", "type": "object" },
+            "adapters": { "description": "Interface name to adapter name: files, parser, search, models.", "type": "object" }
+          }
+        },
+        "timings_ms": { "description": "Step name to milliseconds. Always holds `total`.", "type": "object", "required": ["total"] },
+        "tokens": { "description": "Role to input and output tokens.", "type": "object" },
+        "cost_usd": { "type": "number", "minimum": 0 }
+      },
+      "examples": [
+        {
+          "record_version": 1,
+          "turn_id": "0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11",
+          "conversation_id": "5a0d7c44-93a1-4f0e-8f65-0c6b2f8d9e20",
+          "user_key": "u_3f9a2c7d1b",
+          "role": "analyst",
+          "side": "sell",
+          "analyst_key": "an_01",
+          "created_at": "2025-09-26T09:14:02Z",
+          "ended_at": "2025-09-26T09:14:02Z",
+          "from_suggestion": null,
+          "router": null,
+          "plan": null,
+          "filters": [],
+          "retrieved": [],
+          "claims": [],
+          "shown": {
+            "turn_id": "0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11",
+            "conversation_id": "5a0d7c44-93a1-4f0e-8f65-0c6b2f8d9e20",
+            "created_at": "2025-09-26T09:14:02Z",
+            "origin": "ask",
+            "question": "Is Sample Bank Co. a buy?",
+            "action": null,
+            "scope": null,
+            "status": "declined",
+            "path": null,
+            "label": "AI-generated summary, not a research report. Verify against the source.",
+            "source_line": null,
+            "blocks": [],
+            "sources": [],
+            "facts": [],
+            "decline": { "reason": "restricted", "text": "Restricted: ZZBK. No rating, target or opinion is shown for a company on the restricted list.", "offer": null },
+            "checks": { "prompt_attack": "passed", "personal_data": "passed", "restricted_list": "blocked", "evidence_gate": null, "sentences": { "released": 0, "removed": 0 } },
+            "suggestions": [],
+            "record_saved_at": "2025-09-26T09:14:02Z"
+          },
+          "decline_reason": "restricted",
+          "control": { "snapshot_at": "2025-09-26T09:13:55Z", "snapshot_age_s": 7.0, "restricted_hits": ["question"], "degraded": [] },
+          "versions": {
+            "app": "0.1.0",
+            "prompts": {},
+            "settings_hash": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+            "models": {},
+            "adapters": { "files": "local", "parser": "fake", "search": "fake", "models": "fake" }
+          },
+          "timings_ms": { "total": 41 },
+          "tokens": {},
+          "cost_usd": 0
+        }
+      ]
+    },
+    "event_record": {
+      "description": "Something that happened to a turn after it ended.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_version", "event_id", "turn_id", "user_key", "at", "kind", "feedback"],
+      "properties": {
+        "record_version": { "const": 1 },
+        "event_id": { "type": "string", "pattern": "^[0-9a-f\\-]{36}$" },
+        "turn_id": { "type": "string" },
+        "user_key": { "type": "string" },
+        "at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "kind": { "enum": ["feedback", "copy"] },
+        "feedback": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["rating", "reason", "comment"],
+              "properties": {
+                "rating": { "enum": ["up", "down"] },
+                "reason": { "enum": ["wrong_fact", "wrong_source", "missing", "not_useful", "other", null] },
+                "comment": { "type": ["string", "null"], "maxLength": 1000 }
+              }
+            }
+          ]
+        }
+      },
+      "examples": [
+        { "record_version": 1, "event_id": "7e2d5b0a-6c1f-4f3e-9a77-3d2c1b0a9f88", "turn_id": "0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11", "user_key": "u_3f9a2c7d1b", "at": "2025-09-26T09:15:10Z", "kind": "copy", "feedback": null }
+      ]
+    },
+    "admin_event": {
+      "description": "One action of a person with a command-line tool: a change of an account, or the reading of another user's turn. Never a password, a temporary password or a hash.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_version", "event_id", "at", "by", "action", "user_key", "turn_id", "detail"],
+      "properties": {
+        "record_version": { "const": 1 },
+        "event_id": { "type": "string", "pattern": "^[0-9a-f\\-]{36}$" },
+        "at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "by": { "description": "The name given with `--by`. Not verified.", "type": "string", "minLength": 1, "maxLength": 100 },
+        "action": { "enum": ["account_create", "account_lock", "account_unlock", "account_remove", "account_reset", "account_set_role", "turn_read"] },
+        "user_key": { "description": "The account that was changed, or the user of the turn that was read.", "type": "string" },
+        "turn_id": { "description": "Set for turn_read.", "type": ["string", "null"] },
+        "detail": { "description": "For account_create and account_set_role: `before` and `after`, each with the role, the side and the analyst key. Otherwise empty.", "type": "object" }
+      },
+      "examples": [
+        { "record_version": 1, "event_id": "2a4c6e80-1b3d-4f5a-8c7e-9d0b1a2c3e4f", "at": "2025-09-26T08:00:00Z", "by": "Engineer A", "action": "account_set_role", "user_key": "u_3f9a2c7d1b", "turn_id": null, "detail": { "before": { "role": "analyst", "side": "sell", "analyst_key": null }, "after": { "role": "sales", "side": "none", "analyst_key": null } } },
+        { "record_version": 1, "event_id": "5b7d9f01-2c4e-4a6b-9d8f-0e1c2b3d4f5a", "at": "2025-09-26T10:30:00Z", "by": "Engineer A", "action": "turn_read", "user_key": "u_3f9a2c7d1b", "turn_id": "0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11", "detail": {} }
+      ]
+    },
+    "policy_event": {
+      "description": "One build of the policy snapshot: written at start and each time the entity tag of a list file changes. It names the list files and holds no row.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_version", "event_id", "snapshot_at", "lists"],
+      "properties": {
+        "record_version": { "const": 1 },
+        "event_id": { "type": "string", "pattern": "^[0-9a-f\\-]{36}$" },
+        "snapshot_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "lists": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "etag", "file_hash", "size", "modified_at", "rows", "valid"],
+            "properties": {
+              "path": { "description": "The path in the area `facts` or `raw`.", "type": "string" },
+              "etag": { "description": "As `FileStore.stat` gives it. Null when the file is missing.", "type": ["string", "null"] },
+              "file_hash": { "description": "SHA-256 of the content.", "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+              "size": { "type": ["integer", "null"], "minimum": 0 },
+              "modified_at": { "oneOf": [{ "type": "null" }, { "$ref": "input.schema.json#/$defs/date_time" }] },
+              "rows": { "description": "The number of rows read. Null when the file is missing or not valid.", "type": ["integer", "null"], "minimum": 0 },
+              "valid": { "type": "boolean" }
+            }
+          }
+        }
+      },
+      "examples": [
+        { "record_version": 1, "event_id": "8c0e2a46-3d5f-4b7c-8e9a-1f2d3c4e5a6b", "snapshot_at": "2025-09-26T09:13:55Z", "lists": [ { "path": "facts/restricted.jsonl", "etag": "0x8DC1A2B3C4D5E6F", "file_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "size": 412, "modified_at": "2025-09-26T09:13:50Z", "rows": 3, "valid": true } ] }
+      ]
+    }
+  }
+}

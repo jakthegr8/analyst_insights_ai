@@ -1,0 +1,400 @@
+# Specification 04: loading
+
+From a report file in `raw` to live passages in the index. Formats:
+[loading.schema.json](../../contracts/schemas/loading.schema.json). Session: S3. Design:
+[retrieval.md](../retrieval.md), sections 1a.4 to 1a.6 and 2.
+
+The loader is a command-line tool: `python -m app.cli.load`. It is not part of the web
+application. It uses the same four interfaces.
+
+## The steps
+
+| Step | What it does | Model call |
+|---|---|---|
+| 1 Detect | Lists `raw/reports/` and pairs each PDF with its web page and its publishing record | No |
+| 2 Queue | Hashes the PDF and its metadata and decides what it can without a parse (see "Loading a file again") | No |
+| 3 Sanitise | Rejects a file that is not a PDF, is encrypted, is over 50 MB or has over 300 pages | No |
+| 4 Parse | `Parser.parse`. Removes page headers and footers. Stops a report with almost no text. Hashes the normalised text and decides the rest | Parser |
+| 5 Tag | Company, analysts, type, research area, sector, region, dates; the first-page box; the disclosure parts | No |
+| 6 Split | Passages by section, tables whole, a header written by code. Each passage gets its companies and its view | No |
+| 7 Enrich | A description for each table and chart; one summary where the analyst wrote none | Yes |
+| 8 Embed and push | Embeds header plus search text; writes the passage file; upserts to the index | Embedding |
+| 9 Verify | Counts the passages in the index; sets the version live; removes the replaced version | No |
+
+## Requirements
+
+### Requirement: Loading a file again never makes a second copy
+
+For each PDF the loader SHALL take exactly one of the outcomes below and write it to the load
+job. It SHALL take the first row of the second table that fits.
+
+| Value | Is |
+|---|---|
+| `file_hash` | The SHA-256 of the PDF bytes |
+| `text_hash` | The SHA-256 of the parsed text after page headers and footers are removed, white space is collapsed and letters are lowered |
+| `metadata_hash` | The SHA-256 of the row of the publishing record and of the saved web page, in that order; of an empty input when neither exists |
+| `loader_version` | The setting of that name. The lead raises it when a change of the loader must reach every report |
+
+| Case | Test | Decided in | Outcome | Work done |
+|---|---|---|---|---|
+| Withdrawn | The publishing record has `withdrawn: true` | Step 1 | `withdrawn` | The passages of a live version are deleted from the index, and its status is `withdrawn`. A report never seen is not loaded |
+| Same content, other identifier | `file_hash` or `text_hash` equals that of a live version of another `document_id` | Step 2 by bytes; step 4 by text | `duplicate_content` | Not loaded. `duplicate_of` names the other report. A review item is opened |
+| A report never seen | No catalogue row | Step 2 | `loaded` | Steps 3 to 9 for version 1 |
+| A forced load | The option `--force <document_id>` names the report, or `loader_version` differs from that of the live version | Step 2 | `new_version` | Steps 3 to 9 for version n+1 |
+| Same file again | `file_hash` and `metadata_hash` equal those of the live version | Step 2 | `unchanged` | None. No parse, no model call, no index write |
+| Changed metadata | `metadata_hash` differs: the publishing record or the web page changed | Step 2 | `new_version` | Steps 3 to 9 for version n+1 |
+| Same report, new bytes, same text | `text_hash` equals that of the live version | Step 4 | `unchanged_text` | Parse only. The catalogue row gets the new `file_hash` |
+| Same report, changed text | `text_hash` differs | Step 4 | `new_version` | Steps 3 to 9 for version n+1 |
+| Any step fails | | | `failed` | The live version, if any, stays as it was |
+
+#### Scenario: The same PDF is loaded twice
+
+- **WHEN** the loader runs twice on a folder that did not change
+- **THEN** the second load job lists every file with the outcome `unchanged`
+- **AND** the fake parser, the fake models and the fake search record no call in the second run
+- **AND** the index holds the same passage keys as after the first run
+
+#### Scenario: The same PDF under another file name
+
+- **WHEN** a PDF with the bytes of a live report is added as `raw/reports/RPT000999.pdf`
+- **THEN** its outcome is `duplicate_content` with `duplicate_of` set to the live report
+- **AND** the index holds no passage with the document identifier `RPT000999`
+- **AND** a review item of the kind `duplicate_content` exists
+
+#### Scenario: A report is saved again without a change of text
+
+- **WHEN** the PDF of a live report is replaced by a file with other bytes and the same text
+- **THEN** the outcome is `unchanged_text`
+- **AND** the version number, the passages and the vectors stay as they were
+- **AND** the catalogue row holds the new `file_hash`, so the next run gives `unchanged`
+
+#### Scenario: A corrected report replaces a live one
+
+- **WHEN** the PDF of a live report is replaced by a file with changed text
+- **THEN** the outcome is `new_version` and version 2 is loaded
+- **AND** after the verify step version 2 is `live` and version 1 is `replaced`
+- **AND** the index holds no passage of version 1
+- **AND** until the verify step passed, every answer used version 1
+
+#### Scenario: The publishing record changes
+
+- **WHEN** the row of the publishing record of a live report gets another sector, and the PDF is
+  the same
+- **THEN** the outcome is `new_version`, and the passages of version 2 carry the new sector
+
+#### Scenario: The loader rules change
+
+- **WHEN** `loader_version` is raised and the loader runs on a folder that did not change
+- **THEN** every live report gets the outcome `new_version`
+- **AND** a second run gives `unchanged` for each
+
+#### Scenario: One report is forced
+
+- **WHEN** the loader runs with `--force RPT000123` on a folder that did not change
+- **THEN** that report gets `new_version`, and every other report gets `unchanged`
+
+#### Scenario: Two new files with the same content in one run
+
+- **WHEN** one run finds two new PDFs with equal bytes and different identifiers
+- **THEN** the file with the earlier publication time, or else the lower identifier, is loaded
+- **AND** the other gets `duplicate_content`
+
+### Requirement: A load that stopped can be run again
+
+Every write of the loader SHALL be safe to repeat. Passage keys follow from the document, the
+version and the sequence number. A version is `live` only after the verify step.
+
+#### Scenario: A run stops after the push
+
+- **WHEN** a run stops between step 8 and step 9, and the loader runs again
+- **THEN** the report is loaded again as the same version with the same passage keys
+- **AND** the index holds each passage once
+- **AND** no answer used the version before it was live
+
+#### Scenario: The count does not match
+
+- **WHEN** the index holds fewer passages of a version than its passage file lists
+- **THEN** the version stays `loading`, the outcome is `failed`, and a review item of the kind
+  `count_mismatch` is opened
+- **AND** the replaced version, if any, stays live
+
+#### Scenario: One file fails
+
+- **WHEN** the parser is unavailable for one file of a run
+- **THEN** that file gets `failed` with the error, and the run goes on with the next file
+- **AND** the tool exits with a non-zero code
+
+### Requirement: One run works at a time
+
+Every run of the tool, also one with `--rebuild-index`, SHALL take the identifier
+`load_<yyyymmdd>_<nn>` at its start: the UTC date and the lowest number of that day that is
+free. It SHALL claim the number by writing `facts/runs/<load_job_id>.json` with
+`overwrite=False`. A refused write means that another run has the number: the run takes the next
+one. The file is a `run_start` with the identifier, `started_at` and `seen_at`. The run SHALL
+write `seen_at` again at least once a minute while it works.
+
+A run is open while it has no job file and its `seen_at` is less than 5 minutes old. After its
+claim a run SHALL list `facts/runs/`. When another run of the loader, or of the fetch tool of
+[12-sharepoint-intake.md](12-sharepoint-intake.md), is open, the run SHALL write its job file
+with the error `already_running` and no outcome, change nothing else, and exit with the code 3.
+Two runs that start at the same moment can both exit: the engineer or the schedule starts one
+again. The file store has no lock and no delete, so the rule uses write-once files only.
+
+#### Scenario: A second run during a load
+
+- **WHEN** a run is open and an engineer starts the loader again
+- **THEN** the second run exits with the code 3, and its job file has the error
+  `already_running` and no outcome
+- **AND** the fake parser, the fake models and the fake search record no call of the second run
+
+#### Scenario: A run that died
+
+- **WHEN** a run stopped with no job file, and the test clock is 6 minutes after its `seen_at`
+- **THEN** a new run goes on and loads the reports
+
+#### Scenario: Two runs start in the same second
+
+- **WHEN** two runs claim an identifier at the same time
+- **THEN** they hold different identifiers, and at most one of them loads
+
+### Requirement: A file is checked before it is parsed
+
+In step 3 the loader SHALL open each PDF with `pypdf` and SHALL give it the outcome `failed`,
+with the reason as its `error`, when a row of the table fits. The parser gets no such file.
+`pypdf` is a Python library with no service behind it. It reads bytes that came through
+`FileStore`, so decision D-03 holds.
+
+| Reason | Test |
+|---|---|
+| `too_large` | The file has more than 50 MB |
+| `not_a_pdf` | `pypdf` cannot read the file: it raises `PdfReadError` |
+| `encrypted` | `is_encrypted` of the reader is true |
+| `too_many_pages` | The reader counts more than 300 pages |
+
+#### Scenario: An encrypted PDF
+
+- **WHEN** a PDF with a password is in `raw/reports/`
+- **THEN** its outcome is `failed` with the error `encrypted`
+- **AND** the fake parser records no call for it
+
+#### Scenario: A text file with the ending of a PDF
+
+- **WHEN** a file `raw/reports/RPT000998.pdf` holds plain text
+- **THEN** its outcome is `failed` with the error `not_a_pdf`, and the run goes on
+
+### Requirement: A report with almost no text is not loaded
+
+After step 4 the loader SHALL count the characters of the normalised text. A report with fewer
+than 100 characters a page on average (a setting) SHALL get the outcome `failed` with the error
+`no_text` and a review item of the kind `no_text`. Nothing of it is stored or indexed, and a
+replaced version stays live. Such a file is mostly a scan. This release reads no text from an
+image.
+
+#### Scenario: A scanned report
+
+- **WHEN** the fake parser returns 12 pages with 300 characters in total
+- **THEN** the outcome is `failed` with the error `no_text`, and a review item of the kind
+  `no_text` is opened
+- **AND** the index holds no passage of the report
+
+#### Scenario: A report with chart pages
+
+- **WHEN** the fake parser returns 10 pages: 6 with 2,000 characters each and 4 with none
+- **THEN** the report is loaded
+
+### Requirement: The first-page box is read by code into typed fields
+
+The loader SHALL read rating, price target, currency, horizon, price, price date, ticker,
+exchange and sector from the box on the first page of the PDF with fixed patterns. It SHALL read
+the same fields from the web page where one exists. No model reads a box. An economics or FICC
+report has no such box: [14-economics-and-ficc.md](14-economics-and-ficc.md).
+
+#### Scenario: Both readings agree
+
+- **WHEN** the PDF and the web page give the same values
+- **THEN** `facts/report_box.jsonl` gets one row with `differences` empty
+
+#### Scenario: The readings differ
+
+- **WHEN** the price target of the web page differs from that of the PDF
+- **THEN** the row keeps the PDF value as the box value and lists the field in `differences`
+- **AND** a review item of the kind `box_difference` is opened
+- **AND** the report is loaded
+
+#### Scenario: A field is missing
+
+- **WHEN** the box states no horizon
+- **THEN** `horizon` is null in the row
+- **AND** no value is invented
+
+### Requirement: Passages follow the structure of the report
+
+The loader SHALL split by section, then by paragraph groups, into passages of 400 to 800 tokens
+with a cap of 1,024. A section under 400 tokens is one passage. Sections are not merged across
+headings. An overlap of 12% applies only where a section is cut. Tokens are counted with
+`Models.count_tokens`.
+
+#### Scenario: A table
+
+- **WHEN** a report holds a table under the cap
+- **THEN** the table is one passage of the type `table`
+- **AND** its `answer_text` is the table as text: the title of the table first, when the report
+  prints one, then one line per row, the cells joined by ` | `, the header rows first, each cell
+  with the characters of the report
+- **AND** its `text` is the description, the caption and the header cells
+
+#### Scenario: A table over the cap
+
+- **WHEN** a table has more than 1,024 tokens
+- **THEN** it is split into pieces of up to 1,024 tokens, and each piece repeats the title and
+  the header rows
+
+#### Scenario: Two tables side by side
+
+- **WHEN** a page holds two tables side by side with the same row labels, each under its own title
+- **THEN** the loader writes two passages of the type `table`
+- **AND** each holds its own title, and no line holds cells of both tables
+
+#### Scenario: The header of a passage
+
+- **WHEN** a passage is built
+- **THEN** code puts a header before its search text: company, ticker, title, date, type, section
+  path and page
+- **AND** the embedded text is that header plus the search text
+
+#### Scenario: Legal pages
+
+- **WHEN** the report ends with legal pages
+- **THEN** they are stored in the passage file as stored parts, and are not embedded or indexed
+- **AND** the disclosure parts of [retrieval.md](../retrieval.md), section 1a.6, are passages of
+  the type `disclosure`
+
+### Requirement: Each passage is tagged with its companies and its view
+
+After the split, the loader SHALL set two fields of every passage by code. No model sets them.
+
+`company_keys` holds the companies of the report, from the publishing record or the first-page
+box, and every company that `find_companies` finds with a strong match in the `title` and the
+`answer_text` of the passage. The catalogue row holds the companies of the report in
+`company_keys`, and every company key of every passage in `named_company_keys`.
+
+`view` follows from the sentences of the `answer_text` and the two term lists of
+[contracts.md](../contracts.md), section 7. A table and a chart take the rule on their caption
+and header cells.
+
+| View | Rule |
+|---|---|
+| `management` | Every sentence holds a term of `MANAGEMENT_TERMS`, and none holds a term of `THIRD_PARTY_TERMS` |
+| `third_party` | Every sentence holds a term of `THIRD_PARTY_TERMS`, and none holds a term of `MANAGEMENT_TERMS` |
+| `firm` | No sentence holds a term of either list |
+| `mixed` | Every other case |
+
+#### Scenario: A passage names a second company
+
+- **WHEN** a passage of a report on Sample Rail Co. names Sample Pipelines Co.
+- **THEN** its `company_keys` hold both company keys
+- **AND** while Sample Pipelines Co. is restricted, no query returns the passage
+
+#### Scenario: The words of management
+
+- **WHEN** every sentence of a passage holds "management" or "the CFO"
+- **THEN** its view is `management`
+
+#### Scenario: The analyst comments on guidance
+
+- **WHEN** a passage holds one sentence on the guidance of the company and two sentences with no
+  term of either list
+- **THEN** its view is `mixed`
+
+### Requirement: A review item is one file
+
+The loader and the answer checks SHALL write each review item to
+`facts/review/<review_id>.json` with `overwrite=False`. The identifier is `rv_` and 32 random
+hexadecimal characters. No code changes or deletes an item.
+
+#### Scenario: Two writers at the same time
+
+- **WHEN** a load run and the application each open a review item in the same second
+- **THEN** both items exist, each in its own file
+
+### Requirement: A review item is closed with a tool
+
+`python -m app.cli.review list` SHALL print the open items, oldest first: the identifier, the
+kind, the `document_id` and `opened_at`. The option `--kind` keeps one kind.
+`python -m app.cli.review close <review_id> --by <name> --note <text>` SHALL write
+`facts/review/closed/<review_id>.json` once, with `overwrite=False`: a `review_closure` with the
+identifier, `closed_at`, `closed_by` and the note. An item is open while it has no closing file.
+The tool changes no item file. The note has at most 500 characters and holds no rating, target
+or opinion on a restricted company.
+
+No item closes by itself: an engineer closes it when the cause is dealt with. The loader SHALL
+print the number of open items at the end of each run.
+
+`shortcut: the name after --by is typed and not verified; it ends with the admin application.`
+
+#### Scenario: An item is closed
+
+- **WHEN** an engineer runs `close` for an open item with a name and a note
+- **THEN** the closing file exists and is valid against `review_closure`
+- **AND** `list` no longer prints the item, and the item file is unchanged
+
+#### Scenario: An item is closed twice
+
+- **WHEN** `close` is run for an item that has a closing file
+- **THEN** the tool writes nothing and exits with an error
+
+#### Scenario: An unknown identifier
+
+- **WHEN** `close` names an identifier that has no item file
+- **THEN** the tool writes nothing and exits with an error
+
+### Requirement: Model-written text is checked before it is stored
+
+A chart description SHALL have at most 150 tokens, and a chart passage SHALL have
+`number_source` false. A generated summary SHALL have at most 500 tokens, SHALL be written only
+where the analyst wrote none, and SHALL pass the number check and the support check of
+[06-answering.md](06-answering.md) against the passages of its own report.
+
+#### Scenario: A summary fails a check
+
+- **WHEN** a generated summary states a number that the report does not hold
+- **THEN** no summary passage is stored, and `summary_passage_id` is null
+- **AND** a review item of the kind `summary_rejected` is opened
+- **AND** the report is loaded
+
+#### Scenario: The models are unavailable
+
+- **WHEN** the describer is unavailable
+- **THEN** a table keeps its caption and header cells as search text
+- **AND** the report is loaded, and the load job notes the missing descriptions
+
+### Requirement: The catalogue and the passage file are the record of a load
+
+The loader SHALL write one passage file per document version, with every passage and its vector,
+and one catalogue row per version. The index can be built again from the passage files alone.
+
+#### Scenario: The index is rebuilt
+
+- **WHEN** an engineer runs `python -m app.cli.load --rebuild-index`
+- **THEN** every passage of every live version is upserted from its passage file
+- **AND** the fake models record no call
+
+#### Scenario: A report is withdrawn
+
+- **WHEN** the publishing record of a live report gets `withdrawn: true`
+- **THEN** the policy snapshot stops every answer from citing it within 60 seconds
+- **AND** the next load run deletes its passages from the index, sets its status to
+  `withdrawn` and lists it in the load job with the outcome `withdrawn`
+
+### Requirement: A load job is written once
+
+Each run SHALL write `records/loads/<load_job_id>.json` with one outcome per input file and the
+counts per outcome, with `overwrite=False`, at the end of the run. The loader SHALL print the
+counts and no title, company or file content. The exit code is 0 when no file failed, 1 when a
+file failed, and 3 when another run was open.
+
+#### Scenario: The job file
+
+- **WHEN** a run ends
+- **THEN** the job file is valid against `load_job`
+- **AND** the number of outcomes equals the number of PDFs found in step 1

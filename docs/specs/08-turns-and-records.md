@@ -1,0 +1,373 @@
+# Specification 08: turns and records
+
+The life of a turn over HTTP, the event stream, and the record of each turn. API:
+[openapi.yaml](../../contracts/openapi.yaml), tags `turns` and `conversations`. Formats:
+[records.schema.json](../../contracts/schemas/records.schema.json). Session: S6.
+
+## Requirements
+
+### Requirement: A turn is created by a POST and read as a stream
+
+`POST /api/turns` SHALL validate the request, start the turn as a background task and reply 202
+with the `turn_id` and the `conversation_id`. `GET /api/turns/{turn_id}/events` SHALL send the
+events of the turn as server-sent events.
+
+#### Scenario: A question
+
+- **WHEN** a signed-in user posts a question of 1 to 2,000 characters
+- **THEN** the reply is 202 within 200 milliseconds, before any model call ends
+
+#### Scenario: An invalid request
+
+- **WHEN** a request has neither a question nor an action, or a question of 2,001 characters, or
+  a summary action without a scope, or a `company_key` without a question, or a `company_key`
+  that the company list does not have
+- **THEN** the reply is 422 `invalid_request`, and no turn and no record exist
+
+#### Scenario: A conversation of another user
+
+- **WHEN** the request names a `conversation_id` that belongs to another user
+- **THEN** the reply is 404
+
+#### Scenario: A scope that names no live report
+
+- **WHEN** the scope names a report that is unknown or withdrawn, by `is_live` of the snapshot, or
+  that the user may not read ([13-users-and-entitlements.md](13-users-and-entitlements.md))
+- **THEN** the reply is 404 `not_found`, and no turn and no record exist
+
+#### Scenario: A scope on a report of a restricted company
+
+- **WHEN** the scope names a live report whose company is restricted
+- **THEN** the turn is created and declines with `restricted` and the text
+  `decline.restricted_report`, as [06-answering.md](06-answering.md) gives it
+- **AND** its record lists the hit under `restricted_hits`
+
+### Requirement: The events of a turn have a fixed order
+
+The stream SHALL send: `status` events, at any place before the last block; at most one
+`source_line`, before the first block; `source` and `block` events, each `source` before the
+first block that cites it; then at most one `decline`; then at most one `suggestions`; then
+`done` with the whole turn. A turn that cannot end in a record ends with `failed` in place of
+`done`. Each event has an `id` that counts from 1.
+
+The event is named `failed` and not `error`: the event source of a browser uses `error` for a
+lost connection, and the two must not be mixed up.
+
+The end of every turn has one order: the suggestions step with its wait of up to 3 seconds
+([07-suggestions.md](07-suggestions.md)), then the record, then `done`. The record therefore
+holds the suggestions as shown.
+
+#### Scenario: A declined turn
+
+- **WHEN** a turn declines before any evidence
+- **THEN** the stream is `status` events, one `decline`, then `done`
+
+#### Scenario: The last event
+
+- **WHEN** `done` was sent
+- **THEN** the server closes the stream
+- **AND** the turn in `done` equals the `shown` part of the turn record
+
+#### Scenario: A quiet stream
+
+- **WHEN** no event was sent for 15 seconds
+- **THEN** the server sends a comment line, so that no proxy closes the connection
+
+### Requirement: A turn does not depend on its stream
+
+The turn SHALL run to its end and write its record whether or not a browser reads the stream.
+The events of a turn SHALL be kept in memory for 10 minutes after it ends.
+
+#### Scenario: The browser reconnects
+
+- **WHEN** a stream breaks after event 7 and the browser reconnects with `Last-Event-ID: 7`
+- **THEN** the server sends the events from 8 on
+
+#### Scenario: The tab is closed
+
+- **WHEN** the user closes the tab during a turn
+- **THEN** the turn ends, and its record is written
+
+#### Scenario: A stream is opened late
+
+- **WHEN** a stream is opened for a turn that ended more than 10 minutes ago
+- **THEN** the server sends one `done` event, built from the turn record
+
+### Requirement: A block leaves the application in one order
+
+`release_block` SHALL be the only code that sends a `block` event. It SHALL add the block to the
+turn first and send the event second.
+
+#### Scenario: A block that was not added
+
+- **WHEN** adding a block to the turn fails
+- **THEN** no event is sent for it, and the turn ends with `service_problem`
+
+### Requirement: Every turn writes one record
+
+When a turn ends, the application SHALL write one `turn_record` to
+`records/turns/<yyyy>/<mm>/<dd>/<turn_id>.json` with `overwrite=False`. The record SHALL be
+written before `done` is sent. The date in the path is the UTC date of `created_at`.
+
+#### Scenario: An answered turn
+
+- **WHEN** a turn ends as answered
+- **THEN** the record holds the user key, role and side, the router output, the filter clauses,
+  every retrieved passage with its scores, every claim with the result of each check, the turn as
+  shown, the control results, the versions, the timings, the tokens and the cost
+- **AND** it is valid against `turn_record`
+
+#### Scenario: A declined turn
+
+- **WHEN** a turn declines
+- **THEN** a record is written, with the decline reason
+
+#### Scenario: A removed sentence
+
+- **WHEN** a claim failed a check
+- **THEN** the record holds the claim text and the failed check
+- **AND** the `shown` part does not hold it
+
+#### Scenario: The record cannot be written
+
+- **WHEN** the write fails 3 times
+- **THEN** the stream ends with `failed` and the code `service_problem`, and no `done` is sent
+- **AND** the log holds the turn identifier at error level
+
+#### Scenario: A record is never changed
+
+- **WHEN** any code writes to the path of an existing record
+- **THEN** the write fails with `FileExists`
+
+### Requirement: A record holds no secret
+
+A record SHALL hold no password, session token, cookie or XSRF token. The application log SHALL
+hold identifiers, codes and timings, and no question text, answer text or passage text.
+
+#### Scenario: A question with a blocked number
+
+- **WHEN** the personal-data check blocked a question
+- **THEN** the record holds the question with each span of the check replaced by `[removed]`
+- **AND** no other form of the question is kept in memory after the check
+
+### Requirement: The application writes one basic log
+
+The application and every command-line tool SHALL write one line of JSON per event to standard
+output, with the time in UTC, the level, the event and the fields of the table. A line SHALL hold
+identifiers, codes, counts and timings only. S0 sets the format in `app/main.py`; each session
+writes the lines of its own module. The platform that runs the application keeps the lines.
+
+| Event | When | Fields |
+|---|---|---|
+| `start` | The application or a tool starts | The versions of the application, the loader and the prompts; the names of the adapters |
+| `request` | A request ended | `request_id`, the method, the route as the API description writes it, the status, `duration_ms`, `user_key` or null. No query string |
+| `sign_in` | A sign-in try ended | The result (`ok`, `sign_in_failed`, `locked` or `rate_limited`), and `user_key` when the account exists. Never the name that was typed |
+| `session_end` | A session ended | `user_key`, and the cause: sign-out, time, lock or restart |
+| `turn` | A turn ended | `turn_id`, `user_key`, the path, `answered` or the decline reason, `duration_ms` |
+| `policy` | The snapshot was built again, or became stale | The time of the snapshot, the number of restricted companies, the `event_id` of the policy event |
+| `admin` | A command-line tool wrote an admin event | `event_id` and the action. Never the name after `--by` |
+| `spend_cap` | The cost of the day reached the cap | The cap and the sum of the day |
+| `load`, `fetch` | A run of the loader or of the fetch tool ended | The job identifier and its counts |
+| `error` | A fault that no code handles | `request_id` or `turn_id`, the class of the error, and the stack with no value of a variable |
+
+The application makes a random `request_id` for each request. The reply SHALL carry it in the
+header `X-Request-Id`.
+
+#### Scenario: A question is asked
+
+- **WHEN** a user asks a question
+- **THEN** the log holds one `request` line and one `turn` line, and no word of the question or
+  of the answer
+- **AND** an engineer finds the turn record with the `turn_id` of the line
+
+#### Scenario: A sign-in fails
+
+- **WHEN** a sign-in fails for a name that no account has
+- **THEN** the log holds one `sign_in` line with the result `sign_in_failed` and no `user_key`
+- **AND** the line holds neither the name nor the password
+
+#### Scenario: A search for a company
+
+- **WHEN** the type-ahead is called with a text
+- **THEN** the `request` line holds the route and the status, and not the text
+
+### Requirement: The versions in a record explain the answer
+
+Each record SHALL name the application version, the version of each prompt used, a hash of the
+settings, the model name and version of each role as the adapter reported them, and the adapter
+of each interface.
+
+#### Scenario: A run on the fakes
+
+- **WHEN** a turn runs on the fake adapters
+- **THEN** `versions.adapters` names `fake` for parser, search and models
+
+### Requirement: Feedback and copy are events
+
+`POST /api/turns/{turn_id}/feedback` and `POST /api/turns/{turn_id}/copy` SHALL each write one
+`event_record` with `overwrite=False`. They SHALL change no turn record.
+
+#### Scenario: A thumbs-down with a reason
+
+- **WHEN** a user sends `down` with the reason `wrong_source` on their own turn
+- **THEN** one event record of the kind `feedback` is written, and the reply is 204
+
+#### Scenario: A second feedback on the same turn
+
+- **WHEN** the user sends feedback again
+- **THEN** a second event record is written, and reports use the newest
+
+#### Scenario: Feedback on another user's turn
+
+- **WHEN** a user sends feedback on a turn of another user
+- **THEN** the reply is 404, and nothing is written
+
+### Requirement: A user sees only their own history
+
+`GET /api/conversations` SHALL list the user's conversations, newest first.
+`GET /api/conversations/{conversation_id}` SHALL return its turns as shown, in order. The index
+of conversations is held in memory and built at start from the record files.
+
+`shortcut: the start reads every record file; fine for the record count of a pilot. Keep an
+index file, or use the database of versions A and B, when the start takes over 30 seconds.`
+
+#### Scenario: After a restart
+
+- **WHEN** the application restarts
+- **THEN** each user's conversations are listed as before
+
+#### Scenario: A follow-up uses the conversation
+
+- **WHEN** a turn names a `conversation_id`
+- **THEN** the router gets the last 3 turns of that conversation: each question and the text of
+  the released sentences
+- **AND** a turn that was declined as restricted gives its question and no other text
+
+### Requirement: Questions are rate limited per user
+
+The application SHALL accept at most 10 turns a minute and 500 a day from one user. Above that,
+`POST /api/turns` replies 429 `rate_limited` with a `Retry-After` header.
+
+`shortcut: the counters are in memory and are lost at a restart; one instance. Move them to a
+shared store before a second instance runs.`
+
+#### Scenario: The eleventh question in a minute
+
+- **WHEN** a user posts an eleventh turn within 60 seconds
+- **THEN** the reply is 429, `Retry-After` gives the seconds to wait, and no turn is created
+
+### Requirement: The cost of a turn is calculated by code
+
+The record SHALL hold the tokens per role and a cost in US dollars: tokens times the price of
+each model in the settings. A model with no price in the settings costs 0.
+
+#### Scenario: A turn on the fakes
+
+- **WHEN** a turn runs on the fake models
+- **THEN** `cost_usd` is 0 and the token counts are those that the fake reported
+
+### Requirement: The cost of a day has a cap
+
+The application SHALL add up `cost_usd` of the turns of the current UTC day. The settings give a
+cap in US dollars for one day: 20 by default. While the sum is at or above the cap,
+`POST /api/turns` SHALL reply 429 `rate_limited`, with a `Retry-After` header that gives the
+seconds to 00:00 UTC, and SHALL create no turn. A turn that is running ends as usual. The
+application writes one `spend_cap` log line at error level when the sum reaches the cap. The sum
+is held in memory and built at start from the turn records of the day. The cap covers questions
+only: an engineer starts a run of the loader, and it has no cap.
+
+`shortcut: the sum is in memory; one instance. Move it to a shared store before a second
+instance runs.`
+
+#### Scenario: The cap is reached
+
+- **WHEN** the turns of the day cost 20 US dollars in total and a user posts a turn
+- **THEN** the reply is 429, `Retry-After` gives the seconds to 00:00 UTC, and no turn is created
+- **AND** the log holds one `spend_cap` line
+
+#### Scenario: A new day
+
+- **WHEN** the cap was reached and the test clock passes 00:00 UTC
+- **THEN** the next turn is accepted
+
+#### Scenario: After a restart
+
+- **WHEN** the application restarts on a day whose turn records cost 12 US dollars in total
+- **THEN** the sum starts at 12
+
+### Requirement: Records are kept and never changed
+
+The application SHALL change or delete no file of the area `records`: turn records, event
+records, admin events, policy events, load jobs and fetch jobs. Every write to the area uses
+`overwrite=False`. The files are kept for 7 years (a setting; the legal team confirms the
+period). The common core deletes nothing, so it needs no job for this. The store of the Azure
+build enforces the period. No user deletes or hides a conversation, and no route does. The
+platform keeps the log lines for 30 days.
+
+#### Scenario: A write to a record that exists
+
+- **WHEN** code writes to a path of `records` that exists
+- **THEN** the file store refuses the write, and the first file is unchanged
+
+#### Scenario: No route deletes a conversation
+
+- **WHEN** the API description is read
+- **THEN** no operation with the method DELETE has a path of a conversation or of a turn
+
+### Requirement: Each build of the policy snapshot leaves a record
+
+The policy module SHALL write one `policy_event` to
+`records/policy/<yyyy>/<mm>/<dd>/<event_id>.json`, with `overwrite=False`, at start and each
+time the entity tag of a list file changes. The event holds `snapshot_at` and, for each list
+file: the path, the entity tag, the SHA-256 hash of the content, the size, the time of the last
+change, the number of rows and whether the file was valid. It holds no row. The newest policy
+event at or before the `control.snapshot_at` of a turn record names the list files that were in
+force for that turn. The event does not keep the rows of a list.
+
+#### Scenario: The restricted list is replaced
+
+- **WHEN** an engineer replaces `facts/restricted.jsonl` with a valid file
+- **THEN** one policy event is written with the new entity tag, hash and row count of that file
+
+#### Scenario: An invalid list
+
+- **WHEN** an engineer replaces a list file with a file that has an invalid row
+- **THEN** one policy event is written that gives the file as not valid
+- **AND** no second event is written while the entity tag stays the same
+
+#### Scenario: Nothing changed
+
+- **WHEN** the application checks the list files and no entity tag changed
+- **THEN** no policy event is written
+
+### Requirement: A turn of another user is read with a tool
+
+No role SHALL read a turn, a conversation or the feedback of another user in the application.
+`python -m app.cli.records turn <turn_id> --by <name>` SHALL print the turn record for an
+engineer who acts for a compliance officer. Before it prints, it SHALL write one `admin_event`
+with the action `turn_read`, the `turn_id` and the `user_key` of the turn. With no `--by` it
+prints no record.
+
+`python -m app.cli.records feedback --from <date> --to <date>` SHALL print, for the UTC days of
+the range: the number of turns, the number whose newest feedback is `up` and `down`, the count
+per reason and per path, and the `turn_id` of each turn whose newest feedback is `down`. It
+prints no question text and no answer text, and writes no admin event. An engineer runs it each
+week for the product owner.
+
+`shortcut: the name after --by is typed and not verified; a review screen for compliance comes
+with the admin application.`
+
+#### Scenario: A compliance officer asks for a turn
+
+- **WHEN** an engineer runs `turn` with a `turn_id` and `--by`
+- **THEN** the tool prints the record, and one admin event with the action `turn_read` exists
+
+#### Scenario: The name is left out
+
+- **WHEN** `turn` is run with no `--by`
+- **THEN** the tool prints no record and writes nothing
+
+#### Scenario: Two feedback events on one turn
+
+- **WHEN** a turn has the feedback `up` and then `down` from its user
+- **THEN** the report counts the turn once, as `down`, and lists its `turn_id`

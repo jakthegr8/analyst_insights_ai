@@ -1,0 +1,970 @@
+openapi: 3.1.0
+info:
+  title: Analyst Insights AI, common core API
+  version: 0.1.0
+  description: >
+    The HTTP API between the Angular application and the Python application.
+    Both are served from one origin. Field names are in snake case. Times are
+    ISO 8601 in UTC and end in Z. Every response has the header
+    `Cache-Control: no-store`, and the header `X-Request-Id` with a random
+    identifier of the request. The application log holds the same identifier.
+
+    Sign-in state is a session cookie. Every request that is not GET, HEAD or
+    OPTIONS must carry the header `X-XSRF-TOKEN` with the value of the cookie
+    `XSRF-TOKEN`; otherwise the reply is 403 `xsrf_failed`.
+
+    While `must_change_password` is true, every path except `/api/session` and
+    `/api/session/password` replies 403 `password_change_required`.
+
+    The rules behind each path are in docs/specs. The shapes of a turn are in
+    schemas/answer.schema.json.
+servers:
+  - url: /
+security:
+  - sessionCookie: []
+tags:
+  - name: session
+  - name: turns
+  - name: reports
+  - name: coverage
+  - name: support
+paths:
+  /healthz:
+    get:
+      tags: [support]
+      operationId: getHealth
+      summary: >
+        Liveness check. No sign-in. Says nothing about versions or settings.
+        `degraded` means that the policy snapshot is stale: every question
+        declines with "Service problem" until a valid restricted list is read.
+      security: []
+      responses:
+        "200":
+          description: The application runs.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { enum: [ok, degraded] }
+  /api/session:
+    post:
+      tags: [session]
+      operationId: signIn
+      summary: >
+        Sign in with a name and a password. Needs the header `X-XSRF-TOKEN`
+        like every other POST: the screen calls `getSession` first, which sets
+        the cookie. More than 10 tries a minute from one address reply 429.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SignInRequest" }
+      responses:
+        "200":
+          description: Signed in. Sets the session cookie and the cookie XSRF-TOKEN.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionState" }
+        "401":
+          description: >
+            Sign-in failed. The same reply for an unknown name, a wrong
+            password, a locked account and a removed account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    get:
+      tags: [session]
+      operationId: getSession
+      summary: Who is signed in. Sets the cookie XSRF-TOKEN, also on a 401 reply.
+      responses:
+        "200":
+          description: The session.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionState" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+    delete:
+      tags: [session]
+      operationId: signOut
+      summary: Sign out. Ends the session on the server and clears both cookies.
+      responses:
+        "204": { description: Signed out. }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/session/password:
+    post:
+      tags: [session]
+      operationId: changePassword
+      summary: Change the own password. Ends every other session of the account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordChangeRequest" }
+      responses:
+        "204": { description: Changed. }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /api/turns:
+    post:
+      tags: [turns]
+      operationId: createTurn
+      summary: >
+        Ask a question, ask for a summary of one report, or search reports by
+        topic. The reply comes at once; the answer arrives on the event stream
+        of the turn.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TurnRequest" }
+      responses:
+        "202":
+          description: The turn is created and runs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TurnAccepted" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: >
+            `scope.document_id` names no live report that the user may read, or
+            `conversation_id` is not the user's own. Code `not_found`. No turn is created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/turns/{turn_id}:
+    get:
+      tags: [turns]
+      operationId: getTurn
+      summary: One own turn as shown. A turn of another user replies 404.
+      parameters:
+        - { $ref: "#/components/parameters/TurnId" }
+      responses:
+        "200":
+          description: The turn.
+          content:
+            application/json:
+              schema: { $ref: "schemas/answer.schema.json#/$defs/turn" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/turns/{turn_id}/events:
+    get:
+      tags: [turns]
+      operationId: streamTurn
+      summary: The released parts of one own turn, as server-sent events.
+      description: >
+        Each event has an `id` that counts from 1, an `event` name and a JSON
+        `data`. The stream ends after `done` or `failed`. A request with the
+        header `Last-Event-ID` gets the events after that id. A request for a
+        turn that ended earlier gets one `done` event. Event names and data:
+        see the schema `StreamEvent`.
+      parameters:
+        - { $ref: "#/components/parameters/TurnId" }
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: The event stream.
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/StreamEvent" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/turns/{turn_id}/feedback:
+    post:
+      tags: [turns]
+      operationId: sendFeedback
+      summary: Rate one own turn. Stored as an event record.
+      parameters:
+        - { $ref: "#/components/parameters/TurnId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackRequest" }
+      responses:
+        "204": { description: Stored. }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /api/turns/{turn_id}/copy:
+    post:
+      tags: [turns]
+      operationId: recordCopy
+      summary: Say that the user copied the answer. Stored as an event record.
+      parameters:
+        - { $ref: "#/components/parameters/TurnId" }
+      responses:
+        "204": { description: Stored. }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/conversations:
+    get:
+      tags: [turns]
+      operationId: listConversations
+      summary: The own conversations, newest first.
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ConversationSummary" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/conversations/{conversation_id}:
+    get:
+      tags: [turns]
+      operationId: getConversation
+      summary: >
+        One own conversation with its turns as shown. Each turn is screened
+        again against the restricted list in force now.
+      parameters:
+        - name: conversation_id
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-f\\-]{36}$" }
+      responses:
+        "200":
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [conversation_id, turns]
+                properties:
+                  conversation_id: { type: string }
+                  turns:
+                    type: array
+                    items: { $ref: "schemas/answer.schema.json#/$defs/turn" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/starters:
+    get:
+      tags: [support]
+      operationId: listStarters
+      summary: Up to 3 suggested first questions for a screen.
+      parameters:
+        - name: screen
+          in: query
+          required: true
+          schema: { enum: [ask, report, coverage] }
+        - name: document_id
+          in: query
+          required: false
+          description: Mandatory for the screen `report`.
+          schema: { type: string, pattern: "^[A-Za-z0-9_\\-]{1,64}$" }
+      responses:
+        "200":
+          description: The starters. May be empty.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 3
+                    items: { $ref: "schemas/answer.schema.json#/$defs/suggestion" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /api/companies:
+    get:
+      tags: [support]
+      operationId: searchCompanies
+      summary: >
+        Type-ahead on the company list. The list and the result are the same
+        for every user. A restricted company is in the result like any other.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 60 }
+      responses:
+        "200":
+          description: Up to 10 companies whose name, alias or ticker starts with `q`.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 10
+                    items: { $ref: "#/components/schemas/CompanyOption" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /api/reports:
+    get:
+      tags: [reports]
+      operationId: listReports
+      summary: >
+        Find reports by attributes. A lookup on the catalogue: no model runs.
+        Only live reports that the user may read are listed. A report on a
+        restricted company is not listed and not counted. Rules:
+        docs/specs/11-lookups.md and docs/specs/13-users-and-entitlements.md.
+      parameters:
+        - { name: company, in: query, required: false, schema: { type: string }, description: A company key. }
+        - { name: research_area, in: query, required: false, schema: { $ref: "schemas/input.schema.json#/$defs/research_area" } }
+        - { name: doc_kind, in: query, required: false, schema: { type: string } }
+        - { name: sector, in: query, required: false, schema: { type: string } }
+        - { name: region, in: query, required: false, schema: { type: string } }
+        - { name: analyst, in: query, required: false, schema: { type: string }, description: An analyst key. }
+        - { name: published_from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: published_to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        "200":
+          description: The matching reports, newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportList" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /api/reports/facets:
+    get:
+      tags: [reports]
+      operationId: getReportFacets
+      summary: >
+        The values that the filters of the report search offer, from the live
+        reports that `listReports` can list. A value that only reports on
+        restricted companies have is not offered.
+      responses:
+        "200":
+          description: The filter values.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportFacets" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/reports/{document_id}:
+    get:
+      tags: [reports]
+      operationId: getReport
+      summary: One live report with its key facts and its stored summary. No model runs.
+      parameters:
+        - { $ref: "#/components/parameters/DocumentId" }
+      responses:
+        "200":
+          description: The report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportDetail" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403":
+          description: >
+            Code `restricted`: the report is on a restricted company. Or code
+            `password_change_required`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/reports/{document_id}/file:
+    get:
+      tags: [reports]
+      operationId: getReportFile
+      summary: The PDF of one live report, for the viewer.
+      parameters:
+        - { $ref: "#/components/parameters/DocumentId" }
+      responses:
+        "200":
+          description: >
+            The PDF of the live version, with `Content-Disposition: inline`
+            and `X-Content-Type-Options: nosniff`.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403":
+          description: >
+            Code `restricted`: the report is on a restricted company. Or code
+            `password_change_required`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/coverage:
+    get:
+      tags: [coverage]
+      operationId: getCoverage
+      summary: >
+        The coverage list with ratings and price targets. A lookup: no model
+        runs. A restricted company is a row with its name, ticker and sector
+        and nothing else.
+      parameters:
+        - { name: sector, in: query, required: false, schema: { type: string } }
+        - { name: rating, in: query, required: false, schema: { type: string }, description: A rating code. }
+        - { name: analyst, in: query, required: false, schema: { type: string }, description: An analyst key. }
+        - { name: mine, in: query, required: false, schema: { type: boolean, default: false }, description: Only the "my names" of the user. The list of the linked analyst, or the companies of the list that the user keeps. }
+      responses:
+        "200":
+          description: The rows and the rating mix of those rows.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CoverageList" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /api/my-list:
+    get:
+      tags: [coverage]
+      operationId: getMyList
+      summary: >
+        The "my names" of the user. For an account linked to an analyst: that
+        analyst's companies in the coverage list, read-only. Otherwise the
+        list that the user keeps.
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyList" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [coverage]
+      operationId: putMyList
+      summary: Replace the list that the user keeps. An account linked to an analyst gets 403 with the code `list_not_editable`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [company_keys]
+              properties:
+                company_keys:
+                  type: array
+                  maxItems: 200
+                  items: { type: string }
+      responses:
+        "200":
+          description: The stored list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyList" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /dev/login:
+    get:
+      tags: [support]
+      operationId: devLogin
+      summary: >
+        Development only. Signs in an account without a password
+        and redirects. Exists only on a developer's machine; every other
+        request replies 404. See docs/specs/03-accounts-and-sessions.md.
+      security: []
+      parameters:
+        - { name: as, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 64 }, description: The sign-in name of an active account. }
+        - { name: next, in: query, required: false, schema: { type: string, default: "/" }, description: "A path on this origin, URL-encoded: a `#` is written `%23`. Must start with one slash and not with two." }
+      responses:
+        "303": { description: Signed in. Redirects to `next`. }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: aia_session
+  parameters:
+    TurnId:
+      name: turn_id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[0-9a-f\\-]{36}$" }
+    DocumentId:
+      name: document_id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9_\\-]{1,64}$" }
+  responses:
+    NotSignedIn:
+      description: No valid session. Code `not_signed_in`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: >
+        Code `xsrf_failed` (a changing request without a valid XSRF token),
+        `password_change_required` (any path but the two session paths while
+        the password is temporary) or `list_not_editable` (`putMyList` from an
+        account linked to an analyst).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: >
+        Not found, not live, not a report that the user may read, or not the
+        user's own. Code `not_found`. The reply does not say which.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Invalid:
+      description: The request does not match the schema. Code `invalid_request`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: >
+        Too many requests. Code `rate_limited`. For `createTurn`: more than 10
+        questions in a minute or 500 in a day for one user, or the cost cap of
+        the day for all users is reached. For `signIn`: more than 10 tries in a
+        minute from one address.
+      headers:
+        Retry-After:
+          description: Seconds until the next request is accepted.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              enum: [sign_in_failed, not_signed_in, password_change_required, xsrf_failed, list_not_editable, not_found, restricted, rate_limited, invalid_request, service_problem]
+            message:
+              type: string
+              description: A fixed text per code, safe to show. Never a stack trace, a file path or a field of another user.
+      examples:
+        - error: { code: not_signed_in, message: Sign in to continue. }
+    SignInRequest:
+      type: object
+      additionalProperties: false
+      required: [sign_in_name, password]
+      properties:
+        sign_in_name: { type: string, minLength: 1, maxLength: 64 }
+        password: { type: string, minLength: 1, maxLength: 256 }
+    PasswordChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password: { type: string, minLength: 1, maxLength: 256 }
+        new_password: { type: string, minLength: 12, maxLength: 256 }
+    User:
+      type: object
+      additionalProperties: false
+      required: [user_key, display_name, role, side, analyst_key]
+      properties:
+        user_key: { type: string }
+        display_name: { type: string, description: "The analyst's name when the account is linked to an analyst; otherwise the sign-in name." }
+        role: { enum: [analyst, editorial, compliance_officer, sales, marketing, trading, administrator] }
+        side: { enum: [buy, sell, none] }
+        analyst_key: { type: [string, "null"] }
+    SessionState:
+      type: object
+      additionalProperties: false
+      required: [user, must_change_password, expires_at, report_count]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        must_change_password: { type: boolean }
+        expires_at: { type: string, description: When the session ends at the latest. }
+        report_count: { type: integer, minimum: 0, description: Live reports that the user may read. Shown on the scope control. }
+      examples:
+        - user: { user_key: u_3f9a2c7d1b, display_name: Analyst A, role: analyst, side: sell, analyst_key: an_01 }
+          must_change_password: false
+          expires_at: "2025-09-26T17:00:00Z"
+          report_count: 208
+    TurnRequest:
+      type: object
+      additionalProperties: false
+      required: [origin]
+      description: >
+        Exactly one of `question` and `action` is set, except for the action
+        `topic_search`, which needs both. The actions `summary_short` and
+        `summary_long` need `scope`. `company_key` needs `question`.
+      properties:
+        origin: { enum: [ask, report, search, coverage], description: The screen that sends the turn. }
+        conversation_id: { type: [string, "null"], description: Null starts a new conversation. }
+        question: { type: [string, "null"], minLength: 1, maxLength: 2000 }
+        action: { enum: [summary_short, summary_long, topic_search, null] }
+        scope:
+          description: Limits the turn to one report.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [document_id]
+              properties:
+                document_id: { type: string, pattern: "^[A-Za-z0-9_\\-]{1,64}$" }
+        company_key:
+          description: >
+            Set when the user chose one option of a `clarify` offer: the
+            company that the question is about. Code takes this company and
+            does not match the mention again.
+          oneOf:
+            - type: "null"
+            - { $ref: "schemas/input.schema.json#/$defs/company_key" }
+        suggestion_id: { type: [string, "null"], description: Set when the question comes from a click on a suggestion or a starter. }
+      examples:
+        - origin: ask
+          conversation_id: null
+          question: What is our target on ZZRL and what drives it?
+        - origin: report
+          action: summary_short
+          scope: { document_id: RPT000123 }
+        - origin: ask
+          conversation_id: 5a0d7c44-93a1-4f0e-8f65-0c6b2f8d9e20
+          question: What is our target on ZZRL?
+          company_key: "ZZRL:XZZA"
+    TurnAccepted:
+      type: object
+      additionalProperties: false
+      required: [turn_id, conversation_id]
+      properties:
+        turn_id: { type: string }
+        conversation_id: { type: string }
+      examples:
+        - turn_id: 0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11
+          conversation_id: 5a0d7c44-93a1-4f0e-8f65-0c6b2f8d9e20
+    FeedbackRequest:
+      type: object
+      additionalProperties: false
+      required: [rating]
+      properties:
+        rating: { enum: [up, down] }
+        reason: { enum: [wrong_fact, wrong_source, missing, not_useful, other, null] }
+        comment: { type: [string, "null"], maxLength: 1000 }
+    ConversationSummary:
+      type: object
+      additionalProperties: false
+      required: [conversation_id, title, started_at, turn_count]
+      properties:
+        conversation_id: { type: string }
+        title: { type: string, description: "The first question of the conversation, cut to 80 characters." }
+        started_at: { type: string }
+        turn_count: { type: integer, minimum: 1 }
+    CompanyOption:
+      type: object
+      additionalProperties: false
+      required: [company_key, name, ticker]
+      properties:
+        company_key: { type: string }
+        name: { type: string }
+        ticker: { type: string }
+      examples:
+        - { company_key: "ZZRL:XZZA", name: Sample Rail Co., ticker: ZZRL }
+    ReportListItem:
+      type: object
+      additionalProperties: false
+      required: [document_id, title, doc_kind, published_at, company_names, tickers, sector, region, page_count, has_summary]
+      properties:
+        document_id: { type: string }
+        title: { type: string }
+        doc_kind: { type: string }
+        published_at: { type: string }
+        company_names: { type: array, items: { type: string } }
+        tickers: { type: array, items: { type: string } }
+        sector: { type: [string, "null"] }
+        region: { type: [string, "null"] }
+        page_count: { type: integer, minimum: 1 }
+        has_summary: { type: boolean }
+    ReportList:
+      type: object
+      additionalProperties: false
+      required: [total, page, page_size, items]
+      properties:
+        total: { type: integer, minimum: 0 }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ReportListItem" }
+    ReportFacets:
+      type: object
+      additionalProperties: false
+      required: [research_areas, doc_kinds, sectors, regions, analysts]
+      properties:
+        research_areas: { type: array, items: { $ref: "schemas/input.schema.json#/$defs/research_area" } }
+        doc_kinds: { type: array, items: { type: string } }
+        sectors: { type: array, items: { type: string } }
+        regions: { type: array, items: { type: string } }
+        analysts:
+          type: array
+          items: { $ref: "#/components/schemas/AnalystOption" }
+    AnalystOption:
+      type: object
+      additionalProperties: false
+      required: [analyst_key, name]
+      properties:
+        analyst_key: { type: string }
+        name: { type: string }
+    KeyFact:
+      type: object
+      additionalProperties: false
+      required: [name, value, page]
+      description: One typed value of the box on the first page. Code reads it; no model does.
+      properties:
+        name: { enum: [rating, price_target, previous_price_target, price, horizon] }
+        value: { type: string, description: "The value as shown. Code writes it." }
+        page: { type: integer, minimum: 1 }
+    ReportDetail:
+      type: object
+      additionalProperties: false
+      required: [document_id, version, title, doc_kind, published_at, report_date, company, sector, region, analysts, page_count, has_summary, summary, key_facts, newer_report]
+      properties:
+        document_id: { type: string }
+        version: { type: integer, minimum: 1 }
+        title: { type: string }
+        doc_kind: { type: string }
+        published_at: { type: string }
+        report_date: { type: string }
+        company:
+          oneOf:
+            - type: "null"
+            - { $ref: "#/components/schemas/CompanyOption" }
+        sector: { type: [string, "null"] }
+        region: { type: [string, "null"] }
+        analysts:
+          type: array
+          items: { $ref: "#/components/schemas/AnalystOption" }
+        page_count: { type: integer, minimum: 1 }
+        has_summary: { type: boolean }
+        summary:
+          description: >
+            The stored summary of the report: the analyst's own, or the one
+            that the loader generated and checked. Null when `has_summary` is
+            false. The report screen shows it without a turn.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [source, text, page_from, page_to]
+              properties:
+                source: { enum: [analyst, generated] }
+                text: { type: string, description: "The `answer_text` of the summary passage. Shown as text, never as markup." }
+                page_from: { type: [integer, "null"], description: Null for a generated summary. }
+                page_to: { type: [integer, "null"] }
+        key_facts:
+          type: array
+          items: { $ref: "#/components/schemas/KeyFact" }
+        newer_report:
+          description: Set when a newer live report on the same company exists.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [document_id, title, published_at]
+              properties:
+                document_id: { type: string }
+                title: { type: string }
+                published_at: { type: string }
+    CoverageRow:
+      type: object
+      additionalProperties: false
+      required: [company_key, company_name, ticker, sector, restricted, rating_code, rating_name, price_target, previous_price_target, currency, last_report_at, last_report_id, analyst_key, analyst_name]
+      description: >
+        One company on one analyst's list. When `restricted` is true, every
+        field after it is null.
+      properties:
+        company_key: { type: string }
+        company_name: { type: string }
+        ticker: { type: string }
+        sector: { type: [string, "null"] }
+        restricted: { type: boolean }
+        rating_code: { type: [string, "null"] }
+        rating_name: { type: [string, "null"] }
+        price_target: { type: [number, "null"] }
+        previous_price_target: { type: [number, "null"], description: From the report boxes. Null when no earlier report states a target. }
+        currency: { type: [string, "null"] }
+        last_report_at: { type: [string, "null"] }
+        last_report_id: { type: [string, "null"] }
+        analyst_key: { type: [string, "null"] }
+        analyst_name: { type: [string, "null"] }
+      examples:
+        - company_key: "ZZBK:XZZA"
+          company_name: Sample Bank Co.
+          ticker: ZZBK
+          sector: Financials
+          restricted: true
+          rating_code: null
+          rating_name: null
+          price_target: null
+          previous_price_target: null
+          currency: null
+          last_report_at: null
+          last_report_id: null
+          analyst_key: null
+          analyst_name: null
+    CoverageList:
+      type: object
+      additionalProperties: false
+      required: [as_of, rows, rating_mix, restricted_count, facets]
+      properties:
+        as_of: { type: string, description: The newest `as_of` of the coverage list file. }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/CoverageRow" }
+        rating_mix:
+          description: Count of the rows per rating, in the order of the rating scale. Restricted rows are never in a count.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [rating_code, rating_name, count]
+            properties:
+              rating_code: { type: string }
+              rating_name: { type: string }
+              count: { type: integer, minimum: 0 }
+        restricted_count: { type: integer, minimum: 0 }
+        facets:
+          type: object
+          additionalProperties: false
+          required: [sectors, ratings, analysts]
+          properties:
+            sectors: { type: array, items: { type: string } }
+            ratings:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [rating_code, rating_name]
+                properties:
+                  rating_code: { type: string }
+                  rating_name: { type: string }
+            analysts:
+              type: array
+              items: { $ref: "#/components/schemas/AnalystOption" }
+    MyList:
+      type: object
+      additionalProperties: false
+      required: [editable, companies]
+      properties:
+        editable: { type: boolean, description: False for an account linked to an analyst. }
+        companies:
+          type: array
+          items: { $ref: "#/components/schemas/CompanyOption" }
+    StreamEvent:
+      description: >
+        One server-sent event of a turn. `event` is the event name and `data`
+        is the JSON of the data line. Order of a turn: `status` events may
+        come at any place before the last block; at most one `source_line`,
+        before the first block; `source` and `block` events as sentences pass
+        their checks (a `source` comes before the first block that cites it);
+        then at most one `decline`; then at most one `suggestions`; then
+        `done`. A turn that cannot end in a record ends with `failed` and no
+        `done`. The name `error` is not used: the browser's event source keeps
+        that name for a lost connection.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [event, data]
+          properties:
+            event: { const: status }
+            data:
+              type: object
+              additionalProperties: false
+              required: [step]
+              properties:
+                step: { enum: [checks, routing, lookup, searching, reading, writing, checking] }
+        - type: object
+          additionalProperties: false
+          required: [event, data]
+          properties:
+            event: { const: source_line }
+            data:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                text: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [event, data]
+          properties:
+            event: { const: source }
+            data: { $ref: "schemas/answer.schema.json#/$defs/source" }
+        - type: object
+          additionalProperties: false
+          required: [event, data]
+          properties:
+            event: { const: block }
+            data: { $ref: "schemas/answer.schema.json#/$defs/block" }
+        - type: object
+          additionalProperties: false
+          required: [event, data]
+          properties:
+            event: { const: decline }
+            data: { $ref: "schemas/answer.schema.json#/$defs/decline" }
+        - type: object
+          additionalProperties: false
+          required: [event, data]
+          properties:
+            event: { const: suggestions }
+            data:
+              type: object
+              additionalProperties: false
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 3
+                  items: { $ref: "schemas/answer.schema.json#/$defs/suggestion" }
+        - type: object
+          additionalProperties: false
+          required: [event, data]
+          properties:
+            event: { const: done }
+            data: { $ref: "schemas/answer.schema.json#/$defs/turn" }
+        - type: object
+          additionalProperties: false
+          required: [event, data]
+          properties:
+            event: { const: failed }
+            data: { $ref: "#/components/schemas/Error" }
+      examples:
+        - event: status
+          data: { step: searching }
+        - event: block
+          data:
+            seq: 2
+            kind: sentence
+            text: The target applies 11.5x to the 2026 EBITDA estimate, up from 11.0x.
+            citations: [1]
+            view: firm
+            labels: []
+            notice_kind: null
+            report_hit: null

@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyst Insights AI: architecture diagram</title>
+<style>
+  :root {
+    --desk: #20242c;
+    --desk-2: #2b303a;
+    --desk-line: #3b4250;
+    --paper: #f3eee2;
+    --ink: #1b2433;
+    --teal: #0b6e69;
+    --teal-lit: #58c7bf;
+    --sans: "Avenir Next", Avenir, "Gill Sans", "Trebuchet MS", "Segoe UI", sans-serif;
+    --mono: "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--desk); }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: #e9e4d8;
+    background:
+      radial-gradient(1200px 500px at 20% -10%, #343b49 0%, transparent 60%),
+      repeating-linear-gradient(0deg, transparent 0 39px, rgba(255,255,255,.025) 39px 40px),
+      var(--desk);
+    min-height: 100vh;
+  }
+  .bar {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px;
+    padding: 14px 28px;
+    background: rgba(32,36,44,.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--desk-line);
+  }
+  .brand { display: flex; flex-direction: column; margin-right: auto; }
+  .brand small {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .2em;
+    text-transform: uppercase; color: var(--teal-lit);
+  }
+  .brand strong { font-family: var(--display); font-weight: 500; font-size: 22px; letter-spacing: -.01em; }
+  .seg { display: inline-flex; border: 1px solid var(--desk-line); border-radius: 999px; padding: 3px; background: var(--desk-2); }
+  button {
+    font: 600 13px/1 var(--sans); color: #e9e4d8; background: transparent;
+    border: 1px solid var(--desk-line); border-radius: 999px; padding: 10px 16px; cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  button:hover { border-color: #6b7486; }
+  button:focus-visible { outline: 2px solid var(--teal-lit); outline-offset: 2px; }
+  .seg button { border: 0; }
+  .seg button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+  .actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+  .actions .primary { background: var(--teal); border-color: var(--teal); }
+  .actions .primary:hover { background: #0d827c; }
+  main { padding: 28px; overflow-x: auto; }
+  .sheet {
+    width: 100%; min-width: 1120px; max-width: 1680px; margin: 0 auto;
+    background: var(--paper);
+    box-shadow: 0 1px 0 rgba(255,255,255,.08), 0 30px 60px -20px rgba(0,0,0,.65), 0 8px 18px rgba(0,0,0,.35);
+    transform-origin: 50% 0;
+    animation: lay .7s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .sheet svg { display: block; width: 100%; height: auto; }
+  .hint {
+    max-width: 1680px; margin: 16px auto 0; font-size: 12.5px; color: #aab1bf;
+    font-family: var(--mono); letter-spacing: .02em;
+  }
+  @keyframes lay { from { opacity: 0; transform: translateY(14px) rotate(-.25deg); } to { opacity: 1; transform: none; } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes rise { from { opacity: 0; } to { opacity: 1; } }
+  .sheet .edge { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .9s .45s ease-out forwards; }
+  .sheet .node, .sheet .grp, .sheet .step { animation: rise .6s .15s both; }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet, .sheet .edge, .sheet .node, .sheet .grp, .sheet .step { animation: none; }
+    .sheet .edge { stroke-dasharray: none; stroke-dashoffset: 0; }
+  }
+  @media print {
+    @page { size: A3 landscape; margin: 8mm; }
+    html, body { background: #fff; }
+    .bar, .hint { display: none; }
+    main { padding: 0; overflow: visible; }
+    .sheet { min-width: 0; box-shadow: none; animation: none; }
+    .sheet .edge { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <small>Target architecture on Azure</small>
+    <strong>Analyst Insights AI</strong>
+  </div>
+  <div class="seg" role="group" aria-label="Which release to show">
+    <button type="button" data-view="first" aria-pressed="true">First release</button>
+    <button type="button" data-view="full" aria-pressed="false">Full product</button>
+  </div>
+  <div class="actions">
+    <button type="button" class="primary" id="dl-svg">Download SVG</button>
+    <button type="button" id="dl-png">Download PNG</button>
+    <button type="button" id="do-print">Print</button>
+  </div>
+</header>
+<main>
+  <div class="sheet" id="sheet"><noscript>This diagram is drawn by a script. Turn JavaScript on to see it.</noscript></div>
+  <p class="hint">The downloads save the view that is on screen. Dashed parts are left for a later release.</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var W = 1680, H = 1500;
+  var K = { ink: '#1b2433', muted: '#5b6373', teal: '#0b6e69', ochre: '#a5620b', verm: '#c43d27',
+            paper: '#f3eee2', node: '#fcf9f2', group: '#e9e2d1' };
+  var F = {
+    d: "'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif",
+    s: "'Avenir Next',Avenir,'Gill Sans','Trebuchet MS','Segoe UI',sans-serif",
+    m: "'SF Mono','JetBrains Mono','Cascadia Code',Menlo,Consolas,monospace"
+  };
+
+  // The styles live inside the SVG, so a downloaded file looks the same as the page.
+  var CSS = [
+    'text{font-family:' + F.s + ';fill:' + K.ink + '}',
+    '.frame{fill:none;stroke:' + K.ink + '}',
+    '.over{font-family:' + F.m + ';font-size:11px;letter-spacing:.2em;fill:' + K.teal + '}',
+    '.title{font-family:' + F.d + ';font-size:42px;letter-spacing:-.01em}',
+    '.sub{font-size:13.5px;fill:' + K.muted + '}',
+    '.tb rect,.tb line{fill:none;stroke:' + K.ink + ';stroke-width:1}',
+    '.tbl{font-family:' + F.m + ';font-size:8.5px;letter-spacing:.16em;fill:' + K.muted + '}',
+    '.tbv{font-size:12.5px;font-weight:600}',
+    '.grp rect{fill:' + K.group + ';stroke:' + K.ink + ';stroke-width:1}',
+    '.gl{font-family:' + F.m + ';font-size:10px;letter-spacing:.15em}',
+    '.b{fill:' + K.node + ';stroke:' + K.ink + ';stroke-width:1.3}',
+    '.nt{font-size:13.5px;font-weight:600}',
+    '.nd{font-size:11px;fill:' + K.muted + '}',
+    '.mn{font-family:' + F.m + ';font-size:10.5px}',
+    '.chip .b{fill:' + K.paper + ';stroke-width:1}',
+    '.ct{font-family:' + F.m + ';font-size:10px}',
+    '.edge{fill:none;stroke-width:1.8}',
+    '.teal{stroke:' + K.teal + '}.ochre{stroke:' + K.ochre + '}.verm{stroke:' + K.verm + '}.inkl{stroke:' + K.ink + '}',
+    '.ft{fill:' + K.teal + '}.fo{fill:' + K.ochre + '}.fv{fill:' + K.verm + '}.fm{fill:' + K.muted + '}',
+    '.el{font-size:10.5px;font-style:italic}',
+    '.tag{font-family:' + F.m + ';font-size:8.5px;letter-spacing:.14em;fill:' + K.muted + '}',
+    '.num{font-family:' + F.d + ';font-size:25px}',
+    '.cap{font-size:10.5px;fill:' + K.muted + '}',
+    '.sh{font-family:' + F.m + ';font-size:10.5px;letter-spacing:.18em}',
+    '.st{font-size:12.5px;font-weight:600}',
+    '.sn{font-family:' + F.m + ';font-size:10px}',
+    '.letter{font-family:' + F.d + ';font-size:26px}',
+    '.rule{stroke-width:1;opacity:.45}',
+    '.foot{font-size:11px;fill:' + K.muted + '}',
+    '.tag-later{display:none}',
+    '.view-first .later .tag-later{display:inline}',
+    '.view-first .later{opacity:.5}',
+    '.view-first .later .b,.view-first .dash{stroke-dasharray:5 4}',
+    '.view-first .only-full,.view-full .only-first{display:none}'
+  ].join('');
+
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function tx(x, y, t, c, a) {
+    return '<text x="' + x + '" y="' + y + '" class="' + (c || '') + '"' + (a ? ' text-anchor="' + a + '"' : '') + '>' + esc(t) + '</text>';
+  }
+  // A string is shown in both views. A pair is [first release, full product].
+  function v(x, y, t, c, a) {
+    if (typeof t === 'string') return tx(x, y, t, c, a);
+    return (t[0] ? tx(x, y, t[0], (c || '') + ' only-first', a) : '') + (t[1] ? tx(x, y, t[1], (c || '') + ' only-full', a) : '');
+  }
+  function rect(x, y, w, h, c, rx) {
+    return '<rect class="' + c + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (rx == null ? 4 : rx) + '"/>';
+  }
+  function node(x, y, w, h, title, lines, o) {
+    o = o || {};
+    var g = '<g class="node ' + (o.cls || '') + '">' + rect(x, y, w, h, 'b');
+    if (o.accent) g += '<rect x="' + x + '" y="' + y + '" width="5" height="' + h + '" rx="2" fill="' + o.accent + '"/>';
+    g += v(x + 16, y + 24, title, 'nt');
+    (lines || []).forEach(function (l, i) { g += v(x + 16, y + 43 + i * 15, l, 'nd'); });
+    if ((o.cls || '').indexOf('later') > -1) g += tx(x + w - 10, y + 17, 'LATER', 'tag tag-later', 'end');
+    return g + '</g>';
+  }
+  function group(x, y, w, h, label, right) {
+    return '<g class="grp">' + rect(x, y, w, h, '', 6) +
+      (right ? tx(x + w - 14, y + 21, label, 'gl', 'end') : tx(x + 14, y + 21, label, 'gl')) + '</g>';
+  }
+  function chips(x, y, list) {
+    var out = '', cx = x;
+    list.forEach(function (it) {
+      var label = it[0], cls = it[1] || '', w = Math.round(label.length * 6.3 + 16);
+      out += '<g class="chip ' + cls + '">' + rect(cx, y, w, 20, 'b', 10) + tx(cx + w / 2, y + 14, label, 'ct', 'middle') + '</g>';
+      cx += w + 6;
+    });
+    return out;
+  }
+  function edge(d, col) {
+    return '<path class="edge ' + col + '" d="' + d + '" pathLength="1" marker-end="url(#a-' + col + ')"/>';
+  }
+  function label(x, y, lines, fill) {
+    return lines.map(function (l, i) { return tx(x, y + i * 14, l, 'el ' + fill); }).join('');
+  }
+  function strip(y, h, gap, col, fill, items) {
+    var n = items.length, w = (1600 - (n - 1) * gap) / n, out = '';
+    items.forEach(function (it, i) {
+      var x = 40 + i * (w + gap);
+      out += '<g class="step ' + (it.cls || '') + '">' + rect(x, y, w, h, 'b');
+      out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="4" rx="2" fill="' + col + '"/>';
+      out += tx(x + 12, y + 22, (i + 1 < 10 ? '0' : '') + (i + 1), 'sn ' + fill);
+      out += v(x + 12, y + 40, it.t, 'st');
+      it.l.forEach(function (l, j) { out += v(x + 12, y + 58 + j * 15, l, 'nd'); });
+      for (var d = 0; d < (it.dots || 0); d++) {
+        out += '<circle cx="' + (x + w - 14 - d * 13) + '" cy="' + (y + h - 13) + '" r="4.5" fill="' + K.verm + '"/>';
+      }
+      if ((it.cls || '').indexOf('later') > -1) out += tx(x + w - 10, y + 22, 'LATER', 'tag tag-later', 'end');
+      out += '</g>';
+      if (i < n - 1) {
+        var gx = x + w + gap / 2, gy = y + h / 2;
+        out += '<path d="M' + (gx - 3) + ' ' + (gy - 5) + 'L' + (gx + 3) + ' ' + gy + 'L' + (gx - 3) + ' ' + (gy + 5) + 'z" fill="' + col + '"/>';
+      }
+    });
+    return out;
+  }
+  function heading(y, text, fill, col) {
+    var w = text.length * 8.3 + 16;
+    return tx(40, y, text, 'sh ' + fill) + '<line class="rule ' + col + '" x1="' + (40 + w) + '" y1="' + (y - 4) + '" x2="1640" y2="' + (y - 4) + '"/>';
+  }
+
+  function build() {
+    var s = '';
+    s += '<title id="dg-t">Analyst Insights AI: target architecture on Azure</title>';
+    s += '<desc id="dg-d">Users reach an application gateway. Three container apps from one image use model services and data stores. ' +
+         'Below, the steps of one question, the steps of loading one report, and the answer paths.</desc>';
+    s += '<style>' + CSS + '</style><defs>';
+    s += '<pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r=".8" fill="' + K.ink + '" opacity=".13"/></pattern>';
+    [['teal', K.teal], ['ochre', K.ochre], ['verm', K.verm], ['inkl', K.ink]].forEach(function (m) {
+      s += '<marker id="a-' + m[0] + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="' + m[1] + '"/></marker>';
+    });
+    s += '</defs>';
+    s += '<rect width="' + W + '" height="' + H + '" fill="' + K.paper + '"/><rect width="' + W + '" height="' + H + '" fill="url(#dots)"/>';
+    s += '<rect class="frame" x="14" y="14" width="' + (W - 28) + '" height="' + (H - 28) + '" stroke-width="1.6"/>';
+    s += '<rect class="frame" x="20" y="20" width="' + (W - 40) + '" height="' + (H - 40) + '" stroke-width=".6"/>';
+
+    // ---- Title and title block
+    s += tx(42, 58, 'TARGET ARCHITECTURE ON AZURE', 'over');
+    s += tx(40, 100, 'Analyst Insights AI', 'title');
+    s += v(42, 126, ['Narrow first release: three staff groups, published reports, six capabilities',
+                     'Full product: every role, six collections, a standby search service'], 'sub');
+    s += '<g class="tb">' + rect(1250, 42, 390, 80, '', 0) +
+         '<line x1="1250" y1="82" x2="1640" y2="82"/><line x1="1465" y1="42" x2="1465" y2="122"/></g>';
+    s += tx(1260, 56, 'SHEET', 'tbl') + tx(1260, 73, 'Architecture overview', 'tbv');
+    s += tx(1475, 56, 'DATE', 'tbl') + tx(1475, 73, '2026-12-23', 'tbv');
+    s += tx(1260, 96, 'VIEW', 'tbl') + v(1260, 113, ['Narrow first release', 'Full product'], 'tbv');
+    s += tx(1475, 96, 'STATUS', 'tbl') + tx(1475, 113, 'Proposed design', 'tbv');
+
+    // ---- Left column: scale, sign-in, people, gateway
+    s += tx(40, 164, 'SCALE', 'sh') + '<line class="rule inkl" x1="100" y1="160" x2="290" y2="160"/>';
+    [[40, 198, ['200', '5,000'], ['people, three groups', 'staff in every role']],
+     [170, 198, ['5,000', '2.1 M'], ['published reports', 'passages at launch']],
+     [40, 250, ['150,000', '3'], ['passages in one index', 'indexes by risk class']],
+     [170, 250, ['2,000', '50,000'], ['questions a day', 'questions a day']]].forEach(function (c) {
+      s += v(c[0], c[1], c[2], 'num') + v(c[0], c[1] + 16, c[3], 'cap');
+    });
+
+    s += node(40, 296, 250, 88, 'Sign-in', [
+      ['Accounts kept by the application.', 'Microsoft Entra ID, single sign-on.'],
+      ['One per named person. Salted', 'Roles arrive in the token.'],
+      ['Argon2id hash. No self-registration.', 'Corporate network only.']
+    ], { accent: K.ink });
+    s += '<path d="M165 384V425" fill="none" stroke="' + K.ink + '" stroke-width="1.2" stroke-dasharray="2 4"/>';
+
+    s += node(40, 425, 250, 80, ['Three staff groups', 'Staff in every role'], [
+      'Research, editorial, sales, trading.',
+      'Browser on the corporate network.'
+    ], { accent: K.teal });
+    s += node(40, 520, 250, 70, 'Compliance and administrators', [
+      'Restricted list, access by role,', 'collection switches, record review.'
+    ], { accent: K.verm });
+
+    s += '<g class="node">' + rect(320, 410, 130, 190, 'b') + '<rect x="320" y="410" width="130" height="5" rx="2" fill="' + K.ink + '"/>' +
+         tx(334, 438, 'Application', 'nt') + tx(334, 455, 'Gateway', 'nt') +
+         tx(334, 482, 'Web application', 'nd') + tx(334, 497, 'firewall.', 'nd') +
+         tx(334, 520, 'The only entry.', 'nd') + tx(334, 535, 'TLS only.', 'nd') + '</g>';
+    s += edge('M290 465H318', 'teal') + edge('M290 555H318', 'verm');
+
+    // ---- Model services
+    s += group(500, 150, 900, 180, 'MODELS AND AI SERVICES · ONE DATA ZONE');
+    s += '<g class="node">' + rect(520, 185, 380, 130, 'b') + tx(536, 209, 'Azure OpenAI in Microsoft Foundry', 'nt');
+    [['Router', 'gpt-6-luna'], ['Writer', 'gpt-6.1-terra or gpt-6-sol'], ['Suggestions', 'gpt-6-luna'],
+     ['Embedding', 'text-embedding-3-large · 1,024 dims']].forEach(function (r, i) {
+      s += tx(536, 234 + i * 20, r[0], 'nd') + tx(620, 234 + i * 20, r[1], 'mn');
+    });
+    s += '</g>';
+    s += node(920, 185, 225, 58, 'Support check', []) + tx(936, 228, 'Microsoft-Decision-1.1', 'mn');
+    s += node(1160, 185, 220, 58, 'Prompt Shields', ['Azure AI Content Safety']);
+    s += node(920, 257, 225, 58, 'Personal-data check', ['Azure AI Language']);
+    s += node(1160, 257, 220, 58, 'Parser', ['Azure AI Content Understanding']);
+
+    // ---- Compute
+    s += group(500, 400, 900, 200, 'AZURE CONTAINER APPS · ONE IMAGE, THREE CONTAINER APPS');
+    s += node(520, 505, 240, 80, 'Admin application', [
+      'Lists, access by role, switches,',
+      ['accounts. Every action is logged.', 'glossary. Every action is logged.']
+    ], { accent: K.verm });
+    s += node(790, 445, 340, 140, 'Application', [
+      'Serves the Angular pages, streams answers.',
+      'Routes each question to one answer path.',
+      'Runs ten checks on every sentence.',
+      'Reloads the policy snapshot every 10 s.',
+      'At least 2 replicas.'
+    ], { accent: K.teal });
+    s += node(1160, 445, 220, 140, 'Worker', [
+      'Loads content: sanitise, parse,', 'split, embed, push.', 'Runs the scheduled jobs.'
+    ], { accent: K.ochre });
+
+    s += edge('M450 465H788', 'teal') + label(528, 458, ['questions in, checked sentences out'], 'ft');
+    s += edge('M450 555H518', 'verm');
+    s += edge('M960 445V332', 'teal') + label(972, 356, ['router, writer, support check,', 'shield, personal-data check'], 'ft');
+    s += edge('M1270 445V332', 'ochre') + label(1282, 356, ['parser, descriptions,', 'summaries, embedding'], 'fo');
+
+    // ---- Sources and key
+    s += '<g class="node">' + rect(1450, 425, 190, 175, 'b') + '<rect x="1450" y="425" width="5" height="175" rx="2" fill="' + K.ochre + '"/>' +
+         tx(1466, 449, 'Sources', 'nt') +
+         tx(1466, 472, 'Publishing system:', 'nd') + tx(1466, 487, 'publication event', 'nd') +
+         tx(1466, 508, 'Ratings and price targets', 'nd') +
+         '<g class="later">' + tx(1466, 531, 'Estimates', 'nd') + tx(1466, 550, 'Drafts and analyst notes', 'nd') +
+         tx(1466, 569, 'Filings, transcripts,', 'nd') + tx(1466, 584, 'third-party research', 'nd') +
+         tx(1630, 531, 'LATER', 'tag tag-later', 'end') + '</g></g>';
+    s += edge('M1450 515H1382', 'ochre');
+
+    s += tx(1450, 164, 'KEY', 'sh') + '<line class="rule inkl" x1="1494" y1="160" x2="1640" y2="160"/>';
+    s += '<path class="teal" d="M1450 190H1486" fill="none" stroke-width="1.8" marker-end="url(#a-teal)"/>' + tx(1500, 194, 'Question path', 'nd');
+    s += '<path class="ochre" d="M1450 216H1486" fill="none" stroke-width="1.8" marker-end="url(#a-ochre)"/>' + tx(1500, 220, 'Loading path', 'nd');
+    s += '<path class="verm" d="M1450 242H1486" fill="none" stroke-width="1.8" marker-end="url(#a-verm)"/>' + tx(1500, 246, 'Compliance control', 'nd');
+    s += '<circle cx="1468" cy="268" r="4.5" fill="' + K.verm + '"/>' + tx(1500, 272, 'Restricted-list check', 'nd');
+    s += '<g class="only-first"><rect x="1450" y="286" width="36" height="16" rx="3" fill="none" stroke="' + K.ink + '" stroke-dasharray="5 4" opacity=".55"/>' +
+         tx(1500, 298, 'Left for a later release', 'nd') + '</g>';
+
+    // ---- Data stores
+    s += group(500, 670, 900, 180, 'DATA STORES · PRIVATE ENDPOINTS, NO PUBLIC ACCESS', true);
+    s += node(520, 705, 340, 130, 'Azure SQL Database', ['Ledger tables. One writer for each schema.']);
+    s += chips(536, 763, [['catalog'], ['facts'], ['policy'], ['load'], ['chat']]);
+    s += chips(536, 791, [['audit'], ['ref'], ['eval'], ['identity', 'only-first']]);
+    s += node(880, 705, 220, 130, 'Blob Storage', ['One record per turn,', 'immutable for 7 years.']);
+    s += chips(896, 791, [['raw'], ['passages'], ['records']]);
+    s += node(1120, 705, 260, 130, 'Azure AI Search', ['Tier S1. 3 replicas × 1 partition.', 'Hybrid search and semantic ranker.']);
+    s += chips(1136, 791, [['published'], ['internal', 'later'], ['external', 'later']]);
+    s += node(1450, 715, 190, 110, 'Standby search', ['Second region, same', 'data zone. 2 replicas.'], { cls: 'later' });
+    s += '<path class="inkl dash later" d="M1380 770H1450" fill="none" stroke-width="1.3"/>';
+
+    s += edge('M640 585V703', 'verm') + label(652, 626, ['writes policy and reference', 'tables. No other unit can.'], 'fv');
+    s += edge('M960 585V668', 'teal') + label(972, 618, ['reads indexes, catalogue, facts, policy', 'appends chat and ledger', 'writes one record per turn'], 'ft');
+    s += edge('M1270 585V668', 'ochre') + label(1282, 618, ['writes indexes, files,', 'catalogue, facts and', 'load tables'], 'fo');
+
+    // ---- Fail-closed rules
+    s += '<g class="node">' + rect(40, 670, 410, 180, 'b') + '<rect x="40" y="670" width="5" height="180" rx="2" fill="' + K.verm + '"/>' +
+         tx(56, 694, 'FAIL CLOSED', 'sh fv');
+    ['Policy snapshot older than 60 s: every question declines.',
+     'No ledger write: no sentence is released.',
+     'No passage scores 2.0 or more: the answer declines.',
+     'No gated model version: no answer.',
+     'Restricted list: six enforcement points on every turn.'].forEach(function (l, i) {
+      s += '<rect x="56" y="' + (713 + i * 26) + '" width="6" height="6" fill="' + K.verm + '"/>' + tx(72, 720 + i * 26, l, 'nd');
+    });
+    s += '</g>';
+
+    // ---- One question
+    s += heading(912, 'ONE QUESTION, START TO FINISH', 'ft', 'teal');
+    s += strip(928, 112, 12, K.teal, 'ft', [
+      { t: 'Policy check', l: ['The session is valid. The', 'policy snapshot is under', '60 s old, else decline.'] },
+      { t: 'Screen the question', l: ['Router, shield and', 'personal-data check', 'run in parallel.'], dots: 1 },
+      { t: 'Route', l: ['Code finds companies', 'and periods. One answer', 'path is chosen.'] },
+      { t: 'Retrieve', l: ['Hybrid search and ranker,', 'a typed lookup, or the', 'whole report.'], dots: 3 },
+      { t: 'Evidence gate', l: ['A passage must score 2.0', 'or more on the ranker,', 'else decline.'] },
+      { t: 'Write', l: ['Claims, each tied to a', 'passage or a fact. Code', 'inserts the numbers.'] },
+      { t: 'Check each sentence', l: ['Ten checks in code.', 'A failed sentence is', 'dropped, not repaired.'], dots: 1 },
+      { t: 'Ledger, then release', l: ['Appended to the ledger', 'first. Shown second,', 'sentence by sentence.'] },
+      { t: 'Record and suggest', l: ['One write-once record', 'per turn. Up to three', 'follow-up questions.'], dots: 1 }
+    ]);
+    s += '<circle cx="46" cy="1056" r="4.5" fill="' + K.verm + '"/>' + tx(58, 1060, 'The restricted list is enforced at these six points.', 'cap');
+
+    // ---- One report
+    s += heading(1090, 'ONE REPORT, FROM PUBLICATION TO SEARCHABLE', 'fo', 'ochre');
+    s += strip(1106, 100, 10, K.ochre, 'fo', [
+      { t: 'Detect', l: ['Publication event,', 'or a poll every 30 s.'] },
+      { t: 'Queue and store', l: ['One job row. The raw', 'file is kept.'] },
+      { t: 'Sanitise', l: ['Removes hidden text,', 'scripts, link targets.'] },
+      { t: 'Parse', l: ['Headings, tables and', 'figures in reading', 'order.'] },
+      { t: 'Tag', l: ['Companies, dates and', 'report attributes.'] },
+      { t: 'Split', l: ['By section, up to', '800 tokens. Tables', 'stay whole.'] },
+      { t: 'Scan', l: ['External content,', 'drafts and notes only.'], cls: 'later' },
+      { t: 'Enrich', l: ['Table and chart', 'descriptions. One', 'checked summary.'] },
+      { t: 'Embed and push', l: ['1,024-dim vectors.', 'Passage file, then', 'the index.'] },
+      { t: 'Verify', l: ['Index count equals', 'the manifest.'] }
+    ]);
+
+    // ---- Answer paths
+    s += heading(1246, 'ANSWER PATHS', '', 'inkl');
+    var paths = [
+      ['A', 'Report question', 'Search, gate, writer', 1], ['B', 'Multi-step question', 'Typed plan, 4 steps max', 1],
+      ['C1', 'Reports by attribute', 'Catalogue lookup', 0], ['C2', 'Reports by topic', 'Search on key points', 0],
+      ['D', 'Stored summary', 'Checked once at load', 0], ['E', 'Custom summary', 'Whole report in prompt', 1],
+      ['F', 'Coverage fact', 'Typed lookup, dated', 0], ['G', 'Definition', 'Glossary, then search', 0, 'later'],
+      ['H', 'Small talk', 'Fixed reply or decline', 0], ['I', 'One report', 'Scope set by the screen', 1, 'new']
+    ];
+    paths.forEach(function (p, i) {
+      var x = 40 + i * 161, y = 1262;
+      s += '<g class="step ' + (p[4] === 'later' ? 'later' : '') + '">' + rect(x, y, 151, 92, 'b') +
+           tx(x + 12, y + 32, p[0], 'letter') + tx(x + 12, y + 52, p[1], 'st') + tx(x + 12, y + 68, p[2], 'nd') +
+           tx(x + 12, y + 84, p[3] ? 'WRITER CALL' : 'NO WRITER CALL', 'tag ' + (p[3] ? 'ft' : ''));
+      if (p[4] === 'later') s += tx(x + 141, y + 20, 'LATER', 'tag tag-later', 'end');
+      if (p[4] === 'new') s += tx(x + 141, y + 20, 'NEW', 'tag ft only-first', 'end');
+      s += '</g>';
+    });
+
+    // ---- Serves every part
+    s += heading(1390, 'SERVES EVERY PART', '', 'inkl');
+    [['Azure Monitor, Application Insights', 'traces, metrics, alerts'],
+     ['Managed identities, Azure Key Vault', 'no shared secrets'],
+     ['Azure Policy', 'denies Global model deployments'],
+     ['Bicep, GitHub Actions', 'infrastructure and releases']].forEach(function (c, i) {
+      var x = 40 + i * 403;
+      s += '<g class="node">' + rect(x, 1404, 391, 44, 'b') + tx(x + 14, 1423, c[0], 'st') + tx(x + 14, 1439, c[1], 'nd') + '</g>';
+    });
+
+    s += tx(40, 1472, 'Generally available Azure services only on the live path. All processing stays in one data zone. User and passage counts are planning assumptions.', 'foot');
+    s += v(1640, 1472, ['Source: design documents, architecture section 1a', 'Source: design documents, architecture sections 4 to 8'], 'foot', 'end');
+
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" class="view-first" role="img" aria-labelledby="dg-t dg-d">' + s + '</svg>';
+  }
+
+  var sheet = document.getElementById('sheet');
+  sheet.innerHTML = build();
+  var svg = sheet.querySelector('svg');
+  var view = 'first';
+
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      view = b.getAttribute('data-view');
+      svg.setAttribute('class', 'view-' + view);
+      document.querySelectorAll('.seg button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+    });
+  });
+
+  function svgText() {
+    var c = svg.cloneNode(true);
+    c.setAttribute('width', W); c.setAttribute('height', H);
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(c);
+  }
+  function fileName(ext) { return 'analyst-insights-architecture-' + (view === 'first' ? 'first-release' : 'full-product') + '.' + ext; }
+  function save(blob, name) {
+    var a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  document.getElementById('dl-svg').addEventListener('click', function () {
+    save(new Blob([svgText()], { type: 'image/svg+xml' }), fileName('svg'));
+  });
+  document.getElementById('dl-png').addEventListener('click', function () {
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(function (b) { save(b, fileName('png')); }, 'image/png');
+    };
+    img.onerror = function () { alert('The picture could not be made in this browser. Use Download SVG.'); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText());
+  });
+  document.getElementById('do-print').addEventListener('click', function () { window.print(); });
+})();
+</script>
+</body>
+</html>
