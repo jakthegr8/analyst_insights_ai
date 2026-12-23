@@ -11,7 +11,7 @@ writes its own lines with `log()`.
 import json
 import logging
 import sys
-from typing import Any
+from typing import Any, TextIO
 
 from app import clock
 
@@ -31,12 +31,14 @@ class JsonLine(logging.Formatter):
         return json.dumps(line, default=str)
 
 
-def configure() -> None:
-    """Send the lines of this application to standard output, as JSON."""
+def configure(stream: TextIO | None = None) -> None:
+    """Send the lines of this application to `stream`, as JSON. The server gives standard
+    output. A command-line tool gives nothing and gets standard error, so that its standard
+    output holds only its result."""
     logger = logging.getLogger(LOGGER_NAME)
     logger.setLevel(logging.INFO)
     if not logger.handlers:
-        handler = logging.StreamHandler(sys.stdout)
+        handler = logging.StreamHandler(stream or sys.stderr)
         handler.setFormatter(JsonLine())
         logger.addHandler(handler)
 

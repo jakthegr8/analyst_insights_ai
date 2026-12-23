@@ -60,6 +60,39 @@ def test_values_that_the_rules_refuse(store: Store, values: tuple[str, ...]) -> 
     assert store.files == before
 
 
+@pytest.mark.parametrize(
+    ("analysts", "reason"),
+    [
+        (b'{"analyst_key": "an_01", "name": "Analyst A"}\n', "no analyst with the key 'an_99'"),
+        (None, "cannot be read (FileMissing)"),
+        (b"{not json}\n", "is not valid"),
+    ],
+)
+def test_an_analyst_key_that_the_list_lacks(
+    p01: Store, capsys: pytest.CaptureFixture[str], analysts: bytes | None, reason: str
+) -> None:
+    if analysts is None:
+        del p01.files["facts", "analysts.jsonl"]
+    else:
+        p01.files["facts", "analysts.jsonl"] = analysts
+    before = dict(p01.files)
+    values = [*BY, "--role", "analyst", "--side", "sell"]
+    for command in (["create", "p05"], ["set-role", "p01"]):
+        assert main([*command, *values, "--analyst-key", "an_99"]) == 1
+        refused = capsys.readouterr().err
+        assert refused.startswith("Nothing was changed. ") and reason in refused
+        assert p01.files == before
+    # Without a key the list is not needed.
+    assert main(["create", "p05", *values]) == 0
+
+
+def test_an_analyst_key_of_the_list_is_accepted(p01: Store) -> None:
+    values = [*BY, "--role", "analyst", "--side", "sell", "--analyst-key", "an_01"]
+    assert main(["create", "p05", *values]) == 0
+    assert main(["set-role", "p05", *values]) == 0
+    assert p01.account("p05")["analyst_key"] == "an_01"
+
+
 def test_an_account_is_removed(p01: Store, browser: Browser, password: str) -> None:
     assert browser.sign_in("p01", password).status_code == 200
     assert main(["remove", "p01", *BY]) == 0

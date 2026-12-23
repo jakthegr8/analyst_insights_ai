@@ -23,9 +23,10 @@ from app.log import log
 from app.models.base import Role, Side
 from app.models.input import Account, AccountsFile
 from app.models.records import AdminEvent
+from app.policy.lists import LIST_FILES, read_list
 from app.ports import ports
 from app.settings import settings
-from contracts.ports import FileMissing
+from contracts.ports import FileMissing, PortError
 
 ACCOUNTS_PATH = "identity/accounts.json"  # in the area `facts`
 TEMPORARY_PASSWORD_CHARS = 20
@@ -175,6 +176,23 @@ def _check_side(role: Role, side: Side) -> None:
         raise AccountError(f"The role {role} has the side none.")
 
 
+async def _check_analyst(analyst_key: str | None) -> None:
+    """A key that names nobody would give the account an empty list that it cannot edit."""
+    if analyst_key is None:
+        return
+    file = LIST_FILES["analysts"]
+    try:
+        rows, failures = read_list(file, await ports().files.get(file.area, file.path))
+    except PortError as error:
+        raise AccountError(
+            f"The analyst list {file.name} cannot be read ({type(error).__name__})."
+        ) from error
+    if failures:
+        raise AccountError(f"The analyst list {file.name} is not valid: run app.cli.check_lists.")
+    if all(row.value.analyst_key != analyst_key for row in rows):
+        raise AccountError(f"The analyst list has no analyst with the key {analyst_key!r}.")
+
+
 async def _save_admin_event(
     by: str, action: AccountAction, user_key: str, detail: dict[str, Any]
 ) -> None:
@@ -210,6 +228,7 @@ async def create(
 ) -> tuple[Account, str]:
     """Add an account. Gives it and its temporary password, which is stored nowhere."""
     _check_side(role, side)
+    await _check_analyst(analyst_key)
     password, password_hash = await _temporary_password()
     try:
         account = Account(
@@ -294,6 +313,7 @@ async def set_role(
     by: str, sign_in_name: str, role: Role, side: Side, analyst_key: str | None
 ) -> None:
     _check_side(role, side)
+    await _check_analyst(analyst_key)
     await _change(
         by,
         "account_set_role",

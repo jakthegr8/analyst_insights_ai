@@ -6,6 +6,7 @@ This module and `app/adapters/` are the only places that name an adapter
 
 import json
 import logging
+import sys
 import traceback
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -216,7 +217,7 @@ class RequestEnvelope:
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    configure()
+    configure(sys.stdout)
     ports = build_ports()
     set_ports(ports)
     log(
