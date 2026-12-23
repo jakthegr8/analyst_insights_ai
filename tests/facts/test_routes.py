@@ -377,20 +377,29 @@ def test_a_company_on_two_lists(site: Site) -> None:
     assert reply["restricted_count"] == 1
 
 
-def test_a_previous_target_of_a_report_that_names_a_restricted_company(site: Site) -> None:
-    newer = document(
-        "RPT000126",
-        published_at="2025-09-26T08:00:00Z",
-        named_company_keys=[RAIL, BANK],
-    )
+def test_the_box_of_a_report_that_names_a_restricted_company(site: Site, clock: TestClock) -> None:
+    clock.advance(days=1)  # Sample Pipelines Co. is restricted now, and RPT000123 names it
+    site.run(site.files.stat, "facts", RESTRICTED)
+    failed(site.get("/api/reports/RPT000123"), 403, "restricted")
+    assert "RPT000123" not in ids(site)
 
-    async def add() -> None:
-        await put_rows(site.files, CATALOGUE, [*await rows_of(site.files, CATALOGUE), newer])
-        await put_rows(site.files, BOXES, [*await rows_of(site.files, BOXES), box(newer, 1, 99.0)])
-
-    site.run(add)
-    rail = coverage(site)["rows"][2]
+    facts = site.get("/api/reports/RPT000124").json()["key_facts"]
+    assert {"name": "previous_price_target", "value": "$36.00", "page": 1} in facts
+    rail = next(row for row in coverage(site)["rows"] if row["ticker"] == "ZZRL")
     assert (rail["previous_price_target"], rail["last_report_id"]) == (36.0, "RPT000124")
+
+    async def stated(company_key: str) -> list[Any]:
+        held = current_snapshot()
+        found = []
+        for lookup in (lookups.price_target, lookups.rating_history):
+            found += (await lookup(held, "analyst", company_key)).facts
+        return [fact for fact in found if fact.source.kind == "report_box"]
+
+    found = site.run(stated, RAIL)
+    assert [fact.value for fact in found if "price_target" in fact.type] == [36.0, 34.0, 36.0, 38.0]
+    # A box holds its own company only, and those of the restricted company give nothing.
+    assert {fact.company_key for fact in found} == {RAIL}
+    assert site.run(stated, PIPELINES) == []
 
 
 def test_a_report_box_of_a_version_that_is_not_live(site: Site) -> None:

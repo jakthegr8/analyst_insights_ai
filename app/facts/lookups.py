@@ -125,21 +125,36 @@ def _listed(snapshot: Snapshot, role: Role) -> list[CatalogDocument]:
         for row in current_lists().catalogue
         if _is_readable(snapshot, role, row) and not _names_one_of(row, restricted)
     ]
-    rows.sort(key=lambda row: row.document_id)
-    rows.sort(key=lambda row: clock.from_text(row.published_at), reverse=True)
-    return rows
+    return _newest_first(rows)
+
+
+def _newest_first(rows: list[CatalogDocument]) -> list[CatalogDocument]:
+    rows = sorted(rows, key=lambda row: row.document_id)
+    return sorted(rows, key=lambda row: clock.from_text(row.published_at), reverse=True)
 
 
 def _boxes(
-    listed: list[CatalogDocument], company_key: str
+    snapshot: Snapshot, role: Role, company_key: str
 ) -> list[tuple[CatalogDocument, ReportBox]]:
-    """The first-page boxes on one company, in the order of the reports that can be listed."""
+    """The first-page boxes on one company, of the live reports that the role may read, newest
+    first. None for a restricted company.
+
+    A box is a fact on its own company: it counts also when its report names another, restricted
+    company and is not listed for that reason.
+    """
+    if snapshot.is_restricted(company_key):
+        return []
     boxes = {
         (box.document_id, box.version): box
         for box in current_lists().report_boxes
         if box.company_key == company_key
     }
-    return [(row, box) for row in listed if (box := boxes.get((row.document_id, row.version)))]
+    rows = [
+        row
+        for row in current_lists().catalogue
+        if (row.document_id, row.version) in boxes and _is_readable(snapshot, role, row)
+    ]
+    return [(row, boxes[row.document_id, row.version]) for row in _newest_first(rows)]
 
 
 # --- Coverage facts (path F) ---------------------------------------------------
@@ -270,7 +285,7 @@ def _current(
     facts.add_row(row)
     stated: float | str | None
     now: float | str | None
-    for report, box in _boxes(_listed(snapshot, role), company_key):
+    for report, box in _boxes(snapshot, role, company_key):
         if replaced == "previous_rating":
             stated, now = box.box.rating_code, row.rating_code
         else:
@@ -288,7 +303,7 @@ async def rating_history(snapshot: Snapshot, role: Role, company_key: str) -> Fa
     if snapshot.is_restricted(company_key):
         return FactsAnswer([], [_ticker(company_key)])
     facts = _Facts()
-    for report, box in reversed(_boxes(_listed(snapshot, role), company_key)):
+    for report, box in reversed(_boxes(snapshot, role, company_key)):
         facts.add_box("rating", report, box)
         facts.add_box("price_target", report, box)
     return FactsAnswer(facts)
@@ -350,7 +365,7 @@ async def coverage_rows(
             continue
         if analyst is not None and row.analyst_key != analyst:
             continue
-        targets = (box.box.price_target for _, box in _boxes(listed, key))
+        targets = (box.box.price_target for _, box in _boxes(snapshot, role, key))
         last = next((one for one in listed if key in one.company_keys), None)
         shown |= {
             "rating_code": row.rating_code,
@@ -602,7 +617,7 @@ def _key_facts(snapshot: Snapshot, role: Role, row: CatalogDocument) -> Iterator
         ),
         None,
     )
-    if box is None:
+    if box is None or snapshot.is_restricted(box.company_key or ""):
         return
     values, currency = box.box, box.box.currency
     if values.rating_code is not None:
@@ -615,7 +630,7 @@ def _key_facts(snapshot: Snapshot, role: Role, row: CatalogDocument) -> Iterator
     before = next(
         (
             earlier
-            for report, earlier in _boxes(_listed(snapshot, role), box.company_key or "")
+            for report, earlier in _boxes(snapshot, role, box.company_key or "")
             if clock.from_text(report.published_at) < published
         ),
         None,
