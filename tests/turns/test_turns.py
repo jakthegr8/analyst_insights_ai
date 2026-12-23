@@ -1,0 +1,365 @@
+"""Turn routes, the stream and the release of a block (docs/specs/08-turns-and-records.md)."""
+
+import ast
+import asyncio
+import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app import texts
+from app.answer.pipeline import TurnContext, TurnOutcome
+from app.models.api import TurnRequest
+from app.records import store
+from app.settings import settings
+from app.turns import runner
+from app.turns.release import Emit, release_block
+from contracts.ports import Unavailable
+from tests.contract.schemas import check, check_api
+from tests.turns.support import P01, P02, P04, answers, as_user, block, declines, outcome, records
+
+
+def test_a_question(web: Any, run_as: Any) -> None:
+    """Scenario: A question. The reply comes while the turn still runs."""
+    gate = threading.Event()
+
+    async def waits(context: TurnContext, emit: Emit) -> TurnOutcome:
+        while not gate.is_set():
+            await asyncio.sleep(0.001)
+        return await answers()(context, emit)
+
+    run_as(waits)
+    reply = web.ask("x" * 2000)
+    assert reply.status_code == 202
+    check_api("TurnAccepted", reply.json())
+    turn_id = reply.json()["turn_id"]
+    assert web.get(f"/api/turns/{turn_id}").json()["status"] == "running"
+    gate.set()
+    events = web.events(turn_id)
+    for _, name, data in events:
+        check_api("StreamEvent", {"event": name, "data": data})
+    assert [number for number, _, _ in events] == list(range(1, len(events) + 1))
+    assert web.get(f"/api/turns/{turn_id}").json() == events[-1][2]
+
+
+SUMMARY = {"question": None, "action": "summary_short"}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"question": None},
+        {"question": "x" * 2001},
+        {"question": "  "},
+        SUMMARY,
+        {"question": "Why?", "action": "summary_long", "scope": {"document_id": "RPT000123"}},
+        {"question": None, "action": "topic_search"},
+        {**SUMMARY, "scope": {"document_id": "RPT000123"}, "company_key": "ZZRL:XZZA"},
+        {"question": "Why?", "company_key": "ZZRL:XZZB"},
+    ],
+)
+def test_an_invalid_request(web: Any, loaded: Any, body: dict[str, Any]) -> None:
+    """Scenario: An invalid request."""
+    reply = web.ask(**body)
+    assert reply.status_code == 422
+    assert reply.json()["error"]["code"] == "invalid_request"
+    assert not runner._turns and not records(loaded, "turns")
+
+
+def test_each_valid_form_of_a_request(web: Any, run_as: Any) -> None:
+    run_as(answers())
+    scope = {"document_id": "RPT000123"}
+    web.ask_and_wait("Why?", company_key="ZZRL:XZZA")
+    web.ask_and_wait("Freight", action="topic_search", origin="search")
+    web.ask_and_wait(None, action="summary_long", scope=scope, origin="report")
+
+
+def test_a_conversation_of_another_user(web: Any, run_as: Any) -> None:
+    """Scenario: A conversation of another user."""
+    run_as(answers())
+    own = web.ask_and_wait().conversation_id
+    for conversation_id in (own, "0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11", "no-such"):
+        reply = web.ask(conversation_id=conversation_id, headers=as_user(P02))
+        assert reply.status_code == 404
+    assert web.ask(conversation_id=own).status_code == 202
+
+
+def test_another_users_turn(web: Any, run_as: Any) -> None:
+    """Scenario: Another user's turn (docs/specs/03-accounts-and-sessions.md)."""
+    run_as(answers())
+    turn = web.ask_and_wait()
+    unknown = "0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11"
+    for form, own in (
+        ("/api/turns/{}", turn.turn_id),
+        ("/api/turns/{}/events", turn.turn_id),
+        ("/api/conversations/{}", turn.conversation_id),
+    ):
+        assert web.get(form.format(own)).status_code == 200
+        replies = [web.get(form.format(key), headers=as_user(P02)) for key in (own, unknown)]
+        assert [reply.status_code for reply in replies] == [404, 404]
+        assert replies[0].json() == replies[1].json()
+    assert web.get("/api/conversations", headers=as_user(P02)).json() == {"items": []}
+
+
+def test_another_users_turn_while_it_runs(web: Any, run_as: Any) -> None:
+    gate = threading.Event()
+
+    async def waits(context: TurnContext, emit: Emit) -> TurnOutcome:
+        while not gate.is_set():
+            await asyncio.sleep(0.001)
+        return await answers()(context, emit)
+
+    run_as(waits)
+    accepted = web.ask().json()
+    try:
+        for path in ("", "/events"):
+            reply = web.get(f"/api/turns/{accepted['turn_id']}{path}", headers=as_user(P02))
+            assert reply.status_code == 404
+        body = {"conversation_id": accepted["conversation_id"], "headers": as_user(P02)}
+        assert web.ask(**body).status_code == 404
+    finally:
+        gate.set()
+
+
+def test_a_scope_that_names_no_live_report(web: Any, loaded: Any) -> None:
+    """Scenario: A scope that names no live report: unknown, or not one that the role may read."""
+    for document_id, user in (("RPT999999", P01), ("RPT000601", P04)):
+        reply = web.ask(scope={"document_id": document_id}, headers=as_user(user))
+        assert reply.status_code == 404
+        assert reply.json()["error"]["code"] == "not_found"
+    assert not runner._turns and not records(loaded, "turns")
+
+
+def test_a_scope_on_a_report_of_a_restricted_company(web: Any, loaded: Any, run_as: Any) -> None:
+    """Scenario: A scope on a report of a restricted company: the turn is created and declines."""
+    text = texts.text("decline.restricted_report")
+
+    async def restricted(context: TurnContext, emit: Emit) -> TurnOutcome:
+        found = await declines("restricted", text)(context, emit)
+        found.control.restricted_hits.append("question")
+        return found
+
+    run_as(restricted)
+    turn = web.ask_and_wait(scope={"document_id": "RPT000301"}, origin="report")
+    assert turn.decline and turn.decline.text == text
+    (record,) = records(loaded, "turns").values()
+    assert record["control"]["restricted_hits"] == ["question"]
+
+
+def test_a_declined_turn(web: Any, loaded: Any, ports: Any, run_as: Any) -> None:
+    """Scenario: A declined turn. The same name is in specifications 07 and 08."""
+    run_as(declines("no_evidence"))
+    events = web.events(web.ask().json()["turn_id"])
+    assert [name for _, name, _ in events] == ["status", "decline", "done"]
+    (record,) = records(loaded, "turns").values()
+    assert record["decline_reason"] == "no_evidence"
+    assert "suggester" not in [name for name, _ in ports.models.calls]
+
+
+def test_the_last_event(web: Any, loaded: Any, run_as: Any) -> None:
+    """Scenario: The last event. The stream closes, and `done` is the shown part of the record."""
+    run_as(answers())
+    events = web.events(web.ask().json()["turn_id"])  # the call returns: the stream was closed
+    assert events[-1][1] == "done"
+    (record,) = records(loaded, "turns").values()
+    assert events[-1][2] == record["shown"]
+    assert record["shown"]["record_saved_at"]
+
+
+async def test_a_quiet_stream(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scenario: A quiet stream."""
+    monkeypatch.setattr(settings, "stream_quiet_comment_s", 0)
+    shown: Any = None  # the stream does not read it
+    turn = runner.RunningTurn("u", "c", shown)
+    stream = runner.stream(turn, 0)
+    assert (await anext(stream)).startswith(": ")
+    await turn.emit("status", {"step": "checks"})
+    assert "event: status" in await anext(stream)
+
+
+def test_the_browser_reconnects(web: Any, run_as: Any) -> None:
+    """Scenario: The browser reconnects."""
+    run_as(answers(*(f"Sentence {number}." for number in range(8))))
+    turn_id = web.ask().json()["turn_id"]
+    everything = web.events(turn_id)
+    assert web.events(turn_id, **{"Last-Event-ID": "7"}) == everything[7:]
+    assert everything[7][0] == 8
+
+
+async def test_the_tab_is_closed(loaded: Any, run_as: Any) -> None:
+    """Scenario: The tab is closed. The reader goes away, and the turn still ends in a record."""
+    gate = asyncio.Event()
+
+    async def waits(context: TurnContext, emit: Emit) -> TurnOutcome:
+        await emit("status", {"step": "checks"})
+        await gate.wait()
+        return await answers()(context, emit)
+
+    run_as(waits)
+    turn = runner.start(P01, TurnRequest(origin="ask", question="Why?"))
+
+    async def read() -> None:
+        async for _ in runner.stream(turn, 0):
+            pass
+
+    reader = asyncio.create_task(read())
+    await asyncio.sleep(0)
+    reader.cancel()
+    gate.set()
+    await runner.wait_for_all()
+    assert turn.shown.status == "answered"
+    assert len(records(loaded, "turns")) == 1
+
+
+def test_a_stream_is_opened_late(web: Any, run_as: Any, clock: Any) -> None:
+    """Scenario: A stream is opened late."""
+    run_as(answers())
+    turn = web.ask_and_wait()
+    clock.advance(minutes=9)
+    assert len(web.events(turn.turn_id)) > 1
+    clock.advance(minutes=1, seconds=1)
+    # The application checks its lists each 5 seconds; the test clock jumped.
+    asyncio.run(refresh())
+    assert web.events(turn.turn_id) == [(1, "done", turn.as_json())]
+    assert turn.turn_id not in runner._turns
+
+
+async def refresh() -> None:
+    from app.policy import snapshot
+
+    await snapshot.refresh()
+
+
+def test_a_block_that_was_not_added(web: Any, run_as: Any) -> None:
+    """Scenario: A block that was not added."""
+
+    class Full(list[Any]):
+        def append(self, item: Any) -> None:
+            raise RuntimeError("private words")
+
+    async def cannot_add(context: TurnContext, emit: Emit) -> TurnOutcome:
+        context.turn.shown.blocks = Full()
+        await release_block(context.turn, block(1, "Volumes recovered."))
+        return outcome()
+
+    run_as(cannot_add)
+    events = web.events(web.ask().json()["turn_id"])
+    assert [name for _, name, _ in events] == ["decline", "done"]
+    assert events[-1][2]["decline"]["reason"] == "service_problem"
+
+
+def test_only_release_block_sends_a_block() -> None:
+    root = Path(__file__).resolve().parents[2]
+    senders = [
+        file.relative_to(root).as_posix()
+        for file in sorted((root / "app").rglob("*.py"))
+        for node in ast.walk(ast.parse(file.read_text()))
+        if isinstance(node, ast.Call)
+        and getattr(node.func, "attr", getattr(node.func, "id", "")) == "emit"
+        and node.args
+        and getattr(node.args[0], "value", "") == "block"
+    ]
+    assert senders == ["app/turns/release.py"]
+
+
+def test_the_record_cannot_be_written(
+    web: Any, loaded: Any, run_as: Any, monkeypatch: pytest.MonkeyPatch, log_lines: Any
+) -> None:
+    """Scenario: The record cannot be written."""
+    tries = []
+
+    async def fails(*args: Any, **values: Any) -> None:
+        tries.append(args)
+        raise Unavailable("private words")
+
+    run_as(answers())
+    monkeypatch.setattr(loaded, "put", fails)
+    turn_id = web.ask().json()["turn_id"]
+    events = web.events(turn_id)
+    assert len(tries) == 3
+    assert events[-1][1] == "failed"
+    assert events[-1][2]["error"]["code"] == "service_problem"
+    assert "done" not in [name for _, name, _ in events]
+    (line,) = [line for line in log_lines if line["event"] == "error"]
+    assert line["level"] == "error" and line["turn_id"] == turn_id
+    assert "private words" not in str(log_lines)
+
+
+async def test_a_write_that_arrived_although_it_failed_counts(
+    loaded: Any, run_as: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    put = loaded.put
+
+    async def arrives_and_fails(*args: Any, **values: Any) -> None:
+        await put(*args, **values)
+        raise Unavailable("late")
+
+    run_as(answers())
+    monkeypatch.setattr(loaded, "put", arrives_and_fails)
+    turn = runner.start(P01, TurnRequest(origin="ask", question="Why?"))
+    await runner.wait_for_all()
+    assert turn.events[-1][0] == "done"
+    assert store.entry(turn.shown.turn_id)
+
+
+def test_a_question_is_asked(web: Any, loaded: Any, run_as: Any, log_lines: Any) -> None:
+    """Scenario: A question is asked."""
+    run_as(answers("Zebra crossings recovered."))
+    reply = web.ask("Where is the giraffe?")
+    web.events(reply.json()["turn_id"])
+    (line,) = [line for line in log_lines if line["event"] == "turn"]
+    assert line == {
+        "level": "info",
+        "event": "turn",
+        "turn_id": reply.json()["turn_id"],
+        "user_key": P01.user_key,
+        "path": "A",
+        "result": "answered",
+        "duration_ms": 0,
+    }
+    posts = [one for one in log_lines if one["event"] == "request" and one["method"] == "POST"]
+    assert len(posts) == 1
+    assert not any(word in str(log_lines) for word in ("giraffe", "Zebra", "crossings"))
+    assert any(path.endswith(f"/{line['turn_id']}.json") for path in records(loaded, "turns"))
+
+
+def test_no_route_deletes_a_conversation(web: Any) -> None:
+    """Scenario: No route deletes a conversation."""
+    for path, operations in web.app.openapi()["paths"].items():
+        if "turns" in path or "conversations" in path:
+            assert "delete" not in operations, path
+
+
+def test_the_done_turn_is_valid(web: Any, run_as: Any) -> None:
+    run_as(answers())
+    check("answer", "turn", web.ask_and_wait().as_json())
+
+
+def test_a_turn_ends_when_the_application_stops(loaded: Any, ports: Any, run_as: Any) -> None:
+    """Every turn writes a record, also one that runs while the application stops."""
+
+    async def slow(context: TurnContext, emit: Emit) -> TurnOutcome:
+        await asyncio.sleep(0.05)
+        return await answers()(context, emit)
+
+    async def stop() -> None:
+        runner.start(P01, TurnRequest(origin="ask", question="Why?"))
+        await store.shutdown()
+
+    run_as(slow)
+    asyncio.run(stop())
+    assert len(records(loaded, "turns")) == 1
+
+
+def test_a_sign_in_fails(web: Any, log_lines: Any) -> None:
+    """Scenario: A sign-in fails (the application log)."""
+    reply = web.post(
+        "/api/session",
+        json={"sign_in_name": "giraffe", "password": "zebra crossing"},
+        headers={"Cookie": "XSRF-TOKEN=x", "X-XSRF-TOKEN": "x"},
+    )
+    assert reply.status_code == 401
+    (line,) = [line for line in log_lines if line["event"] == "sign_in"]
+    assert line == {"level": "info", "event": "sign_in", "result": "sign_in_failed"}
+    assert not any(word in str(log_lines) for word in ("giraffe", "zebra"))

@@ -1,4 +1,4 @@
-"""The release of a block. Stub: S6 builds it (decision D-07).
+"""The release of a block (decision D-07).
 
 `release_block` is the only way a block leaves the application: the block is
 added to the turn first, and its event goes to the stream second. Rules:
@@ -26,4 +26,5 @@ class LiveTurn:
 
 async def release_block(turn: LiveTurn, block: Block) -> None:
     """Add a checked block to the turn, then send its `block` event."""
-    raise NotImplementedError("S6 builds release_block")
+    turn.shown.blocks.append(block)
+    await turn.emit("block", block.as_json())

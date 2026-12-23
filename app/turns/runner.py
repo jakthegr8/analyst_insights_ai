@@ -1,0 +1,283 @@
+"""The life of a turn: a background task, its events in memory, its record.
+
+Rules: docs/specs/08-turns-and-records.md. A turn does not depend on its stream: the task runs
+to its end whether or not a browser reads the events.
+"""
+
+import asyncio
+import hashlib
+import json
+import uuid
+from collections.abc import AsyncIterator, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+from app import __version__, clock, texts
+from app.answer import pipeline
+from app.answer.pipeline import TurnContext, TurnOutcome
+from app.log import log
+from app.models.answer import Decline, Turn
+from app.models.api import Error, ErrorDetail, TurnRequest, User
+from app.models.records import Control, TurnRecord, Versions
+from app.policy.snapshot import SnapshotStale
+from app.ports import ports
+from app.records import history, store
+from app.settings import OWN_VIEW_PATTERNS, OWN_VIEW_RATING_FORMS, settings
+from app.suggestions import engine
+from app.turns import limits
+from app.turns.release import LiveTurn
+
+# Where the application runs says nothing about an answer.
+_NOT_IN_HASH = {"adapters", "store_root", "fixtures_dir", "web_dist", "content_security_policy"}
+
+
+@dataclass
+class RunningTurn:
+    """A turn in memory: until 10 minutes after its end."""
+
+    user_key: str
+    conversation_id: str
+    shown: Turn
+    events: list[tuple[str, str]] = field(
+        default_factory=list
+    )  # name and JSON; the id is the place
+    changed: asyncio.Event = field(default_factory=asyncio.Event)
+    ended_at: datetime | None = None
+
+    async def emit(self, name: str, data: Mapping[str, Any]) -> None:
+        self.events.append((name, json.dumps(data, ensure_ascii=False)))
+        # Wakes every reader of the stream. The next event gets a new signal.
+        self.changed.set()
+        self.changed = asyncio.Event()
+
+
+_turns: dict[str, RunningTurn] = {}
+_tasks: set[asyncio.Task[None]] = set()
+
+
+def reset() -> None:
+    """The state of a start."""
+    _turns.clear()
+    _tasks.clear()
+
+
+async def wait_for_all() -> None:
+    """At a stop: every running turn ends and writes its record."""
+    if _tasks:
+        await asyncio.wait(_tasks)
+
+
+def find(turn_id: str) -> RunningTurn | None:
+    """A turn that runs, or that ended in the last 10 minutes."""
+    oldest = clock.now() - timedelta(seconds=settings.turn_events_kept_s)
+    for key, turn in list(_turns.items()):
+        if turn.ended_at and turn.ended_at < oldest:
+            del _turns[key]
+    return _turns.get(turn_id)
+
+
+def owns_conversation(user_key: str, conversation_id: str) -> bool:
+    if recorded := store.conversation(conversation_id):
+        return recorded[0].user_key == user_key
+    return any(  # its first turn still runs
+        turn.conversation_id == conversation_id and turn.user_key == user_key
+        for turn in _turns.values()
+    )
+
+
+def owns_turn(user_key: str, turn_id: str) -> bool:
+    found = store.entry(turn_id) or find(turn_id)
+    return found is not None and found.user_key == user_key
+
+
+# --- The stream --------------------------------------------------------------------
+
+
+def as_event(number: int, name: str, data: str) -> str:
+    return f"id: {number}\nevent: {name}\ndata: {data}\n\n"
+
+
+async def stream(turn: RunningTurn, after: int) -> AsyncIterator[str]:
+    """The events after the id `after`, then each new one, until the turn has ended."""
+    sent = after
+    while True:
+        changed = turn.changed  # before the events are read: an event of meanwhile is not missed
+        for name, data in turn.events[sent:]:
+            sent += 1
+            yield as_event(sent, name, data)
+        if turn.ended_at and sent >= len(turn.events):
+            return
+        try:
+            await asyncio.wait_for(changed.wait(), settings.stream_quiet_comment_s)
+        except TimeoutError:
+            yield ": the turn is running\n\n"
+
+
+# --- The turn --------------------------------------------------------------------------
+
+
+def start(user: User, request: TurnRequest) -> RunningTurn:
+    """Create the turn and run it as a background task. The request is valid and accepted."""
+    find("")  # drops the turns that ended long ago
+    created_at = clock.now()
+    shown = Turn(
+        turn_id=str(uuid.uuid4()),
+        conversation_id=request.conversation_id or str(uuid.uuid4()),
+        created_at=clock.to_text(created_at),
+        origin=request.origin,
+        question=request.question,
+        action=request.action,
+        scope=request.scope,
+        status="running",
+        path=None,
+        label=texts.TEXTS["label"],
+        source_line=None,
+        blocks=[],
+        sources=[],
+        facts=[],
+        decline=None,
+        checks=None,
+        suggestions=[],
+        record_saved_at=None,
+    )
+    turn = RunningTurn(user.user_key, shown.conversation_id, shown)
+    _turns[shown.turn_id] = turn
+    context = TurnContext(
+        turn=LiveTurn(shown=shown, emit=turn.emit),
+        user=user,
+        request=request,
+        from_suggestion=engine.from_click(request.suggestion_id, request.question),
+    )
+    task = asyncio.create_task(_run(turn, context, created_at))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+    return turn
+
+
+async def _run(turn: RunningTurn, context: TurnContext, created_at: datetime) -> None:
+    shown = turn.shown
+    try:
+        await _add_history(context)
+        outcome = await _answer(context)
+        began = clock.now()
+        shown.suggestions = await engine.suggest(context, outcome)
+        outcome.timings_ms["suggestions"] = _ms(began)
+        if shown.suggestions:
+            await turn.emit("suggestions", {"items": [s.as_json() for s in shown.suggestions]})
+        cost = cost_usd(outcome)
+        limits.add_cost(created_at, cost)
+        shown.record_saved_at = clock.to_text(clock.now())
+        await store.save_turn_record(_record(context, outcome, created_at, cost))
+        result: str = outcome.decline_reason or "answered"
+        last, data = "done", shown.as_json()
+    except Exception as fault:
+        store.log_fault(fault, shown.turn_id)
+        shown.status = "failed"
+        shown.record_saved_at = None
+        result = "failed"
+        code = "service_problem"
+        error = Error(error=ErrorDetail(code=code, message=texts.ERROR_MESSAGES[code]))
+        last, data = "failed", error.as_json()
+    log(
+        "turn",
+        turn_id=shown.turn_id,
+        user_key=turn.user_key,
+        path=shown.path,
+        result=result,
+        duration_ms=_ms(created_at),
+    )
+    turn.ended_at = clock.now()
+    await turn.emit(last, data)
+
+
+async def _add_history(context: TurnContext) -> None:
+    earlier = store.conversation(context.turn.shown.conversation_id)
+    if not earlier:
+        return
+    try:
+        context.history = await history.read_turns(earlier[-settings.router_history_turns :])
+    except SnapshotStale:
+        pass  # `run_turn` asks for the snapshot first and declines
+
+
+async def _answer(context: TurnContext) -> TurnOutcome:
+    shown = context.turn.shown
+    try:
+        return await pipeline.run_turn(context, context.turn.emit)
+    except Exception as fault:  # `run_turn` never raises; a turn still ends in a record if it does
+        store.log_fault(fault, shown.turn_id)
+        shown.status = "declined"
+        if shown.decline is None:
+            shown.decline = Decline(
+                reason="service_problem", text=texts.text("decline.service_problem"), offer=None
+            )
+            await context.turn.emit("decline", shown.decline.as_json())
+        control = Control(
+            snapshot_at=shown.created_at, snapshot_age_s=0, restricted_hits=[], degraded=[]
+        )
+        return TurnOutcome(decline_reason=shown.decline.reason, control=control)
+
+
+def _ms(since: datetime) -> int:
+    return round((clock.now() - since).total_seconds() * 1000)
+
+
+# --- The record --------------------------------------------------------------------------
+
+
+def cost_usd(outcome: TurnOutcome) -> float:
+    """Tokens times the price of the model of each role. A model with no price costs 0."""
+    total = 0.0
+    for role, tokens in outcome.tokens.items():
+        model = outcome.models.get(role, "").rsplit(" ", 1)[0]  # "<name> <version>"
+        prices = settings.model_prices_usd_per_token.get(model, {})
+        total += tokens["input"] * prices.get("input", 0) + tokens["output"] * prices.get(
+            "output", 0
+        )
+    return total
+
+
+def _settings_hash() -> str:
+    values = settings.model_dump(mode="json", exclude=_NOT_IN_HASH)
+    values["own_view"] = [
+        OWN_VIEW_PATTERNS,
+        OWN_VIEW_RATING_FORMS,
+    ]
+    return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+
+
+def _record(
+    context: TurnContext, outcome: TurnOutcome, created_at: datetime, cost: float
+) -> TurnRecord:
+    shown, user = context.turn.shown, context.user
+    return TurnRecord(
+        record_version=1,
+        turn_id=shown.turn_id,
+        conversation_id=shown.conversation_id,
+        user_key=user.user_key,
+        role=user.role,
+        side=user.side,
+        analyst_key=user.analyst_key,
+        created_at=shown.created_at,
+        ended_at=clock.to_text(clock.now()),
+        from_suggestion=context.from_suggestion,
+        router=outcome.router,
+        plan=outcome.plan,
+        filters=outcome.filters,
+        retrieved=outcome.retrieved,
+        claims=outcome.claims,
+        shown=shown,
+        decline_reason=outcome.decline_reason,
+        control=outcome.control,
+        versions=Versions(
+            app=__version__,
+            prompts=outcome.prompts,
+            settings_hash=_settings_hash(),
+            models=outcome.models,
+            adapters=dict(ports().adapters),
+        ),
+        timings_ms={**outcome.timings_ms, "total": _ms(created_at)},
+        tokens=outcome.tokens,
+        cost_usd=cost,
+    )

@@ -1,12 +1,13 @@
-"""The starters route. Stub: S6 builds the body (docs/specs/07-suggestions.md)."""
+"""The starters route (docs/specs/07-suggestions.md)."""
 
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN
+from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN, ApiError
 from app.auth.guards import require_user
 from app.models.api import StarterList, User
+from app.suggestions import engine
 
 router = APIRouter(prefix="/api/starters", tags=["support"])
 
@@ -17,4 +18,6 @@ async def list_starters(
     document_id: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9_\-]{1,64}$")] = None,
     user: User = Depends(require_user),
 ) -> StarterList:
-    raise NotImplementedError("S6 builds the starters route")
+    if screen == "report" and document_id is None:
+        raise ApiError(422, "invalid_request")
+    return StarterList(items=await engine.starters(user, screen, document_id))
