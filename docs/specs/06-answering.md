@@ -108,7 +108,7 @@ match counts only in a question, and only when the router output lists that comp
 | What is in the text | Rule | Match |
 |---|---|---|
 | A company key, as `ZZRL:XZZA` | Exact, in upper case | Strong |
-| A ticker of 3 or more characters | A whole token in upper case. A token ends at a space, a bracket, a quotation mark, a comma, a sentence end or the end of the text. `zzrl` and `ZZRLX` do not match | Strong |
+| A ticker of 3 or more characters | A whole token in upper case. A token ends at any character that is not a letter, a digit or an underscore, or at the end of the text: `ZZRL's` and `ZZRL:` match. `zzrl` and `ZZRLX` do not match | Strong |
 | A ticker of 1 or 2 characters | A whole token in upper case, and the same text holds the name or an alias of that company, or the token stands directly after `$` or in brackets | Strong |
 | A name or an alias | The whole phrase at word boundaries, case ignored. A last word "Co.", "Inc.", "Ltd." or "Corp." may be missing | Strong |
 | A ticker of 3 or more characters in another case | A whole token, case ignored | Weak |

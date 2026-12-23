@@ -38,6 +38,7 @@ from app.api import (
     turns,
 )
 from app.auth import guards
+from app.loading import load
 from app.log import configure, log
 from app.policy import snapshot
 from app.ports import Ports, set_ports
@@ -186,6 +187,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     await snapshot.startup()
     await guards.startup()
     await store.startup()
+    if ports.adapters["search"] == "fake" and ports.adapters["files"] != "fake":
+        # The fake index is in the memory of this process: fill it from the passage files.
+        await load.run(rebuild_index=True)
     try:
         yield
     finally:
@@ -221,6 +225,8 @@ def create_app() -> FastAPI:
         redoc_url=None,
     )
     app.openapi = lambda: _description(app)  # type: ignore[method-assign]
+    # The access log of the server prints the query string of every request.
+    logging.getLogger("uvicorn.access").disabled = True
     app.add_middleware(RequestEnvelope)
     errors.install(app)
     for module in (

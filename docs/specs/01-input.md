@@ -50,7 +50,9 @@ An engineer puts the files in place, or the fetch tool of
 
 The application SHALL read each list file of [contracts.md](../contracts.md), section 5, through
 `FileStore`. It SHALL validate every row against its schema. A list file with one invalid row is
-rejected as a whole.
+rejected as a whole. A publishing record file that is present and not valid makes the snapshot
+stale after 60 seconds, as the restricted list does, because it can hide a withdrawal. A missing
+one is accepted.
 
 #### Scenario: A valid list is replaced
 

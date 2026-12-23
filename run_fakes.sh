@@ -19,6 +19,8 @@ fi
 if [ ! -d "$AIA_STORE_ROOT" ]; then
   mkdir -p "$(dirname "$AIA_STORE_ROOT")"
   cp -R fixtures/store "$AIA_STORE_ROOT"
+  # Load the sample reports once. The application fills its index from the passage files.
+  uv run python -m app.cli.load
 fi
 
 # No access log: it would print the query strings, and the application logs each request itself.

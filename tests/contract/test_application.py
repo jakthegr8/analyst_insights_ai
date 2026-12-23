@@ -1,5 +1,6 @@
 """The skeleton: the application starts on the fakes and replies as the contract says."""
 
+import logging
 from typing import Any
 
 import pytest
@@ -17,7 +18,13 @@ from tests.contract.schemas import check_api
 def test_the_health_check_replies_without_a_sign_in(client: TestClient) -> None:
     reply = client.get("/healthz")
     assert reply.status_code == 200
-    assert reply.json() == {"status": "ok"}
+    # The store of this client is empty. With no list files the snapshot is stale.
+    assert reply.json() == {"status": "degraded"}
+
+
+def test_the_access_log_of_the_server_is_off() -> None:
+    create_app()
+    assert logging.getLogger("uvicorn.access").disabled
 
 
 def test_every_reply_carries_the_safe_headers(client: TestClient) -> None:
@@ -148,7 +155,7 @@ def test_the_application_serves_the_build_of_the_front_end(
         assert "shell" in page.text
         assert page.headers["content-security-policy"] == settings.content_security_policy
         assert "cache-control" not in page.headers or page.headers["cache-control"] != "no-store"
-        assert client.get("/healthz").json() == {"status": "ok"}
+        assert client.get("/healthz").status_code == 200
         missing = client.get("/no-such-file.js")
         assert missing.status_code == 404
         assert missing.json()["error"]["code"] == "not_found"

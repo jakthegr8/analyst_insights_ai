@@ -14,8 +14,4 @@ async def get_health() -> Health:
         current_snapshot()
     except SnapshotStale:
         return Health(status="degraded")
-    except NotImplementedError:
-        # shortcut: the policy snapshot is a stub before S4, and the check then says `ok`.
-        # Remove this branch when S4 has built `current_snapshot`.
-        pass
     return Health(status="ok")

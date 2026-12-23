@@ -374,6 +374,7 @@ other answer. The questions are in [../intent.md](../intent.md), section 10, gro
 | Q104 What arrives besides the PDF | The web page and a publishing record | Loader |
 | Q105 "My names" of a sell-side analyst | The linked analyst's companies in the coverage list | `my_company_keys` |
 | NQ12 Which personal data blocks a question | Government identifiers, bank and card numbers | `app/answer/` pre-checks |
+| Is a restricted list with no row accepted | Yes: it lifts every restriction. A file cut at a line end does the same for the rows it lost. The policy event of each change holds the row counts | `app/policy/lists.py` |
 | Does an answer on a rating or a target also give the horizon and the upside | Yes, when the coverage list holds a price | `app/answer/templates.py` |
 | Which wording counts as the assistant's own view | The list `OWN_VIEW_PATTERNS` of section 7 | `app/settings.py` |
 | A report on one company that also names a restricted company | Not listed and not opened. Its passages that do not name the restricted company can still be cited | [specs/11-lookups.md](specs/11-lookups.md) |

@@ -33,10 +33,6 @@ async def _report_count(role: Role) -> int:
         return (await lookups.report_list(current_snapshot(), role, page_size=1)).total
     except SnapshotStale:
         return 0  # no report can be read now, and the user can still sign in
-    except NotImplementedError:
-        # shortcut: the snapshot and the lookups are stubs before S4, and the count is then 0.
-        # Remove this branch when S4 has built them.
-        return 0
 
 
 async def _state(session: sessions.Session) -> SessionState:

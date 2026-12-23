@@ -14,12 +14,18 @@ shown.
 
 After the last block of an answered turn, the engine SHALL call the suggester once with the
 question, the released sentences and the passages of the turn. The call SHALL return 6 to 8
-candidates, each with a kind: deepen, compare, quantify or challenge.
+candidates, each with a kind: deepen, compare, quantify or challenge. A turn of path H (small
+talk) gets no suggester call: its reply rests on no passage.
 
 #### Scenario: An answered turn
 
 - **WHEN** a turn released at least one sentence block
 - **THEN** exactly one suggester call is made, after the last block was released
+
+#### Scenario: A small-talk reply
+
+- **WHEN** a turn of path H released a sentence block
+- **THEN** no suggester call is made
 
 #### Scenario: A declined turn
 

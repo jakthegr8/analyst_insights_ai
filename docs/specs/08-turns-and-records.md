@@ -225,7 +225,9 @@ of each interface.
 ### Requirement: A user sees only their own history
 
 `GET /api/conversations` SHALL list the user's conversations, newest first.
-`GET /api/conversations/{conversation_id}` SHALL return its turns as shown, in order. The index
+`GET /api/conversations/{conversation_id}` SHALL return its turns as shown, in order, each
+screened again against the restricted list in force now: an earlier answer on a company that is
+restricted now is shown as a decline, and its record file does not change. The index
 of conversations is held in memory and built at start from the record files.
 
 `shortcut: the start reads every record file; fine for the record count of a pilot. Keep an
