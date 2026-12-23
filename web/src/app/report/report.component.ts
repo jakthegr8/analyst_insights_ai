@@ -1,14 +1,191 @@
-import { Component } from '@angular/core';
+import { Location } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NgxUiLoaderService } from 'ngx-ui-loader';
+import { Subscription } from 'rxjs';
 
-/** Stub of the screen "Report". Session S8 builds it (docs/specs/09-web-ui.md). */
+import { ApiService } from '../core/api.service';
+import { ApiError, KeyFact, ReportDetail, Source, Suggestion } from '../core/api.types';
+import { AskEvent } from '../shared/answer/ask-box.component';
+import { SourcesComponent } from '../shared/answer/sources.component';
+import { TurnPlace } from '../shared/report-viewer/turn-place';
+
+/** The report screen: header, summary, questions on the report, key facts and the viewer. */
 @Component({
   selector: 'aia-report',
   standalone: false,
-  template: `
-    <section data-screen="report">
-      <h1>Report</h1>
-      <p>This screen is not built yet.</p>
-    </section>
-  `,
+  templateUrl: './report.component.html',
+  styleUrls: ['../shared/report-viewer/screen.css', './report.component.css'],
 })
-export class ReportComponent {}
+export class ReportComponent implements OnInit, OnDestroy {
+  private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly loader = inject(NgxUiLoaderService);
+
+  readonly factNames: Record<KeyFact['name'], string> = {
+    rating: 'Rating',
+    price_target: 'Price target',
+    previous_price_target: 'Previous price target',
+    price: 'Price',
+    horizon: 'Horizon',
+  };
+
+  documentId = '';
+  report: ReportDetail | null = null;
+  problem: 'not_available' | 'failed' | null = null;
+  starters: Suggestion[] = [];
+
+  page = 1;
+  highlight: string | null = null;
+
+  length: 'short' | 'long' = 'short';
+  readonly summaries = { short: new TurnPlace(), long: new TurnPlace() };
+  readonly asked = new TurnPlace();
+  activeSource: number | null = null;
+
+  @ViewChild(SourcesComponent) private sources?: SourcesComponent;
+
+  /** A link to a cited page opens the report with the viewer in sight. */
+  @ViewChild('viewer', { read: ElementRef })
+  set viewerElement(element: ElementRef<HTMLElement> | undefined) {
+    this.viewer = element;
+    if (this.page > 1 || this.highlight) this.reveal();
+  }
+  private viewer?: ElementRef<HTMLElement>;
+
+  private readonly routeChanges = new Subscription();
+  private loading = Subscription.EMPTY;
+  private startersLoading = Subscription.EMPTY;
+
+  ngOnInit(): void {
+    this.routeChanges.add(
+      this.route.queryParamMap.subscribe((query) => {
+        const state = this.location.getState() as { highlight?: unknown } | null;
+        const quote = state?.highlight;
+        this.showPage(
+          Math.max(1, Math.trunc(Number(query.get('page')))) || 1,
+          typeof quote === 'string' ? quote : null,
+        );
+      }),
+    );
+    this.routeChanges.add(
+      this.route.paramMap.subscribe((path) => {
+        this.documentId = path.get('document_id') ?? '';
+        this.load();
+      }),
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.routeChanges.unsubscribe();
+    this.loading.unsubscribe();
+    this.startersLoading.unsubscribe();
+    this.loader.stop('report');
+  }
+
+  load(): void {
+    this.loading.unsubscribe();
+    this.startersLoading.unsubscribe();
+    this.report = null;
+    this.problem = null;
+    this.starters = [];
+    this.length = 'short';
+    this.activeSource = null;
+    for (const place of [this.summaries.short, this.summaries.long, this.asked]) place.clear();
+
+    this.loader.start('report');
+    this.loading = this.api.getReport(this.documentId).subscribe({
+      next: (report) => {
+        this.report = report;
+        this.loader.stop('report');
+        this.loadStarters();
+      },
+      error: (error: HttpErrorResponse) => {
+        const code = (error.error as ApiError | null)?.error?.code;
+        this.problem = code === 'restricted' || code === 'not_found' ? 'not_available' : 'failed';
+        this.loader.stop('report');
+      },
+    });
+  }
+
+  showLength(length: 'short' | 'long'): void {
+    this.length = length;
+    const place = this.summaries.long;
+    if (length === 'long' && !place.busy && (!place.turn || place.turn.status === 'failed')) {
+      this.summarise('long');
+    }
+  }
+
+  summarise(length: 'short' | 'long'): void {
+    this.summaries[length].start({
+      origin: 'report',
+      action: length === 'long' ? 'summary_long' : 'summary_short',
+      scope: { document_id: this.documentId },
+    });
+  }
+
+  ask(event: AskEvent): void {
+    this.activeSource = null;
+    this.asked.start({
+      origin: 'report',
+      question: event.text,
+      scope: { document_id: this.documentId },
+      conversation_id: this.asked.conversationId,
+      suggestion_id: event.suggestion_id ?? null,
+    });
+  }
+
+  /** The ask screen sends the question again with no scope, and shows the answer. */
+  askAllReports(): void {
+    void this.router.navigate(['/ask'], { state: { question: this.asked.turn?.question } });
+  }
+
+  /** A citation leads to its page here. A source that is not this report is shown in the list. */
+  openCitation(source: Source): void {
+    if (this.isHere(source)) {
+      this.openReport(source);
+    } else {
+      this.activeSource = source.no;
+      this.sources?.focusActive();
+    }
+  }
+
+  openReport(source: Source): void {
+    this.activeSource = source.no;
+    if (this.isHere(source)) {
+      this.showPage(source.page_from ?? 1, source.quote);
+    } else if (source.document_id) {
+      void this.router.navigate(['/reports', source.document_id], {
+        queryParams: { page: source.page_from },
+        state: { highlight: source.quote },
+      });
+    }
+  }
+
+  showPage(page: number, highlight: string | null = null): void {
+    this.page = page;
+    this.highlight = highlight;
+    this.reveal();
+  }
+
+  /** The viewer is below the fold on most screens: a page link must show its page. */
+  private reveal(): void {
+    this.viewer?.nativeElement.scrollIntoView({ block: 'nearest' });
+  }
+
+  private isHere(source: Source): boolean {
+    return source.document_id === this.documentId;
+  }
+
+  private loadStarters(): void {
+    this.startersLoading = this.api
+      .listStarters({ screen: 'report', document_id: this.documentId })
+      .subscribe({
+        next: (list) => (this.starters = list.items),
+        error: () => (this.starters = []), // the ask box works without them
+      });
+  }
+}

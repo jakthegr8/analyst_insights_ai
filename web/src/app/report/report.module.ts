@@ -1,16 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 
 import { AnswerModule } from '../shared/answer/answer.module';
+import { ReportViewerModule } from '../shared/report-viewer/report-viewer.module';
 import { ReportComponent } from './report.component';
 
-/** The screen module of this folder, loaded by the route table. Session S8 builds it. */
+/** The screen module of this folder, loaded by the route table. */
 @NgModule({
   declarations: [ReportComponent],
   imports: [
-    CommonModule, FormsModule, AnswerModule,
+    CommonModule,
+    AnswerModule,
+    ReportViewerModule,
     RouterModule.forChild([{ path: '', component: ReportComponent }]),
   ],
 })

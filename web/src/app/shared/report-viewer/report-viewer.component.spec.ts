@@ -1,0 +1,120 @@
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
+import { of, throwError } from 'rxjs';
+
+import { ReportViewerComponent } from './report-viewer.component';
+import { page, serviceDoubles } from './testing';
+
+/** Stands in for the library, which needs its scripts and a worker. */
+@Component({
+  // eslint-disable-next-line @angular-eslint/component-selector
+  selector: 'ngx-extended-pdf-viewer',
+  standalone: false,
+  template: '',
+})
+class StubPdfComponent {
+  @Input() src?: Blob;
+  @Input() page?: number;
+  @Input() height = '';
+  @Input() zoom = '';
+  @Input() theme = '';
+  @Input() language = '';
+  @Input() textLayer = false;
+  @Input() showToolbar = true;
+  @Input() showBorders = true;
+  @Input() enableDragAndDrop = true;
+  @Input() ignoreKeyboard = false;
+  @Input() replaceBrowserPrint = true;
+  @Input() useInlineScripts = true;
+  @Output() readonly pageChange = new EventEmitter<number>();
+  @Output() readonly pagesLoaded = new EventEmitter<{ pagesCount: number }>();
+  @Output() readonly pdfLoadingFailed = new EventEmitter<Error>();
+}
+
+describe('ReportViewerComponent', () => {
+  const file = new Blob(['%PDF'], { type: 'application/pdf' });
+  let doubles: ReturnType<typeof serviceDoubles>;
+  let pdf: jasmine.SpyObj<NgxExtendedPdfViewerService>;
+  let fixture: ComponentFixture<ReportViewerComponent>;
+  let pages: number[];
+
+  const library = () =>
+    fixture.debugElement.children[0].query((node) => node.componentInstance instanceof StubPdfComponent)
+      ?.componentInstance as StubPdfComponent;
+
+  function open(inputs: { page?: number; highlight?: string } = {}): void {
+    fixture = TestBed.createComponent(ReportViewerComponent);
+    fixture.componentRef.setInput('document_id', 'RPT000123');
+    for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+    pages = [];
+    fixture.componentInstance.pageChange.subscribe((number) => pages.push(number));
+    fixture.detectChanges();
+  }
+
+  function pagesLoaded(count = 5): void {
+    library().pagesLoaded.emit({ pagesCount: count });
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    doubles = serviceDoubles();
+    doubles.api.getReportFile.and.returnValue(of(file));
+    pdf = jasmine.createSpyObj<NgxExtendedPdfViewerService>('pdf', ['find']);
+    TestBed.configureTestingModule({
+      declarations: [ReportViewerComponent, StubPdfComponent],
+      providers: [...doubles.providers, { provide: NgxExtendedPdfViewerService, useValue: pdf }],
+    });
+  });
+
+  it('opens the file of the report at the page, with no inline script', () => {
+    open({ page: 3 });
+    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
+    expect(library().src).toBe(file);
+    expect(library().page).toBe(3);
+    expect(library().useInlineScripts).toBeFalse();
+    pagesLoaded();
+    expect(page(fixture).text('viewer-page')).toBe('· page 3 of 5');
+  });
+
+  it('says which page the user moves to, and not the page 1 of a file that still loads', () => {
+    open({ page: 3 });
+    library().pageChange.emit(1);
+    expect(pages).toEqual([]);
+    pagesLoaded();
+    library().pageChange.emit(4);
+    page(fixture).click('viewer-next');
+    page(fixture).click('viewer-previous');
+    expect(pages).toEqual([4, 4, 2]);
+  });
+
+  it('goes to the last page when the wanted page is after it', () => {
+    open({ page: 9 });
+    pagesLoaded();
+    expect(pages).toEqual([5]);
+  });
+
+  it('marks the cited text when the pages are loaded, and again when it changes', fakeAsync(() => {
+    open({ page: 3, highlight: 'the target' });
+    tick();
+    expect(pdf.find).not.toHaveBeenCalled();
+    pagesLoaded();
+    tick();
+    expect(pdf.find).toHaveBeenCalledOnceWith('the target', { highlightAll: true });
+
+    fixture.componentRef.setInput('highlight', null);
+    fixture.detectChanges();
+    tick();
+    expect(pdf.find.calls.mostRecent().args[0]).toBe('');
+  }));
+
+  it('A call fails: the file cannot be loaded, and the user tries again', () => {
+    doubles.api.getReportFile.and.returnValue(throwError(() => new Error('500')));
+    open();
+    expect(page(fixture).text('viewer-failed')).toContain('This could not be loaded.');
+    doubles.api.getReportFile.and.returnValue(of(file));
+    page(fixture).all('viewer-failed')[0].querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(library().src).toBe(file);
+  });
+});

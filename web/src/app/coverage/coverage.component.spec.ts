@@ -1,0 +1,185 @@
+import { Type } from '@angular/core';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { By } from '@angular/platform-browser';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { Router, RouterModule } from '@angular/router';
+import { of, throwError } from 'rxjs';
+
+import {
+  COVERAGE,
+  MY_LIST,
+  PIPELINES,
+  RAIL,
+  SOURCE,
+  TURN,
+} from '../shared/report-viewer/sample-replies';
+import {
+  ANSWER_STUBS,
+  page,
+  serviceDoubles,
+  StubAskBoxComponent,
+  StubSourcesComponent,
+  StubTurnComponent,
+} from '../shared/report-viewer/testing';
+import { CoverageComponent } from './coverage.component';
+
+describe('CoverageComponent', () => {
+  let doubles: ReturnType<typeof serviceDoubles>;
+  let fixture: ComponentFixture<CoverageComponent>;
+
+  const part = <T>(type: Type<T>) =>
+    fixture.debugElement.query(By.directive(type))?.componentInstance as T;
+
+  function open(): void {
+    fixture = TestBed.createComponent(CoverageComponent);
+    settle();
+  }
+
+  /** Runs what `ngModel` and the type-ahead put off. */
+  function settle(): void {
+    fixture.detectChanges();
+    tick(300);
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    doubles = serviceDoubles();
+    doubles.api.getCoverage.and.returnValue(of(COVERAGE));
+    doubles.api.getMyList.and.returnValue(of(MY_LIST));
+    doubles.api.listStarters.and.returnValue(of({ items: [] }));
+    doubles.runner.run.and.returnValue(of({ ...TURN, origin: 'coverage', scope: null }));
+    TestBed.configureTestingModule({
+      declarations: [CoverageComponent, ...ANSWER_STUBS],
+      imports: [FormsModule, MatAutocompleteModule, NoopAnimationsModule, RouterModule.forRoot([])],
+      providers: doubles.providers,
+    });
+  });
+
+  it('A restricted row: shows the company, the ticker, the sector and no value', fakeAsync(() => {
+    open();
+    const [restricted, open_] = page(fixture).all('coverage-row').map(page(fixture).cells);
+    expect(restricted).toEqual([
+      'Sample Bank Co.',
+      'ZZBK',
+      'Banks',
+      'Restricted',
+      'Not shown',
+      'Not shown',
+      'Not shown',
+      'Not shown',
+    ]);
+    expect(open_).toEqual([
+      'Sample Rail Co.',
+      'ZZRL',
+      'Transportation',
+      'Rating A',
+      '$36.00',
+      '$34.00',
+      '26 Sep 2025',
+      'Analyst A',
+    ]);
+    expect(page(fixture).texts('rating-count')).toEqual(['Rating A 1', 'Rating B 0']);
+    expect(page(fixture).text('restricted-count')).toBe('Restricted, not counted: 1');
+  }));
+
+  it('sends the filters that are chosen', fakeAsync(() => {
+    open();
+    const select = page(fixture).all('filter-rating')[0] as HTMLSelectElement;
+    select.selectedIndex = 1;
+    select.dispatchEvent(new Event('change'));
+    page(fixture).click('filter-mine');
+    expect(doubles.api.getCoverage.calls.allArgs()).toEqual([
+      [{}],
+      [{ rating: 'A' }],
+      [{ rating: 'A', mine: true }],
+    ]);
+  }));
+
+  it('shows the empty state', fakeAsync(() => {
+    doubles.api.getCoverage.and.returnValue(of({ ...COVERAGE, rows: [], restricted_count: 0 }));
+    open();
+    expect(page(fixture).everything()).toContain('No company matches.');
+    expect(page(fixture).has('coverage')).toBeFalse();
+  }));
+
+  it('A coverage question: a turn with the origin coverage, shown above the table', fakeAsync(() => {
+    open();
+    part(StubAskBoxComponent).ask.emit({ text: 'Which targets were raised?' });
+    settle();
+    expect(doubles.runner.run).toHaveBeenCalledOnceWith({
+      origin: 'coverage',
+      question: 'Which targets were raised?',
+      conversation_id: null,
+      suggestion_id: null,
+    });
+    const answer = page(fixture).all('coverage-answer')[0];
+    const table = page(fixture).all('coverage')[0];
+    expect(answer.compareDocumentPosition(table)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    part(StubTurnComponent).openSource.emit(SOURCE);
+    settle();
+    expect(part(StubSourcesComponent).active).toBe(1);
+    expect(part(StubSourcesComponent).focusActive).toHaveBeenCalled();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    part(StubSourcesComponent).openReport.emit(SOURCE);
+    expect(navigate).toHaveBeenCalledOnceWith(['/reports', 'RPT000123'], {
+      queryParams: { page: 3 },
+      state: { highlight: SOURCE.quote },
+    });
+  }));
+
+  it('A user with no linked analyst: adds a company and removes one', fakeAsync(() => {
+    doubles.api.searchCompanies.and.returnValue(of({ items: [RAIL] }));
+    doubles.api.putMyList.and.returnValue(of({ editable: true, companies: [PIPELINES, RAIL] }));
+    open();
+    const input = page(fixture).all('add-company')[0] as HTMLInputElement;
+    input.dispatchEvent(new Event('focusin'));
+    input.value = 'ZZ';
+    input.dispatchEvent(new Event('input'));
+    settle();
+    document.querySelector<HTMLElement>('mat-option')!.click();
+    settle();
+    expect(doubles.api.putMyList).toHaveBeenCalledOnceWith({
+      company_keys: ['ZZPL:XZZA', 'ZZRL:XZZA'],
+    });
+    expect(page(fixture).all('my-name').length).toBe(2);
+    settle(); // `ngModel` writes the emptied field one turn later
+    expect(input.value).toBe('');
+
+    page(fixture).all('my-name')[0].querySelector('button')!.click();
+    expect(doubles.api.putMyList.calls.mostRecent().args).toEqual([{ company_keys: ['ZZRL:XZZA'] }]);
+  }));
+
+  it('keeps the list and says so when a change is not saved', fakeAsync(() => {
+    doubles.api.putMyList.and.returnValue(throwError(() => new Error('Server text')));
+    open();
+    page(fixture).all('my-name')[0].querySelector('button')!.click();
+    settle();
+    expect(page(fixture).text('save-failed')).toBe('The change was not saved. Try again.');
+    expect(page(fixture).all('my-name').length).toBe(1);
+  }));
+
+  it('shows no panel to a user with a linked analyst', fakeAsync(() => {
+    doubles.api.getMyList.and.returnValue(of({ editable: false, companies: [RAIL] }));
+    open();
+    expect(page(fixture).has('my-names')).toBeFalse();
+  }));
+
+  it('The footer: gives the date of the coverage list', fakeAsync(() => {
+    open();
+    expect(page(fixture).text('coverage-footer')).toContain('25 Sep 2025');
+  }));
+
+  it('A call fails: a fixed text and a retry', fakeAsync(() => {
+    doubles.api.getCoverage.and.returnValue(throwError(() => new Error('Server text')));
+    open();
+    expect(page(fixture).text('load-failed')).toContain('This could not be loaded.');
+    expect(page(fixture).everything()).not.toContain('Server text');
+    doubles.api.getCoverage.and.returnValue(of(COVERAGE));
+    page(fixture).all('load-failed')[0].querySelector('button')!.click();
+    settle();
+    expect(page(fixture).all('coverage-row').length).toBe(2);
+  }));
+});

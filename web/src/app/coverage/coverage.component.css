@@ -1,0 +1,89 @@
+.answer {
+  margin-top: 20px;
+}
+
+.question {
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.mix {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+}
+
+.tone-0 {
+  background: var(--aia-brand);
+}
+
+.tone-1 {
+  background: var(--aia-line-strong);
+}
+
+.tone-2 {
+  background: var(--aia-line);
+}
+
+.tone-3 {
+  background: var(--aia-ink);
+}
+
+.mix-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.square {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+
+.list-heading {
+  flex: 2 1 240px;
+}
+
+.mine {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 44px;
+}
+
+.mine input {
+  width: 20px;
+  height: 20px;
+}
+
+.restricted > * {
+  background: var(--aia-band);
+}
+
+.date {
+  white-space: nowrap;
+}
+
+.names {
+  max-width: 460px;
+}
+
+.names-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  max-width: 460px;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--aia-card);
+}

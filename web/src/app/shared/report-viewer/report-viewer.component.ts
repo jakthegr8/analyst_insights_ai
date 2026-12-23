@@ -1,0 +1,83 @@
+import {
+  Component,
+  EventEmitter,
+  inject,
+  Input,
+  OnChanges,
+  OnDestroy,
+  Output,
+  SimpleChanges,
+} from '@angular/core';
+import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
+import { Subscription } from 'rxjs';
+
+import { ApiService } from '../../core/api.service';
+
+/** The PDF of a report, opened at a page, with a cited text marked in it. */
+@Component({
+  selector: 'aia-report-viewer',
+  standalone: false,
+  templateUrl: './report-viewer.component.html',
+  styleUrls: ['./screen.css', './report-viewer.component.css'],
+})
+export class ReportViewerComponent implements OnChanges, OnDestroy {
+  private readonly api = inject(ApiService);
+  private readonly pdf = inject(NgxExtendedPdfViewerService);
+
+  @Input({ required: true }) document_id!: string;
+  @Input() page = 1;
+  /** The cited text to mark, or `null`. */
+  @Input() highlight: string | null = null;
+  @Output() readonly pageChange = new EventEmitter<number>();
+
+  file: Blob | null = null;
+  failed = false;
+  /** 0 until the pages are loaded. */
+  pageCount = 0;
+
+  private loading = Subscription.EMPTY;
+  private marking?: ReturnType<typeof setTimeout>;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['document_id']) {
+      this.load();
+    } else if (changes['highlight']) {
+      this.mark();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.loading.unsubscribe();
+    clearTimeout(this.marking);
+  }
+
+  load(): void {
+    this.loading.unsubscribe();
+    this.file = null;
+    this.failed = false;
+    this.pageCount = 0;
+    this.loading = this.api.getReportFile(this.document_id).subscribe({
+      next: (file) => (this.file = file),
+      error: () => (this.failed = true),
+    });
+  }
+
+  loaded(pageCount: number): void {
+    this.pageCount = pageCount;
+    if (this.page > pageCount) this.show(pageCount);
+    if (this.highlight) this.mark();
+  }
+
+  show(page: number | undefined): void {
+    // Before the pages are loaded the library reports page 1, whatever page was asked for.
+    if (this.pageCount && page && page !== this.page) this.pageChange.emit(page);
+  }
+
+  /** Marks the cited text after the viewer has moved to the page: the search starts there. */
+  private mark(): void {
+    clearTimeout(this.marking);
+    this.marking = setTimeout(() => {
+      if (this.pageCount) this.pdf.find(this.highlight ?? '', { highlightAll: true });
+    });
+  }
+}

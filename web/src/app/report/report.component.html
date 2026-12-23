@@ -1,0 +1,223 @@
+<section data-screen="report">
+  <a class="back" routerLink="/reports">Back to reports</a>
+
+  @if (problem === 'not_available') {
+    <h1 class="title">Report</h1>
+    <p role="alert" data-testid="report-not-available">This report is not available.</p>
+  } @else if (problem === 'failed') {
+    <h1 class="title">Report</h1>
+    <div role="alert" data-testid="load-failed">
+      <p>This could not be loaded.</p>
+      <button type="button" class="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (!report) {
+    <h1 class="title">Report</h1>
+    <p role="status">Loading…</p>
+  } @else {
+    <header class="band panel" data-testid="report-header">
+      <div class="heading">{{ report.doc_kind }}</div>
+      <h1 class="title" data-testid="report-title">{{ report.title }}</h1>
+      <p class="facts">
+        @if (report.company; as company) {
+          <span>{{ company.name }} ({{ company.ticker }})</span>
+        }
+        <span data-testid="report-date">{{ report.published_at | aiaUtc }}</span>
+        <span>{{ report.page_count }} {{ report.page_count === 1 ? 'page' : 'pages' }}</span>
+        @if (report.region) {
+          <span>{{ report.region }}</span>
+        }
+        @for (analyst of report.analysts; track analyst.analyst_key) {
+          <span>{{ analyst.name }}</span>
+        }
+      </p>
+      @if (report.newer_report; as newer) {
+        <p class="newer">
+          A newer report exists:
+          <a [routerLink]="['/reports', newer.document_id]" data-testid="newer-report">
+            {{ newer.title }}, {{ newer.published_at | aiaUtc }}
+          </a>
+        </p>
+      }
+    </header>
+
+    <div class="columns">
+      <div class="reading">
+        <section class="panel" aria-labelledby="summary-heading" data-testid="summary">
+          <div class="summary-head">
+            <h2 id="summary-heading" class="heading">Summary</h2>
+            <div role="group" aria-label="Summary length">
+              <button
+                type="button"
+                class="button"
+                data-testid="summary-short"
+                [attr.aria-pressed]="length === 'short'"
+                (click)="showLength('short')"
+              >
+                Short
+              </button>
+              <button
+                type="button"
+                class="button"
+                data-testid="summary-long"
+                [attr.aria-pressed]="length === 'long'"
+                (click)="showLength('long')"
+              >
+                Longer
+              </button>
+            </div>
+          </div>
+
+          @if (length === 'short' && report.summary; as summary) {
+            @if (summary.source === 'analyst') {
+              <p class="note" data-testid="summary-source">Analyst summary</p>
+            } @else {
+              <p class="note" data-testid="summary-source">
+                AI-generated summary, not a research report. Verify against the source.
+              </p>
+            }
+            <p class="summary-text" data-testid="summary-text">{{ summary.text }}</p>
+            @if (summary.page_from; as first) {
+              <p>
+                <button
+                  type="button"
+                  class="page-button"
+                  data-testid="summary-page"
+                  [attr.aria-label]="'Show page ' + first"
+                  (click)="showPage(first)"
+                >
+                  p. {{ first }}
+                </button>
+                @if (summary.page_to && summary.page_to !== first) {
+                  to
+                  <button
+                    type="button"
+                    class="page-button"
+                    data-testid="summary-page"
+                    [attr.aria-label]="'Show page ' + summary.page_to"
+                    (click)="showPage(summary.page_to)"
+                  >
+                    p. {{ summary.page_to }}
+                  </button>
+                }
+              </p>
+            }
+          } @else {
+            @let place = summaries[length];
+            @if (length === 'short' && !place.turn && !place.busy) {
+              <p data-testid="no-summary">No summary is stored for this report.</p>
+              <button
+                type="button"
+                class="button main"
+                data-testid="summarise"
+                (click)="summarise('short')"
+              >
+                Summarise
+              </button>
+            }
+            @if (place.turn; as turn) {
+              <aia-turn
+                [turn]="turn"
+                (openSource)="openCitation($event)"
+                (feedback)="place.feedback($event)"
+                (copy)="place.copied()"
+              ></aia-turn>
+            } @else if (place.busy) {
+              <p role="status">Loading…</p>
+            }
+            @if (place.refused) {
+              <p role="alert" data-testid="summary-refused">{{ place.refused }}</p>
+            }
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="ask-heading" data-testid="report-ask">
+          <h2 id="ask-heading" class="heading">Ask about this report</h2>
+          <aia-ask-box
+            placeholder="Ask a question about this report"
+            [starters]="starters"
+            [busy]="asked.busy"
+            (ask)="ask($event)"
+          ></aia-ask-box>
+          @if (asked.refused) {
+            <p role="alert" data-testid="ask-refused">{{ asked.refused }}</p>
+          }
+          @if (asked.turn; as turn) {
+            <div class="band answer">
+              <p class="note">Question. Scope: this report</p>
+              <p class="question" data-testid="asked-question">{{ turn.question }}</p>
+              <aia-turn
+                [turn]="turn"
+                (openSource)="openCitation($event)"
+                (askAllReports)="askAllReports()"
+                (chooseOption)="asked.choose($event)"
+                (feedback)="asked.feedback($event)"
+                (copy)="asked.copied()"
+              ></aia-turn>
+              @if (turn.sources.length) {
+                <aia-sources
+                  [sources]="turn.sources"
+                  [active]="activeSource"
+                  (openReport)="openReport($event)"
+                ></aia-sources>
+              }
+              @if (turn.checks) {
+                <aia-checks [checks]="turn.checks"></aia-checks>
+              }
+              @if (turn.suggestions.length) {
+                <aia-suggestions
+                  [items]="turn.suggestions"
+                  (pick)="ask($event)"
+                ></aia-suggestions>
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <div class="viewing">
+        <section class="panel" aria-labelledby="facts-heading" data-testid="key-facts">
+          <h2 id="facts-heading" class="heading">Key facts</h2>
+          @if (report.key_facts.length) {
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Fact</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Page</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (fact of report.key_facts; track fact.name) {
+                  <tr data-testid="key-fact">
+                    <th scope="row">{{ factNames[fact.name] }}</th>
+                    <td>{{ fact.value }}</td>
+                    <td>
+                      <button
+                        type="button"
+                        class="page-button"
+                        [attr.aria-label]="'Show page ' + fact.page"
+                        (click)="showPage(fact.page)"
+                      >
+                        p. {{ fact.page }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p>No key facts were read from this report.</p>
+          }
+        </section>
+
+        <aia-report-viewer
+          #viewer
+          [document_id]="report.document_id"
+          [page]="page"
+          [highlight]="highlight"
+          (pageChange)="page = $event"
+        ></aia-report-viewer>
+      </div>
+    </div>
+  }
+</section>

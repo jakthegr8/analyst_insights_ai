@@ -1,0 +1,60 @@
+.back {
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+  color: var(--aia-muted);
+}
+
+.newer {
+  margin: 10px 0 0;
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 40px;
+  align-items: flex-start;
+}
+
+.reading {
+  flex: 1 1 520px;
+  min-width: 0;
+}
+
+.viewing {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+
+.summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.summary-head .heading {
+  margin: 0;
+}
+
+.summary-text {
+  white-space: pre-line;
+  font-size: 18px;
+}
+
+.answer {
+  margin-top: 20px;
+}
+
+.question {
+  font-size: 20px;
+  line-height: 1.4;
+}

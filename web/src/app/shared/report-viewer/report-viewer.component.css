@@ -1,0 +1,18 @@
+/* The height of the loaded viewer from the start, so that a scroll to it lands on it. */
+:host {
+  display: block;
+  min-height: 740px;
+}
+
+ngx-extended-pdf-viewer {
+  display: block;
+  border: 1px solid var(--aia-line);
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+}

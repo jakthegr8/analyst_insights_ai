@@ -1,0 +1,278 @@
+<section data-screen="search">
+  <h1 class="title">Find reports</h1>
+
+  <section class="panel" aria-labelledby="attributes-heading" data-testid="by-attributes">
+    <h2 id="attributes-heading" class="heading">By attributes</h2>
+    <form class="band fields" (ngSubmit)="search(companyField)">
+      <div class="field wide">
+        <label for="filter-company">Company or ticker</label>
+        <input
+          id="filter-company"
+          type="text"
+          name="company"
+          maxlength="60"
+          data-testid="filter-company"
+          #companyField
+          [matAutocomplete]="companies"
+          [(ngModel)]="company"
+          (input)="typed.next(companyField.value)"
+        />
+        <mat-autocomplete #companies="matAutocomplete" requireSelection [displayWith]="companyName">
+          @if (companies$ | async; as options) {
+            @for (option of options; track option.company_key) {
+              <mat-option [value]="option">{{ option.name }} ({{ option.ticker }})</mat-option>
+            } @empty {
+              <mat-option disabled>No company matches</mat-option>
+            }
+          }
+        </mat-autocomplete>
+      </div>
+      <div class="field">
+        <label for="filter-type">Report type</label>
+        <select
+          id="filter-type"
+          name="doc_kind"
+          data-testid="filter-type"
+          [(ngModel)]="filters.doc_kind"
+        >
+          <option [ngValue]="undefined">All types</option>
+          @for (value of facets?.doc_kinds; track value) {
+            <option [ngValue]="value">{{ value }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-area">Research area</label>
+        <select
+          id="filter-area"
+          name="research_area"
+          data-testid="filter-area"
+          [(ngModel)]="filters.research_area"
+        >
+          <option [ngValue]="undefined">All areas</option>
+          @for (value of facets?.research_areas; track value) {
+            <option [ngValue]="value">{{ areaNames[value] }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-sector">Sector</label>
+        <select
+          id="filter-sector"
+          name="sector"
+          data-testid="filter-sector"
+          [(ngModel)]="filters.sector"
+        >
+          <option [ngValue]="undefined">All sectors</option>
+          @for (value of facets?.sectors; track value) {
+            <option [ngValue]="value">{{ value }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-region">Region</label>
+        <select
+          id="filter-region"
+          name="region"
+          data-testid="filter-region"
+          [(ngModel)]="filters.region"
+        >
+          <option [ngValue]="undefined">All regions</option>
+          @for (value of facets?.regions; track value) {
+            <option [ngValue]="value">{{ value }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-analyst">Analyst</label>
+        <select
+          id="filter-analyst"
+          name="analyst"
+          data-testid="filter-analyst"
+          [(ngModel)]="filters.analyst"
+        >
+          <option [ngValue]="undefined">All analysts</option>
+          @for (analyst of facets?.analysts; track analyst.analyst_key) {
+            <option [ngValue]="analyst.analyst_key">{{ analyst.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-from">Published from (UTC)</label>
+        <input
+          id="filter-from"
+          type="date"
+          name="published_from"
+          data-testid="filter-from"
+          [(ngModel)]="filters.published_from"
+        />
+      </div>
+      <div class="field">
+        <label for="filter-to">Published to (UTC)</label>
+        <input
+          id="filter-to"
+          type="date"
+          name="published_to"
+          data-testid="filter-to"
+          [(ngModel)]="filters.published_to"
+        />
+      </div>
+      <button type="submit" class="button main" data-testid="search">Search</button>
+    </form>
+
+    @if (failed) {
+      <div role="alert" data-testid="load-failed">
+        <p>This could not be loaded.</p>
+        <button type="button" class="button" (click)="load()">Try again</button>
+      </div>
+    } @else if (list) {
+      <p class="note" role="status" data-testid="count">
+        @if (busy) {
+          Loading…
+        } @else if (list.total === 0) {
+          No report matches.
+        } @else {
+          {{ list.total }} {{ list.total === 1 ? 'report' : 'reports, newest first' }}
+        }
+      </p>
+      @if (list.items.length) {
+        <div class="table-frame">
+          <table data-testid="reports">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Report</th>
+                <th scope="col">Company</th>
+                <th scope="col">Type</th>
+                <th scope="col">Pages</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (report of list.items; track report.document_id) {
+                <tr data-testid="report-row">
+                  <td class="date">{{ report.published_at | aiaUtc }}</td>
+                  <th scope="row">
+                    <a [routerLink]="['/reports', report.document_id]">{{ report.title }}</a>
+                  </th>
+                  <td>{{ report.company_names.join(', ') }}</td>
+                  <td>{{ report.doc_kind }}</td>
+                  <td>{{ report.page_count }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (pages > 1) {
+        <nav class="fields paging" aria-label="Pages of the report list">
+          <button
+            type="button"
+            class="button"
+            data-testid="previous-page"
+            [disabled]="busy || list.page <= 1"
+            (click)="show(list.page - 1)"
+          >
+            Previous
+          </button>
+          <span data-testid="page">Page {{ list.page }} of {{ pages }}</span>
+          <button
+            type="button"
+            class="button"
+            data-testid="next-page"
+            [disabled]="busy || list.page >= pages"
+            (click)="show(list.page + 1)"
+          >
+            Next
+          </button>
+        </nav>
+      }
+    } @else {
+      <p role="status">Loading…</p>
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="topic-heading" data-testid="by-topic">
+    <h2 id="topic-heading" class="heading">By topic</h2>
+    <p class="note">
+      Describe what the report discusses. Matches are found by meaning, not only by the words used.
+    </p>
+    <form class="fields" (ngSubmit)="searchTopic()">
+      <div class="field wide">
+        <label for="topic">Topic</label>
+        <input
+          id="topic"
+          type="text"
+          name="topic"
+          maxlength="2000"
+          data-testid="topic"
+          [(ngModel)]="topic"
+        />
+      </div>
+      <button
+        type="submit"
+        class="button main"
+        data-testid="search-topic"
+        [disabled]="found.busy || !topic.trim()"
+      >
+        Search
+      </button>
+    </form>
+
+    <div aria-live="polite">
+      @if (found.busy) {
+        <p class="note" data-testid="topic-busy">Searching the reports…</p>
+      }
+      @if (found.refused) {
+        <p data-testid="topic-refused">{{ found.refused }}</p>
+      }
+      @if (found.turn; as turn) {
+        @for (notice of notices; track notice.seq) {
+          <p class="note" data-testid="topic-notice">{{ notice.text }}</p>
+        }
+        @if (turn.status === 'failed') {
+          <p data-testid="topic-failed">The assistant cannot answer at the moment.</p>
+        } @else if (turn.decline && turn.decline.reason !== 'no_evidence') {
+          <p data-testid="topic-declined">{{ turn.decline.text }}</p>
+        } @else if (!found.busy && !hits.length) {
+          <p data-testid="topic-empty">No report matches.</p>
+        }
+      }
+    </div>
+
+    @if (hits.length) {
+      <ul class="hits">
+        @for (hit of hits; track $index) {
+          <li class="hit aia-rise" data-testid="report-hit">
+            <div class="hit-text">
+              <div class="note">
+                {{ hit.doc_kind }} · {{ hit.published_at | aiaUtc }}
+                @if (hit.page) {
+                  · page {{ hit.page }}
+                }
+              </div>
+              <a
+                class="hit-title"
+                [routerLink]="['/reports', hit.document_id]"
+                [queryParams]="{ page: hit.page }"
+                [state]="{ highlight: hit.snippet?.hit }"
+                >{{ hit.title }}</a
+              >
+              @if (hit.snippet; as snippet) {
+                <p class="snippet" data-testid="snippet"
+                  >{{ snippet.pre }}<mark>{{ snippet.hit }}</mark>{{ snippet.post }}</p
+                >
+              }
+            </div>
+            @if (hit.ranker_score !== null) {
+              <div data-testid="relevance">
+                <span class="note">Relevance</span>
+                <strong>{{ hit.ranker_score | number: '1.1-1' }} of 4</strong>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+      <p class="note">Passages that score below 2.0 of 4 are not shown.</p>
+    }
+  </section>
+</section>

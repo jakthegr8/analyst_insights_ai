@@ -1,0 +1,61 @@
+<div data-testid="report-viewer">
+  <h2 class="heading">
+    Report view
+    @if (pageCount) {
+      <span data-testid="viewer-page" aria-live="polite">· page {{ page }} of {{ pageCount }}</span>
+    }
+  </h2>
+  @if (failed) {
+    <div role="alert" data-testid="viewer-failed">
+      <p>This could not be loaded.</p>
+      <button type="button" class="button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    @if (!pageCount) {
+      <p role="status">Loading the report…</p>
+    }
+    @if (file) {
+      <ngx-extended-pdf-viewer
+        [src]="file"
+        [page]="page"
+        (pageChange)="show($event)"
+        (pagesLoaded)="loaded($event.pagesCount)"
+        (pdfLoadingFailed)="failed = true"
+        height="640px"
+        zoom="page-width"
+        theme="light"
+        language="en-US"
+        [textLayer]="true"
+        [showToolbar]="false"
+        [showBorders]="false"
+        [enableDragAndDrop]="false"
+        [ignoreKeyboard]="true"
+        [replaceBrowserPrint]="false"
+        [useInlineScripts]="false"
+      ></ngx-extended-pdf-viewer>
+    }
+    <div class="pages">
+      <button
+        type="button"
+        class="button"
+        data-testid="viewer-previous"
+        [disabled]="!pageCount || page <= 1"
+        (click)="show(page - 1)"
+      >
+        Previous page
+      </button>
+      <button
+        type="button"
+        class="button"
+        data-testid="viewer-next"
+        [disabled]="page >= pageCount"
+        (click)="show(page + 1)"
+      >
+        Next page
+      </button>
+      @if (highlight) {
+        <span class="note">The marked passage is the cited text.</span>
+      }
+    </div>
+  }
+</div>

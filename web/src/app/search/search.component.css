@@ -1,0 +1,53 @@
+.wide {
+  flex-basis: 260px;
+}
+
+.date {
+  white-space: nowrap;
+}
+
+.paging {
+  align-items: center;
+  margin-top: 14px;
+}
+
+.hits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin-bottom: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--aia-card);
+}
+
+.hit-text {
+  flex: 1 1 460px;
+  min-width: 0;
+}
+
+.hit-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.snippet {
+  margin: 6px 0 0;
+}
+
+mark {
+  padding: 0 2px;
+  background: var(--aia-card);
+  color: var(--aia-ink-strong);
+  font-weight: 600;
+}
+
+.hit strong {
+  display: block;
+  font-size: 20px;
+}
