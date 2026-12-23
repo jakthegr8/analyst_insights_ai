@@ -1,0 +1,293 @@
+"""Passages, their tags and the texts that a model writes (docs/specs/04-loading.md)."""
+
+import json
+from typing import Any
+
+import pytest
+
+from app.loading.split import normalised_text, split, view_of
+from contracts.ports import ParsedElement
+from tests.contract.schemas import check
+from tests.loading.conftest import World, document, element
+
+
+def by_type(passages: list[dict[str, Any]], content_type: str) -> list[dict[str, Any]]:
+    return [passage for passage in passages if passage["content_type"] == content_type]
+
+
+async def test_every_file_is_valid_against_its_schema(world: World) -> None:
+    outcomes = await world.run()
+    for document_id in outcomes:
+        file = await world.passage_file(document_id)
+        check("loading", "passage_file", file)
+        assert file["passage_count"] == len(file["passages"]) == outcomes[document_id].passage_count
+        assert [entry["seq"] for entry in file["passages"]] == [
+            int(entry["index_doc"]["passage_id"][-4:]) for entry in file["passages"]
+        ]
+        assert await world.count(document_id, 1) == file["passage_count"]
+
+
+async def test_the_passages_of_a_report(world: World) -> None:
+    await world.run()
+    file = await world.passage_file("RPT000123")
+    found = [(e["section_path"], e["index_doc"]["content_type"]) for e in file["passages"]]
+    disclosures = ["Rating scale", "Company disclosures", "Distribution of ratings"]
+    assert found == [
+        ([], "table"),
+        (["Summary"], "doc_summary"),
+        (["Volumes"], "prose"),
+        (["Volumes"], "table"),
+        (["Pricing"], "prose"),
+        (["Valuation"], "prose"),
+        (["Risks"], "prose"),
+        (["Industry background"], "prose"),
+        *((["Disclosures", name], "disclosure") for name in disclosures),
+    ]
+
+
+async def test_a_table(world: World) -> None:
+    await world.run()
+    table = by_type(await world.passages("RPT000123"), "table")[1]
+    assert table["answer_text"].splitlines()[:3] == [
+        "Table 1: Results and estimates",
+        "$ millions | 2024 | 2025E | 2026E",
+        "Revenue | 3,410 | 3,620 | 3,845",
+    ]
+    assert table["text"].splitlines()[1:] == [
+        "Table with 5 rows and 4 columns: $ millions, 2024, 2025E, 2026E",
+        "Table 1: Results and estimates",
+        "$ millions | 2024 | 2025E | 2026E",
+    ]
+    prose = [p for p in await world.passages("RPT000123") if p["content_type"] == "prose"]
+    assert not any("Table 1" in p["answer_text"] for p in prose)
+
+
+async def test_a_paragraph_before_a_table_that_is_no_title(world: World) -> None:
+    rows = (("a", "b"), ("1", "2"))
+    table = ParsedElement(kind="table", page=1, order=0, rows=rows, header_rows=1)
+    parsed = document([element("paragraph", "Table 1 shows the volumes."), table])
+    drafts, _ = await split(parsed, ())
+    assert [d.answer_text for d in drafts] == ["Table 1 shows the volumes.", "a | b\n1 | 2"]
+
+
+async def test_a_table_over_the_cap(world: World) -> None:
+    await world.run()
+    file = await world.passage_file("RPT000125")
+    pieces = [e for e in file["passages"] if e["index_doc"]["content_type"] == "table"][1:]
+    assert len(pieces) > 1 and all(e["tokens"] <= 1024 for e in pieces)
+    rows = []
+    for piece in pieces:
+        title, header, *rest = piece["index_doc"]["answer_text"].splitlines()
+        assert title.startswith("Table 1: Monthly carloads") and header.startswith("Month | Grain")
+        rows += rest
+    assert len(rows) == 120 and rows == sorted(rows)
+    # One call for the box and one for the table, not one for each piece.
+    calls = [json.loads(text) for role, text in world.models.calls if role == "describer"]
+    assert sum(len(call.get("rows", ())) == 121 for call in calls) == 1
+
+
+async def test_two_tables_side_by_side(world: World) -> None:
+    await world.run()
+    tables = by_type(await world.passages("RPT000602"), "table")
+    first, second = (table["answer_text"].splitlines() for table in tables)
+    assert first[0] == "Table 1: Yield forecasts for Region A (%)"
+    assert second[0] == "Table 2: Yield forecasts for Region B (%)"
+    assert "10-year | 4.25 | 4.10" in first and "10-year | 4.80 | 4.60" in second
+    assert all(line.count(" | ") == 2 for line in first[1:] + second[1:])
+
+
+async def test_the_header_of_a_passage(world: World) -> None:
+    await world.run()
+    volumes = by_type(await world.passages("RPT000123"), "prose")[0]
+    header, text = volumes["text"].split("\n", 1)
+    assert header == (
+        "Sample Rail Co. (ZZRL) | ZZRL: Volume recovery supports a higher multiple | 2025-09-25"
+        " | Company report | Volumes | page 2"
+    )
+    assert text == volumes["answer_text"] and volumes["text_exact"] == volumes["text"]
+    embedded = "\n".join(text for name, text in world.models.calls if name == "embed")
+    assert volumes["text"] in embedded
+
+
+async def test_legal_pages(world: World) -> None:
+    await world.run()
+    file = await world.passage_file("RPT000123")
+    (part,) = file["stored_parts"]
+    assert (part["kind"], part["page_from"], part["page_to"]) == ("legal", 5, 5)
+    assert part["text"].startswith("Legal notice\nThis document is a sample.")
+    passages = [entry["index_doc"] for entry in file["passages"]]
+    assert not any("This document is a sample" in p["text"] for p in passages)
+    scale, _, distribution = by_type(passages, "disclosure")
+    assert scale["as_of"] == "2025-09-25" and distribution["as_of"] == "2025-06-30"
+
+
+def tokens(text: str) -> int:
+    return -(-len(text.split()) * 13 // 10)
+
+
+async def test_a_long_section_is_cut_with_an_overlap(world: World) -> None:
+    lines = [
+        f"Sentence number {n} of the section is about carloads in Region A." for n in range(90)
+    ]
+    paragraphs = [
+        element("paragraph", " ".join(lines[n : n + 9]), page=1 + n // 45) for n in range(0, 90, 9)
+    ]
+    parsed = document([element("heading", "Volumes", level=1), *paragraphs], 2)
+    drafts, _ = await split(parsed, ())
+    assert len(drafts) == 3
+    assert all(400 <= tokens(draft.answer_text) <= 800 for draft in drafts)
+    texts = [draft.answer_text.replace("\n", " ") for draft in drafts]
+    for before, after in zip(texts, texts[1:], strict=False):
+        shared = [line for line in lines if line in before and line in after]
+        assert after.startswith(shared[0]) and before.endswith(shared[-1])
+        assert 0 < tokens(" ".join(shared)) <= 0.13 * tokens(before)
+    assert all(any(line in text for text in texts) for line in lines)
+    assert (drafts[0].page_from, drafts[-1].page_to) == (1, 2)
+
+
+async def test_a_section_of_a_report_over_800_tokens_is_cut(world: World) -> None:
+    await world.run()
+    file = await world.passage_file("RPT000501")
+    sizes = [e["tokens"] for e in file["passages"] if e["section_path"] == ["Outlook for freight"]]
+    assert len(sizes) == 2 and all(400 <= size <= 800 for size in sizes)
+
+
+async def test_a_long_text_with_no_sentence_end_stays_under_the_cap(world: World) -> None:
+    drafts, _ = await split(document([element("paragraph", "carloads " * 3000)]), ())
+    assert all(tokens(draft.answer_text) <= 1024 for draft in drafts)
+    assert sum(len(draft.answer_text.split()) for draft in drafts) >= 3000
+
+
+async def test_a_section_with_the_level_below_keeps_its_path(world: World) -> None:
+    parsed = document(
+        [
+            element("heading", "Outlook", level=1),
+            element("heading", "Grain", level=2),
+            element("paragraph", "Grain rose."),
+            element("heading", "Coal", level=2),
+            element("paragraph", "Coal fell."),
+            element("heading", "Risks", level=1),
+            element("paragraph", "The harvest."),
+        ]
+    )
+    drafts, _ = await split(parsed, ())
+    assert [d.section_path for d in drafts] == [
+        ["Outlook", "Grain"],
+        ["Outlook", "Coal"],
+        ["Risks"],
+    ]
+
+
+def test_the_text_of_a_report_is_normalised() -> None:
+    table = ParsedElement(kind="table", page=1, order=0, rows=(("A", "B  c"),))
+    parsed = document([element("page_header", "Out"), element("paragraph", " One\n TWO "), table])
+    assert normalised_text(parsed) == "one two a b c"
+
+
+# --- companies and view --------------------------------------------------------------
+
+
+async def test_a_passage_names_a_second_company(world: World) -> None:
+    await world.run()
+    passages = await world.passages("RPT000123")
+    (named,) = [p for p in passages if "Sample Pipelines Co." in p["answer_text"]]
+    assert {"ZZRL:XZZA", "ZZPL:XZZA"} <= set(named["company_keys"])
+    others = [p for p in passages if p is not named]
+    assert not any("ZZPL:XZZA" in p["company_keys"] for p in others)
+    (row,) = await world.catalogue("RPT000123")
+    assert row["company_keys"] == ["ZZRL:XZZA"] and "ZZPL:XZZA" in row["named_company_keys"]
+
+
+async def test_the_words_of_management(world: World) -> None:
+    await world.run()
+    passages = await world.passages("RPT000125")
+    views = {p["answer_text"][:22]: p["view"] for p in by_type(passages, "prose")}
+    assert views["Management said that t"] == "management"
+    assert views["The CFO said that the "] == "mixed"
+    assert views["Weekly carloads have r"] == "firm"
+
+
+def test_the_analyst_comments_on_guidance() -> None:
+    assert view_of(["The guidance is a rise of 4%.", "We see 5%.", "Volumes rose."]) == "mixed"
+
+
+def test_the_other_views() -> None:
+    assert view_of(["According to industry data, wages rose.", "Consensus is 4%."]) == "third_party"
+    assert view_of(["Management is above consensus."]) == "mixed"
+    assert view_of(["The managements of both agree."]) == "firm"  # whole words only
+    assert view_of([]) == "firm"
+
+
+# --- texts of a model ---------------------------------------------------------------
+
+
+async def test_a_chart_is_never_a_number_source(world: World) -> None:
+    await world.run()
+    (chart,) = by_type(await world.passages("RPT000125"), "chart")
+    assert chart["answer_text"] == "" and chart["number_source"] is False
+    assert chart["text"].count("Figure 1: Weekly carloads") == 1
+
+
+async def test_a_summary_is_written_only_where_the_analyst_wrote_none(world: World) -> None:
+    await world.run()
+    (own,) = await world.catalogue("RPT000123")
+    assert own["has_analyst_summary"] and own["summary_passage_id"] == "RPT000123_v1_0002"
+    (row,) = await world.catalogue("RPT000124")
+    assert not row["has_analyst_summary"]
+    (summary,) = by_type(await world.passages("RPT000124"), "doc_summary")
+    assert summary["passage_id"] == row["summary_passage_id"]
+    assert summary["number_source"] is False and summary["answer_text"]
+    titles = [
+        json.loads(text)["title"] for role, text in world.models.calls if role == "summariser"
+    ]
+    assert own["title"] not in titles and row["title"] in titles
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        ("Weekly carloads of Sample Rail Co. (ZZRL) rose 8.9%.", "number"),
+        ("Weekly carloads rose 7.9 points.", "number"),
+        ("Dividends, buybacks and mergers dominate everything henceforth.", "support"),
+    ],
+)
+async def test_a_summary_fails_a_check(world: World, reply: str, reason: str) -> None:
+    await world.only("RPT000124")
+    world.models.canned["summariser"] = [{"match": "", "reply": {"text": reply}}]
+    assert (await world.run())["RPT000124"].outcome == "loaded"
+    (row,) = await world.catalogue("RPT000124")
+    assert row["summary_passage_id"] is None
+    assert not by_type(await world.passages("RPT000124"), "doc_summary")
+    (item,) = await world.reviews("summary_rejected")
+    assert item["detail"] == {"check": reason}
+
+
+async def test_a_text_of_a_model_is_cut_to_its_limit(world: World) -> None:
+    await world.only("RPT000125")
+    reply = {"text": "The chart shows carloads. " * 100}
+    world.models.canned["describer"] = [{"match": "Figure 1", "reply": reply}]
+    await world.run()
+    (chart,) = by_type(await world.passages("RPT000125"), "chart")
+    assert 100 < tokens(chart["text"].splitlines()[1]) <= 150
+
+
+async def test_the_models_are_unavailable(world: World) -> None:
+    await world.only("RPT000124")
+    world.models.unavailable = frozenset({"describer", "summariser"})
+    outcome = (await world.run())["RPT000124"]
+    assert outcome.outcome == "loaded"
+    assert outcome.error == "descriptions_missing: 2; summary_missing"
+    table = by_type(await world.passages("RPT000124"), "table")[1]
+    assert table["text"].splitlines()[1:] == [
+        "Table 1: Estimates after the September data",
+        "$ millions | 2025E | 2026E old | 2026E new",
+    ]
+    assert not await world.reviews("summary_rejected")
+
+
+async def test_no_report_is_loaded_without_its_vectors(world: World) -> None:
+    await world.only("RPT000124")
+    world.models.unavailable = frozenset({"embed"})
+    outcome = (await world.run())["RPT000124"]
+    assert (outcome.outcome, outcome.error) == ("failed", "embed: Unavailable")
+    assert not world.indexed() and not await world.catalogue("RPT000124")

@@ -1,0 +1,707 @@
+"""The loader: from a report file in `raw` to live passages in the index.
+
+Rules: docs/specs/04-loading.md. The steps have the names of its table "The steps".
+
+shortcut: the catalogue and the report boxes are each one file that is written whole at every
+change. Write them once for a group of reports when the catalogue passes some thousands of rows.
+"""
+
+import asyncio
+import hashlib
+import json
+import logging
+import re
+from collections import Counter
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass
+from datetime import date
+from io import BytesIO
+from typing import Any, get_args
+
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
+
+from app import clock
+from app.facts import companies as matching
+from app.loading import box as boxes
+from app.loading import review
+from app.loading.enrich import describe, summarise
+from app.loading.lists import CannotLoad, Lists, read_lists, read_rows
+from app.loading.runs import claim_run, keep_seen, open_runs
+from app.loading.split import Draft, body, normalised_text, sentences, split, view_of
+from app.log import log
+from app.models.base import Model
+from app.models.input import Company, PublishingRecord
+from app.models.loading import (
+    CatalogDocument,
+    EmbeddingInfo,
+    LoadJob,
+    LoadOutcome,
+    ParserInfo,
+    Passage,
+    PassageEntry,
+    PassageFile,
+    ReportBox,
+    RunStart,
+)
+from app.policy import snapshot
+from app.ports import ports
+from app.settings import settings
+from contracts.ports import Clause, FileMissing, ParsedDocument
+
+CATALOGUE, REPORT_BOXES = "catalog/documents.jsonl", "report_box.jsonl"
+_REPORTS = "reports/"
+_DOCUMENT_ID = re.compile(r"[A-Za-z0-9_\-]{1,64}")
+_AS_OF = re.compile(r"\bas of (\d{4}-\d{2}-\d{2})\b", re.I)
+_TICKER = re.compile(r"[a-z0-9.\-]{1,12}")
+
+# pypdf warns with bytes of the file, and no content of a report goes to the output.
+logging.getLogger("pypdf").setLevel(logging.CRITICAL)
+
+
+class Failed(Exception):
+    """The report gets the outcome `failed` with this reason."""
+
+
+@dataclass(frozen=True)
+class Source:
+    """A PDF of `raw/reports/` with what belongs to it (step 1)."""
+
+    path: str
+    document_id: str
+    record: PublishingRecord | None
+    record_line: bytes
+    page_path: str | None  # the saved web page
+
+
+@dataclass(frozen=True)
+class Tags:
+    """What step 5 finds about a report."""
+
+    title: str
+    company: Company | None
+    ticker: str | None
+    currency: str | None
+    shared: dict[str, Any]  # the fields that the catalogue row and every passage share
+    box: ReportBox | None
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _passage_path(document_id: str, version: int) -> str:
+    return f"{document_id}/v{version}.json"
+
+
+def check_pdf(data: bytes) -> str | None:
+    """Why the parser may not get the file, or None (step 3)."""
+    if len(data) > settings.upload_max_bytes:
+        return "too_large"
+    try:
+        reader = PdfReader(BytesIO(data))
+        if reader.is_encrypted:
+            return "encrypted"
+        if len(reader.pages) > settings.upload_max_pages:
+            return "too_many_pages"
+    except PyPdfError:
+        return "not_a_pdf"
+    return None
+
+
+async def _detect(lists: Lists) -> list[Source]:
+    """Step 1. A withdrawal goes first, then the earlier publication, then the lower identifier."""
+    paths = [info.path for info in await ports().files.list("raw", _REPORTS)]
+    held = set(paths)
+    sources = []
+    for path in paths:
+        if not path.lower().endswith(".pdf"):
+            continue
+        document_id = path.removeprefix(_REPORTS)[: -len(".pdf")]
+        record, line = lists.publishing.get(document_id, (None, b""))
+        pages = [f"{_REPORTS}{document_id}{ending}" for ending in (".html", ".mhtml")]
+        page = next((page for page in pages if page in held), None)
+        sources.append(Source(path, document_id, record, line, page))
+
+    def order(source: Source) -> tuple[bool, bool, float, str]:
+        record = source.record
+        # The time of a report with no record is known only after the parse: it goes last.
+        published = clock.from_text(record.published_at).timestamp() if record else 0.0
+        return not (record and record.withdrawn), record is None, published, source.document_id
+
+    return sorted(sources, key=order)
+
+
+class Loader:
+    """One run over the reports. It holds the catalogue and the report boxes in memory."""
+
+    def __init__(self, job_id: str, force: Collection[str]) -> None:
+        self.job_id = job_id
+        self.force = force
+        self.step = ""  # for the error of a file: which step failed
+        self.index_ready = False
+
+    async def start(self) -> list[Source]:
+        self.lists = await read_lists()
+        self.catalogue = [
+            row for row, _ in await read_rows("facts", CATALOGUE, CatalogDocument, optional=True)
+        ]
+        self.boxes = [
+            row for row, _ in await read_rows("facts", REPORT_BOXES, ReportBox, optional=True)
+        ]
+        self.open_items = await review.open_items()
+        sources = await _detect(self.lists)
+        if set(self.force) - {source.document_id for source in sources}:
+            raise CannotLoad("A report that --force names is not in raw/reports/.")
+        return sources
+
+    async def load(self, source: Source) -> LoadOutcome:
+        """Take one file to its outcome. A fault of one file never stops the run."""
+        self.step = "read"
+        data = b""
+        try:
+            data = await ports().files.get("raw", source.path)
+            return await self._decide(source, data)
+        except Failed as reason:
+            error = str(reason)
+        except Exception as fault:
+            # The step and the class only: the message of a fault can quote the file.
+            error = f"{self.step}: {type(fault).__name__}"
+        return self._outcome(source, _sha256(data), "failed", error=error)
+
+    def _outcome(self, source: Source, file_hash: str, outcome: str, **values: Any) -> LoadOutcome:
+        empty = {"version": None, "duplicate_of": None, "passage_count": None, "error": None}
+        return LoadOutcome.model_validate(
+            {
+                "document_id": source.document_id,
+                "file_hash": file_hash,
+                "outcome": outcome,
+                **empty,
+                **values,
+            }
+        )
+
+    # --- steps 2 to 4: what to do with the file -----------------------------------
+
+    async def _decide(self, source: Source, data: bytes) -> LoadOutcome:
+        if not _DOCUMENT_ID.fullmatch(source.document_id) or not source.path.endswith(".pdf"):
+            raise Failed("invalid_name")
+        self.step = "queue"
+        file_hash = _sha256(data)
+        page = await ports().files.get("raw", source.page_path) if source.page_path else None
+        metadata_hash = _sha256(source.record_line + (page or b""))
+        rows = [row for row in self.catalogue if row.document_id == source.document_id]
+        rows.sort(key=lambda row: row.version)
+        live = next((row for row in rows if row.status == "live"), None)
+
+        if source.record and source.record.withdrawn:
+            await self._withdraw(rows)
+            version = rows[-1].version if rows else None
+            return self._outcome(source, file_hash, "withdrawn", version=version)
+        if twin := self._live_twin(source, "file_hash", file_hash):
+            return await self._duplicate(source, file_hash, twin)
+
+        # A version that a stopped run left behind is loaded again as the same version.
+        unfinished = bool(rows) and rows[-1].status == "loading"
+        version = (rows[-1].version + (not unfinished)) if rows else 1
+        must_load = (
+            live is None
+            or unfinished
+            or source.document_id in self.force
+            or live.loader_version != settings.loader_version
+            or live.metadata_hash != metadata_hash
+        )
+        if live and not must_load and live.file_hash == file_hash:
+            return self._outcome(source, file_hash, "unchanged", version=live.version)
+
+        self.step = "sanitise"
+        if reason := await asyncio.to_thread(check_pdf, data):
+            raise Failed(reason)
+        self.step = "parse"
+        parsed = await ports().parser.parse(data)
+        text = normalised_text(parsed)
+        if len(text) < settings.no_text_chars_per_page * parsed.page_count:
+            detail = {"characters": len(text), "pages": parsed.page_count}
+            await self._review("no_text", source, version, detail)
+            raise Failed("no_text")
+        text_hash = _sha256(text.encode())
+        if twin := self._live_twin(source, "text_hash", text_hash):
+            return await self._duplicate(source, file_hash, twin)
+        if live and not must_load and live.text_hash == text_hash:
+            await self._save_row(live.model_copy(update={"file_hash": file_hash}))
+            return self._outcome(source, file_hash, "unchanged_text", version=live.version)
+
+        hashes = {"file_hash": file_hash, "text_hash": text_hash, "metadata_hash": metadata_hash}
+        count, missing = await self._load_version(source, version, parsed, page, hashes, live)
+        return self._outcome(
+            source,
+            file_hash,
+            "loaded" if version == 1 else "new_version",
+            version=version,
+            passage_count=count,
+            error=missing,
+        )
+
+    def _live_twin(self, source: Source, field: str, value: str) -> str | None:
+        """The live report with the same content under another identifier."""
+        for row in self.catalogue:
+            if row.status == "live" and row.document_id != source.document_id:
+                if getattr(row, field) == value:
+                    return row.document_id
+        return None
+
+    async def _duplicate(self, source: Source, file_hash: str, twin: str) -> LoadOutcome:
+        await self._review("duplicate_content", source, None, {"duplicate_of": twin})
+        return self._outcome(source, file_hash, "duplicate_content", duplicate_of=twin)
+
+    async def _withdraw(self, rows: list[CatalogDocument]) -> None:
+        self.step = "withdraw"
+        for row in rows:
+            if row.status in ("live", "loading"):
+                await self._delete_passages(row.document_id, row.version)
+                await self._save_row(row.model_copy(update={"status": "withdrawn"}))
+
+    # --- steps 5 to 9 -------------------------------------------------------------
+
+    async def _load_version(
+        self,
+        source: Source,
+        version: int,
+        parsed: ParsedDocument,
+        page: bytes | None,
+        hashes: dict[str, str],
+        live: CatalogDocument | None,
+    ) -> tuple[int, str | None]:
+        """Load one version. Returns its passage count and a note on missing model texts."""
+        self.step = "tag"
+        tags = await self._tag(source, version, parsed, page)
+        self.step = "split"
+        analysts = {analyst.name for analyst in self.lists.analysts}
+        drafts, stored_parts = await split(parsed, analysts)
+
+        self.step = "enrich"
+        descriptions: dict[int, str | None] = {}  # one for each table, also when it is cut
+        for draft in drafts:
+            if draft.source and draft.source.order not in descriptions:
+                descriptions[draft.source.order] = await describe(draft.source, draft.caption)
+        entries = [
+            await self._entry(tags, seq, draft, descriptions)
+            for seq, draft in enumerate(drafts, start=1)
+        ]
+        analyst_summary = next(
+            (e.index_doc.passage_id for e in entries if e.index_doc.content_type == "doc_summary"),
+            None,
+        )
+        summary_id = analyst_summary
+        notes = []
+        if missing := sum(text is None for text in descriptions.values()):
+            notes.append(f"descriptions_missing: {missing}")
+        if analyst_summary is None:
+            summary, reason = await self._summary(tags, entries)
+            if summary:
+                draft = Draft(
+                    content_type="doc_summary",
+                    section_path=[],
+                    page_from=1,
+                    page_to=parsed.page_count,
+                    answer_text=summary,
+                    search_text=summary,
+                    view=view_of(sentences(summary)),
+                )
+                entry = await self._entry(tags, len(entries) + 1, draft, {}, generated=True)
+                entries.append(entry)
+                summary_id = entry.index_doc.passage_id
+            elif reason == "unavailable":
+                notes.append("summary_missing")
+            elif reason:
+                await self._review("summary_rejected", source, version, {"check": reason})
+
+        self.step = "embed"
+        if entries:
+            vectors = await ports().models.embed([entry.index_doc.text for entry in entries])
+            for entry, vector in zip(entries, vectors, strict=True):
+                entry.index_doc.vector = vector
+
+        named = dict.fromkeys(key for entry in entries for key in entry.index_doc.company_keys)
+        row = CatalogDocument(
+            **tags.shared,
+            tickers=_tickers(tags.ticker, []),
+            **hashes,
+            status="loading",
+            loader_version=settings.loader_version,
+            format="pdf",
+            loaded_at=clock.to_text(clock.now()),
+            title=tags.title,
+            company_keys=[tags.company.company_key] if tags.company else [],
+            named_company_keys=list(named),
+            page_count=parsed.page_count,
+            has_html=page is not None,
+            has_analyst_summary=analyst_summary is not None,
+            summary_passage_id=summary_id,
+        )
+        file = PassageFile(
+            document_id=source.document_id,
+            version=version,
+            load_job_id=self.job_id,
+            file_hash=hashes["file_hash"],
+            text_hash=hashes["text_hash"],
+            page_count=parsed.page_count,
+            token_count=sum(e.tokens for e in entries if e.index_doc.answer_text),
+            parser=ParserInfo(name=parsed.parser_name, version=parsed.parser_version),
+            # The interface gives no model name for `embed`: the name of the adapter stands for it.
+            embedding=EmbeddingInfo(model=ports().adapters["models"], dimensions=1024),
+            passage_count=len(entries),
+            passages=entries,
+            stored_parts=stored_parts,
+        )
+        await self._push(source, row, file, tags.box, live)
+        return len(entries), "; ".join(notes) or None
+
+    async def _push(
+        self,
+        source: Source,
+        row: CatalogDocument,
+        file: PassageFile,
+        report_box: ReportBox | None,
+        live: CatalogDocument | None,
+    ) -> None:
+        """The push of step 8, and step 9.
+
+        The row `loading` stands before the first write to the index and until the last delete.
+        So a run that stops at any place in between is taken up by the next one.
+        """
+        self.step = "push"
+        search = ports().search
+        if not self.index_ready:
+            await search.ensure_index()
+            self.index_ready = True
+        # A stopped run can have pushed more passages of this version than there are now.
+        await self._delete_passages(row.document_id, row.version)
+        await self._save_row(row)
+        path = _passage_path(row.document_id, row.version)
+        await ports().files.put("passages", path, file.model_dump_json().encode(), overwrite=True)
+        if file.passages:
+            await search.upsert([entry.index_doc.as_json() for entry in file.passages])
+
+        self.step = "verify"
+        found = await _count(row.document_id, row.version)
+        if found != file.passage_count:
+            detail = {"expected": file.passage_count, "found": found}
+            await self._review("count_mismatch", source, row.version, detail)
+            raise Failed("count_mismatch")
+        await self._save_box(row, report_box)
+        if live:
+            await self._delete_passages(live.document_id, live.version)
+        await self._save_row(
+            row.model_copy(update={"status": "live", "loaded_at": clock.to_text(clock.now())}),
+            replaced=live,
+        )
+
+    async def _tag(
+        self, source: Source, version: int, parsed: ParsedDocument, page: bytes | None
+    ) -> Tags:
+        """Step 5: what the publishing record gives, else what the first page gives."""
+        record = source.record
+        first_page = [element for element in parsed.elements if element.page == 1]
+        header = next((e.text for e in first_page if e.kind == "page_header"), "")
+        # "<publisher> | <report type> | <report date>"
+        parts = [part.strip() for part in header.split("|")]
+        try:
+            printed_date = date.fromisoformat(parts[-1]).isoformat()
+        except ValueError:
+            printed_date = None
+        report_date = printed_date or (record.published_at[:10] if record else None)
+        if not report_date:
+            raise Failed("no_report_date")
+        doc_kind = record.doc_kind if record else (parts[-2] if len(parts) > 1 else "")
+        if not doc_kind:
+            raise Failed("no_report_type")
+
+        # An economics or FICC report has no box, and none is looked for.
+        with_box = record is None or record.research_area == "equity"
+        tables = boxes.pdf_tables(parsed) if with_box else []
+        pdf, unread = boxes.read_box(tables, self.lists.ratings)
+        has_box = bool(unread) or any(value is not None for value in pdf.model_dump().values())
+        html = None
+        if has_box and page is not None and source.page_path:
+            html_tables = boxes.html_tables(source.page_path, page)
+            html = boxes.read_box(html_tables, self.lists.ratings)[0]
+        differences = boxes.differences(pdf, html)
+        if unread:
+            detail: dict[str, Any] = {"reason": "not_read", "fields": unread}
+            await self._review("box_difference", source, version, detail)
+        if differences:
+            detail = {"reason": "readings_differ", "fields": differences}
+            await self._review("box_difference", source, version, detail)
+        if with_box and not has_box and record and record.ticker:
+            await self._review("box_difference", source, version, {"reason": "no_box"})
+
+        ticker, exchange = pdf.ticker, pdf.exchange
+        if record and record.ticker:
+            ticker, exchange = record.ticker, record.exchange
+        company = self._company(ticker, exchange)
+        if ticker and not company:
+            detail = {"ticker": ticker, "exchange": exchange}
+            await self._review("company_not_found", source, version, detail)
+        area = record.research_area if record else ("equity" if pdf.ticker else None)
+        if area is None:
+            await self._review("research_area_missing", source, version, {})
+
+        lines = {element.text.strip() for element in first_page if element.kind == "paragraph"}
+        printed = [a.analyst_key for a in self.lists.analysts if a.name in lines]
+        lead = [record.lead_analyst_key] if record else []
+        published_at = record.published_at if record else f"{report_date}T00:00:00Z"
+        title = (record.title if record else None) or next(
+            (e.text.strip() for e in body(parsed) if e.kind == "title"), source.document_id
+        )
+        report_box = None
+        if has_box:
+            report_box = ReportBox(
+                document_id=source.document_id,
+                version=version,
+                company_key=company.company_key if company else None,
+                published_at=published_at,
+                page=1,
+                box=pdf,
+                pdf_reading=pdf,
+                html_reading=html,
+                differences=differences,
+            )
+        return Tags(
+            title=title,
+            company=company,
+            ticker=ticker,
+            currency=pdf.currency,
+            shared={
+                "document_id": source.document_id,
+                "version": version,
+                "load_job_id": self.job_id,
+                "collection": "published",
+                "research_area": area,
+                "sector": (record.sector if record else None) or pdf.sector,
+                "region": record.region if record else None,
+                "doc_kind": doc_kind,
+                "language": (record.language if record else None) or "en",
+                "author_ids": list(dict.fromkeys(lead + printed)),
+                "published_at": published_at,
+                "report_date": report_date,
+            },
+            box=report_box,
+        )
+
+    def _company(self, ticker: str | None, exchange: str | None) -> Company | None:
+        """The one company of the company list with the ticker, and the exchange when stated."""
+        found = [
+            company
+            for company in self.lists.companies
+            if company.ticker == ticker and exchange in (None, company.exchange)
+        ]
+        return found[0] if len(found) == 1 else None
+
+    async def _entry(
+        self,
+        tags: Tags,
+        seq: int,
+        draft: Draft,
+        descriptions: dict[int, str | None],
+        *,
+        generated: bool = False,
+    ) -> PassageEntry:
+        """The passage of a draft: its key, header, companies and dates (steps 6 and 7)."""
+        shared, company = tags.shared, tags.company
+        keys = [company.company_key] if company else []
+        for mention in matching.find_companies(f"{tags.title}\n{draft.answer_text}"):
+            if mention.strength == "strong":
+                keys += mention.company_keys
+        keys = list(dict.fromkeys(keys))
+
+        pages = f"page {draft.page_from}"
+        if draft.page_to != draft.page_from:
+            pages = f"pages {draft.page_from}-{draft.page_to}"
+        header = (
+            f"{company.name} ({company.ticker})" if company else tags.ticker,
+            tags.title,
+            shared["report_date"],
+            shared["doc_kind"],
+            " > ".join(draft.section_path),
+            pages,
+        )
+        description = descriptions.get(draft.source.order) if draft.source else None
+        # A description that repeats the caption is not written twice.
+        search_text = dict.fromkeys(filter(None, (description, draft.search_text)))
+        text = "\n".join((" | ".join(filter(None, header)), *search_text))
+        stated = set(_AS_OF.findall(draft.answer_text))
+        passage = Passage(
+            **shared,
+            passage_id=f"{shared['document_id']}_v{shared['version']}_{seq:04d}",
+            content_type=draft.content_type,
+            company_keys=keys,
+            tickers=_tickers(tags.ticker, keys),
+            report_currency=tags.currency,
+            as_of=stated.pop() if len(stated) == 1 else shared["report_date"],
+            title=tags.title,
+            text=text,
+            text_exact=text,
+            answer_text=draft.answer_text,
+            page_from=draft.page_from,
+            page_to=draft.page_to,
+            draft=False,
+            number_source=bool(draft.answer_text) and not generated,
+            view=draft.view,
+        )
+        return PassageEntry(
+            seq=seq,
+            section_path=draft.section_path,
+            tokens=await ports().models.count_tokens(draft.answer_text or text),
+            index_doc=passage,
+        )
+
+    async def _summary(self, tags: Tags, entries: list[PassageEntry]) -> tuple[str | None, str]:
+        """The generated summary, for a report whose analyst wrote none."""
+        held = [e for e in entries if e.index_doc.number_source]
+        analysis = [e for e in held if e.index_doc.content_type != "disclosure"]
+        prose = [e for e in analysis if e.index_doc.content_type != "table"] or analysis
+        texts, tokens = [], 0
+        for entry in prose:  # a very long report is summarised from its first part
+            tokens += entry.tokens
+            if tokens > settings.whole_report_max_tokens:
+                break
+            texts.append(entry.index_doc.answer_text)
+        if not texts:
+            return None, ""
+        return await summarise(
+            tags.title, "\n".join(texts), [entry.index_doc.answer_text for entry in held]
+        )
+
+    # --- the files that the loader writes -------------------------------------------
+
+    async def _delete_passages(self, document_id: str, version: int) -> None:
+        """Take a version out of the index. Its passage file names every passage it had."""
+        try:
+            content = await ports().files.get("passages", _passage_path(document_id, version))
+        except FileMissing:
+            return
+        ids = [entry["index_doc"]["passage_id"] for entry in json.loads(content)["passages"]]
+        await ports().search.delete(ids)
+
+    async def _save_row(
+        self, row: CatalogDocument, *, replaced: CatalogDocument | None = None
+    ) -> None:
+        """One write of the catalogue: the new row, and the row that it replaces."""
+        changed = {(row.document_id, row.version): row}
+        if replaced:
+            old = replaced.model_copy(update={"status": "replaced"})
+            changed[old.document_id, old.version] = old
+        rows = [r for r in self.catalogue if (r.document_id, r.version) not in changed]
+        rows = sorted([*rows, *changed.values()], key=lambda r: (r.document_id, r.version))
+        await _write_rows(CATALOGUE, rows)
+        self.catalogue = rows
+
+    async def _save_box(self, row: CatalogDocument, report_box: ReportBox | None) -> None:
+        key = (row.document_id, row.version)
+        rows = [r for r in self.boxes if (r.document_id, r.version) != key]
+        if report_box:
+            rows.append(report_box)
+        if rows != self.boxes:
+            await _write_rows(REPORT_BOXES, rows)
+            self.boxes = rows
+
+    async def _review(
+        self, kind: str, source: Source, version: int | None, detail: dict[str, Any]
+    ) -> None:
+        """Open a review item, unless the same one is still open from an earlier run."""
+        same = (kind, source.document_id, version, detail)
+        if all((i.kind, i.document_id, i.version, i.detail) != same for i in self.open_items):
+            self.open_items.append(await review.write_item(*same))
+
+
+def _tickers(ticker: str | None, company_keys: Sequence[str]) -> list[str]:
+    """In lower case: the ticker of the report, then those of the companies."""
+    found = [ticker or "", *(key.split(":")[0] for key in company_keys)]
+    return [t for t in dict.fromkeys(map(str.lower, found)) if _TICKER.fullmatch(t)]
+
+
+async def _write_rows(path: str, rows: Sequence[Model]) -> None:
+    content = "".join(f"{row.model_dump_json()}\n" for row in rows)
+    await ports().files.put("facts", path, content.encode(), overwrite=True)
+
+
+async def _count(document_id: str, version: int) -> int:
+    clauses = [Clause("document_id", "eq", document_id), Clause("version", "eq", version)]
+    return await ports().search.count(clauses)
+
+
+async def _load_all(job_id: str, force: Collection[str], outcomes: list[LoadOutcome]) -> None:
+    await snapshot.startup()  # `find_companies` reads the lists that the snapshot holds
+    try:
+        try:
+            # With no company list a passage would miss its companies, and so the restricted filter.
+            snapshot.current_snapshot()
+        except snapshot.SnapshotStale:
+            raise CannotLoad("A list file is missing or not valid. Check the lists.") from None
+        loader = Loader(job_id, force)
+        for source in await loader.start():
+            outcomes.append(await loader.load(source))
+    finally:
+        await snapshot.shutdown()
+
+
+async def _rebuild_index(counts: dict[str, int]) -> None:
+    """Fill the index from the passage files of the live versions. No model is called."""
+    counts.update(rebuilt=0, failed=0)
+    await ports().search.ensure_index()
+    for row, _ in await read_rows("facts", CATALOGUE, CatalogDocument, optional=True):
+        if row.status != "live":
+            continue
+        try:
+            path = _passage_path(row.document_id, row.version)
+            passages = json.loads(await ports().files.get("passages", path))["passages"]
+        except FileMissing:
+            counts["failed"] += 1
+            continue
+        if passages:
+            await ports().search.upsert([entry["index_doc"] for entry in passages])
+        whole = await _count(row.document_id, row.version) == len(passages)
+        counts["rebuilt" if whole else "failed"] += 1
+
+
+async def _end(
+    run: RunStart, counts: dict[str, int], outcomes: list[LoadOutcome], *, refused: bool = False
+) -> LoadJob:
+    """Write the job file: it ends the run."""
+    job = LoadJob(
+        load_job_id=run.job_id,
+        started_at=run.started_at,
+        ended_at=clock.to_text(clock.now()),
+        error="already_running" if refused else None,
+        counts=counts,
+        outcomes=outcomes,
+    )
+    path = f"loads/{job.load_job_id}.json"
+    await ports().files.put("records", path, job.model_dump_json().encode())
+    log("load", load_job_id=job.load_job_id, counts=counts)
+    return job
+
+
+async def run(*, force: Collection[str] = (), rebuild_index: bool = False) -> LoadJob:
+    """One run of the tool, from its claim to its job file."""
+    started = await claim_run("load")
+    if any(other.job_id != started.job_id for other in await open_runs()):
+        return await _end(started, {}, [], refused=True)
+    counts: dict[str, int] = {}
+    outcomes: list[LoadOutcome] = []
+    async with keep_seen(started):
+        try:
+            if rebuild_index:
+                await _rebuild_index(counts)
+            else:
+                await _load_all(started.job_id, force, outcomes)
+        except Exception:
+            await _end(started, _counts(outcomes), outcomes)
+            raise
+        return await _end(started, counts or _counts(outcomes), outcomes)
+
+
+def _counts(outcomes: list[LoadOutcome]) -> dict[str, int]:
+    found = Counter(outcome.outcome for outcome in outcomes)
+    return {name: found[name] for name in get_args(LoadOutcome.model_fields["outcome"].annotation)}
