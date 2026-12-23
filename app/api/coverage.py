@@ -1,4 +1,4 @@
-"""The coverage route. Stub: S4 builds the body (docs/specs/11-lookups.md)."""
+"""The coverage route. Rules: docs/specs/11-lookups.md."""
 
 from typing import Annotated
 
@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN
 from app.auth.guards import require_user
+from app.facts import lookups
 from app.models.api import CoverageList, User
+from app.policy.snapshot import current_snapshot
 
 router = APIRouter(prefix="/api/coverage", tags=["coverage"])
 
@@ -19,4 +21,12 @@ async def get_coverage(
     mine: Annotated[bool, Query()] = False,
     user: User = Depends(require_user),
 ) -> CoverageList:
-    raise NotImplementedError("S4 builds the coverage route")
+    return await lookups.coverage_rows(
+        current_snapshot(),
+        user.role,
+        user,
+        sector=sector,
+        rating=rating,
+        analyst=analyst,
+        mine=mine,
+    )

@@ -1,0 +1,488 @@
+"""The lookup routes (docs/specs/11-lookups.md, 13 and 14)."""
+
+import json
+from typing import Any
+
+import pytest
+
+from app.models.base import Role
+from app.ports import ports
+from tests.conftest import TestClock
+from tests.contract.schemas import check_api
+from tests.facts.catalogue import (
+    BANK,
+    BOXES,
+    CATALOGUE,
+    HOLDINGS,
+    PIPELINES,
+    RAIL,
+    box,
+    change,
+    code,
+    document,
+    name,
+    put_rows,
+    rows_of,
+)
+from tests.facts.conftest import ANALYST, KEEPER, Site
+
+RESTRICTED, ENTITLEMENTS = "restricted.jsonl", "entitlements.jsonl"
+
+
+def ids(site: Site, **query: Any) -> list[str]:
+    reply = site.get("/api/reports", **query)
+    assert reply.status_code == 200
+    check_api("ReportList", reply.json())
+    found = [item["document_id"] for item in reply.json()["items"]]
+    assert reply.json()["total"] == len(found) or "page_size" in query or "page" in query
+    return found
+
+
+def failed(reply: Any, status: int, error: str) -> None:
+    check_api("Error", reply.json())
+    assert (reply.status_code, reply.json()["error"]["code"]) == (status, error)
+    assert set(reply.json()) == {"error"}
+
+
+def grant(site: Site, role: Role, areas: list[str], doc_kinds: list[str] | None = None) -> None:
+    row = {"role": role, "research_areas": areas, "doc_kinds": doc_kinds}
+    site.run(put_rows, site.files, ENTITLEMENTS, [row])
+    site.user = ANALYST.model_copy(update={"role": role})
+
+
+# --- Reports -------------------------------------------------------------------
+
+LISTED = [  # newest first; RPT000301 and RPT000501 name a restricted company
+    "RPT000602",
+    "RPT000124",
+    "RPT000123",
+    "RPT000601",
+    "RPT000401",
+    "RPT000202",
+    "RPT000125",
+    "RPT000201",
+]
+
+
+def test_the_list_and_its_order(site: Site) -> None:
+    assert ids(site) == LISTED
+    item = site.get("/api/reports").json()["items"][1]
+    assert (item["company_names"], item["tickers"]) == (["Sample Rail Co."], ["ZZRL"])
+    assert item["has_summary"]
+    same_time = [document("B", company_keys=[]), document("A", company_keys=[])]
+    site.run(put_rows, site.files, CATALOGUE, same_time)
+    assert ids(site) == ["A", "B"]
+
+
+def test_a_sector_note_that_names_a_restricted_company(site: Site) -> None:
+    assert "RPT000501" not in ids(site)
+    for path in ("/api/reports/RPT000501", "/api/reports/RPT000501/file"):
+        reply = site.get(path)
+        failed(reply, 403, "restricted")
+        assert "Region" not in reply.text and "%PDF" not in reply.text
+
+
+def test_a_ficc_report_that_names_a_restricted_company(site: Site) -> None:
+    """Scenario: A FICC report that names a restricted company."""
+    row = {"company_key": RAIL, "effective_from": "2025-01-01T00:00:00Z", "effective_to": None}
+    site.run(put_rows, site.files, RESTRICTED, [row])
+    assert "RPT000602" not in ids(site)
+    failed(site.get("/api/reports/RPT000602"), 403, "restricted")
+
+
+def test_a_restriction_ends(site: Site, clock: TestClock) -> None:
+    row = {"company_key": BANK, "effective_from": "2025-08-01T00:00:00Z"}
+    site.run(put_rows, site.files, RESTRICTED, [row | {"effective_to": "2025-09-26T09:00:30Z"}])
+    assert "RPT000301" not in ids(site)
+    clock.advance(seconds=30)
+    assert {"RPT000301", "RPT000501"} < set(ids(site))
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/reports",
+        "/api/reports/facets",
+        "/api/reports/RPT000123",
+        "/api/reports/RPT000123/file",
+        "/api/coverage",
+        "/api/companies?q=zz",
+        "/api/my-list",
+    ],
+)
+def test_the_snapshot_is_stale(site: Site, clock: TestClock, path: str) -> None:
+    assert site.client.get(path).status_code == 200
+    clock.advance(seconds=61)
+    failed(site.client.get(path), 500, "service_problem")
+
+
+def test_two_filters(site: Site) -> None:
+    site.run(change, site.files, CATALOGUE, "RPT000125", doc_kind="Event note")
+    assert ids(site, company=RAIL, doc_kind="COMPANY report") == ["RPT000124", "RPT000123"]
+
+
+def test_each_filter(site: Site) -> None:
+    assert ids(site, sector="energy") == ["RPT000202", "RPT000201"]
+    assert ids(site, region="region b") == []
+    assert ids(site, analyst="an_02") == ["RPT000602", "RPT000601", "RPT000401"]
+    assert ids(site, research_area="economics") == ["RPT000601"]
+    # A day is a whole UTC day at both ends.
+    assert ids(site, published_from="2025-09-12", published_to="2025-09-18") == [
+        "RPT000601",
+        "RPT000401",
+    ]
+
+
+def test_only_ficc_reports(site: Site) -> None:
+    (item,) = site.get("/api/reports", research_area="ficc").json()["items"]
+    assert (item["document_id"], item["company_names"]) == ("RPT000602", [])
+
+
+def test_a_value_that_no_report_has(site: Site) -> None:
+    reply = site.get("/api/reports", sector="No such sector")
+    assert (reply.status_code, reply.json()["total"], reply.json()["items"]) == (200, 0, [])
+
+
+def test_a_page_after_the_last(site: Site) -> None:
+    assert ids(site, page_size=3, page=3) == LISTED[6:]
+    reply = site.get("/api/reports", page_size=3, page=4).json()
+    assert (reply["total"], reply["items"]) == (8, [])
+
+
+def test_an_invalid_request(site: Site) -> None:
+    for query in ({"page_size": 101}, {"published_from": "yesterday"}, {"page": 0}):
+        failed(site.get("/api/reports", **query), 422, "invalid_request")
+
+
+def test_a_sector_with_restricted_reports_only(site: Site) -> None:
+    reply = site.get("/api/reports/facets").json()
+    check_api("ReportFacets", reply)
+    assert reply == {
+        "research_areas": ["economics", "equity", "ficc"],
+        "doc_kinds": ["Company report", "Economics note", "Rates note"],
+        "sectors": ["Energy", "Materials", "Transportation"],
+        "regions": ["Region A"],
+        "analysts": [
+            {"analyst_key": "an_01", "name": "Analyst A"},
+            {"analyst_key": "an_02", "name": "Analyst B"},
+        ],
+    }
+
+
+def test_the_parts_of_a_report(site: Site) -> None:
+    reply = site.get("/api/reports/RPT000123").json()
+    check_api("ReportDetail", reply)
+    assert reply["company"]["ticker"] == "ZZRL"
+    assert reply["analysts"] == [{"analyst_key": "an_01", "name": "Analyst A"}]
+    assert reply["summary"] == {
+        "source": "analyst",
+        "text": "Text 2 of RPT000123.",
+        "page_from": 2,
+        "page_to": 3,
+    }
+    assert [(fact["name"], fact["value"], fact["page"]) for fact in reply["key_facts"]] == [
+        ("rating", name(1), 1),
+        ("price_target", "$36.00", 1),
+        ("previous_price_target", "$34.00", 1),
+        ("price", "$30.00", 1),
+        ("horizon", "12 months", 1),
+    ]
+    assert reply["newer_report"]["document_id"] == "RPT000124"
+    assert site.get("/api/reports/RPT000124").json()["newer_report"] is None
+
+
+def test_a_report_with_a_generated_summary(site: Site) -> None:
+    summary = site.get("/api/reports/RPT000124").json()["summary"]
+    assert (summary["source"], summary["page_from"], summary["page_to"]) == (
+        "generated",
+        None,
+        None,
+    )
+    assert ports().models.calls == []  # type: ignore[attr-defined]
+
+
+def test_a_report_with_no_first_page_box(site: Site) -> None:
+    reply = site.get("/api/reports/RPT000601").json()
+    check_api("ReportDetail", reply)
+    assert (reply["key_facts"], reply["company"], reply["summary"]) == ([], None, None)
+    assert not reply["has_summary"]
+
+
+def test_a_withdrawn_report(site: Site) -> None:
+    async def withdraw() -> None:
+        path = "metadata/publishing.jsonl"
+        rows = await rows_of(site.files, path, "raw")
+        rows[0]["withdrawn"] = True
+        await put_rows(site.files, path, rows, "raw")
+
+    assert site.get("/api/reports/RPT000123").status_code == 200
+    site.run(withdraw)
+    failed(site.get("/api/reports/RPT000123"), 404, "not_found")
+    failed(site.get("/api/reports/RPT000123/file"), 404, "not_found")
+    assert "RPT000123" not in ids(site)
+
+
+def test_the_report_file(site: Site) -> None:
+    reply = site.get("/api/reports/RPT000123/file")
+    assert reply.content.startswith(b"%PDF")
+    assert reply.headers["content-type"] == "application/pdf"
+    assert reply.headers["content-disposition"] == "inline"
+    assert reply.headers["x-content-type-options"] == "nosniff"
+    assert reply.headers["cache-control"] == "no-store"
+    site.run(put_rows, site.files, CATALOGUE, [document("RPT999999")])
+    failed(site.get("/api/reports/RPT999999/file"), 404, "not_found")
+
+
+@pytest.fixture
+def no_raw_read(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    get = site.files.get
+
+    async def guarded(area: Any, path: str) -> bytes:
+        assert area != "raw", "a byte of the file was read"
+        return await get(area, path)
+
+    monkeypatch.setattr(site.files, "get", guarded)
+
+
+@pytest.mark.usefixtures("no_raw_read")
+def test_a_path_in_the_identifier(site: Site) -> None:
+    for number in ("..%2Fmetadata", "RPT000123.pdf", "RPT%20000123"):
+        failed(site.get(f"/api/reports/{number}/file"), 404, "not_found")
+    failed(site.get("/api/reports/RPT000301/file"), 403, "restricted")
+
+
+# --- What a role may read ---------------------------------------------------------
+
+
+@pytest.mark.usefixtures("no_raw_read")
+def test_a_link_to_a_report(site: Site) -> None:
+    grant(site, "trading", ["ficc"])
+    # The last one is restricted as well: the rule on access comes first.
+    for number in ("RPT000123", "RPT999999", "RPT000301"):
+        failed(site.get(f"/api/reports/{number}"), 404, "not_found")
+        failed(site.get(f"/api/reports/{number}/file"), 404, "not_found")
+    assert ids(site) == ["RPT000602"]
+
+
+def test_a_role_with_one_research_area(site: Site) -> None:
+    """Scenario: A role with one research area. And: A user with one research area (14)."""
+    grant(site, "sales", ["equity"])
+    assert not {"RPT000601", "RPT000602"} & set(ids(site))
+    assert site.get("/api/reports/facets").json()["research_areas"] == ["equity"]
+
+
+def test_a_role_with_some_report_types(site: Site) -> None:
+    grant(site, "marketing", ["equity", "economics", "ficc"], ["Rates note"])
+    assert ids(site) == ["RPT000602"]
+    failed(site.get("/api/reports/RPT000123"), 404, "not_found")
+
+
+def test_a_role_with_no_row(site: Site) -> None:
+    site.user = ANALYST.model_copy(update={"role": "administrator"})
+    assert ids(site) == []
+    facets = site.get("/api/reports/facets").json()
+    assert not any(facets.values())
+
+
+def test_a_newer_report_that_the_user_may_not_read(site: Site) -> None:
+    site.run(change, site.files, CATALOGUE, "RPT000124", doc_kind="Event note")
+    grant(site, "sales", ["equity"], ["Company report"])
+    assert site.get("/api/reports/RPT000123").json()["newer_report"] is None
+    row = site.get("/api/coverage").json()["rows"][2]
+    assert (row["ticker"], row["last_report_id"]) == ("ZZRL", "RPT000123")
+
+
+# --- Coverage --------------------------------------------------------------------
+
+
+def coverage(site: Site, **query: Any) -> dict[str, Any]:
+    reply = site.get("/api/coverage", **query)
+    assert reply.status_code == 200
+    check_api("CoverageList", reply.json())
+    found: dict[str, Any] = reply.json()
+    return found
+
+
+def tickers(reply: dict[str, Any]) -> list[str]:
+    return [row["ticker"] for row in reply["rows"]]
+
+
+def test_a_restricted_row(site: Site) -> None:
+    reply = coverage(site)
+    assert tickers(reply) == ["ZZBK", "ZZPL", "ZZRL", "ZZRH", "ZZ"]
+    bank = reply["rows"][0]
+    shown = {field: value for field, value in bank.items() if value is not None}
+    assert shown == {
+        "company_key": BANK,
+        "company_name": "Sample Bank Co.",
+        "ticker": "ZZBK",
+        "sector": "Banks",
+        "restricted": True,
+    }
+    assert reply["restricted_count"] == 1
+    assert [(one["rating_code"], one["count"]) for one in reply["rating_mix"]] == [
+        (code(1), 1),
+        (code(2), 2),
+        (code(3), 0),
+        (code(4), 1),
+    ]
+    assert reply["as_of"] == "2025-09-26"
+    assert "Banks" not in reply["facets"]["sectors"]
+    assert code(3) not in [one["rating_code"] for one in reply["facets"]["ratings"]]
+
+
+def test_a_row_of_the_coverage_list(site: Site) -> None:
+    rail = coverage(site)["rows"][2]
+    assert rail["rating_name"] == name(1)
+    assert (rail["price_target"], rail["previous_price_target"]) == (38.0, 36.0)
+    assert (rail["last_report_id"], rail["analyst_name"]) == ("RPT000124", "Analyst A")
+    assert rail["last_report_at"] == "2025-09-26T06:00:00Z"
+
+
+def test_the_rating_filter(site: Site) -> None:
+    reply = coverage(site, rating=code(3))  # the rating of the restricted company in the file
+    assert (reply["rows"], reply["restricted_count"]) == ([], 0)
+    reply = coverage(site, analyst="an_02")
+    assert (tickers(reply), reply["restricted_count"]) == (["ZZ"], 0)
+    reply = coverage(site, sector="Banks")
+    assert (tickers(reply), reply["restricted_count"]) == (["ZZBK"], 1)
+
+
+def test_the_filter_on_my_names(site: Site, clock: TestClock) -> None:
+    assert tickers(coverage(site, mine=True)) == ["ZZPL", "ZZRL", "ZZRH"]
+    clock.set(clock.moment.replace(day=27))  # Sample Pipelines Co. is restricted now
+    site.run(site.files.stat, "facts", RESTRICTED)
+    reply = coverage(site, mine=True)
+    assert (tickers(reply), reply["restricted_count"]) == (["ZZRL", "ZZRH"], 0)
+    site.user = KEEPER
+    assert coverage(site, mine=True)["rows"] == []
+    content = json.dumps({"company_keys": [BANK, RAIL]}).encode()
+    site.run(site.files.put, "facts", f"user_lists/{KEEPER.user_key}.json", content)
+    reply = coverage(site, mine=True)
+    assert (tickers(reply), reply["restricted_count"]) == (["ZZBK", "ZZRL"], 1)
+
+
+def test_a_company_on_two_lists(site: Site) -> None:
+    async def add() -> None:
+        rows = await rows_of(site.files, "coverage.jsonl")
+        twice = [row | {"analyst_key": "an_02"} for row in rows if row["analyst_key"] == "an_01"]
+        again = [row | {"analyst_key": "an_01"} for row in rows if row["company_key"] == BANK]
+        await put_rows(site.files, "coverage.jsonl", [*rows, *twice, *again])
+
+    site.run(add)
+    reply = coverage(site)
+    assert tickers(reply).count("ZZBK") == 1 and tickers(reply).count("ZZRL") == 2
+    assert reply["restricted_count"] == 1
+
+
+def test_a_previous_target_of_a_report_that_names_a_restricted_company(site: Site) -> None:
+    newer = document(
+        "RPT000126",
+        published_at="2025-09-26T08:00:00Z",
+        named_company_keys=[RAIL, BANK],
+    )
+
+    async def add() -> None:
+        await put_rows(site.files, CATALOGUE, [*await rows_of(site.files, CATALOGUE), newer])
+        await put_rows(site.files, BOXES, [*await rows_of(site.files, BOXES), box(newer, 1, 99.0)])
+
+    site.run(add)
+    rail = coverage(site)["rows"][2]
+    assert (rail["previous_price_target"], rail["last_report_id"]) == (36.0, "RPT000124")
+
+
+def test_the_coverage_screen_without_access(site: Site) -> None:
+    grant(site, "trading", ["economics"])
+    reply = coverage(site)
+    assert (reply["rows"], reply["rating_mix"], reply["restricted_count"]) == ([], [], 0)
+    assert reply["facets"] == {"sectors": [], "ratings": [], "analysts": []}
+
+
+def test_the_report_types_do_not_matter_for_the_coverage_list(site: Site) -> None:
+    grant(site, "marketing", ["equity"], ["Sector note"])
+    rail = coverage(site)["rows"][2]
+    assert rail["price_target"] == 38.0
+    # The boxes and the reports of another type are left out.
+    assert (rail["previous_price_target"], rail["last_report_id"]) == (None, None)
+
+
+# --- "My names" and the type-ahead ---------------------------------------------------
+
+
+def put(site: Site, keys: list[str]) -> Any:
+    return site.client.put("/api/my-list", json={"company_keys": keys})
+
+
+def test_a_linked_account_tries_to_change_its_list(site: Site) -> None:
+    reply = site.get("/api/my-list").json()
+    check_api("MyList", reply)
+    assert not reply["editable"]
+    assert [one["company_key"] for one in reply["companies"]] == [RAIL, HOLDINGS, PIPELINES]
+    failed(put(site, [RAIL]), 403, "list_not_editable")
+    assert site.run(site.files.list, "facts", "user_lists/") == []
+
+
+def test_the_list_that_a_user_keeps(site: Site) -> None:
+    site.user = KEEPER
+    assert site.get("/api/my-list").json() == {"editable": True, "companies": []}
+    # A restricted company is listed like any other, with no mark. A key given twice is kept once.
+    reply = put(site, [RAIL, BANK, RAIL])
+    check_api("MyList", reply.json())
+    assert [one["ticker"] for one in reply.json()["companies"]] == ["ZZRL", "ZZBK"]
+    assert put(site, [BANK]).status_code == 200
+    assert [one["ticker"] for one in site.get("/api/my-list").json()["companies"]] == ["ZZBK"]
+
+
+def test_an_unknown_company(site: Site) -> None:
+    site.user = KEEPER
+    failed(put(site, [RAIL, "ZZNO:XZZA"]), 422, "invalid_request")
+    assert site.run(site.files.list, "facts", "user_lists/") == []
+
+
+def test_another_users_list(site: Site) -> None:
+    """Scenario: Another user's list: a request cannot name one."""
+    site.user = KEEPER
+    assert put(site, [RAIL]).status_code == 200
+    (info,) = site.run(site.files.list, "facts", "user_lists/")
+    assert info.path == f"user_lists/{KEEPER.user_key}.json"
+    site.user = KEEPER.model_copy(update={"user_key": "u_sample0p03"})
+    assert site.get("/api/my-list", user_key=KEEPER.user_key).json()["companies"] == []
+    other = {"company_keys": [], "user_key": KEEPER.user_key}
+    failed(site.client.put("/api/my-list", json=other), 422, "invalid_request")
+
+
+def typed(site: Site, text: str) -> list[str]:
+    reply = site.get("/api/companies", q=text)
+    assert reply.status_code == 200
+    return [item["ticker"] for item in reply.json()["items"]]
+
+
+def test_a_ticker_prefix(site: Site) -> None:
+    assert typed(site, "zzr") == ["ZZRH", "ZZRL"]
+
+
+def test_the_groups_and_the_length_of_the_type_ahead(site: Site) -> None:
+    async def add() -> None:
+        rows = await rows_of(site.files, "companies.jsonl")
+        for number in range(12):
+            ticker = f"ZZQ{number:02}"
+            rows.append(
+                rows[0]
+                | {"company_key": f"{ticker}:XZZA", "ticker": ticker, "name": f"Sample Q{number}"}
+                | {"aliases": ["Rail Q"] if number == 11 else []}
+            )
+        await put_rows(site.files, "companies.jsonl", rows)
+
+    site.run(add)
+    assert len(typed(site, "zz")) == 10
+    # An alias that starts with the text comes before a name that holds it.
+    assert typed(site, "RAIL") == ["ZZQ11", "ZZRH", "ZZRL"]
+
+
+def test_one_character(site: Site) -> None:
+    failed(site.get("/api/companies", q="z"), 422, "invalid_request")
+
+
+def test_a_restricted_company(site: Site) -> None:
+    reply = site.get("/api/companies", q="sample bank").json()
+    assert reply == {"items": [{"company_key": BANK, "name": "Sample Bank Co.", "ticker": "ZZBK"}]}

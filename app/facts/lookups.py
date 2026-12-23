@@ -1,4 +1,4 @@
-"""Lookups on the lists, the catalogue and the report boxes. Stub: S4 builds them.
+"""Lookups on the lists, the catalogue and the report boxes.
 
 A lookup runs no model and writes no record (decision D-08). Each takes the
 policy snapshot and the role of the user, and screens restricted companies and
@@ -6,25 +6,43 @@ reports that the role may not read itself. Rules: docs/specs/11-lookups.md;
 the facts of path F: docs/specs/06-answering.md.
 """
 
+import contextlib
+import json
+from collections import Counter
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from datetime import date
-from typing import Literal
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any, Literal, get_args
 
-from app.models.answer import Fact
+from app import clock
+from app.models.answer import Fact, FactSource
 from app.models.api import (
+    AnalystOption,
     CompanyOption,
+    CoverageFacets,
     CoverageList,
+    CoverageListRow,
+    KeyFact,
+    NewerReport,
+    RatingCount,
+    RatingOption,
     ReportDetail,
     ReportFacets,
     ReportList,
+    ReportListItem,
+    ReportSummary,
     User,
 )
 from app.models.base import ResearchArea, Role
-from app.policy.snapshot import Snapshot
+from app.models.input import Company, CoverageRow, Rating, UserList
+from app.models.loading import CatalogDocument, ReportBox
+from app.policy.snapshot import Snapshot, current_lists
+from app.ports import ports
+from app.settings import settings
+from contracts.ports import FileMissing
 
 ListOwner = Literal["me", "named_analyst", "firm"]
-
-_NOT_BUILT = "S4 builds the lookups"
 
 
 class ReportNotFound(Exception):
@@ -44,19 +62,236 @@ class FactsAnswer:
     left_out: list[str] = field(default_factory=list)
 
 
+# --- Shared parts ------------------------------------------------------------
+
+
+def _company(company_key: str) -> Company | None:
+    return next((c for c in current_lists().companies if c.company_key == company_key), None)
+
+
+def _ticker(company_key: str) -> str:
+    return company_key.partition(":")[0]
+
+
+def company_options(company_keys: Iterable[str]) -> list[CompanyOption]:
+    """The companies of the company list, in the order of the keys. An unknown key is left out."""
+    return [
+        CompanyOption(company_key=key, name=company.name, ticker=company.ticker)
+        for key in company_keys
+        if (company := _company(key))
+    ]
+
+
+def _analyst_options(analyst_keys: Iterable[str]) -> list[AnalystOption]:
+    """In the order of the keys. A key that the list of analysts does not have is its own name."""
+    names = {analyst.analyst_key: analyst.name for analyst in current_lists().analysts}
+    return [AnalystOption(analyst_key=key, name=names.get(key, key)) for key in analyst_keys]
+
+
+def _by_name(options: list[AnalystOption]) -> list[AnalystOption]:
+    return sorted(options, key=lambda option: (option.name.casefold(), option.analyst_key))
+
+
+def _scale() -> list[Rating]:
+    return sorted(current_lists().ratings, key=lambda rating: rating.order)
+
+
+def _rating_name(code: str) -> str:
+    return next((rating.name for rating in _scale() if rating.code == code), code)
+
+
+def _money(value: float, currency: str | None) -> str:
+    amount = f"{value:,.2f}"
+    if currency == "USD":
+        return f"${amount}"
+    return f"{currency} {amount}" if currency else amount
+
+
+def _is_readable(snapshot: Snapshot, role: Role, row: CatalogDocument) -> bool:
+    return snapshot.is_live(row.document_id, row.version) and snapshot.may_read(
+        role, row.research_area, row.doc_kind
+    )
+
+
+def _names_one_of(row: CatalogDocument, company_keys: frozenset[str]) -> bool:
+    return not company_keys.isdisjoint([*row.named_company_keys, *row.company_keys])
+
+
+def _listed(snapshot: Snapshot, role: Role) -> list[CatalogDocument]:
+    """Every report that `listReports` can list: newest first, then by identifier."""
+    restricted = snapshot.restricted_keys()
+    rows = [
+        row
+        for row in current_lists().catalogue
+        if _is_readable(snapshot, role, row) and not _names_one_of(row, restricted)
+    ]
+    rows.sort(key=lambda row: row.document_id)
+    rows.sort(key=lambda row: clock.from_text(row.published_at), reverse=True)
+    return rows
+
+
+def _boxes(
+    listed: list[CatalogDocument], company_key: str
+) -> list[tuple[CatalogDocument, ReportBox]]:
+    """The first-page boxes on one company, in the order of the reports that can be listed."""
+    boxes = {
+        (box.document_id, box.version): box
+        for box in current_lists().report_boxes
+        if box.company_key == company_key
+    }
+    return [(row, box) for row in listed if (box := boxes.get((row.document_id, row.version)))]
+
+
+# --- Coverage facts (path F) ---------------------------------------------------
+
+
+def _reads_equity(snapshot: Snapshot, role: Role) -> bool:
+    """The coverage list is equity research. The report types of the row do not matter here."""
+    row = snapshot.entitlement(role)
+    return row is not None and "equity" in row.research_areas
+
+
+def _upside(row: CoverageRow) -> float | None:
+    if not row.price or row.price_target is None:
+        return None
+    ratio = Decimal(str(row.price_target)) / Decimal(str(row.price)) - 1
+    return float((ratio * 100).quantize(Decimal("0.1"), ROUND_HALF_UP))
+
+
+def _current_rows(rows: Iterable[CoverageRow]) -> dict[str, CoverageRow]:
+    """One row for each company: the newest, when it is on the list of more than one analyst."""
+    current: dict[str, CoverageRow] = {}
+    for row in rows:
+        held = current.get(row.company_key)
+        if held is None or row.as_of > held.as_of:
+            current[row.company_key] = row
+    return current
+
+
+class _Facts(list[Fact]):
+    """Numbers the facts of one answer."""
+
+    def add(self, type_: str, value: float | str, label: str, as_of: str, **parts: Any) -> str:
+        source: dict[str, Any] = {
+            "kind": "coverage_list",
+            "document_id": None,
+            "page": None,
+            "input_fact_ids": [],
+        }
+        values = {
+            "fact_id": f"f{len(self) + 1}",
+            "type": type_,
+            "company_key": None,
+            "value": value,
+            "unit": None,
+            "currency": None,
+            "period": None,
+            "as_of": as_of,
+            "label": label,
+            **parts,
+            "source": FactSource.model_validate(source | parts.get("source", {})),
+        }
+        self.append(Fact.model_validate(values))
+        return self[-1].fact_id
+
+    def add_row(self, row: CoverageRow) -> None:
+        """What the coverage list states on one company, and the upside that follows from it."""
+        company = _company(row.company_key)
+        currency = row.currency or (company.currency if company else None)
+        rating = next((one for one in _scale() if one.code == row.rating_code), None)
+        on: dict[str, Any] = {"company_key": row.company_key}
+        money = on | {"unit": "per_share", "currency": currency}
+        self.add("rating", row.rating_code, _rating_name(row.rating_code), row.as_of, **on)
+        inputs = []
+        if row.price_target is not None:
+            label = _money(row.price_target, currency)
+            inputs.append(self.add("price_target", row.price_target, label, row.as_of, **money))
+        horizon = row.horizon or (rating.horizon if rating else None)
+        if horizon:
+            self.add("horizon", horizon, horizon, row.as_of, **on)
+        if row.price is not None:
+            day = row.price_as_of or row.as_of
+            day = datetime.fromisoformat(day).date().isoformat()
+            label = _money(row.price, currency)
+            inputs.append(self.add("price", row.price, label, day, **money))
+            upside = _upside(row)
+            if upside is not None:
+                source = {"kind": "calculation", "input_fact_ids": inputs}
+                self.add(
+                    "upside", upside, f"{upside:.1f}%", day, unit="percent", source=source, **on
+                )
+
+    def add_box(self, type_: str, report: CatalogDocument, box: ReportBox) -> None:
+        """The rating or the target that a report states, with the date of the report."""
+        source = {"kind": "report_box", "document_id": box.document_id, "page": box.page}
+        on: dict[str, Any] = {"company_key": box.company_key, "source": source}
+        code, target = box.box.rating_code, box.box.price_target
+        if type_.endswith("rating"):
+            if code is not None:
+                self.add(type_, code, _rating_name(code), report.report_date, **on)
+        elif target is not None:
+            currency = box.box.currency
+            label = _money(target, currency)
+            on |= {"unit": "per_share", "currency": currency}
+            self.add(type_, target, label, report.report_date, **on)
+
+
+def _coverage_row(snapshot: Snapshot, role: Role, company_key: str) -> CoverageRow | None:
+    if not _reads_equity(snapshot, role):
+        return None
+    return _current_rows(current_lists().coverage).get(company_key)
+
+
 async def current_rating(snapshot: Snapshot, role: Role, company_key: str) -> FactsAnswer:
-    """Rating, price target, horizon, and price and upside when the coverage row holds a price."""
-    raise NotImplementedError(_NOT_BUILT)
+    """Rating, price target, horizon, and price and upside when the coverage row holds a price.
+
+    And the rating that the current one replaced, from the report boxes.
+    """
+    return _current(snapshot, role, company_key, "previous_rating")
 
 
 async def price_target(snapshot: Snapshot, role: Role, company_key: str) -> FactsAnswer:
     """The same facts as `current_rating`, and what the target replaced, from the report boxes."""
-    raise NotImplementedError(_NOT_BUILT)
+    return _current(snapshot, role, company_key, "previous_price_target")
+
+
+def _current(
+    snapshot: Snapshot,
+    role: Role,
+    company_key: str,
+    replaced: Literal["previous_rating", "previous_price_target"],
+) -> FactsAnswer:
+    row = _coverage_row(snapshot, role, company_key)
+    if row is None:
+        return FactsAnswer([])
+    if snapshot.is_restricted(company_key):
+        return FactsAnswer([], [_ticker(company_key)])
+    facts = _Facts()
+    facts.add_row(row)
+    stated: float | str | None
+    now: float | str | None
+    for report, box in _boxes(_listed(snapshot, role), company_key):
+        if replaced == "previous_rating":
+            stated, now = box.box.rating_code, row.rating_code
+        else:
+            stated, now = box.box.price_target, row.price_target
+        if stated is not None and stated != now:
+            facts.add_box(replaced, report, box)
+            break
+    return FactsAnswer(facts)
 
 
 async def rating_history(snapshot: Snapshot, role: Role, company_key: str) -> FactsAnswer:
-    """Each rating and target that a loaded report states, with the report date."""
-    raise NotImplementedError(_NOT_BUILT)
+    """Each rating and target that a loaded report states, with the report date, oldest first."""
+    if not _reads_equity(snapshot, role):
+        return FactsAnswer([])
+    if snapshot.is_restricted(company_key):
+        return FactsAnswer([], [_ticker(company_key)])
+    facts = _Facts()
+    for report, box in reversed(_boxes(_listed(snapshot, role), company_key)):
+        facts.add_box("rating", report, box)
+        facts.add_box("price_target", report, box)
+    return FactsAnswer(facts)
 
 
 async def coverage_rows(
@@ -70,7 +305,107 @@ async def coverage_rows(
     mine: bool = False,
 ) -> CoverageList:
     """The coverage list as `getCoverage` returns it."""
-    raise NotImplementedError(_NOT_BUILT)
+    lists = current_lists()
+    as_of = max((row.as_of for row in lists.coverage), default="")
+    if not _reads_equity(snapshot, role):
+        nothing = CoverageFacets(sectors=[], ratings=[], analysts=[])
+        return CoverageList(as_of=as_of, rows=[], rating_mix=[], restricted_count=0, facets=nothing)
+
+    restricted = snapshot.restricted_keys()
+    # A filter must not give away the rating or the analyst of a restricted company.
+    shows_restricted = (
+        rating is None and analyst is None and not (mine and user.analyst_key is not None)
+    )
+    kept = await my_company_keys(snapshot, role, user) if mine else []
+    listed = _listed(snapshot, role)
+    analyst_names = {one.analyst_key: one.name for one in lists.analysts}
+
+    rows: list[CoverageListRow] = []
+    names_restricted = set()
+    for row in lists.coverage:
+        key = row.company_key
+        company = _company(key)
+        row_sector = company.sector if company else None
+        if sector is not None and row_sector != sector:
+            continue
+        if mine and user.analyst_key is not None and row.analyst_key != user.analyst_key:
+            continue
+        if mine and key not in kept:
+            continue
+        shown: dict[str, Any] = dict.fromkeys(CoverageListRow.model_fields)
+        shown |= {
+            "company_key": key,
+            "company_name": company.name if company else _ticker(key),
+            "ticker": _ticker(key),
+            "sector": row_sector,
+            "restricted": key in restricted,
+        }
+        if key in restricted:
+            # One row, also when the company is on the list of more than one analyst.
+            if shows_restricted and key not in names_restricted:
+                names_restricted.add(key)
+                rows.append(CoverageListRow.model_validate(shown))
+            continue
+        if rating is not None and row.rating_code != rating:
+            continue
+        if analyst is not None and row.analyst_key != analyst:
+            continue
+        targets = (box.box.price_target for _, box in _boxes(listed, key))
+        last = next((one for one in listed if key in one.company_keys), None)
+        shown |= {
+            "rating_code": row.rating_code,
+            "rating_name": _rating_name(row.rating_code),
+            "price_target": row.price_target,
+            "previous_price_target": next(
+                (one for one in targets if one is not None and one != row.price_target), None
+            ),
+            "currency": row.currency or (company.currency if company else None),
+            "last_report_at": last.published_at if last else None,
+            "last_report_id": last.document_id if last else None,
+            "analyst_key": row.analyst_key,
+            "analyst_name": analyst_names.get(row.analyst_key),
+        }
+        rows.append(CoverageListRow.model_validate(shown))
+    rows.sort(key=lambda row: (row.company_name.casefold(), row.ticker, row.analyst_key or ""))
+
+    offered = [row for row in lists.coverage if row.company_key not in restricted]
+    companies = [company for row in offered if (company := _company(row.company_key))]
+    codes = {row.rating_code for row in offered}
+    counts = Counter(row.rating_code for row in rows if row.rating_code is not None)
+    return CoverageList(
+        as_of=as_of,
+        rows=rows,
+        rating_mix=[
+            RatingCount(rating_code=one.code, rating_name=one.name, count=counts[one.code])
+            for one in _scale()
+        ],
+        restricted_count=len(names_restricted),
+        facets=CoverageFacets(
+            sectors=_a_to_z(company.sector for company in companies),
+            ratings=[
+                RatingOption(rating_code=one.code, rating_name=one.name)
+                for one in _scale()
+                if one.code in codes
+            ],
+            analysts=_by_name(_analyst_options({row.analyst_key for row in offered})),
+        ),
+    )
+
+
+async def _rows_of(
+    snapshot: Snapshot, role: Role, user: User, list_owner: ListOwner, analyst_key: str | None
+) -> list[CoverageRow]:
+    """One row for each company of the list of the user, of a named analyst or of the firm."""
+    if not _reads_equity(snapshot, role):
+        return []
+    rows: Iterable[CoverageRow] = current_lists().coverage
+    if list_owner == "me" and user.analyst_key is None:
+        keys = await my_company_keys(snapshot, role, user)
+        rows = [row for row in rows if row.company_key in keys]
+    elif list_owner != "firm":
+        owner = user.analyst_key if list_owner == "me" else analyst_key
+        rows = [row for row in rows if row.analyst_key == owner]
+    return list(_current_rows(rows).values())
 
 
 async def count_by_rating(
@@ -81,8 +416,25 @@ async def count_by_rating(
     list_owner: ListOwner,
     analyst_key: str | None = None,
 ) -> FactsAnswer:
-    """One fact `count` per rating of the list, and one fact `total_rated`."""
-    raise NotImplementedError(_NOT_BUILT)
+    """One fact `count` per rating of the scale, also for 0, and one fact `total_rated`.
+
+    No fact when the list has no row.
+    """
+    rows = await _rows_of(snapshot, role, user, list_owner, analyst_key)
+    if not rows:
+        return FactsAnswer([])
+    restricted = snapshot.restricted_keys()
+    counts = Counter(row.rating_code for row in rows if row.company_key not in restricted)
+    as_of = max(row.as_of for row in rows)
+    facts = _Facts()
+    for rating in _scale():
+        count = counts[rating.code]
+        facts.add("count", count, str(count), as_of, unit="count", rating_code=rating.code)
+    total = sum(counts[rating.code] for rating in _scale() if rating.rated)
+    facts.add("total_rated", total, str(total), as_of, unit="count")
+    return FactsAnswer(
+        facts, sorted(_ticker(row.company_key) for row in rows if row.company_key in restricted)
+    )
 
 
 async def highest_upside(
@@ -93,8 +445,32 @@ async def highest_upside(
     list_owner: ListOwner,
     analyst_key: str | None = None,
 ) -> FactsAnswer:
-    """The row of the list with the highest upside. Never a restricted company."""
-    raise NotImplementedError(_NOT_BUILT)
+    """The row of the list with the highest upside. Never a restricted company.
+
+    The answer must not name a restricted company, so `left_out` stays empty.
+    """
+    restricted = snapshot.restricted_keys()
+    upsides = [
+        (upside, row)
+        for row in await _rows_of(snapshot, role, user, list_owner, analyst_key)
+        if row.company_key not in restricted and (upside := _upside(row)) is not None
+    ]
+    facts = _Facts()
+    if upsides:
+        facts.add_row(max(upsides, key=lambda pair: pair[0])[1])
+    return FactsAnswer(facts)
+
+
+# --- Reports -------------------------------------------------------------------
+
+
+def _a_to_z(values: Iterable[str | None]) -> list[str]:
+    """Each value once."""
+    return sorted({value for value in values if value}, key=lambda value: (value.casefold(), value))
+
+
+def _same(wanted: str | None, value: str | None) -> bool:
+    return wanted is None or (value is not None and wanted.casefold() == value.casefold())
 
 
 async def report_list(
@@ -113,24 +489,195 @@ async def report_list(
     page_size: int = 25,
 ) -> ReportList:
     """The live reports that the role may read and that pass every filter, newest first."""
-    raise NotImplementedError(_NOT_BUILT)
+
+    def passes(row: CatalogDocument) -> bool:
+        day = clock.from_text(row.published_at).date()
+        return (
+            (company is None or company in row.company_keys)
+            and (research_area is None or research_area == row.research_area)
+            and _same(doc_kind, row.doc_kind)
+            and _same(sector, row.sector)
+            and _same(region, row.region)
+            and (analyst is None or analyst in row.author_ids)
+            and (published_from is None or day >= published_from)
+            and (published_to is None or day <= published_to)
+        )
+
+    found = [row for row in _listed(snapshot, role) if passes(row)]
+    items = []
+    for row in found[(page - 1) * page_size : page * page_size]:
+        companies = company_options(row.company_keys)
+        items.append(
+            ReportListItem(
+                document_id=row.document_id,
+                title=row.title,
+                doc_kind=row.doc_kind,
+                published_at=row.published_at,
+                company_names=[one.name for one in companies],
+                tickers=[one.ticker for one in companies],
+                sector=row.sector,
+                region=row.region,
+                page_count=row.page_count,
+                has_summary=row.summary_passage_id is not None,
+            )
+        )
+    return ReportList(total=len(found), page=page, page_size=page_size, items=items)
 
 
 async def report_facets(snapshot: Snapshot, role: Role) -> ReportFacets:
     """The filter values of the reports that `report_list` can list."""
-    raise NotImplementedError(_NOT_BUILT)
+    rows = _listed(snapshot, role)
+    areas = {row.research_area for row in rows}
+    return ReportFacets(
+        research_areas=[area for area in sorted(get_args(ResearchArea)) if area in areas],
+        doc_kinds=_a_to_z(row.doc_kind for row in rows),
+        sectors=_a_to_z(row.sector for row in rows),
+        regions=_a_to_z(row.region for row in rows),
+        analysts=_by_name(_analyst_options({key for row in rows for key in row.author_ids})),
+    )
+
+
+def readable_report(snapshot: Snapshot, role: Role, document_id: str) -> CatalogDocument:
+    """The live version of one report. Raises `ReportNotFound` or `ReportRestricted`.
+
+    A report that the role may not read is not found, also when it is restricted.
+    """
+    for row in current_lists().catalogue:
+        if row.document_id == document_id and _is_readable(snapshot, role, row):
+            if _names_one_of(row, snapshot.restricted_keys()):
+                raise ReportRestricted
+            return row
+    raise ReportNotFound
 
 
 async def report_detail(snapshot: Snapshot, role: Role, document_id: str) -> ReportDetail:
     """One report. Raises `ReportNotFound` or `ReportRestricted`."""
-    raise NotImplementedError(_NOT_BUILT)
+    row = readable_report(snapshot, role, document_id)
+    summary = await _summary(row)
+    companies = company_options(row.company_keys[:1])
+    return ReportDetail(
+        document_id=row.document_id,
+        version=row.version,
+        title=row.title,
+        doc_kind=row.doc_kind,
+        published_at=row.published_at,
+        report_date=row.report_date,
+        company=companies[0] if companies else None,
+        sector=row.sector,
+        region=row.region,
+        analysts=_analyst_options(row.author_ids),
+        page_count=row.page_count,
+        has_summary=summary is not None,
+        summary=summary,
+        key_facts=list(_key_facts(snapshot, role, row)),
+        newer_report=_newer_report(snapshot, role, row),
+    )
+
+
+async def _summary(row: CatalogDocument) -> ReportSummary | None:
+    if row.summary_passage_id is None:
+        return None
+    with contextlib.suppress(FileMissing):
+        path = f"{row.document_id}/v{row.version}.json"
+        # Not read as a `PassageFile`: that would check every number of every vector.
+        for entry in json.loads(await ports().files.get("passages", path))["passages"]:
+            passage = entry["index_doc"]
+            if passage["passage_id"] == row.summary_passage_id:
+                own = row.has_analyst_summary
+                return ReportSummary(
+                    source="analyst" if own else "generated",
+                    text=passage["answer_text"],
+                    page_from=passage["page_from"] if own else None,
+                    page_to=passage["page_to"] if own else None,
+                )
+    return None
+
+
+def _key_facts(snapshot: Snapshot, role: Role, row: CatalogDocument) -> Iterator[KeyFact]:
+    box = next(
+        (
+            one
+            for one in current_lists().report_boxes
+            if (one.document_id, one.version) == (row.document_id, row.version)
+        ),
+        None,
+    )
+    if box is None:
+        return
+    values, currency = box.box, box.box.currency
+    if values.rating_code is not None:
+        yield KeyFact(name="rating", value=_rating_name(values.rating_code), page=box.page)
+    if values.price_target is not None:
+        yield KeyFact(
+            name="price_target", value=_money(values.price_target, currency), page=box.page
+        )
+    published = clock.from_text(row.published_at)
+    before = next(
+        (
+            earlier
+            for report, earlier in _boxes(_listed(snapshot, role), box.company_key or "")
+            if clock.from_text(report.published_at) < published
+        ),
+        None,
+    )
+    if before is not None and before.box.price_target is not None:
+        value = _money(before.box.price_target, before.box.currency)
+        yield KeyFact(name="previous_price_target", value=value, page=before.page)
+    if values.price is not None:
+        yield KeyFact(name="price", value=_money(values.price, currency), page=box.page)
+    if values.horizon is not None:
+        yield KeyFact(name="horizon", value=values.horizon, page=box.page)
+
+
+def _newer_report(snapshot: Snapshot, role: Role, row: CatalogDocument) -> NewerReport | None:
+    on_company = (
+        one for one in _listed(snapshot, role) if {*row.company_keys[:1]} & {*one.company_keys}
+    )
+    newest = next(on_company, None)
+    if newest is None or clock.from_text(newest.published_at) <= clock.from_text(row.published_at):
+        return None
+    return NewerReport(
+        document_id=newest.document_id, title=newest.title, published_at=newest.published_at
+    )
+
+
+# --- Companies and "my names" ----------------------------------------------------
 
 
 async def company_search(snapshot: Snapshot, role: Role, text: str) -> list[CompanyOption]:
     """The type-ahead: up to 10 companies. The same for every user."""
-    raise NotImplementedError(_NOT_BUILT)
+    wanted = text.casefold()
+
+    def group(company: Company) -> int | None:
+        name = company.name.casefold()
+        if company.ticker.casefold().startswith(wanted):
+            return 0
+        if any(one.casefold().startswith(wanted) for one in (name, *company.aliases)):
+            return 1
+        return 2 if wanted in name else None
+
+    found = [
+        (place, company.ticker, company.company_key)
+        for company in current_lists().companies
+        if (place := group(company)) is not None
+    ]
+    return company_options(key for _, _, key in sorted(found)[: settings.typeahead_max_results])
+
+
+def user_list_path(user: User) -> str:
+    """In the area `facts`. The key is that of the session, never one of a request."""
+    return f"user_lists/{user.user_key}.json"
 
 
 async def my_company_keys(snapshot: Snapshot, role: Role, user: User) -> list[str]:
     """The "my names" of the user: the linked analyst's companies, or the list the user keeps."""
-    raise NotImplementedError(_NOT_BUILT)
+    if user.analyst_key is not None:
+        rows = current_lists().coverage
+        return list(
+            dict.fromkeys(row.company_key for row in rows if row.analyst_key == user.analyst_key)
+        )
+    try:
+        content = await ports().files.get("facts", user_list_path(user))
+    except FileMissing:
+        return []
+    return UserList.model_validate_json(content).company_keys

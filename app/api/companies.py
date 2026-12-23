@@ -1,4 +1,4 @@
-"""The company type-ahead route. Stub: S4 builds the body (docs/specs/11-lookups.md)."""
+"""The company type-ahead route. Rules: docs/specs/11-lookups.md."""
 
 from typing import Annotated
 
@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN
 from app.auth.guards import require_user
+from app.facts import lookups
 from app.models.api import CompanyOptionList, User
+from app.policy.snapshot import current_snapshot
 
 router = APIRouter(prefix="/api/companies", tags=["support"])
 
@@ -15,4 +17,4 @@ router = APIRouter(prefix="/api/companies", tags=["support"])
 async def search_companies(
     q: Annotated[str, Query(min_length=2, max_length=60)], user: User = Depends(require_user)
 ) -> CompanyOptionList:
-    raise NotImplementedError("S4 builds the type-ahead route")
+    return CompanyOptionList(items=await lookups.company_search(current_snapshot(), user.role, q))

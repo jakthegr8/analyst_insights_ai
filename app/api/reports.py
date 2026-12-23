@@ -1,20 +1,34 @@
-"""The report routes. Stub: S4 builds the bodies (docs/specs/11-lookups.md)."""
+"""The report routes. Rules: docs/specs/11-lookups.md."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response
 
-from app.api.errors import FORBIDDEN, INVALID, NOT_FOUND, NOT_SIGNED_IN, RESTRICTED
+from app.api.errors import FORBIDDEN, INVALID, NOT_FOUND, NOT_SIGNED_IN, RESTRICTED, ApiError
 from app.auth.guards import require_user
+from app.facts import lookups
 from app.models.api import ReportDetail, ReportFacets, ReportList, User
 from app.models.base import ResearchArea
+from app.policy.snapshot import current_snapshot
+from app.ports import ports
+from contracts.ports import FileMissing
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
 DocumentId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_\-]{1,64}$")]
 
-_NOT_BUILT = "S4 builds the report routes"
+
+@contextmanager
+def _as_replies() -> Iterator[None]:
+    try:
+        yield
+    except lookups.ReportNotFound as error:
+        raise ApiError(404, "not_found") from error
+    except lookups.ReportRestricted as error:
+        raise ApiError(403, "restricted") from error
 
 
 @router.get("", operation_id="listReports", responses={**NOT_SIGNED_IN, **FORBIDDEN, **INVALID})
@@ -31,13 +45,26 @@ async def list_reports(
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
     user: User = Depends(require_user),
 ) -> ReportList:
-    raise NotImplementedError(_NOT_BUILT)
+    return await lookups.report_list(
+        current_snapshot(),
+        user.role,
+        company=company,
+        research_area=research_area,
+        doc_kind=doc_kind,
+        sector=sector,
+        region=region,
+        analyst=analyst,
+        published_from=published_from,
+        published_to=published_to,
+        page=page,
+        page_size=page_size,
+    )
 
 
 # Before `/{document_id}`: the first route that matches takes the request.
 @router.get("/facets", operation_id="getReportFacets", responses={**NOT_SIGNED_IN, **FORBIDDEN})
 async def get_report_facets(user: User = Depends(require_user)) -> ReportFacets:
-    raise NotImplementedError(_NOT_BUILT)
+    return await lookups.report_facets(current_snapshot(), user.role)
 
 
 @router.get(
@@ -46,7 +73,8 @@ async def get_report_facets(user: User = Depends(require_user)) -> ReportFacets:
     responses={**NOT_SIGNED_IN, **RESTRICTED, **NOT_FOUND},
 )
 async def get_report(document_id: DocumentId, user: User = Depends(require_user)) -> ReportDetail:
-    raise NotImplementedError(_NOT_BUILT)
+    with _as_replies():
+        return await lookups.report_detail(current_snapshot(), user.role, document_id)
 
 
 @router.get(
@@ -64,4 +92,20 @@ async def get_report(document_id: DocumentId, user: User = Depends(require_user)
     },
 )
 async def get_report_file(document_id: DocumentId, user: User = Depends(require_user)) -> Response:
-    raise NotImplementedError(_NOT_BUILT)
+    with _as_replies():
+        report = lookups.readable_report(current_snapshot(), user.role, document_id)
+    try:
+        content = await ports().files.get("raw", f"reports/{report.document_id}.pdf")
+    except FileMissing as error:
+        raise ApiError(404, "not_found") from error
+    # shortcut: this is the file that is in `raw` now. Between a replaced file and its load, the
+    # viewer can show pages that the passages do not match: run the loader after a replacement.
+    return Response(
+        content,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": "inline",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        },
+    )

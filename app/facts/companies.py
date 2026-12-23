@@ -1,11 +1,19 @@
-"""Company matching. Stub: S4 builds it (decision D-17).
+"""Company matching (decision D-17).
 
 The matching rule: docs/specs/06-answering.md. The loader, the question checks
 and the sentence checks all call `find_companies`.
 """
 
+import re
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import Literal
+
+from app.models.input import Company
+from app.policy.snapshot import SnapshotStale, current_lists, was_read
+
+_WORD = re.compile(r"\w+")
+_SUFFIX = re.compile(r"[,\s]+(co|inc|ltd|corp)\.?$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -17,6 +25,113 @@ class CompanyMention:
     strength: Literal["strong", "weak"]
 
 
+_Kind = Literal["key", "ticker", "name"]
+
+
+@dataclass(frozen=True)
+class _Form:
+    """One way to write one company."""
+
+    kind: _Kind
+    pattern: re.Pattern[str]
+    company_key: str
+
+
+# The first word of a form, in lower case, to the forms that start with it.
+_Index = dict[str, list[_Form]]
+_built: tuple[tuple[Company, ...], _Index] = ((), {})
+
+
+def _name_pattern(name: str) -> str:
+    suffix = _SUFFIX.search(name)
+    stem = name[: suffix.start()] if suffix else name
+    words = r"\s+".join(re.escape(word) for word in stem.split())
+    words = re.sub("['’]", "['’]", words)
+    return words + (rf"(?:,?\s+{suffix[1]}\.?)?" if suffix else "")
+
+
+def _index(companies: tuple[Company, ...]) -> _Index:
+    """The forms of every company. Built again when the company list was read again."""
+    global _built
+    if _built[0] is companies:
+        return _built[1]
+    index: _Index = defaultdict(list)
+
+    def add(kind: _Kind, form: str, pattern: str, key: str) -> None:
+        if first := _WORD.match(form):
+            whole = re.compile(rf"{pattern}(?!\w)", 0 if kind == "key" else re.IGNORECASE)
+            index[first[0].lower()].append(_Form(kind, whole, key))
+
+    for company in companies:
+        key = company.company_key
+        add("key", key, re.escape(key), key)
+        add("ticker", company.ticker, re.escape(company.ticker), key)
+        for name in (company.name, *company.aliases):
+            form = re.sub(r"^\W+", "", name).rstrip()  # a match starts at a word
+            add("name", form, _name_pattern(form), key)
+    _built = (companies, dict(index))
+    return _built[1]
+
+
+def _supported(text: str, start: int, end: int) -> bool:
+    """A short ticker directly after `$`, or in brackets."""
+    before, after = text[start - 1 : start], text[end : end + 1]
+    return before == "$" or f"{before}{after}" in ("()", "[]", "{}")
+
+
 def find_companies(text: str) -> list[CompanyMention]:
-    """Every mention of a company of the company list in `text`, in text order."""
-    raise NotImplementedError("S4 builds find_companies")
+    """Every mention of a company of the company list in `text`, in text order.
+
+    A token ends where no letter, digit or underscore follows, so "ZZRL's" and "ZZRL:" match as
+    well. A mention inside a longer one does not count: "Sample Rail" in "Sample Rail Holdings".
+
+    Raises `SnapshotStale` when no valid company list was read since the start: a text would
+    then look as if it named no company.
+    """
+    if not was_read("companies"):
+        raise SnapshotStale
+    index = _index(current_lists().companies)
+    found = [
+        (match.start(), match.end(), form)
+        for word in _WORD.finditer(text)
+        for form in index.get(word[0].lower(), ())
+        if (match := form.pattern.match(text, word.start()))
+    ]
+    named = {form.company_key for _, _, form in found if form.kind == "name"}
+
+    # Place in the text to the companies found there, for each strength.
+    strong: dict[tuple[int, int], list[str]] = defaultdict(list)
+    weak: dict[tuple[int, int], list[str]] = defaultdict(list)
+    for start, end, form in found:
+        keys = strong
+        if form.kind == "ticker":
+            upper = text[start:end] == text[start:end].upper()
+            if end - start > 2:
+                keys = strong if upper else weak
+            elif not upper:
+                continue
+            elif form.company_key not in named and not _supported(text, start, end):
+                keys = weak
+        if form.company_key not in keys[start, end]:
+            keys[start, end].append(form.company_key)
+
+    mentions = [
+        CompanyMention(start, end, text[start:end], tuple(keys), "strong")
+        for (start, end), keys in strong.items()
+    ] + [
+        CompanyMention(start, end, text[start:end], tuple(keys), "weak")
+        for (start, end), keys in weak.items()
+        if (start, end) not in strong
+    ]
+    mentions = [
+        one
+        for one in mentions
+        if not any(
+            other.start <= one.start
+            and one.end <= other.end
+            and other.end - other.start > one.end - one.start
+            and (other.strength == "strong" or one.strength == "weak")
+            for other in mentions
+        )
+    ]
+    return sorted(mentions, key=lambda mention: (mention.start, mention.end))

@@ -1,21 +1,33 @@
-"""The "my names" routes. Stub: S4 builds the bodies (docs/specs/11-lookups.md)."""
+"""The "my names" routes. Rules: docs/specs/11-lookups.md."""
 
 from fastapi import APIRouter, Depends
 
-from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN
+from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN, ApiError
 from app.auth.guards import require_user
+from app.facts import lookups
 from app.models.api import MyList, MyListRequest, User
+from app.models.input import UserList
+from app.policy.snapshot import current_snapshot
+from app.ports import ports
 
 router = APIRouter(prefix="/api/my-list", tags=["coverage"])
-
-_NOT_BUILT = "S4 builds the my-list routes"
 
 
 @router.get("", operation_id="getMyList", responses={**NOT_SIGNED_IN, **FORBIDDEN})
 async def get_my_list(user: User = Depends(require_user)) -> MyList:
-    raise NotImplementedError(_NOT_BUILT)
+    keys = await lookups.my_company_keys(current_snapshot(), user.role, user)
+    return MyList(editable=user.analyst_key is None, companies=lookups.company_options(keys))
 
 
 @router.put("", operation_id="putMyList", responses={**NOT_SIGNED_IN, **FORBIDDEN, **INVALID})
 async def put_my_list(body: MyListRequest, user: User = Depends(require_user)) -> MyList:
-    raise NotImplementedError(_NOT_BUILT)
+    current_snapshot()  # nothing is read or written on a stale snapshot
+    if user.analyst_key is not None:
+        raise ApiError(403, "list_not_editable")
+    keys = list(dict.fromkeys(body.company_keys))
+    companies = lookups.company_options(keys)
+    if len(companies) != len(keys):
+        raise ApiError(422, "invalid_request")
+    content = UserList(company_keys=keys).model_dump_json().encode()
+    await ports().files.put("facts", lookups.user_list_path(user), content, overwrite=True)
+    return MyList(editable=True, companies=companies)

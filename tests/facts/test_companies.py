@@ -1,0 +1,82 @@
+"""Company matching (docs/specs/06-answering.md, D-17)."""
+
+import pytest
+
+from app.facts.companies import find_companies
+from app.policy import snapshot
+from app.policy.snapshot import SnapshotStale
+from app.ports import Ports
+from contracts.ports import FileStore
+from tests.facts.catalogue import BANK, HOLDINGS, PIPELINES, RAIL, ZINC, put_rows, rows_of
+
+Found = list[tuple[str, tuple[str, ...], str]]
+
+
+def found(text: str) -> Found:
+    mentions = find_companies(text)
+    assert all(text[m.start : m.end] == m.text for m in mentions)
+    assert mentions == sorted(mentions, key=lambda m: m.start)
+    return [(m.text, m.company_keys, m.strength) for m in mentions]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("The key ZZRL:XZZA is exact", [("ZZRL:XZZA", (RAIL,), "strong")]),
+        ("Rating on ZZRL?", [("ZZRL", (RAIL,), "strong")]),
+        ('("ZZRL", ZZPL)', [("ZZRL", (RAIL,), "strong"), ("ZZPL", (PIPELINES,), "strong")]),
+        ("ZZBK's target", [("ZZBK", (BANK,), "strong")]),
+        ("ZZBK: loans slow", [("ZZBK", (BANK,), "strong")]),
+        ("ZZRLX and XZZRL", []),
+        ("our view on SAMPLE  bank co", [("SAMPLE  bank co", (BANK,), "strong")]),
+        ("Sample Bank Company", [("Sample Bank", (BANK,), "strong")]),
+        ("Sample Banking", []),
+        ("Sample Railway grew", [("Sample Railway", (RAIL,), "strong")]),
+        # The longest mention counts, and a name of two companies gives both.
+        ("Sample Rail Co. grew", [("Sample Rail Co.", (RAIL,), "strong")]),
+        ("Sample Rail Holdings grew", [("Sample Rail Holdings", (HOLDINGS,), "strong")]),
+        ("Sample Rail grew", [("Sample Rail", (RAIL, HOLDINGS), "strong")]),
+        # A short ticker.
+        ("About $ZZ now", [("ZZ", (ZINC,), "strong")]),
+        ("ZZ is a mine", [("ZZ", (ZINC,), "weak")]),
+        ("zz is a sleep", []),
+        ("", []),
+    ],
+)
+async def test_the_matching_rule(files: FileStore, text: str, expected: Found) -> None:
+    assert found(text) == expected
+
+
+async def test_a_ticker_that_is_also_a_common_word(files: FileStore) -> None:
+    """Scenario: A ticker that is also a common word: the match is weak, so it needs the router."""
+    assert found("a word like zzbk in a sentence") == [("zzbk", (BANK,), "weak")]
+
+
+async def test_a_ticker_in_lower_case(files: FileStore) -> None:
+    assert found("what is our rating on zzrl?") == [("zzrl", (RAIL,), "weak")]
+
+
+async def test_a_short_ticker(files: FileStore) -> None:
+    assert found("Sample Zinc Co. (ZZ)") == [
+        ("Sample Zinc Co.", (ZINC,), "strong"),
+        ("ZZ", (ZINC,), "strong"),
+    ]
+    assert not [m for m in find_companies("ZZ alone") if m.strength == "strong"]
+    # The name in the same text supports the ticker, at any place.
+    assert found("ZZ rose. Sample Zinc said so.")[0] == ("ZZ", (ZINC,), "strong")
+
+
+async def test_a_ticker_listed_on_two_exchanges(files: FileStore) -> None:
+    rows = await rows_of(files, "companies.jsonl")
+    second = rows[0] | {"company_key": "ZZRL:XZZB", "exchange": "XZZB", "name": "Sample Other Co."}
+    await put_rows(files, "companies.jsonl", [*rows, second | {"aliases": []}])
+    await snapshot.refresh()
+    assert found("ZZRL") == [("ZZRL", (RAIL, "ZZRL:XZZB"), "strong")]
+    assert found("ZZRL:XZZB") == [("ZZRL:XZZB", ("ZZRL:XZZB",), "strong")]
+
+
+async def test_no_text_is_searched_without_a_company_list(ports: Ports) -> None:
+    await snapshot.startup()
+    with pytest.raises(SnapshotStale):
+        find_companies("Sample Bank Co.")
+    await snapshot.shutdown()
