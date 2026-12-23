@@ -1,0 +1,5 @@
+{"company_key": "ZZRL:XZZA", "ticker": "ZZRL", "exchange": "XZZA", "name": "Sample Rail Co.", "aliases": ["Sample Rail", "Sample Railway"], "sector": "Transportation", "region": "Region A", "currency": "USD"}
+{"company_key": "ZZRH:XZZA", "ticker": "ZZRH", "exchange": "XZZA", "name": "Sample Rail Holdings Co.", "aliases": ["Sample Rail", "Sample Rail Holdings"], "sector": "Transportation", "region": "Region A", "currency": "USD"}
+{"company_key": "ZZPL:XZZA", "ticker": "ZZPL", "exchange": "XZZA", "name": "Sample Pipelines Co.", "aliases": ["Sample Pipelines"], "sector": "Energy", "region": "Region A", "currency": "USD"}
+{"company_key": "ZZBK:XZZA", "ticker": "ZZBK", "exchange": "XZZA", "name": "Sample Bank Co.", "aliases": ["Sample Bank"], "sector": "Banks", "region": "Region B", "currency": "USD"}
+{"company_key": "ZZ:XZZA", "ticker": "ZZ", "exchange": "XZZA", "name": "Sample Zinc Co.", "aliases": ["Sample Zinc"], "sector": "Materials", "region": "Region B", "currency": "USD"}

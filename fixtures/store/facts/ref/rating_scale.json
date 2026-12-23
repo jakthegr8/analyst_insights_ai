@@ -1,0 +1,6 @@
+[
+  {"code": "BUY", "name": "Buy", "aliases": [], "meaning": "The total return is expected to be above that of the sector over the horizon.", "has_price_target": true, "rated": true, "horizon": "12 months", "order": 1},
+  {"code": "HOLD", "name": "Hold", "aliases": [], "meaning": "The total return is expected to be in line with that of the sector over the horizon.", "has_price_target": true, "rated": true, "horizon": "12 months", "order": 2},
+  {"code": "SELL", "name": "Sell", "aliases": [], "meaning": "The total return is expected to be below that of the sector over the horizon.", "has_price_target": true, "rated": true, "horizon": "12 months", "order": 3},
+  {"code": "NR", "name": "Not rated", "aliases": [], "meaning": "No rating and no price target are given.", "has_price_target": false, "rated": false, "horizon": null, "order": 4}
+]

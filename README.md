@@ -1,0 +1,56 @@
+# Analyst Insights AI
+
+A research assistant: a Python server (FastAPI) and an Angular front end. This is a proof of
+concept that runs on invented sample data. The specifications are in `docs/specs/`, and the
+contracts that every part keeps to are in `docs/contracts.md` and `contracts/`.
+
+## Install
+
+You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.12), Node 20 or 22 with npm
+(`web/.nvmrc`), and Google Chrome for the browser tests.
+
+    uv sync
+    (cd web && npm ci)
+
+## Check
+
+One command runs every check: Python lint (ruff), type check (mypy) and tests (pytest), then
+for the front end the lint, the unit tests, the production build, and the end-to-end tests in
+Chrome on the fakes.
+
+    ./check.sh
+
+It installs what is missing and stops at the first step that fails.
+
+To list the scenarios of a specification that no test carries the name of yet:
+
+    uv run python -m tests.contract.scenarios 02 09
+
+## Run on the fakes
+
+    (cd web && npm run build)
+    ./run_fakes.sh
+
+Then open http://127.0.0.1:8000. The application works on a copy of `fixtures/store/` in
+`data/store` and calls no outside service. `FRESH=1 ./run_fakes.sh` starts from a new copy;
+`PORT=9000 ./run_fakes.sh` takes another port.
+
+For work on the front end, `(cd web && npm start)` serves it on http://localhost:4200 with
+reload, and passes API calls to the application on port 8000.
+
+## Layout
+
+| Path | What it holds |
+| --- | --- |
+| `app/` | The server. `app/main.py` builds it and is, with `app/adapters/`, the only place that names an adapter. |
+| `contracts/` | The schemas, the API description and the ports. Read-only for a build session. |
+| `fixtures/` | The invented sample data, and the program that builds it (`fixtures/README.md`). |
+| `tests/` | The Python tests. `tests/contract/` holds the contract tests. |
+| `web/` | The Angular workspace. `web/e2e/` holds the end-to-end tests. |
+
+Who owns which file is in `docs/contracts.md`, section 9. In `web/e2e/`, the folder `smoke/`
+belongs to the skeleton, `ask/` to session S7 and `reports/` to session S8.
+
+After a change of `contracts/openapi.yaml`, run `(cd web && npm run api:types)` to write the
+TypeScript types of the API again. After a change of `fixtures/reports.py`, run
+`uv run python -m fixtures.build`.

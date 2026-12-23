@@ -1,0 +1,5 @@
+{"analyst_key": "an_01", "company_key": "ZZRL:XZZA", "rating_code": "BUY", "price": 30.40, "price_as_of": "2025-09-25", "price_target": 38.00, "currency": "USD", "horizon": "12 months", "industry": "Railways", "as_of": "2025-09-26"}
+{"analyst_key": "an_01", "company_key": "ZZRH:XZZA", "rating_code": "HOLD", "price": null, "price_as_of": null, "price_target": 21.00, "currency": "USD", "horizon": "12 months", "industry": "Railways", "as_of": "2025-09-19"}
+{"analyst_key": "an_01", "company_key": "ZZPL:XZZA", "rating_code": "HOLD", "price": 50.00, "price_as_of": "2025-09-25", "price_target": 52.00, "currency": "USD", "horizon": "12 months", "industry": "Pipelines", "as_of": "2025-08-14"}
+{"analyst_key": "an_02", "company_key": "ZZBK:XZZA", "rating_code": "SELL", "price": 18.00, "price_as_of": "2025-09-25", "price_target": 15.00, "currency": "USD", "horizon": "12 months", "industry": "Banks", "as_of": "2025-09-12"}
+{"analyst_key": "an_02", "company_key": "ZZ:XZZA", "rating_code": "NR", "price": null, "price_as_of": null, "price_target": null, "currency": null, "horizon": null, "industry": "Metals and mining", "as_of": "2025-09-12"}

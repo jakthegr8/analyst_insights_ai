@@ -1,0 +1,170 @@
+{
+ "page_count": 1,
+ "parser_name": "fixture",
+ "parser_version": "1",
+ "elements": [
+  {
+   "kind": "page_header",
+   "page": 1,
+   "order": 0,
+   "text": "Sample Research | Company report | 2025-08-14",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "title",
+   "page": 1,
+   "order": 1,
+   "text": "ZZPL: New pipeline opens in the west",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 2,
+   "text": "Analyst A",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 1,
+   "order": 3,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "Rating",
+     "Hold"
+    ],
+    [
+     "Price target",
+     "$52.00"
+    ],
+    [
+     "Currency",
+     "USD"
+    ],
+    [
+     "Horizon",
+     "12 months"
+    ],
+    [
+     "Price",
+     "$49.50"
+    ],
+    [
+     "Price date",
+     "2025-08-13"
+    ],
+    [
+     "Ticker",
+     "ZZPL"
+    ],
+    [
+     "Exchange",
+     "XZZA"
+    ],
+    [
+     "Sector",
+     "Energy"
+    ]
+   ],
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 4,
+   "text": "New pipeline",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 5,
+   "text": "The new pipeline of Sample Pipelines Co. (ZZPL) in the west of Region A opened in May 2025, four months late. It carried 210 thousand barrels a day in July 2025, which is 70% of its capacity of 300 thousand barrels a day.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 6,
+   "text": "We raise our 2026 EBITDA estimate by 4% to $2,210 million, because the pipeline fills faster than we forecast.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 7,
+   "text": "Valuation",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 8,
+   "text": "We raise our target to $52.00 from $49.00 and apply 10.0x to our 2026 EBITDA estimate of $2,210 million. The target implies a total return of 10% from the closing price of $49.50 on 2025-08-13, with a dividend yield of 5%.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 9,
+   "text": "Industry background",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 10,
+   "text": "Freight in Region A moves by rail, by pipeline and by road. Rail carries most of the grain, the fertiliser and the metals. Pipelines carry most of the crude oil and the natural gas. The regulator of Region A reviews the tariffs of both networks every five years, and the next review ends in 2027.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 11,
+   "text": "Risks",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 12,
+   "text": "The main risks are a lower tariff after the review of 2027 and a fall in the output of crude oil in the west of Region A.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 1,
+   "order": 13,
+   "text": "RPT000202 | Page 1 of 1",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  }
+ ]
+}

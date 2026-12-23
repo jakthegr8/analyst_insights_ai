@@ -1,0 +1,61 @@
+{
+  "name": "web",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "^18.19.1 || ^20.11.1 || ^22.0.0"
+  },
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "lint": "eslint . && tsc --noEmit -p e2e/tsconfig.json",
+    "test": "ng test --watch=false --browsers=ChromeHeadless",
+    "e2e": "playwright test",
+    "api:types": "node tools/api-types.mjs",
+    "api:check": "node tools/api-types.mjs --check"
+  },
+  "dependencies": {
+    "@angular/animations": "19.2.25",
+    "@angular/cdk": "19.2.19",
+    "@angular/common": "19.2.25",
+    "@angular/compiler": "19.2.25",
+    "@angular/core": "19.2.25",
+    "@angular/forms": "19.2.25",
+    "@angular/localize": "19.2.25",
+    "@angular/material": "19.2.19",
+    "@angular/platform-browser": "19.2.25",
+    "@angular/platform-browser-dynamic": "19.2.25",
+    "@angular/router": "19.2.25",
+    "@fontsource/source-sans-3": "5.3.2",
+    "@ng-bootstrap/ng-bootstrap": "18.0.0",
+    "@ng-select/ng-select": "15.0.0",
+    "@popperjs/core": "2.11.8",
+    "bootstrap": "5.3.9",
+    "ngx-extended-pdf-viewer": "32.1.5",
+    "ngx-ui-loader": "19.0.0",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1",
+    "zone.js": "0.15.1"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "19.2.27",
+    "@angular/cli": "19.2.27",
+    "@angular/compiler-cli": "19.2.25",
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.66.1",
+    "@types/jasmine": "5.1.15",
+    "@types/node": "20.19.43",
+    "angular-eslint": "19.8.1",
+    "eslint": "9.39.5",
+    "jasmine-core": "5.6.0",
+    "karma": "6.4.4",
+    "karma-chrome-launcher": "3.2.0",
+    "karma-coverage": "2.2.1",
+    "karma-jasmine": "5.1.0",
+    "karma-jasmine-html-reporter": "2.1.0",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.8.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

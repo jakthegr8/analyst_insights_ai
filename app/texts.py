@@ -1,0 +1,82 @@
+"""Fixed texts of the server (decision D-14).
+
+`TEXTS` holds the texts of docs/contracts.md, section 7, word for word. Every
+text that a user sees and that is not model output, report content or a
+sentence of `app/answer/templates.py` comes from this file. A contract test
+compares `TEXTS` with the contract.
+
+`ERROR_MESSAGES` holds one fixed message for each error code of the API
+description. An error reply holds the code and this message and nothing else.
+"""
+
+from typing import Final
+
+TEXTS: Final[dict[str, str]] = {
+    "label": "AI-generated summary, not a research report. Verify against the source.",
+    "decline.restricted": (
+        "Restricted: {tickers}. No rating, target or opinion is shown for a company on the restricted list."
+    ),
+    "decline.restricted_content": (
+        "The answer would cover a company on the restricted list. No answer is shown."
+    ),
+    "decline.restricted_report": (
+        "This report is not available at the moment. No answer is shown from it."
+    ),
+    "decline.nothing_passed": ("No part of the answer passed the checks. No answer is shown."),
+    "decline.no_evidence": (
+        "The published research that you can read does not hold an answer to this question."
+    ),
+    "decline.no_evidence_report": (
+        "This report does not cover that. No answer is shown from outside the report."
+    ),
+    "decline.out_of_scope": (
+        "The assistant reports what was published. It gives no advice beyond the research."
+    ),
+    "decline.estimate": (
+        "Estimates are not in this release. Ask about a rating, a price target or what a report says."
+    ),
+    "decline.personal_data": (
+        "The question holds an identity, bank or card number. Remove it and ask again."
+    ),
+    "decline.needs_clarification": (
+        "The question is not clear enough to answer. Name the company or the report."
+    ),
+    "decline.which_company": "More than one company matches. Which one do you mean?",
+    "decline.service_problem": (
+        "The assistant cannot answer at the moment. Try again in a few minutes."
+    ),
+    "reply.small_talk": (
+        "I answer questions about the firm's published research. Ask about a company, a report or a topic."
+    ),
+    "notice.sentence_removed": ("One sentence was removed because it did not pass the checks."),
+    "notice.answer_stopped": (
+        "The answer stops here because a part of it did not pass the checks."
+    ),
+    "notice.older_evidence": (
+        "No report of the last 12 months that you can read covers this. The sources below are older."
+    ),
+    "notice.passage_only": (
+        "The assistant cannot write an answer at the moment. These passages match the question."
+    ),
+    "notice.partial_summary": (
+        "This report is too long to read whole. The summary covers the main passages of each section."
+    ),
+}
+
+ERROR_MESSAGES: Final[dict[str, str]] = {
+    "sign_in_failed": "The user name or the password is not correct.",
+    "not_signed_in": "Sign in to continue.",
+    "password_change_required": "Change your password to continue.",
+    "xsrf_failed": "The request could not be checked. Reload the page and try again.",
+    "list_not_editable": "This list follows your coverage and cannot be changed here.",
+    "not_found": "Not found.",
+    "restricted": "This report is not available.",
+    "rate_limited": "Too many requests. Try again later.",
+    "invalid_request": "The request is not valid.",
+    "service_problem": "The service cannot reply at the moment. Try again in a few minutes.",
+}
+
+
+def text(key: str, **slots: str) -> str:
+    """The text of `key`, with its slots filled: `text("decline.restricted", tickers="ZZBK")`."""
+    return TEXTS[key].format(**slots)

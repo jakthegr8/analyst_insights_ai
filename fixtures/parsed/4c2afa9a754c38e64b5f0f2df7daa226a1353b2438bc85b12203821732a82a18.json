@@ -1,0 +1,465 @@
+{
+ "page_count": 5,
+ "parser_name": "fixture",
+ "parser_version": "1",
+ "elements": [
+  {
+   "kind": "page_header",
+   "page": 1,
+   "order": 0,
+   "text": "Sample Research | Company report | 2025-09-25",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "title",
+   "page": 1,
+   "order": 1,
+   "text": "ZZRL: Volume recovery supports a higher multiple",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 2,
+   "text": "Analyst A",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 1,
+   "order": 3,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "Rating",
+     "Buy"
+    ],
+    [
+     "Price target",
+     "$36.00"
+    ],
+    [
+     "Currency",
+     "USD"
+    ],
+    [
+     "Horizon",
+     "12 months"
+    ],
+    [
+     "Price",
+     "$30.00"
+    ],
+    [
+     "Price date",
+     "2025-09-24"
+    ],
+    [
+     "Ticker",
+     "ZZRL"
+    ],
+    [
+     "Exchange",
+     "XZZA"
+    ],
+    [
+     "Sector",
+     "Transportation"
+    ]
+   ],
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 4,
+   "text": "Summary",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 5,
+   "text": "Volumes at Sample Rail Co. (ZZRL) rose more than we forecast in the second quarter of 2025, and the recovery of bulk freight now shows in three of its four corridors. We move our rating to Buy from Hold and raise our price target to $36.00 from $34.00. Carloads rose 6.2% on a year earlier, against our forecast of 4.0%. We raise our 2026 EBITDA estimate by 3% to $1,240 million. The main risks are a weak grain harvest and the wage talks of early 2026.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 1,
+   "order": 6,
+   "text": "RPT000123 | Page 1 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_header",
+   "page": 2,
+   "order": 7,
+   "text": "Sample Research | Company report | 2025-09-25",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 2,
+   "order": 8,
+   "text": "Volumes",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 9,
+   "text": "Carloads rose 6.2% on a year earlier in the second quarter of 2025, the first rise in five quarters. Bulk freight led the recovery: grain carloads rose 11.4% and fertiliser carloads rose 8.3%. Intermodal volumes fell 1.5%, because two customers moved freight to road haulage in the east of Region A.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 10,
+   "text": "The operating margin rose to 39% from 37% a year earlier, as the fixed costs of the network were spread over more carloads. Fuel costs fell 4% and staff costs rose 2%.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 11,
+   "text": "Table 1: Results and estimates",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 2,
+   "order": 12,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "$ millions",
+     "2024",
+     "2025E",
+     "2026E"
+    ],
+    [
+     "Revenue",
+     "3,410",
+     "3,620",
+     "3,845"
+    ],
+    [
+     "EBITDA",
+     "1,120",
+     "1,185",
+     "1,240"
+    ],
+    [
+     "Net income",
+     "512",
+     "548",
+     "590"
+    ],
+    [
+     "Capital spending",
+     "640",
+     "655",
+     "660"
+    ]
+   ],
+   "header_rows": 1
+  },
+  {
+   "kind": "heading",
+   "page": 2,
+   "order": 13,
+   "text": "Pricing",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 14,
+   "text": "Base tariffs rose 3.5% in July 2025, the largest rise since 2022. About 60% of the contracts by revenue come up for renewal before the end of 2026, and the first renewals of this year were signed at rates 4% to 5% above the old ones.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 15,
+   "text": "Crude oil by rail stays a small business for the company. Sample Pipelines Co. (ZZPL) opened a new pipeline in the west of Region A in May 2025, and our forecast for crude carloads in 2026 is a fall of about 30%.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 2,
+   "order": 16,
+   "text": "RPT000123 | Page 2 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_header",
+   "page": 3,
+   "order": 17,
+   "text": "Sample Research | Company report | 2025-09-25",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 3,
+   "order": 18,
+   "text": "Valuation",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 3,
+   "order": 19,
+   "text": "We raise our target to $36.00 from $34.00 and apply 11.5x to our 2026 EBITDA estimate. The multiple was 11.0x before, and 11.5x is the average of the last five years for the railways of Region A. The target implies a total return of 22% from the closing price of $30.00 on 2025-09-24, with a dividend yield of 2%.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 3,
+   "order": 20,
+   "text": "Risks",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 3,
+   "order": 21,
+   "text": "The main risks to our target are a grain harvest below the five-year average, the wage talks of early 2026 and a slow recovery of intermodal volumes. A fall of 1% in carloads lowers our 2026 EBITDA estimate by about $14 million.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 3,
+   "order": 22,
+   "text": "Industry background",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 3,
+   "order": 23,
+   "text": "Freight in Region A moves by rail, by pipeline and by road. Rail carries most of the grain, the fertiliser and the metals. Pipelines carry most of the crude oil and the natural gas. The regulator of Region A reviews the tariffs of both networks every five years, and the next review ends in 2027.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 3,
+   "order": 24,
+   "text": "RPT000123 | Page 3 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_header",
+   "page": 4,
+   "order": 25,
+   "text": "Sample Research | Company report | 2025-09-25",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 4,
+   "order": 26,
+   "text": "Disclosures",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 4,
+   "order": 27,
+   "text": "Rating scale",
+   "level": 2,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 4,
+   "order": 28,
+   "text": "Buy (BUY): The total return is expected to be above that of the sector over the horizon. Hold (HOLD): The total return is expected to be in line with that of the sector over the horizon. Sell (SELL): The total return is expected to be below that of the sector over the horizon. Not rated (NR): No rating and no price target are given.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 4,
+   "order": 29,
+   "text": "Company disclosures",
+   "level": 2,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 4,
+   "order": 30,
+   "text": "Analyst A certifies that the views in this document are the analyst's own. The publisher received no fee from Sample Rail Co. in the last 12 months.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 4,
+   "order": 31,
+   "text": "Distribution of ratings",
+   "level": 2,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 4,
+   "order": 32,
+   "text": "Table 2: Distribution of ratings as of 2025-06-30",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 4,
+   "order": 33,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "Rating",
+     "Share of companies"
+    ],
+    [
+     "Buy",
+     "40%"
+    ],
+    [
+     "Hold",
+     "45%"
+    ],
+    [
+     "Sell",
+     "15%"
+    ],
+    [
+     "Not rated",
+     "0%"
+    ]
+   ],
+   "header_rows": 1
+  },
+  {
+   "kind": "page_footer",
+   "page": 4,
+   "order": 34,
+   "text": "RPT000123 | Page 4 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_header",
+   "page": 5,
+   "order": 35,
+   "text": "Sample Research | Company report | 2025-09-25",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 5,
+   "order": 36,
+   "text": "Legal notice",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 5,
+   "order": 37,
+   "text": "This document is a sample. It was written to test software. The companies, the figures and the views in it are invented, and nobody may act on them. It is not investment research and it is not an offer to deal in a security.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 5,
+   "order": 38,
+   "text": "A sample document may be copied inside the project that it belongs to. It may not be given to a client or to the public. The publisher of a real report would state here the laws that apply to it in each place where it is read.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 5,
+   "order": 39,
+   "text": "Past results say nothing certain about later results. A forecast is an opinion at the date of the document and may change with no notice. The value of a security can fall as well as rise.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 5,
+   "order": 40,
+   "text": "RPT000123 | Page 5 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  }
+ ]
+}

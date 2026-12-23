@@ -1,0 +1,88 @@
+/* The one global style file: the font, the variables of the mockup, and the base rules.
+   A screen styles itself in its own component. It uses these variables and adds none here. */
+
+@import '@fontsource/source-sans-3/latin-400.css';
+@import '@fontsource/source-sans-3/latin-600.css';
+@import '@fontsource/source-sans-3/latin-700.css';
+
+:root {
+  /* Colours */
+  --aia-brand: #8b1d41;
+  --aia-brand-dark: #6a1532;
+  --aia-ink: #383b3e;
+  --aia-ink-strong: #000000;
+  --aia-muted: #555555;
+  --aia-line: #bbbcbc;
+  --aia-line-strong: #707070;
+  --aia-band: #f5f5f5;
+  --aia-card: #e4e4e4;
+  --aia-paper: #ffffff;
+
+  /* Type */
+  --aia-font: 'Source Sans 3', 'Segoe UI', sans-serif;
+  --aia-font-size: 16px;
+  --aia-line-height: 26px;
+  --aia-caps-spacing: 1.4px;
+
+  /* Layout */
+  --aia-page-width: 1280px;
+  --aia-page-padding: 32px;
+  --aia-radius-pill: 50px;
+  --aia-radius-button: 4px;
+
+  /* The library themes follow the brand colour. */
+  --bs-primary: var(--aia-brand);
+  --bs-link-color: var(--aia-brand);
+  --bs-link-hover-color: var(--aia-brand-dark);
+  --bs-body-font-family: var(--aia-font);
+  --bs-body-color: var(--aia-ink);
+  --mat-sys-primary: var(--aia-brand);
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--aia-font);
+  font-size: var(--aia-font-size);
+  line-height: var(--aia-line-height);
+  color: var(--aia-ink);
+  background: var(--aia-paper);
+}
+
+a {
+  color: var(--aia-brand);
+}
+
+a:hover {
+  color: var(--aia-brand-dark);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--aia-brand);
+  outline-offset: 2px;
+}
+
+@keyframes aia-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.aia-rise {
+  animation: aia-rise 0.5s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aia-rise {
+    animation: none;
+  }
+}

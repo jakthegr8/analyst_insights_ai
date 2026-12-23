@@ -1,0 +1,59 @@
+[project]
+name = "analyst-insights-ai"
+version = "0.1.0"
+description = "Analyst Insights AI: the common core"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "argon2-cffi",
+    "fastapi",
+    "pydantic",
+    "pydantic-settings",
+    "pypdf",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2",
+    "jsonschema",
+    "mypy",
+    "pytest",
+    "pyyaml",
+    "ruff",
+    "types-jsonschema",
+    "types-pyyaml",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["web", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI reads `Depends(...)` and `Query(...)` from argument defaults.
+"app/api/*.py" = ["B008"]
+"app/auth/guards.py" = ["B008"]
+"app/texts.py" = ["E501"]  # the fixed texts are copied whole
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["app", "contracts", "fixtures", "tests"]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_untyped_decorators = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--import-mode=importlib --strict-markers -q"
+anyio_mode = "auto"

@@ -1,0 +1,222 @@
+{
+ "page_count": 2,
+ "parser_name": "fixture",
+ "parser_version": "1",
+ "elements": [
+  {
+   "kind": "page_header",
+   "page": 1,
+   "order": 0,
+   "text": "Sample Research | Company report | 2025-09-26",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "title",
+   "page": 1,
+   "order": 1,
+   "text": "ZZRL: Target raised after the September traffic data",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 2,
+   "text": "Analyst A",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 1,
+   "order": 3,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "Rating",
+     "Buy"
+    ],
+    [
+     "Price target",
+     "$38.00"
+    ],
+    [
+     "Currency",
+     "USD"
+    ],
+    [
+     "Horizon",
+     "12 months"
+    ],
+    [
+     "Price",
+     "$30.40"
+    ],
+    [
+     "Price date",
+     "2025-09-25"
+    ],
+    [
+     "Ticker",
+     "ZZRL"
+    ],
+    [
+     "Exchange",
+     "XZZA"
+    ],
+    [
+     "Sector",
+     "Transportation"
+    ]
+   ],
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 4,
+   "text": "September traffic",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 5,
+   "text": "Weekly carloads of Sample Rail Co. (ZZRL) rose 7.9% on a year earlier in the four weeks to 2025-09-20, after a rise of 6.2% in the second quarter. Grain carloads rose 13.0% as the harvest started two weeks early. Intermodal volumes were flat, the first month without a fall since January 2025.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 6,
+   "text": "Estimates",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 7,
+   "text": "We raise our 2026 revenue estimate by 1% to $3,885 million and our 2026 EBITDA estimate by 2% to $1,265 million. Our 2025 estimates do not change.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 8,
+   "text": "Table 1: Estimates after the September data",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 1,
+   "order": 9,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "$ millions",
+     "2025E",
+     "2026E old",
+     "2026E new"
+    ],
+    [
+     "Revenue",
+     "3,620",
+     "3,845",
+     "3,885"
+    ],
+    [
+     "EBITDA",
+     "1,185",
+     "1,240",
+     "1,265"
+    ],
+    [
+     "Net income",
+     "548",
+     "590",
+     "604"
+    ]
+   ],
+   "header_rows": 1
+  },
+  {
+   "kind": "page_footer",
+   "page": 1,
+   "order": 10,
+   "text": "RPT000124 | Page 1 of 2",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_header",
+   "page": 2,
+   "order": 11,
+   "text": "Sample Research | Company report | 2025-09-26",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 2,
+   "order": 12,
+   "text": "Valuation",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 13,
+   "text": "We raise our target to $38.00 from $36.00 and apply 12.0x to our 2026 EBITDA estimate of $1,265 million. The higher multiple reflects two quarters of volume growth above 6%. The target implies a total return of 27% from the closing price of $30.40 on 2025-09-25, with a dividend yield of 2%.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 2,
+   "order": 14,
+   "text": "Risks",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 15,
+   "text": "An early harvest moves grain carloads from the fourth quarter into the third quarter, so the growth of September may not last. The wage talks of early 2026 are the second risk.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 2,
+   "order": 16,
+   "text": "RPT000124 | Page 2 of 2",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  }
+ ]
+}

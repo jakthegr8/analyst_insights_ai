@@ -1,0 +1,68 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1541 >>
+stream
+BT /F1 8 Tf 72 756 Td (Sample Research | Company report | 2025-09-12) Tj ET
+0.4 w 72 750 m 540 750 l S
+BT /F1 8 Tf 72 40 Td (RPT000401 | Page 1 of 1) Tj ET
+BT /F2 16 Tf 72 724 Td (ZZ: A first look at the new mine) Tj ET
+BT /F1 10 Tf 72 700 Td (Analyst B) Tj ET
+BT /F3 9 Tf 78 681 Td (Rating       Not rated) Tj ET
+BT /F3 9 Tf 78 669 Td (Currency           USD) Tj ET
+BT /F3 9 Tf 78 657 Td (Price            $4.20) Tj ET
+BT /F3 9 Tf 78 645 Td (Price date  2025-09-11) Tj ET
+BT /F3 9 Tf 78 633 Td (Ticker              ZZ) Tj ET
+BT /F3 9 Tf 78 621 Td (Exchange          XZZA) Tj ET
+BT /F3 9 Tf 78 609 Td (Sector       Materials) Tj ET
+0.6 w 72 603 220 84 re S
+BT /F2 12 Tf 72 579 Td (The mine) Tj ET
+BT /F1 10 Tf 72 562 Td (Sample Zinc Co. \(ZZ\) plans to open a new zinc mine in the north of Region B in 2027. The) Tj ET
+BT /F1 10 Tf 72 549 Td (mine would lift the output of the company to 310 thousand tonnes a year from 240) Tj ET
+BT /F1 10 Tf 72 536 Td (thousand tonnes in 2024.) Tj ET
+BT /F2 12 Tf 72 509 Td (Costs) Tj ET
+BT /F1 10 Tf 72 492 Td (The plan of ZZ gives a cash cost of $0.85 for each pound of zinc, against $0.98 at the) Tj ET
+BT /F1 10 Tf 72 479 Td (two mines that work today. The cost of building the mine is $420 million, of which $150) Tj ET
+BT /F1 10 Tf 72 466 Td (million is spent.) Tj ET
+BT /F2 12 Tf 72 439 Td (What we watch) Tj ET
+BT /F1 10 Tf 72 422 Td (The mine needs a water permit, and the decision is due in the first half of 2026. The) Tj ET
+BT /F1 10 Tf 72 409 Td (closing price was $4.20 on 2025-09-11.) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Title (ZZ: A first look at the new mine) /Author (Sample Research) /Producer (fixtures/build.py) >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000000561 00000 n 
+0000002154 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 8 0 R >>
+startxref
+2273
+%%EOF

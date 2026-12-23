@@ -1,0 +1,77 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 2369 >>
+stream
+BT /F1 8 Tf 72 756 Td (Sample Research | Company report | 2025-08-14) Tj ET
+0.4 w 72 750 m 540 750 l S
+BT /F1 8 Tf 72 40 Td (RPT000202 | Page 1 of 1) Tj ET
+BT /F2 16 Tf 72 724 Td (ZZPL: New pipeline opens in the west) Tj ET
+BT /F1 10 Tf 72 700 Td (Analyst A) Tj ET
+BT /F3 9 Tf 78 681 Td (Rating              Hold) Tj ET
+BT /F3 9 Tf 78 669 Td (Price target      $52.00) Tj ET
+BT /F3 9 Tf 78 657 Td (Currency             USD) Tj ET
+BT /F3 9 Tf 78 645 Td (Horizon        12 months) Tj ET
+BT /F3 9 Tf 78 633 Td (Price             $49.50) Tj ET
+BT /F3 9 Tf 78 621 Td (Price date    2025-08-13) Tj ET
+BT /F3 9 Tf 78 609 Td (Ticker              ZZPL) Tj ET
+BT /F3 9 Tf 78 597 Td (Exchange            XZZA) Tj ET
+BT /F3 9 Tf 78 585 Td (Sector            Energy) Tj ET
+0.6 w 72 579 220 108 re S
+BT /F2 12 Tf 72 555 Td (New pipeline) Tj ET
+BT /F1 10 Tf 72 538 Td (The new pipeline of Sample Pipelines Co. \(ZZPL\) in the west of Region A opened in May) Tj ET
+BT /F1 10 Tf 72 525 Td (2025, four months late. It carried 210 thousand barrels a day in July 2025, which is 70%) Tj ET
+BT /F1 10 Tf 72 512 Td (of its capacity of 300 thousand barrels a day.) Tj ET
+BT /F1 10 Tf 72 493 Td (We raise our 2026 EBITDA estimate by 4% to $2,210 million, because the pipeline fills) Tj ET
+BT /F1 10 Tf 72 480 Td (faster than we forecast.) Tj ET
+BT /F2 12 Tf 72 453 Td (Valuation) Tj ET
+BT /F1 10 Tf 72 436 Td (We raise our target to $52.00 from $49.00 and apply 10.0x to our 2026 EBITDA estimate of) Tj ET
+BT /F1 10 Tf 72 423 Td ($2,210 million. The target implies a total return of 10% from the closing price of) Tj ET
+BT /F1 10 Tf 72 410 Td ($49.50 on 2025-08-13, with a dividend yield of 5%.) Tj ET
+BT /F2 12 Tf 72 383 Td (Industry background) Tj ET
+BT /F1 10 Tf 72 366 Td (Freight in Region A moves by rail, by pipeline and by road. Rail carries most of the) Tj ET
+BT /F1 10 Tf 72 353 Td (grain, the fertiliser and the metals. Pipelines carry most of the crude oil and the) Tj ET
+BT /F1 10 Tf 72 340 Td (natural gas. The regulator of Region A reviews the tariffs of both networks every five) Tj ET
+BT /F1 10 Tf 72 327 Td (years, and the next review ends in 2027.) Tj ET
+BT /F2 12 Tf 72 300 Td (Risks) Tj ET
+BT /F1 10 Tf 72 283 Td (The main risks are a lower tariff after the review of 2027 and a fall in the output of) Tj ET
+BT /F1 10 Tf 72 270 Td (crude oil in the west of Region A.) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Title (ZZPL: New pipeline opens in the west) /Author (Sample Research) /Producer (fixtures/build.py) >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000000561 00000 n 
+0000002982 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 8 0 R >>
+startxref
+3105
+%%EOF

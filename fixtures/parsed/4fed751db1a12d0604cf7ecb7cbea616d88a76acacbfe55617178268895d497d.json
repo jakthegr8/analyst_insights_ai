@@ -1,0 +1,161 @@
+{
+ "page_count": 1,
+ "parser_name": "fixture",
+ "parser_version": "1",
+ "elements": [
+  {
+   "kind": "page_header",
+   "page": 1,
+   "order": 0,
+   "text": "Sample Research | Company report | 2024-06-12",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "title",
+   "page": 1,
+   "order": 1,
+   "text": "ZZPL: A steady year for throughput",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 2,
+   "text": "Analyst A",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 1,
+   "order": 3,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "Rating",
+     "Hold"
+    ],
+    [
+     "Price target",
+     "$49.00"
+    ],
+    [
+     "Currency",
+     "USD"
+    ],
+    [
+     "Horizon",
+     "12 months"
+    ],
+    [
+     "Price",
+     "$47.20"
+    ],
+    [
+     "Price date",
+     "2024-06-11"
+    ],
+    [
+     "Ticker",
+     "ZZPL"
+    ],
+    [
+     "Exchange",
+     "XZZA"
+    ],
+    [
+     "Sector",
+     "Energy"
+    ]
+   ],
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 4,
+   "text": "Throughput",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 5,
+   "text": "Throughput at Sample Pipelines Co. (ZZPL) rose 2.1% in 2023 to 1.84 million barrels a day, and our forecast for 2024 is a rise of 1.5%. Crude oil made up 70% of the volume and natural gas liquids the rest.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 6,
+   "text": "Tariffs",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 7,
+   "text": "About 85% of the revenue comes from contracts of ten years or more with fixed tariffs that rise with inflation. The regulator of Region A set the tariffs of the other 15% in 2022, and its next review ends in 2027.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 8,
+   "text": "Valuation",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 9,
+   "text": "Our target of $49.00 applies 10.0x to our 2025 EBITDA estimate of $2,050 million. The target implies a total return of 9% from the closing price of $47.20 on 2024-06-11, with a dividend yield of 5%.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 10,
+   "text": "Risks",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 11,
+   "text": "The main risks are a lower tariff after the review of 2027 and a delay of the new pipeline in the west of Region A, which is due to open in 2025.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 1,
+   "order": 12,
+   "text": "RPT000201 | Page 1 of 1",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  }
+ ]
+}

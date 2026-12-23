@@ -1,0 +1,25 @@
+<header>
+  <div class="brand">
+    <div class="page brand-row">
+      <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 2C12.6 7.5 16.5 11.4 22 12C16.5 12.6 12.6 16.5 12 22C11.4 16.5 7.5 12.6 2 12C7.5 11.4 11.4 7.5 12 2Z"
+        />
+      </svg>
+      <div>
+        <div class="name">Analyst Insights <span>AI</span></div>
+        <div class="tagline">Research assistant</div>
+      </div>
+    </div>
+  </div>
+  <nav class="navigation" aria-label="Screens">
+    <div class="page">
+      @for (link of links; track link.route) {
+        <a [routerLink]="link.route" routerLinkActive="active">{{ link.text }}</a>
+      }
+    </div>
+  </nav>
+</header>
+<main class="page">
+  <router-outlet></router-outlet>
+</main>

@@ -1,0 +1,74 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 2050 >>
+stream
+BT /F1 8 Tf 72 756 Td (Sample Research | Company report | 2024-06-12) Tj ET
+0.4 w 72 750 m 540 750 l S
+BT /F1 8 Tf 72 40 Td (RPT000201 | Page 1 of 1) Tj ET
+BT /F2 16 Tf 72 724 Td (ZZPL: A steady year for throughput) Tj ET
+BT /F1 10 Tf 72 700 Td (Analyst A) Tj ET
+BT /F3 9 Tf 78 681 Td (Rating              Hold) Tj ET
+BT /F3 9 Tf 78 669 Td (Price target      $49.00) Tj ET
+BT /F3 9 Tf 78 657 Td (Currency             USD) Tj ET
+BT /F3 9 Tf 78 645 Td (Horizon        12 months) Tj ET
+BT /F3 9 Tf 78 633 Td (Price             $47.20) Tj ET
+BT /F3 9 Tf 78 621 Td (Price date    2024-06-11) Tj ET
+BT /F3 9 Tf 78 609 Td (Ticker              ZZPL) Tj ET
+BT /F3 9 Tf 78 597 Td (Exchange            XZZA) Tj ET
+BT /F3 9 Tf 78 585 Td (Sector            Energy) Tj ET
+0.6 w 72 579 220 108 re S
+BT /F2 12 Tf 72 555 Td (Throughput) Tj ET
+BT /F1 10 Tf 72 538 Td (Throughput at Sample Pipelines Co. \(ZZPL\) rose 2.1% in 2023 to 1.84 million barrels a) Tj ET
+BT /F1 10 Tf 72 525 Td (day, and our forecast for 2024 is a rise of 1.5%. Crude oil made up 70% of the volume) Tj ET
+BT /F1 10 Tf 72 512 Td (and natural gas liquids the rest.) Tj ET
+BT /F2 12 Tf 72 485 Td (Tariffs) Tj ET
+BT /F1 10 Tf 72 468 Td (About 85% of the revenue comes from contracts of ten years or more with fixed tariffs) Tj ET
+BT /F1 10 Tf 72 455 Td (that rise with inflation. The regulator of Region A set the tariffs of the other 15% in) Tj ET
+BT /F1 10 Tf 72 442 Td (2022, and its next review ends in 2027.) Tj ET
+BT /F2 12 Tf 72 415 Td (Valuation) Tj ET
+BT /F1 10 Tf 72 398 Td (Our target of $49.00 applies 10.0x to our 2025 EBITDA estimate of $2,050 million. The) Tj ET
+BT /F1 10 Tf 72 385 Td (target implies a total return of 9% from the closing price of $47.20 on 2024-06-11, with) Tj ET
+BT /F1 10 Tf 72 372 Td (a dividend yield of 5%.) Tj ET
+BT /F2 12 Tf 72 345 Td (Risks) Tj ET
+BT /F1 10 Tf 72 328 Td (The main risks are a lower tariff after the review of 2027 and a delay of the new) Tj ET
+BT /F1 10 Tf 72 315 Td (pipeline in the west of Region A, which is due to open in 2025.) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Title (ZZPL: A steady year for throughput) /Author (Sample Research) /Producer (fixtures/build.py) >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000000561 00000 n 
+0000002663 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 8 0 R >>
+startxref
+2784
+%%EOF

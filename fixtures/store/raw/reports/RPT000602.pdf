@@ -1,0 +1,76 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 2142 >>
+stream
+BT /F1 8 Tf 72 756 Td (Sample Research | Rates note | 2025-09-26) Tj ET
+0.4 w 72 750 m 540 750 l S
+BT /F1 8 Tf 72 40 Td (RPT000602 | Page 1 of 1) Tj ET
+BT /F2 16 Tf 72 724 Td (Rates: we expect a cut of 25bp) Tj ET
+BT /F1 10 Tf 72 700 Td (Analyst B) Tj ET
+BT /F2 12 Tf 72 673 Td (The decision) Tj ET
+BT /F1 10 Tf 72 656 Td (We expect the central bank of Region A to cut its policy rate by 25bp to 4.00% on) Tj ET
+BT /F1 10 Tf 72 643 Td (2025-10-08. Inflation fell to 2.9% in August 2025, and growth slowed to 1.6% in the) Tj ET
+BT /F1 10 Tf 72 630 Td (second quarter.) Tj ET
+BT /F2 12 Tf 72 603 Td (Yields) Tj ET
+BT /F1 10 Tf 72 586 Td (The 2-year yield of Region A fell 12bp to 3.85% this week, and the 10-year yield fell) Tj ET
+BT /F1 10 Tf 72 573 Td (5bp to 4.30%. The gap between the two widened to 45bp.) Tj ET
+BT /F2 12 Tf 72 546 Td (Recommendation) Tj ET
+BT /F1 10 Tf 72 529 Td (Our recommendation is to buy 5-year government bonds of Region A and to sell 2-year) Tj ET
+BT /F1 10 Tf 72 516 Td (notes against them. Our target for the 5-year yield is 3.90% at the end of 2025, from) Tj ET
+BT /F1 10 Tf 72 503 Td (4.05% today.) Tj ET
+BT /F2 12 Tf 72 476 Td (Credit) Tj ET
+BT /F1 10 Tf 72 459 Td (Sample Rail Co. \(ZZRL\) sold a 10-year bond on 2025-09-23 at a spread of 145bp over) Tj ET
+BT /F1 10 Tf 72 446 Td (government bonds. The spread of the sector average was 160bp on the same day.) Tj ET
+BT /F2 12 Tf 72 419 Td (Forecasts by region) Tj ET
+BT /F1 9 Tf 72 402 Td (Table 1: Yield forecasts for Region A \(%\)) Tj ET
+BT /F1 9 Tf 324 402 Td (Table 2: Yield forecasts for Region B \(%\)) Tj ET
+BT /F3 8 Tf 72 389 Td (Maturity  End 2025  End 2026) Tj ET
+BT /F3 8 Tf 324 389 Td (Maturity  End 2025  End 2026) Tj ET
+0.4 w 72 386.5 m 206.4 386.5 l S
+0.4 w 324 386.5 m 458.4 386.5 l S
+BT /F3 8 Tf 72 379 Td (2-year        3.70      3.40) Tj ET
+BT /F3 8 Tf 324 379 Td (2-year        4.40      4.00) Tj ET
+BT /F3 8 Tf 72 369 Td (5-year        3.90      3.70) Tj ET
+BT /F3 8 Tf 324 369 Td (5-year        4.55      4.30) Tj ET
+BT /F3 8 Tf 72 359 Td (10-year       4.25      4.10) Tj ET
+BT /F3 8 Tf 324 359 Td (10-year       4.80      4.60) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Title (Rates: we expect a cut of 25bp) /Author (Sample Research) /Producer (fixtures/build.py) >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000000561 00000 n 
+0000002755 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 8 0 R >>
+startxref
+2872
+%%EOF

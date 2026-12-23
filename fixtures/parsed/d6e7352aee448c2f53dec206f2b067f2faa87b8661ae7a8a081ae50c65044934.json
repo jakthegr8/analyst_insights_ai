@@ -1,0 +1,161 @@
+{
+ "page_count": 1,
+ "parser_name": "fixture",
+ "parser_version": "1",
+ "elements": [
+  {
+   "kind": "page_header",
+   "page": 1,
+   "order": 0,
+   "text": "Sample Research | Company report | 2025-07-22",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "title",
+   "page": 1,
+   "order": 1,
+   "text": "ZZBK: Loan growth slows",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 2,
+   "text": "Analyst B",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 1,
+   "order": 3,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "Rating",
+     "Sell"
+    ],
+    [
+     "Price target",
+     "$15.00"
+    ],
+    [
+     "Currency",
+     "USD"
+    ],
+    [
+     "Horizon",
+     "12 months"
+    ],
+    [
+     "Price",
+     "$18.60"
+    ],
+    [
+     "Price date",
+     "2025-07-21"
+    ],
+    [
+     "Ticker",
+     "ZZBK"
+    ],
+    [
+     "Exchange",
+     "XZZA"
+    ],
+    [
+     "Sector",
+     "Banks"
+    ]
+   ],
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 4,
+   "text": "Loans",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 5,
+   "text": "Loans at Sample Bank Co. (ZZBK) grew 1.2% on a year earlier in the second quarter of 2025, after 4.8% in 2024. Loans to companies fell 0.6%, and home loans grew 3.1%.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 6,
+   "text": "Margins",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 7,
+   "text": "The net interest margin fell to 2.35% from 2.60% a year earlier, as deposit rates rose faster than loan rates. Our forecast for 2026 is a margin of 2.20%.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 8,
+   "text": "Valuation",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 9,
+   "text": "Our target of $15.00 applies 0.8x to our 2026 book value estimate of $18.75 a share. The closing price was $18.60 on 2025-07-21.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 10,
+   "text": "Risks",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 11,
+   "text": "The main risk to our view is a fall in deposit rates, which would lift the margin. A rise of 0.10 percentage points in the margin adds about 6% to our 2026 earnings estimate.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 1,
+   "order": 12,
+   "text": "RPT000301 | Page 1 of 1",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  }
+ ]
+}

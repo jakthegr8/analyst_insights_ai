@@ -1,0 +1,1252 @@
+// Generated from contracts/openapi.yaml by `npm run api:types`. Do not edit.
+
+export interface paths {
+    "/healthz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSession"];
+        put?: never;
+        post: operations["signIn"];
+        delete: operations["signOut"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/turns/{turn_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTurn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/turns/{turn_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["streamTurn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/turns/{turn_id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sendFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/turns/{turn_id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStarters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReportFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/{document_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReportFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/my-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMyList"];
+        put: operations["putMyList"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dev/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["devLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        Error: {
+            error: {
+                code: "sign_in_failed" | "not_signed_in" | "password_change_required" | "xsrf_failed" | "list_not_editable" | "not_found" | "restricted" | "rate_limited" | "invalid_request" | "service_problem";
+                message: string;
+            };
+        };
+        SignInRequest: {
+            sign_in_name: string;
+            password: string;
+        };
+        PasswordChangeRequest: {
+            current_password: string;
+            new_password: string;
+        };
+        User: {
+            user_key: string;
+            display_name: string;
+            role: "analyst" | "editorial" | "compliance_officer" | "sales" | "marketing" | "trading" | "administrator";
+            side: "buy" | "sell" | "none";
+            analyst_key: string | null;
+        };
+        SessionState: {
+            user: components["schemas"]["User"];
+            must_change_password: boolean;
+            expires_at: string;
+            report_count: number;
+        };
+        TurnRequest: {
+            origin: "ask" | "report" | "search" | "coverage";
+            conversation_id?: string | null;
+            question?: string | null;
+            action?: "summary_short" | "summary_long" | "topic_search" | null;
+            scope?: null | {
+                document_id: string;
+            };
+            company_key?: null | components["schemas"]["company_key"];
+            suggestion_id?: string | null;
+        };
+        TurnAccepted: {
+            turn_id: string;
+            conversation_id: string;
+        };
+        FeedbackRequest: {
+            rating: "up" | "down";
+            reason?: "wrong_fact" | "wrong_source" | "missing" | "not_useful" | "other" | null;
+            comment?: string | null;
+        };
+        ConversationSummary: {
+            conversation_id: string;
+            title: string;
+            started_at: string;
+            turn_count: number;
+        };
+        CompanyOption: {
+            company_key: string;
+            name: string;
+            ticker: string;
+        };
+        ReportListItem: {
+            document_id: string;
+            title: string;
+            doc_kind: string;
+            published_at: string;
+            company_names: string[];
+            tickers: string[];
+            sector: string | null;
+            region: string | null;
+            page_count: number;
+            has_summary: boolean;
+        };
+        ReportList: {
+            total: number;
+            page: number;
+            page_size: number;
+            items: components["schemas"]["ReportListItem"][];
+        };
+        ReportFacets: {
+            research_areas: components["schemas"]["research_area"][];
+            doc_kinds: string[];
+            sectors: string[];
+            regions: string[];
+            analysts: components["schemas"]["AnalystOption"][];
+        };
+        AnalystOption: {
+            analyst_key: string;
+            name: string;
+        };
+        KeyFact: {
+            name: "rating" | "price_target" | "previous_price_target" | "price" | "horizon";
+            value: string;
+            page: number;
+        };
+        ReportDetail: {
+            document_id: string;
+            version: number;
+            title: string;
+            doc_kind: string;
+            published_at: string;
+            report_date: string;
+            company: null | components["schemas"]["CompanyOption"];
+            sector: string | null;
+            region: string | null;
+            analysts: components["schemas"]["AnalystOption"][];
+            page_count: number;
+            has_summary: boolean;
+            summary: null | {
+                source: "analyst" | "generated";
+                text: string;
+                page_from: number | null;
+                page_to: number | null;
+            };
+            key_facts: components["schemas"]["KeyFact"][];
+            newer_report: null | {
+                document_id: string;
+                title: string;
+                published_at: string;
+            };
+        };
+        CoverageRow: {
+            company_key: string;
+            company_name: string;
+            ticker: string;
+            sector: string | null;
+            restricted: boolean;
+            rating_code: string | null;
+            rating_name: string | null;
+            price_target: number | null;
+            previous_price_target: number | null;
+            currency: string | null;
+            last_report_at: string | null;
+            last_report_id: string | null;
+            analyst_key: string | null;
+            analyst_name: string | null;
+        };
+        CoverageList: {
+            as_of: string;
+            rows: components["schemas"]["CoverageRow"][];
+            rating_mix: {
+                rating_code: string;
+                rating_name: string;
+                count: number;
+            }[];
+            restricted_count: number;
+            facets: {
+                sectors: string[];
+                ratings: {
+                    rating_code: string;
+                    rating_name: string;
+                }[];
+                analysts: components["schemas"]["AnalystOption"][];
+            };
+        };
+        MyList: {
+            editable: boolean;
+            companies: components["schemas"]["CompanyOption"][];
+        };
+        StreamEvent: {
+            event: "status";
+            data: {
+                step: "checks" | "routing" | "lookup" | "searching" | "reading" | "writing" | "checking";
+            };
+        } | {
+            event: "source_line";
+            data: {
+                text: string;
+            };
+        } | {
+            event: "source";
+            data: components["schemas"]["source"];
+        } | {
+            event: "block";
+            data: components["schemas"]["block"];
+        } | {
+            event: "decline";
+            data: components["schemas"]["decline"];
+        } | {
+            event: "suggestions";
+            data: {
+                items: components["schemas"]["suggestion"][];
+            };
+        } | {
+            event: "done";
+            data: components["schemas"]["turn"];
+        } | {
+            event: "failed";
+            data: components["schemas"]["Error"];
+        };
+        company_key: string;
+        date_time: string;
+        block: {
+            seq: number;
+            kind: "sentence" | "passage" | "report_hit" | "notice";
+            text: string;
+            citations: number[];
+            view: "firm" | "management" | "third_party" | null;
+            labels: ("stale_number" | "older_evidence" | "calculated" | "partial" | "mixed_attribution")[];
+            notice_kind: "sentence_removed" | "older_evidence" | "partial_summary" | "passage_only" | "answer_stopped" | null;
+            report_hit: null | {
+                document_id: string;
+                title: string;
+                doc_kind: string;
+                published_at: string;
+                company_names: string[];
+                page_count: number;
+                page: number | null;
+                snippet: null | {
+                    pre: string;
+                    hit: string;
+                    post: string;
+                };
+                ranker_score: number | null;
+            };
+        };
+        source: {
+            no: number;
+            kind: "passage" | "fact";
+            passage_id: string | null;
+            fact_id: string | null;
+            document_id: string | null;
+            version: number | null;
+            title: string | null;
+            doc_kind: string | null;
+            published_at: string | null;
+            page_from: number | null;
+            page_to: number | null;
+            quote: string | null;
+            analyst_name: string | null;
+            stated: null | {
+                rating_name: string | null;
+                price_target: number | null;
+                currency: string | null;
+                as_of: string;
+            };
+            current: null | {
+                rating_name: string | null;
+                price_target: number | null;
+                currency: string | null;
+                as_of: string;
+            };
+            newer_report: null | {
+                document_id: string;
+                published_at: string;
+            };
+            label: string | null;
+        };
+        date: string;
+        fact: {
+            fact_id: string;
+            type: "rating" | "previous_rating" | "price_target" | "previous_price_target" | "price" | "upside" | "horizon" | "count" | "total_rated" | "report_count";
+            rating_code?: string | null;
+            company_key: string | null;
+            value: number | string;
+            unit: "per_share" | "percent" | "count" | null;
+            currency: string | null;
+            period: string | null;
+            as_of: components["schemas"]["date"];
+            label: string;
+            source: {
+                kind: "coverage_list" | "report_box" | "catalogue" | "calculation";
+                document_id: string | null;
+                page: number | null;
+                input_fact_ids: string[];
+            };
+        };
+        decline: {
+            reason: "no_evidence" | "restricted" | "out_of_scope" | "needs_clarification" | "service_problem";
+            text: string;
+            offer: null | {
+                kind: "ask_all_reports" | "clarify";
+                options: {
+                    label: string;
+                    company_key: components["schemas"]["company_key"];
+                }[];
+            };
+        };
+        checks: {
+            prompt_attack: "passed" | "blocked" | "unavailable";
+            personal_data: "passed" | "blocked" | "unavailable";
+            restricted_list: "clear" | "blocked";
+            evidence_gate: null | {
+                passed: boolean;
+                top_score: number | null;
+                kept: number;
+                dropped: number;
+            };
+            sentences: {
+                released: number;
+                removed: number;
+            };
+        };
+        suggestion: {
+            suggestion_id: string;
+            text: string;
+            kind: "deepen" | "compare" | "quantify" | "challenge" | "starter";
+        };
+        turn: {
+            turn_id: string;
+            conversation_id: string;
+            created_at: components["schemas"]["date_time"];
+            origin: "ask" | "report" | "search" | "coverage";
+            question: string | null;
+            action: "summary_short" | "summary_long" | "topic_search" | null;
+            scope: null | {
+                document_id: string;
+            };
+            status: "running" | "answered" | "declined" | "failed";
+            path: "A" | "B" | "C1" | "C2" | "D" | "E" | "F" | "G" | "H" | "I" | null;
+            label: "AI-generated summary, not a research report. Verify against the source.";
+            source_line: string | null;
+            blocks: components["schemas"]["block"][];
+            sources: components["schemas"]["source"][];
+            facts: components["schemas"]["fact"][];
+            decline: null | components["schemas"]["decline"];
+            checks: null | components["schemas"]["checks"];
+            suggestions: components["schemas"]["suggestion"][];
+            record_saved_at: string | null;
+        };
+        research_area: "equity" | "economics" | "ficc";
+    };
+    responses: {
+        NotSignedIn: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        Invalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        RateLimited: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+    };
+    parameters: {
+        TurnId: string;
+        DocumentId: string;
+    };
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    getHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status: "ok" | "degraded";
+                    };
+                };
+            };
+        };
+    };
+    getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionState"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+        };
+    };
+    signIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionState"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    signOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    createTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnAccepted"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                turn_id: components["parameters"]["TurnId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["turn"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    streamTurn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Last-Event-ID"?: number;
+            };
+            path: {
+                turn_id: components["parameters"]["TurnId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["StreamEvent"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sendFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                turn_id: components["parameters"]["TurnId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    recordCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                turn_id: components["parameters"]["TurnId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConversationSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        conversation_id: string;
+                        turns: components["schemas"]["turn"][];
+                    };
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listStarters: {
+        parameters: {
+            query: {
+                screen: "ask" | "report" | "coverage";
+                document_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["suggestion"][];
+                    };
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    searchCompanies: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CompanyOption"][];
+                    };
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listReports: {
+        parameters: {
+            query?: {
+                company?: string;
+                research_area?: components["schemas"]["research_area"];
+                doc_kind?: string;
+                sector?: string;
+                region?: string;
+                analyst?: string;
+                published_from?: string;
+                published_to?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportList"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getReportFacets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportFacets"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getReportFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCoverage: {
+        parameters: {
+            query?: {
+                sector?: string;
+                rating?: string;
+                analyst?: string;
+                mine?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageList"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getMyList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyList"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putMyList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    company_keys: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyList"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    devLogin: {
+        parameters: {
+            query: {
+                as: string;
+                next?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+}

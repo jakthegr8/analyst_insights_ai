@@ -1,0 +1,72 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1833 >>
+stream
+BT /F1 8 Tf 72 756 Td (Sample Research | Company report | 2025-07-22) Tj ET
+0.4 w 72 750 m 540 750 l S
+BT /F1 8 Tf 72 40 Td (RPT000301 | Page 1 of 1) Tj ET
+BT /F2 16 Tf 72 724 Td (ZZBK: Loan growth slows) Tj ET
+BT /F1 10 Tf 72 700 Td (Analyst B) Tj ET
+BT /F3 9 Tf 78 681 Td (Rating              Sell) Tj ET
+BT /F3 9 Tf 78 669 Td (Price target      $15.00) Tj ET
+BT /F3 9 Tf 78 657 Td (Currency             USD) Tj ET
+BT /F3 9 Tf 78 645 Td (Horizon        12 months) Tj ET
+BT /F3 9 Tf 78 633 Td (Price             $18.60) Tj ET
+BT /F3 9 Tf 78 621 Td (Price date    2025-07-21) Tj ET
+BT /F3 9 Tf 78 609 Td (Ticker              ZZBK) Tj ET
+BT /F3 9 Tf 78 597 Td (Exchange            XZZA) Tj ET
+BT /F3 9 Tf 78 585 Td (Sector             Banks) Tj ET
+0.6 w 72 579 220 108 re S
+BT /F2 12 Tf 72 555 Td (Loans) Tj ET
+BT /F1 10 Tf 72 538 Td (Loans at Sample Bank Co. \(ZZBK\) grew 1.2% on a year earlier in the second quarter of) Tj ET
+BT /F1 10 Tf 72 525 Td (2025, after 4.8% in 2024. Loans to companies fell 0.6%, and home loans grew 3.1%.) Tj ET
+BT /F2 12 Tf 72 498 Td (Margins) Tj ET
+BT /F1 10 Tf 72 481 Td (The net interest margin fell to 2.35% from 2.60% a year earlier, as deposit rates rose) Tj ET
+BT /F1 10 Tf 72 468 Td (faster than loan rates. Our forecast for 2026 is a margin of 2.20%.) Tj ET
+BT /F2 12 Tf 72 441 Td (Valuation) Tj ET
+BT /F1 10 Tf 72 424 Td (Our target of $15.00 applies 0.8x to our 2026 book value estimate of $18.75 a share. The) Tj ET
+BT /F1 10 Tf 72 411 Td (closing price was $18.60 on 2025-07-21.) Tj ET
+BT /F2 12 Tf 72 384 Td (Risks) Tj ET
+BT /F1 10 Tf 72 367 Td (The main risk to our view is a fall in deposit rates, which would lift the margin. A) Tj ET
+BT /F1 10 Tf 72 354 Td (rise of 0.10 percentage points in the margin adds about 6% to our 2026 earnings) Tj ET
+BT /F1 10 Tf 72 341 Td (estimate.) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Title (ZZBK: Loan growth slows) /Author (Sample Research) /Producer (fixtures/build.py) >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000000561 00000 n 
+0000002446 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 8 0 R >>
+startxref
+2556
+%%EOF

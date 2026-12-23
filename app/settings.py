@@ -1,0 +1,167 @@
+"""Tunable values and pattern lists (decision D-15).
+
+The starting values are those of docs/contracts.md, section 6. No other module
+holds a threshold. A value is set again without a code change through an
+environment variable with the prefix `AIA_`: `AIA_GATE_PASS=2.5`. A list or a
+mapping is written as JSON: `AIA_PATHS_OFF='["B"]'`.
+
+Read a value as `settings.<name>`, at the moment of use: `from app.settings
+import settings`. Tests change a value with `monkeypatch.setattr(settings, ...)`.
+"""
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Path_ = Literal["A", "B", "C1", "C2", "D", "E", "F", "G", "H", "I"]
+
+# Pattern lists (docs/contracts.md, section 7). They are data: matched as whole
+# words with letter case ignored. The per-rating forms of `OWN_VIEW_PATTERNS`
+# are built from the rating scale file with `OWN_VIEW_RATING_FORMS`.
+OWN_VIEW_PATTERNS: tuple[str, ...] = (
+    "we recommend",
+    "I recommend",
+    "I suggest",
+    "I would",
+    "you should",
+    "investors should",
+    "in my view",
+    "in my opinion",
+    "I think",
+    "I believe",
+    "I expect",
+    "we think",
+    "we believe",
+    "we expect",
+    "will rise",
+    "will fall",
+    "will outperform",
+    "will underperform",
+    "is likely to",
+    "is set to",
+    "is poised to",
+    "good investment",
+    "bad investment",
+)
+# One pattern for each name and alias of a rating in the rating scale file.
+OWN_VIEW_RATING_FORMS: tuple[str, ...] = ("should {name}", "is a {name}", "rate it {name}")
+# A change of the two term lists needs a higher `loader_version`.
+MANAGEMENT_TERMS: tuple[str, ...] = (
+    "management",
+    "the company said",
+    "the company expects",
+    "the company guided",
+    "guidance",
+    "CEO",
+    "CFO",
+    "chief executive",
+    "chief financial officer",
+    "on the call",
+    "conference call",
+)
+THIRD_PARTY_TERMS: tuple[str, ...] = (
+    "consensus",
+    "the Street",
+    "according to",
+    "reported by",
+    "industry data",
+    "third-party",
+)
+
+# Starting value of docs/specs/03-accounts-and-sessions.md. S7 and S8 tighten it.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="AIA_", validate_assignment=True)
+
+    # --- Where the application runs -------------------------------------
+    # Only `app/main.py` reads `adapters` (docs/specs/02-interfaces-and-fakes.md).
+    # files: `local` (a folder) or `fake` (in memory). parser, search, models: `fake`.
+    adapters: dict[str, str] = {
+        "files": "local",
+        "parser": "fake",
+        "search": "fake",
+        "models": "fake",
+    }
+    store_root: Path = Path("data/store")  # the local folder store: one folder per area
+    fixtures_dir: Path = Path("fixtures")  # the fakes read `parsed/` and `models/` here
+    web_dist: Path = Path("web/dist/web/browser")  # the Angular build that is served
+    content_security_policy: str = CONTENT_SECURITY_POLICY
+
+    # --- Questions and answers ------------------------------------------
+    question_max_chars: int = 2000
+    router_history_turns: int = 3
+    vector_k: int = 50
+    rank_top: int = 50
+    writer_passages_report_question: int = 10
+    writer_passages_plan_step: int = 20
+    gate_pass: float = 2.0  # the gate passes with one passage at this score or more
+    gate_drop: float = 1.5  # a passage under this score is dropped
+    current_view_months: int = 12
+    support_pass: float = 0.8
+    dropped_sentences_stop: int = 2
+    plan_max_steps: int = 4
+    whole_report_max_tokens: int = 60_000
+    passage_only: bool = False
+    paths_off: list[Path_] = []
+
+    # --- Loading ---------------------------------------------------------
+    loader_version: str = "1"
+    passage_min_tokens: int = 400
+    passage_max_tokens: int = 800
+    passage_cap_tokens: int = 1024
+    passage_overlap: float = 0.12
+    chart_description_max_tokens: int = 150
+    generated_summary_max_tokens: int = 500
+    embedding_dimensions: int = 1024
+    upload_max_bytes: int = 50 * 1024 * 1024
+    upload_max_pages: int = 300
+    no_text_chars_per_page: int = 100
+    run_seen_every_s: int = 60
+    run_stopped_after_s: int = 300
+    fetch_schedule_utc: str = "01:00"  # Azure build
+
+    # --- Suggestions and type-ahead ---------------------------------------
+    suggestion_candidates_min: int = 6
+    suggestion_candidates_max: int = 8
+    suggestion_duplicate_similarity: float = 0.85
+    suggestion_wait_s: float = 3.0
+    suggestions_shown: int = 3
+    typeahead_min_chars: int = 2
+    typeahead_max_results: int = 10
+
+    # --- Policy snapshot ---------------------------------------------------
+    snapshot_check_every_s: int = 10
+    snapshot_stale_after_s: int = 60
+
+    # --- Accounts and sessions ---------------------------------------------
+    session_max_s: int = 8 * 60 * 60
+    session_idle_s: int = 30 * 60
+    sign_in_failures_before_lock: int = 5
+    sign_in_lock_s: int = 15 * 60
+    sign_in_tries_per_minute_per_address: int = 10
+    password_checks_at_once: int = 2
+    password_min_chars: int = 12
+
+    # --- Limits, cost and records ------------------------------------------
+    turns_per_minute: int = 10
+    turns_per_day: int = 500
+    cost_cap_usd_per_day: float = 20.0
+    # Model name to US dollars for one token. A model with no price costs 0.
+    model_prices_usd_per_token: dict[str, dict[Literal["input", "output"], float]] = {}
+    records_retention_years: int = 7
+    turn_events_kept_s: int = 10 * 60
+    stream_quiet_comment_s: int = 15
+
+    # --- Lookups -----------------------------------------------------------
+    reports_page_size: int = 25
+    reports_page_size_max: int = 100
+
+
+settings = Settings()

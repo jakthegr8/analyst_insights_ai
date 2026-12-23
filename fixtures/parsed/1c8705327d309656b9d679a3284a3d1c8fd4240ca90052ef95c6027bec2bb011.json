@@ -1,0 +1,135 @@
+{
+ "page_count": 1,
+ "parser_name": "fixture",
+ "parser_version": "1",
+ "elements": [
+  {
+   "kind": "page_header",
+   "page": 1,
+   "order": 0,
+   "text": "Sample Research | Company report | 2025-09-12",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "title",
+   "page": 1,
+   "order": 1,
+   "text": "ZZ: A first look at the new mine",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 2,
+   "text": "Analyst B",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 1,
+   "order": 3,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "Rating",
+     "Not rated"
+    ],
+    [
+     "Currency",
+     "USD"
+    ],
+    [
+     "Price",
+     "$4.20"
+    ],
+    [
+     "Price date",
+     "2025-09-11"
+    ],
+    [
+     "Ticker",
+     "ZZ"
+    ],
+    [
+     "Exchange",
+     "XZZA"
+    ],
+    [
+     "Sector",
+     "Materials"
+    ]
+   ],
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 4,
+   "text": "The mine",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 5,
+   "text": "Sample Zinc Co. (ZZ) plans to open a new zinc mine in the north of Region B in 2027. The mine would lift the output of the company to 310 thousand tonnes a year from 240 thousand tonnes in 2024.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 6,
+   "text": "Costs",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 7,
+   "text": "The plan of ZZ gives a cash cost of $0.85 for each pound of zinc, against $0.98 at the two mines that work today. The cost of building the mine is $420 million, of which $150 million is spent.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 8,
+   "text": "What we watch",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 9,
+   "text": "The mine needs a water permit, and the decision is due in the first half of 2026. The closing price was $4.20 on 2025-09-11.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 1,
+   "order": 10,
+   "text": "RPT000401 | Page 1 of 1",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  }
+ ]
+}

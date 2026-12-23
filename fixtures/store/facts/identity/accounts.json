@@ -1,0 +1,64 @@
+{
+  "accounts": [
+    {
+      "user_key": "u_sample0p01",
+      "sign_in_name": "p01",
+      "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$fg6hdDGDUj8aDpYH1Ld9ew$HLAcYYVENMJY4BNidXvwUnjtn3d5VYcDI9rNbz7IQBg",
+      "role": "analyst",
+      "side": "sell",
+      "analyst_key": "an_01",
+      "status": "active",
+      "must_change_password": false,
+      "failed_sign_ins": 0,
+      "locked_until": null,
+      "creator_id": "fixture",
+      "created_at": "2025-09-01T00:00:00Z",
+      "last_sign_in_at": null
+    },
+    {
+      "user_key": "u_sample0p02",
+      "sign_in_name": "p02",
+      "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$uWMiIrTcUKxMBHW5g5uVdQ$k2z/iBYEWzjCEkC91N+04h2taqXGgE20IlsOQWc1OgA",
+      "role": "analyst",
+      "side": "buy",
+      "analyst_key": null,
+      "status": "active",
+      "must_change_password": false,
+      "failed_sign_ins": 0,
+      "locked_until": null,
+      "creator_id": "fixture",
+      "created_at": "2025-09-01T00:00:00Z",
+      "last_sign_in_at": null
+    },
+    {
+      "user_key": "u_sample0p03",
+      "sign_in_name": "p03",
+      "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$PUPVoPcuuFaY9Cy0lM9qxw$N5aZK9q0OGlvx9yCknS9kETpB3DR7IWyo/2iiK26OH0",
+      "role": "analyst",
+      "side": "sell",
+      "analyst_key": null,
+      "status": "active",
+      "must_change_password": false,
+      "failed_sign_ins": 0,
+      "locked_until": null,
+      "creator_id": "fixture",
+      "created_at": "2025-09-01T00:00:00Z",
+      "last_sign_in_at": null
+    },
+    {
+      "user_key": "u_sample0p04",
+      "sign_in_name": "p04",
+      "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$FfRIwHpMDlTN2AmNylVHdA$uwF8UZZRDUW9c3m1IQfSEY2hDZYkFaoPUJRlBeQ9xuE",
+      "role": "sales",
+      "side": "none",
+      "analyst_key": null,
+      "status": "active",
+      "must_change_password": false,
+      "failed_sign_ins": 0,
+      "locked_until": null,
+      "creator_id": "fixture",
+      "created_at": "2025-09-01T00:00:00Z",
+      "last_sign_in_at": null
+    }
+  ]
+}

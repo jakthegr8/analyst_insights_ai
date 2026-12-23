@@ -1,0 +1,5 @@
+# The fake `personal_data` reports one span for each match of a pattern.
+# One pattern a line: the category, a tab, a regular expression.
+# The formats are invented. Card numbers are found by code, not by a pattern.
+government_id	\bZZID-\d{3}-\d{2}-\d{4}\b
+bank_account	\bZZ\d{2}[A-Z]{4}\d{10,14}\b

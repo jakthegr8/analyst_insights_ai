@@ -1,0 +1,343 @@
+{
+ "page_count": 4,
+ "parser_name": "fixture",
+ "parser_version": "1",
+ "elements": [
+  {
+   "kind": "page_header",
+   "page": 1,
+   "order": 0,
+   "text": "Sample Research | Sector note | 2025-09-10",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "title",
+   "page": 1,
+   "order": 1,
+   "text": "Region A and Region B: what higher rates mean for freight and for banks",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 2,
+   "text": "Analyst A",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 3,
+   "text": "Overview",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 4,
+   "text": "Interest rates in Region A and Region B stayed above 4% for a third year. Higher rates raise the cost of new track, new wagons and new branches, and they change what a deposit costs a bank. This note looks at both effects.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 5,
+   "text": "Railways",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 6,
+   "text": "Sample Rail Co. (ZZRL) pays an average rate of 4.6% on its debt of $5.2 billion, and 20% of that debt comes due before the end of 2026. A rise of 1 percentage point in the rate on new debt lowers its 2027 net income by about $8 million.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 1,
+   "order": 7,
+   "text": "Banks",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 8,
+   "text": "Sample Bank Co. (ZZBK) paid 2.9% on its deposits in the second quarter of 2025, against 2.1% a year earlier. Its net interest margin fell to 2.35% in the same period.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 1,
+   "order": 9,
+   "text": "RPT000501 | Page 1 of 4",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_header",
+   "page": 2,
+   "order": 10,
+   "text": "Sample Research | Sector note | 2025-09-10",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 2,
+   "order": 11,
+   "text": "Outlook for freight",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 12,
+   "text": "Grain carloads in Region A rose 4.1% in the 12 months to June 2025, to 2,710 thousand. The reason is that the harvest of 2025 was 6% above the five-year average. Our forecast for 2026 is a rise of 3.2%. The railways of Region A carried grain over an average distance of 1210 kilometres, and the average revenue for each carload was $2,110. A change of 1% in grain carloads moves the revenue of the sector by about $56 million a year. The share of grain in all rail freight of Region A was 26% in the same period, and the regulator has set no new rule for this type of freight since 2022.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 13,
+   "text": "Fertiliser carloads in Region A rose 2.6% in the 12 months to June 2025, to 1,204 thousand. The reason is that two new plants in the north of Region A start in 2026. Our forecast for 2026 is a rise of 2.0%. The railways of Region A carried fertiliser over an average distance of 904 kilometres, and the average revenue for each carload was $2,404. A change of 1% in fertiliser carloads moves the revenue of the sector by about $25 million a year. The share of fertiliser in all rail freight of Region A was 11% in the same period, and the regulator has set no new rule for this type of freight since 2022.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 14,
+   "text": "Coal carloads in Region A fell 5.4% in the 12 months to June 2025, to 1,688 thousand. The reason is that three power stations close between 2026 and 2028. Our forecast for 2026 is a fall of 6.0%. The railways of Region A carried coal over an average distance of 988 kilometres, and the average revenue for each carload was $2,888. A change of 1% in coal carloads moves the revenue of the sector by about $35 million a year. The share of coal in all rail freight of Region A was 16% in the same period, and the regulator has set no new rule for this type of freight since 2022.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 15,
+   "text": "Metals carloads in Region A rose 1.8% in the 12 months to June 2025, to 951 thousand. The reason is that a new smelter in the east of Region A opens in 2026. Our forecast for 2026 is a rise of 2.4%. The railways of Region A carried metals over an average distance of 1051 kilometres, and the average revenue for each carload was $2,151. A change of 1% in metals carloads moves the revenue of the sector by about $19 million a year. The share of metals in all rail freight of Region A was 9% in the same period, and the regulator has set no new rule for this type of freight since 2022.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 16,
+   "text": "Crude oil carloads in Region A fell 9.2% in the 12 months to June 2025, to 498 thousand. The reason is that a new pipeline in the west took freight from rail. Our forecast for 2026 is a fall of 30.0%. The railways of Region A carried crude oil over an average distance of 998 kilometres, and the average revenue for each carload was $2,598. A change of 1% in crude oil carloads moves the revenue of the sector by about $10 million a year. The share of crude oil in all rail freight of Region A was 4% in the same period, and the regulator has set no new rule for this type of freight since 2022.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 17,
+   "text": "Intermodal carloads in Region A fell 1.5% in the 12 months to June 2025, to 3,342 thousand. The reason is that two large customers moved freight to road haulage. Our forecast for 2026 is a rise of 1.0%. The railways of Region A carried intermodal over an average distance of 1042 kilometres, and the average revenue for each carload was $2,742. A change of 1% in intermodal carloads moves the revenue of the sector by about $70 million a year. The share of intermodal in all rail freight of Region A was 32% in the same period, and the regulator has set no new rule for this type of freight since 2022.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 2,
+   "order": 18,
+   "text": "RPT000501 | Page 2 of 4",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_header",
+   "page": 3,
+   "order": 19,
+   "text": "Sample Research | Sector note | 2025-09-10",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 3,
+   "order": 20,
+   "text": "Disclosures",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 3,
+   "order": 21,
+   "text": "Rating scale",
+   "level": 2,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 3,
+   "order": 22,
+   "text": "Buy (BUY): The total return is expected to be above that of the sector over the horizon. Hold (HOLD): The total return is expected to be in line with that of the sector over the horizon. Sell (SELL): The total return is expected to be below that of the sector over the horizon. Not rated (NR): No rating and no price target are given.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 3,
+   "order": 23,
+   "text": "Company disclosures",
+   "level": 2,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 3,
+   "order": 24,
+   "text": "Analyst A certifies that the views in this document are the analyst's own. The publisher received no fee from Sample Rail Co. in the last 12 months. The publisher acted as an adviser to Sample Bank Co. in the last 12 months.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 3,
+   "order": 25,
+   "text": "Distribution of ratings",
+   "level": 2,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 3,
+   "order": 26,
+   "text": "Table 1: Distribution of ratings as of 2025-06-30",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "table",
+   "page": 3,
+   "order": 27,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "Rating",
+     "Share of companies"
+    ],
+    [
+     "Buy",
+     "40%"
+    ],
+    [
+     "Hold",
+     "45%"
+    ],
+    [
+     "Sell",
+     "15%"
+    ],
+    [
+     "Not rated",
+     "0%"
+    ]
+   ],
+   "header_rows": 1
+  },
+  {
+   "kind": "page_footer",
+   "page": 3,
+   "order": 28,
+   "text": "RPT000501 | Page 3 of 4",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_header",
+   "page": 4,
+   "order": 29,
+   "text": "Sample Research | Sector note | 2025-09-10",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "heading",
+   "page": 4,
+   "order": 30,
+   "text": "Legal notice",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 4,
+   "order": 31,
+   "text": "This document is a sample. It was written to test software. The companies, the figures and the views in it are invented, and nobody may act on them. It is not investment research and it is not an offer to deal in a security.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 4,
+   "order": 32,
+   "text": "A sample document may be copied inside the project that it belongs to. It may not be given to a client or to the public. The publisher of a real report would state here the laws that apply to it in each place where it is read.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "paragraph",
+   "page": 4,
+   "order": 33,
+   "text": "Past results say nothing certain about later results. A forecast is an opinion at the date of the document and may change with no notice. The value of a security can fall as well as rise.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  },
+  {
+   "kind": "page_footer",
+   "page": 4,
+   "order": 34,
+   "text": "RPT000501 | Page 4 of 4",
+   "level": null,
+   "rows": null,
+   "header_rows": 0
+  }
+ ]
+}

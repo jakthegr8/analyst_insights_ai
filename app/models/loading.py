@@ -1,0 +1,246 @@
+"""Models of `contracts/schemas/loading.schema.json`: what the loader and the fetch tool write."""
+
+from typing import Annotated, Any, Literal
+
+from pydantic import Field, StringConstraints
+
+from app.models.base import CompanyKey, Date, DateTime, DocumentId, Model, ResearchArea, Sha256
+
+ReviewId = Annotated[str, StringConstraints(pattern=r"^rv_[0-9a-f]{32}$")]
+
+
+class Passage(Model):
+    """One document of the search index."""
+
+    passage_id: str = Field(pattern=r"^[A-Za-z0-9_\-]{1,64}_v[0-9]+_[0-9]{4}$")
+    document_id: DocumentId
+    version: int = Field(ge=1)
+    load_job_id: str
+    collection: Literal["published"]
+    content_type: Literal[
+        "prose", "table", "chart", "key_points", "doc_summary", "disclosure", "transcript"
+    ]
+    company_keys: list[CompanyKey]
+    research_area: ResearchArea | None
+    sector: str | None
+    region: str | None
+    doc_kind: str
+    language: str
+    author_ids: list[str]
+    tickers: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9.\-]{1,12}$")]]
+    published_at: DateTime
+    as_of: Date
+    report_date: Date
+    report_currency: str | None
+    title: str
+    text: str = Field(min_length=1)
+    text_exact: str = Field(min_length=1)
+    answer_text: str
+    page_from: int = Field(ge=1)
+    page_to: int = Field(ge=1)
+    draft: bool
+    number_source: bool
+    view: Literal["firm", "management", "third_party", "mixed"]
+    # Stored in the passage file and in the index. A search result never returns it.
+    vector: list[float] | None = Field(
+        default=None, min_length=1024, max_length=1024, exclude_if=lambda value: value is None
+    )
+
+
+class StoredPart(Model):
+    kind: Literal["legal"]
+    page_from: int = Field(ge=1)
+    page_to: int = Field(ge=1)
+    text: str
+
+
+class ParserInfo(Model):
+    name: str
+    version: str
+
+
+class EmbeddingInfo(Model):
+    model: str
+    dimensions: Literal[1024]
+
+
+class PassageEntry(Model):
+    seq: int = Field(ge=1)
+    section_path: list[str]
+    tokens: int = Field(ge=1, le=1024)
+    index_doc: Passage
+
+
+class PassageFile(Model):
+    """`passages/<document_id>/v<version>.json`."""
+
+    document_id: str
+    version: int = Field(ge=1)
+    load_job_id: str
+    file_hash: Sha256
+    text_hash: Sha256
+    page_count: int = Field(ge=1)
+    token_count: int = Field(ge=0)
+    parser: ParserInfo
+    embedding: EmbeddingInfo
+    passage_count: int = Field(ge=0)
+    passages: list[PassageEntry]
+    stored_parts: list[StoredPart]
+
+
+class BoxReading(Model):
+    rating_code: str | None
+    price_target: float | None
+    currency: str | None
+    horizon: str | None
+    price: float | None
+    price_date: str | None
+    ticker: str | None
+    exchange: str | None
+    sector: str | None
+
+
+class ReportBox(Model):
+    """One row of `facts/report_box.jsonl`."""
+
+    document_id: str
+    version: int = Field(ge=1)
+    company_key: str | None
+    published_at: DateTime
+    page: Literal[1]
+    box: BoxReading
+    pdf_reading: BoxReading
+    html_reading: BoxReading | None
+    differences: list[str]
+
+
+class CatalogDocument(Model):
+    """One row of `facts/catalog/documents.jsonl`."""
+
+    document_id: str
+    version: int = Field(ge=1)
+    status: Literal["loading", "live", "replaced", "withdrawn", "failed"]
+    file_hash: Sha256
+    text_hash: str | None
+    metadata_hash: Sha256
+    loader_version: str = Field(min_length=1)
+    format: Literal["pdf"]
+    load_job_id: str
+    loaded_at: DateTime
+    published_at: DateTime
+    report_date: Date
+    title: str
+    doc_kind: str
+    collection: Literal["published"]
+    company_keys: list[str]
+    named_company_keys: list[str]
+    tickers: list[str]
+    research_area: ResearchArea | None
+    sector: str | None
+    region: str | None
+    language: str
+    author_ids: list[str]
+    page_count: int = Field(ge=1)
+    has_html: bool
+    has_analyst_summary: bool
+    summary_passage_id: str | None
+
+
+class ReviewItem(Model):
+    """`facts/review/<review_id>.json`."""
+
+    review_id: ReviewId
+    opened_at: DateTime
+    kind: Literal[
+        "box_difference",
+        "duplicate_content",
+        "company_not_found",
+        "research_area_missing",
+        "no_text",
+        "summary_rejected",
+        "count_mismatch",
+        "restricted_in_answer",
+        "own_view_in_answer",
+    ]
+    document_id: str | None
+    version: int | None
+    turn_id: str | None = None
+    detail: dict[str, Any]
+
+
+class ReviewClosure(Model):
+    """`facts/review/closed/<review_id>.json`."""
+
+    review_id: ReviewId
+    closed_at: DateTime
+    closed_by: str = Field(min_length=1, max_length=100)
+    note: str = Field(max_length=500)
+
+
+class RunStart(Model):
+    """`facts/runs/<job_id>.json`."""
+
+    job_id: str = Field(pattern=r"^(load|fetch)_[0-9]{8}_[0-9]{2,4}$")
+    started_at: DateTime
+    seen_at: DateTime
+
+
+class LoadOutcome(Model):
+    document_id: str
+    file_hash: Sha256
+    outcome: Literal[
+        "loaded",
+        "new_version",
+        "unchanged",
+        "unchanged_text",
+        "duplicate_content",
+        "failed",
+        "withdrawn",
+    ]
+    version: int | None
+    duplicate_of: str | None
+    passage_count: int | None
+    error: str | None
+
+
+class FetchedFile(Model):
+    name: str
+    outcome: Literal["copied", "unchanged", "skipped", "failed"]
+    reason: (
+        Literal[
+            "not_a_report_file",
+            "invalid_name",
+            "malware_flagged",
+            "too_large",
+            "duplicate_name",
+            "download_failed",
+            "size_mismatch",
+            "store_failed",
+            "invalid_publishing_record",
+        ]
+        | None
+    )
+    size: int | None = Field(ge=0)
+
+
+class FetchJob(Model):
+    """`records/fetches/<fetch_job_id>.json`."""
+
+    fetch_job_id: str = Field(pattern=r"^fetch_[0-9]{8}_[0-9]{2,4}$")
+    started_at: DateTime
+    ended_at: DateTime
+    folder: str
+    error: Literal["source_unavailable", "already_running"] | None
+    counts: dict[str, Any]
+    files: list[FetchedFile]
+
+
+class LoadJob(Model):
+    """`records/loads/<load_job_id>.json`."""
+
+    load_job_id: str = Field(pattern=r"^load_[0-9]{8}_[0-9]{2,4}$")
+    started_at: DateTime
+    ended_at: DateTime
+    error: Literal["already_running"] | None
+    counts: dict[str, Any]
+    outcomes: list[LoadOutcome]
