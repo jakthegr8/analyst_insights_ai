@@ -1,0 +1,339 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { Subject } from 'rxjs';
+
+import { StreamEvent, Turn } from '../core/api.types';
+import { SessionService } from '../core/session.service';
+import { TurnStreamService } from '../core/turn-stream.service';
+import { AnswerModule } from '../shared/answer/answer.module';
+import {
+  askAllReports,
+  block,
+  clarify,
+  conversation,
+  CONVERSATION_ID,
+  eventsOf,
+  QUESTION,
+  session,
+  source,
+  starter,
+  suggestion,
+  turn,
+  TURN_ID,
+} from '../shared/answer/samples';
+import { AskComponent } from './ask.component';
+
+const SECOND_ID = '1c7a2d2f-3b1b-4d68-8e69-2a7a4a1d3b22';
+
+describe('AskComponent', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<AskComponent>;
+  let page: HTMLElement;
+  let stream: Subject<StreamEvent>;
+
+  const parts = (id: string) => [
+    ...page.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`),
+  ];
+  const text = (id: string) => parts(id)[0]?.textContent?.replace(/\s+/g, ' ').trim();
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      declarations: [AskComponent],
+      imports: [FormsModule, AnswerModule],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: TurnStreamService, useValue: { open: () => (stream = new Subject()) } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    TestBed.inject(SessionService).load().subscribe();
+    http.expectOne('/api/session').flush(session);
+  });
+
+  afterEach(() => {
+    http.match(({ url }) => url === '/api/companies'); // the type-ahead has its own tests
+    http.verify();
+  });
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function show(conversations = [conversation]): Promise<void> {
+    fixture = TestBed.createComponent(AskComponent);
+    page = fixture.nativeElement;
+    await settle();
+    http.expectOne('/api/starters?screen=ask').flush({ items: [starter] });
+    http.expectOne('/api/conversations').flush({ items: conversations });
+    await settle();
+  }
+
+  async function ask(question = QUESTION): Promise<void> {
+    const area = parts('question')[0] as HTMLTextAreaElement;
+    area.value = question;
+    area.dispatchEvent(new Event('input'));
+    parts('ask')[0].click();
+    await settle();
+  }
+
+  /** Replies to `createTurn` and gives the body that was sent. */
+  async function accept(turnId = TURN_ID, conversationId = CONVERSATION_ID): Promise<unknown> {
+    const call = http.expectOne('/api/turns');
+    call.flush(
+      { turn_id: turnId, conversation_id: conversationId },
+      { status: 202, statusText: 'Accepted' },
+    );
+    await settle();
+    return call.request.body;
+  }
+
+  /** Sends the events of the ended turn. */
+  async function end(ended: Turn = turn()): Promise<void> {
+    eventsOf(ended).forEach((event) => stream.next(event));
+    stream.complete();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+    await settle();
+  }
+
+  it('A running turn: shows the latest step, and the ask box is busy', async () => {
+    await show();
+    await ask();
+    expect(await accept()).toEqual({
+      origin: 'ask',
+      conversation_id: null,
+      question: QUESTION,
+      suggestion_id: undefined,
+      scope: null,
+    });
+    stream.next({ event: 'status', data: { step: 'routing' } });
+    stream.next({ event: 'status', data: { step: 'searching' } });
+    await settle();
+    expect(text('asked')).toBe(QUESTION);
+    expect(text('status')).toBe('Searching the reports…');
+    expect(parts('ask')[0].getAttribute('aria-disabled')).toBe('true');
+    await ask('A second question');
+    http.expectNone('/api/turns');
+  });
+
+  it('Blocks arrive: each is shown when its event arrives', async () => {
+    await show();
+    await ask();
+    await accept();
+    expect(parts('block')).toEqual([]);
+    stream.next({ event: 'source', data: source() });
+    stream.next({ event: 'block', data: block() });
+    await settle();
+    expect(parts('block').length).toBe(1);
+    expect(parts('source').length).toBe(1);
+  });
+
+  it('The turn ends: shows the saved time, the checks and the suggestions', async () => {
+    await show();
+    await ask();
+    await accept();
+    await end();
+    expect(text('saved')).toContain('Saved to the record · 26 Sep 2025, 09:15 UTC');
+    expect(parts('checks').length).toBe(1);
+    parts('suggestions')[0].querySelector('button')?.click();
+    await settle();
+    const body = await accept(SECOND_ID);
+    expect(body).toEqual(
+      jasmine.objectContaining({
+        question: suggestion.text,
+        suggestion_id: 'sg_01',
+        conversation_id: CONVERSATION_ID,
+      }),
+    );
+    expect(parts('asked').map((item) => item.textContent?.trim())).toEqual([
+      suggestion.text,
+      QUESTION,
+    ]);
+  });
+
+  it('A citation is chosen: shows its source and opens the report at the page', async () => {
+    const went = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    await show();
+    await ask();
+    await accept();
+    await end();
+    parts('citation')[0].click();
+    await settle();
+    const chosen = page.querySelector('[data-testid="source"][aria-current="true"]');
+    expect(chosen?.textContent).toContain(source().quote ?? '');
+    parts('open-report')[0].click();
+    expect(went).toHaveBeenCalledOnceWith(['/reports', 'RPT000123'], {
+      queryParams: { page: 3 },
+      state: { highlight: source().quote },
+    });
+  });
+
+  it('A clarification: sends the same question with the company, in the conversation', async () => {
+    await show();
+    await ask();
+    await accept();
+    await end(turn({ status: 'declined', blocks: [], sources: [], decline: clarify }));
+    parts('option')[1].click();
+    expect(await accept(SECOND_ID)).toEqual({
+      origin: 'ask',
+      conversation_id: CONVERSATION_ID,
+      question: QUESTION,
+      scope: null,
+      company_key: 'ZZRL:XZZB',
+    });
+  });
+
+  it('The stream fails: shows the text, and the ask box is free again', async () => {
+    await show();
+    await ask();
+    await accept();
+    stream.error(new Error('closed'));
+    http.expectOne('/api/conversations').flush({ items: [] });
+    await settle();
+    expect(text('failed')).toBe('The assistant cannot answer at the moment.');
+    await ask('A second question');
+    await accept(SECOND_ID);
+  });
+
+  it('Too many questions: shows the wait and keeps the question', async () => {
+    await show();
+    for (const [seconds, wait] of [
+      ['45', 'in 45 seconds'],
+      ['600', 'in 10 minutes'],
+      ['10800', 'in 3 hours'],
+    ]) {
+      await ask();
+      http.expectOne('/api/turns').flush(null, {
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: { 'Retry-After': seconds },
+      });
+      await settle();
+      expect(text('message')).toBe(`Too many questions. Try again ${wait}.`);
+      expect((parts('question')[0] as HTMLTextAreaElement).value).toBe(QUESTION);
+    }
+  });
+
+  it('An earlier conversation is opened: its turns show and no model runs', async () => {
+    await show();
+    expect(text('conversations')).toBe(`${QUESTION} 26 Sep 2025`);
+    parts('conversations')[0].querySelector('button')?.click();
+    const later = turn({ turn_id: SECOND_ID, question: 'And the risks?' });
+    http
+      .expectOne(`/api/conversations/${CONVERSATION_ID}`)
+      .flush({ conversation_id: CONVERSATION_ID, turns: [turn(), later] });
+    await settle();
+    expect(parts('asked').map((item) => item.textContent?.trim())).toEqual([
+      'And the risks?',
+      QUESTION,
+    ]);
+    expect(parts('source').length).toBe(1);
+    http.expectNone('/api/turns');
+    await ask('What next?');
+    expect(await accept(SECOND_ID)).toEqual(
+      jasmine.objectContaining({ conversation_id: CONVERSATION_ID }),
+    );
+  });
+
+  it('A new conversation: starts with no identifier and keeps the one of the reply', async () => {
+    await show();
+    parts('conversations')[0].querySelector('button')?.click();
+    http
+      .expectOne(`/api/conversations/${CONVERSATION_ID}`)
+      .flush({ conversation_id: CONVERSATION_ID, turns: [turn()] });
+    await settle();
+    parts('new-conversation')[0].click();
+    await settle();
+    expect(parts('turn')).toEqual([]);
+    await ask();
+    expect(await accept(TURN_ID, SECOND_ID)).toEqual(
+      jasmine.objectContaining({ conversation_id: null }),
+    );
+    await end(turn({ conversation_id: SECOND_ID }));
+    await ask('What next?');
+    expect(await accept(SECOND_ID, SECOND_ID)).toEqual(
+      jasmine.objectContaining({ conversation_id: SECOND_ID }),
+    );
+  });
+
+  it('No earlier conversation: the panel says so', async () => {
+    await show([]);
+    expect(text('no-conversations')).toBe('No earlier conversations.');
+  });
+
+  it('Thumbs-down and Copy: are sent to the server', async () => {
+    await show();
+    await ask();
+    await accept();
+    await end();
+    fixture.componentInstance.sendFeedback(turn(), { rating: 'down', reason: 'wrong_source' });
+    const call = http.expectOne(`/api/turns/${TURN_ID}/feedback`);
+    expect(call.request.body).toEqual({ rating: 'down', reason: 'wrong_source' });
+    call.flush(null, { status: 500, statusText: 'Error' });
+    await settle();
+    expect(text('message')).toBe('The feedback was not saved. Try again.');
+    fixture.componentInstance.recordCopy(turn());
+    http.expectOne(`/api/turns/${TURN_ID}/copy`).flush(null);
+  });
+
+  it('From a report to all reports: asks the same question with no scope', async () => {
+    const scope = { document_id: 'RPT000123' };
+    await show();
+    expect(text('scope')).toBe('Scope All reports · 208');
+    parts('conversations')[0].querySelector('button')?.click();
+    http
+      .expectOne(`/api/conversations/${CONVERSATION_ID}`)
+      .flush({ conversation_id: CONVERSATION_ID, turns: [turn({ scope })] });
+    await settle();
+    const pressed = () => page.querySelector('[aria-pressed="true"]')?.textContent;
+    expect(pressed()).toContain('RPT000123');
+    await ask();
+    expect(await accept(SECOND_ID)).toEqual(jasmine.objectContaining({ scope }));
+    await end(
+      turn({ turn_id: SECOND_ID, scope, status: 'declined', blocks: [], decline: askAllReports }),
+    );
+    parts('ask-all-reports')[0].click();
+    const call = http.expectOne('/api/turns');
+    expect(call.request.body).toEqual({
+      origin: 'ask',
+      conversation_id: CONVERSATION_ID,
+      question: QUESTION,
+    });
+    await settle();
+    expect(pressed()).toContain('All reports');
+  });
+
+  it('From a report to all reports: asks the question of the report screen once', async () => {
+    history.replaceState({ navigationId: 7, question: QUESTION }, '');
+    await show();
+    expect(await accept()).toEqual({ origin: 'ask', conversation_id: null, question: QUESTION });
+    expect(history.state).toEqual({ navigationId: 7 });
+  });
+
+  it('A call fails: shows the fixed text, and "Try again" reads again', async () => {
+    fixture = TestBed.createComponent(AskComponent);
+    page = fixture.nativeElement;
+    await settle();
+    const failed = { error: { code: 'service_problem', message: 'A server text' } };
+    http
+      .expectOne('/api/starters?screen=ask')
+      .flush(failed, { status: 500, statusText: 'Internal Server Error' });
+    await settle();
+    expect(text('load-failed')).toBe('This could not be loaded.Try again');
+    expect(page.textContent).not.toContain('A server text');
+    parts('load-failed')[0].querySelector('button')?.click();
+    http.match('/api/starters?screen=ask').at(-1)?.flush({ items: [] });
+    http
+      .match('/api/conversations')
+      .filter((call) => !call.cancelled)
+      .forEach((call) => call.flush({ items: [] }));
+    await settle();
+    expect(parts('load-failed')).toEqual([]);
+    expect(text('no-conversations')).toBe('No earlier conversations.');
+  });
+});

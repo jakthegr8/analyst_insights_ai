@@ -7,6 +7,7 @@ import { ChecksComponent } from './checks.component';
 import { SourcesComponent } from './sources.component';
 import { SuggestionsComponent } from './suggestions.component';
 import { TurnComponent } from './turn.component';
+import { UtcPipe } from './utc.pipe';
 
 const PARTS = [
   AskBoxComponent,
@@ -14,6 +15,7 @@ const PARTS = [
   SourcesComponent,
   ChecksComponent,
   SuggestionsComponent,
+  UtcPipe,
 ];
 
 /**

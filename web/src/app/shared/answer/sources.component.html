@@ -1,0 +1,78 @@
+@if (sources.length) {
+  <section data-testid="sources">
+    <h3>Sources</h3>
+    <ol>
+      @for (source of sources; track source.no) {
+        <li
+          class="source"
+          data-testid="source"
+          tabindex="-1"
+          [class.active]="source.no === active"
+          [attr.aria-current]="source.no === active ? 'true' : null"
+        >
+          <p class="meta">
+            {{ source.no }}
+            @if (source.doc_kind) {
+              · {{ source.doc_kind }}
+            }
+            @if (source.published_at) {
+              · {{ source.published_at | aiaUtc }}
+            }
+            @if (pagesOf(source); as text) {
+              · {{ text }}
+            }
+            @if (source.analyst_name) {
+              · {{ source.analyst_name }}
+            }
+          </p>
+          <p class="title">{{ source.title ?? source.label }}</p>
+          @if (source.quote) {
+            <p data-testid="quote">{{ source.quote }}</p>
+          }
+          @if (source.title && source.label) {
+            <p>{{ source.label }}</p>
+          }
+          @if (source.stated; as stated) {
+            <p class="values" data-testid="stated">
+              Stated in the report:
+              <ng-container *ngTemplateOutlet="values; context: { $implicit: stated }" />
+            </p>
+          }
+          @if (source.current; as current) {
+            <p class="values" data-testid="current">
+              <strong>On the coverage list now:</strong>
+              <ng-container *ngTemplateOutlet="values; context: { $implicit: current }" />
+            </p>
+          }
+          @if (source.newer_report; as newer) {
+            <p class="values" data-testid="newer-report">
+              <a [href]="reportLink(newer.document_id)"
+                >A newer report was published on {{ newer.published_at | aiaUtc }}</a
+              >
+            </p>
+          }
+          @if (source.document_id) {
+            <button
+              type="button"
+              data-testid="open-report"
+              [attr.aria-label]="'Open the report of source ' + source.no"
+              (click)="openReport.emit(source)"
+            >
+              Open the report
+            </button>
+          }
+        </li>
+      }
+    </ol>
+  </section>
+}
+
+<ng-template #values let-value>
+  @if (value.rating_name) {
+    {{ value.rating_name }},
+  }
+  @if (value.price_target !== null) {
+    target {{ value.currency }} {{ value.price_target | number: '1.2-2' }},
+  }
+  as of {{ value.as_of | aiaUtc }}
+</ng-template>

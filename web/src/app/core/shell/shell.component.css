@@ -1,4 +1,11 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
 .page {
+  width: 100%;
   max-width: var(--aia-page-width);
   margin: 0 auto;
   padding: 0 var(--aia-page-padding);
@@ -48,7 +55,8 @@
   gap: 32px;
 }
 
-.navigation a {
+.navigation a,
+.navigation span {
   padding: 12px 0;
   color: var(--aia-paper);
   font-size: 15px;
@@ -71,4 +79,60 @@
 main.page {
   padding-top: 32px;
   padding-bottom: 48px;
+}
+
+.account,
+.who,
+footer .page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 24px;
+  font-size: 14px;
+}
+
+.account {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.who button {
+  padding: 5px 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--aia-brand);
+}
+
+.who button:hover {
+  text-decoration: underline;
+}
+
+.again {
+  height: 44px;
+  padding: 0 24px;
+  border: 1px solid var(--aia-brand);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-paper);
+  color: var(--aia-brand);
+}
+
+footer {
+  margin-top: auto;
+  background: var(--aia-ink);
+  color: var(--aia-paper);
+}
+
+footer .page {
+  padding-top: 22px;
+  padding-bottom: 22px;
+}
+
+/* The spinner of the loader is the only motion of the shell. */
+@media (prefers-reduced-motion: reduce) {
+  :host ::ng-deep ngx-ui-loader * {
+    animation: none !important;
+  }
 }

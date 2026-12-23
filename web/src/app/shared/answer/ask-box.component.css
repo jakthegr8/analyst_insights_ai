@@ -1,0 +1,118 @@
+/* The box stands on a dark band and on white: its text takes the colour of the place. */
+:host {
+  display: block;
+}
+
+.ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.field {
+  position: relative;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 24px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: 28px;
+  background: var(--aia-paper);
+  color: var(--aia-ink-strong);
+  font: inherit;
+  font-size: 17px;
+  resize: none;
+}
+
+textarea::placeholder {
+  color: var(--aia-muted);
+  opacity: 1;
+}
+
+.ask {
+  height: 52px;
+  padding: 0 36px;
+  border: 1px solid var(--aia-brand);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+  font-weight: 600;
+  letter-spacing: var(--aia-caps-spacing);
+  text-transform: uppercase;
+}
+
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.count {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.field ul {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px 0;
+  border: 1px solid var(--aia-line-strong);
+  background: var(--aia-paper);
+  color: var(--aia-ink);
+  list-style: none;
+}
+
+.field li {
+  padding: 6px 24px;
+  cursor: pointer;
+}
+
+.field li span {
+  color: var(--aia-muted);
+}
+
+.field li.chosen,
+.field li:hover {
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+}
+
+.field li.chosen span,
+.field li:hover span {
+  color: inherit;
+}
+
+.starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.starters button {
+  min-height: 40px;
+  padding: 4px 20px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: var(--aia-radius-pill);
+  background: var(--aia-paper);
+  color: var(--aia-ink);
+  text-align: left;
+}
+
+/* A white ring around the brand colour: visible on the dark band and on white. */
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--aia-brand);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--aia-paper);
+}

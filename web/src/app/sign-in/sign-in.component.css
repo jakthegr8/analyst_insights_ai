@@ -1,0 +1,135 @@
+.band {
+  margin-top: -32px;
+  padding: 44px 0 48px;
+  background: var(--aia-ink);
+  /* Paints the band over the full width of the window, with no scroll bar. */
+  border-image: linear-gradient(var(--aia-ink), var(--aia-ink)) fill 0 / 0 / 0 100vmax;
+  color: var(--aia-paper);
+}
+
+h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.band p {
+  max-width: 760px;
+  margin: 12px 0 0;
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 48px;
+  align-items: flex-start;
+  padding-top: 40px;
+}
+
+.panel {
+  flex: 1 1 360px;
+  max-width: 460px;
+  box-sizing: border-box;
+  padding: 28px 32px 32px;
+  border: 1px solid var(--aia-line);
+  border-top: 3px solid var(--aia-brand);
+}
+
+h2 {
+  margin: 0 0 20px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: var(--aia-caps-spacing);
+  text-transform: uppercase;
+}
+
+label {
+  display: block;
+  margin: 18px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 22px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: var(--aia-radius-pill);
+  background: var(--aia-paper);
+  color: var(--aia-ink-strong);
+  font: inherit;
+}
+
+form button {
+  width: 100%;
+  height: 48px;
+  margin-top: 26px;
+  border: 1px solid var(--aia-brand);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+  font-weight: 600;
+  letter-spacing: var(--aia-caps-spacing);
+  text-transform: uppercase;
+}
+
+form button:disabled {
+  border-color: var(--aia-line-strong);
+  background: var(--aia-card);
+  color: var(--aia-muted);
+}
+
+.message {
+  margin: 14px 0 0;
+  font-weight: 600;
+  color: var(--aia-brand);
+}
+
+.message:empty {
+  display: none;
+}
+
+.small {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--aia-muted);
+}
+
+form .small {
+  margin-top: 4px;
+}
+
+.capabilities {
+  flex: 999 1 520px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capabilities li {
+  padding: 30px;
+  background: var(--aia-card);
+}
+
+.capabilities h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--aia-brand);
+}
+
+.capabilities p {
+  margin: 0;
+}

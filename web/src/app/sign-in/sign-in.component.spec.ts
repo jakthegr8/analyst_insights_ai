@@ -1,0 +1,128 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+
+import { SessionService } from '../core/session.service';
+import { session } from '../shared/answer/samples';
+import { SignInComponent } from './sign-in.component';
+
+describe('SignInComponent', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<SignInComponent>;
+  let page: HTMLElement;
+  let went: jasmine.Spy;
+
+  const part = <T extends HTMLElement>(id: string) =>
+    page.querySelector<T>(`[data-testid="${id}"]`) as T;
+  const settle = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const type = (id: string, value: string) => {
+    part<HTMLInputElement>(id).value = value;
+    part(id).dispatchEvent(new Event('input'));
+  };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      declarations: [SignInComponent],
+      imports: [FormsModule],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ next: '/reports/R1' }) } },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    went = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    fixture = TestBed.createComponent(SignInComponent);
+    page = fixture.nativeElement;
+    await settle();
+    http.expectOne('/api/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+  });
+
+  async function signIn(): Promise<ReturnType<HttpTestingController['expectOne']>> {
+    type('user-name', 'P01');
+    type('password', 'sample');
+    part('sign-in').click();
+    await settle();
+    return http.expectOne({ method: 'POST', url: '/api/session' });
+  }
+
+  it('shows the form and the six capability cards', () => {
+    expect(page.querySelectorAll('[data-testid="capability"]').length).toBe(6);
+    expect(part('session-ended')).toBeNull();
+  });
+
+  it('A deep link without a session: opens the wanted screen after sign-in', async () => {
+    const call = await signIn();
+    expect(call.request.body).toEqual({ sign_in_name: 'P01', password: 'sample' });
+    call.flush(session);
+    expect(went).toHaveBeenCalledOnceWith('/reports/R1');
+  });
+
+  it('The session ends during use: the screen says so', async () => {
+    TestBed.inject(SessionService).ended = true;
+    await settle();
+    expect(part('session-ended').textContent?.trim()).toBe('Your session ended. Sign in again.');
+  });
+
+  it('A failed sign-in: one text, and an empty password field', async () => {
+    (await signIn()).flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+    expect(part('message').textContent).toBe('The user name or the password is not correct.');
+    expect(part<HTMLInputElement>('password').value).toBe('');
+    expect(part<HTMLInputElement>('user-name').value).toBe('P01');
+  });
+
+  it('says how long to wait after too many tries', async () => {
+    (await signIn()).flush(null, {
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { 'Retry-After': '30' },
+    });
+    await settle();
+    expect(part('message').textContent).toBe('Too many tries. Try again in 30 seconds.');
+  });
+
+  it('A temporary password: the change form, with the button off until it is right', async () => {
+    (await signIn()).flush({ ...session, must_change_password: true });
+    await settle();
+    expect(went).not.toHaveBeenCalled();
+    const button = part<HTMLButtonElement>('change-password');
+    const enter = async (next: string, again: string) => {
+      type('current-password', 'sample');
+      type('new-password', next);
+      type('repeated-password', again);
+      await settle();
+      return !button.disabled;
+    };
+    expect(await enter('', '')).toBeFalse();
+    expect(await enter('eleven char', 'eleven char')).toBeFalse();
+    expect(await enter('twelve chars', 'twelve charz')).toBeFalse();
+    expect(await enter('twelve chars', 'twelve chars')).toBeTrue();
+
+    button.click();
+    const call = http.expectOne('/api/session/password');
+    expect(call.request.body).toEqual({
+      current_password: 'sample',
+      new_password: 'twelve chars',
+    });
+    call.flush(null, { status: 422, statusText: 'Unprocessable Content' });
+    await settle();
+    expect(part('message').textContent).toContain('The password was not changed.');
+
+    button.click();
+    http
+      .expectOne('/api/session/password')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    expect(went).toHaveBeenCalledOnceWith('/reports/R1');
+  });
+});

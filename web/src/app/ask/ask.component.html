@@ -1,0 +1,98 @@
+<section data-screen="ask">
+  <div class="band">
+    <h1>Ask the research</h1>
+    <p>Answers come only from published reports. Every fact carries its source.</p>
+    <aia-ask-box
+      placeholder="Ask about a company, a report or a topic"
+      [starters]="turns.length ? [] : starters"
+      [busy]="busy"
+      (ask)="ask($event)"
+    ></aia-ask-box>
+    <div class="scope" role="group" aria-label="Scope of the next question" data-testid="scope">
+      <span aria-hidden="true">Scope</span>
+      <button type="button" [attr.aria-pressed]="!oneReport" (click)="oneReport = false">
+        All reports
+        @if (session.reportCount !== null) {
+          · {{ session.reportCount | number }}
+        }
+      </button>
+      @if (reportId) {
+        <button type="button" [attr.aria-pressed]="oneReport" (click)="oneReport = true">
+          This report · {{ reportId }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <p class="message" role="alert" data-testid="message">{{ message }}</p>
+  @if (retry; as again) {
+    <div class="load-failed" role="alert" data-testid="load-failed">
+      <p>This could not be loaded.</p>
+      <button type="button" class="plain" (click)="again()">Try again</button>
+    </div>
+  }
+
+  <div class="columns">
+    <div class="turns">
+      @for (turn of turns; track turn.turn_id) {
+        <div class="turn">
+          <p class="kicker">Question</p>
+          <h2 data-testid="asked">
+            {{ turn.question ?? 'Summary of the report ' + turn.scope?.document_id }}
+          </h2>
+          @if (turn.scope) {
+            <p class="about">On the report {{ turn.scope.document_id }}</p>
+          }
+          <aia-turn
+            [turn]="turn"
+            (openSource)="openSource(turn, $event)"
+            (askAllReports)="askAll(turn)"
+            (chooseOption)="chooseCompany(turn, $event)"
+            (feedback)="sendFeedback(turn, $event)"
+            (copy)="recordCopy(turn)"
+          ></aia-turn>
+          @if ($first) {
+            <aia-suggestions
+              [items]="turn.suggestions"
+              (pick)="ask({ text: $event.text, suggestion_id: $event.suggestion_id })"
+            ></aia-suggestions>
+          }
+        </div>
+      } @empty {
+        <p data-testid="empty">Ask a question to start. The answer shows here.</p>
+      }
+    </div>
+
+    <aside aria-label="Sources, checks and conversations">
+      <aia-sources
+        [sources]="selected?.sources ?? []"
+        [active]="activeSource"
+        (openReport)="openReport($event)"
+      ></aia-sources>
+      <aia-checks [checks]="selected?.checks ?? null"></aia-checks>
+
+      <h3>Your conversations</h3>
+      <button type="button" class="plain" data-testid="new-conversation" (click)="newConversation()">
+        New conversation
+      </button>
+      @if (conversations?.length) {
+        <ul class="conversations" data-testid="conversations">
+          @for (item of conversations; track item.conversation_id) {
+            <li>
+              <button
+                type="button"
+                [attr.aria-current]="item.conversation_id === conversationId ? 'true' : null"
+                (click)="open(item.conversation_id)"
+              >
+                {{ item.title }}
+                <span>{{ item.started_at | aiaUtc }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else if (conversations) {
+        <p data-testid="no-conversations">No earlier conversations.</p>
+      }
+    </aside>
+  </div>
+</section>

@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
@@ -24,49 +25,50 @@ import {
   TurnAccepted,
   TurnRequest,
 } from './api.types';
-import { notBuilt } from './not-built';
+
+/** The parameters that have a value: `HttpClient` would send `undefined` as a word. */
+function given(query: object): Record<string, string | number | boolean> {
+  return Object.fromEntries(Object.entries(query).filter(([, value]) => value != null));
+}
 
 /**
  * The API client: one method per operation of contracts/openapi.yaml, named as its
  * `operationId`. Every call goes to the same origin through `HttpClient`.
  *
- * Stub with the final signatures. Session S7 writes the bodies; session S8 calls the methods.
  * Two operations are not calls of `HttpClient`, so their methods give the address:
  * `streamTurn` (an event stream, opened by `TurnStreamService`) and `devLogin` (a page
  * address that the browser opens; the reply is a redirect).
  */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
+  private readonly http = inject(HttpClient);
+
   getHealth(): Observable<Health> {
-    return notBuilt('S7', 'ApiService.getHealth');
+    return this.http.get<Health>('/healthz');
   }
 
   signIn(body: SignInRequest): Observable<SessionState> {
-    void body;
-    return notBuilt('S7', 'ApiService.signIn');
+    return this.http.post<SessionState>('/api/session', body);
   }
 
   getSession(): Observable<SessionState> {
-    return notBuilt('S7', 'ApiService.getSession');
+    return this.http.get<SessionState>('/api/session');
   }
 
   signOut(): Observable<void> {
-    return notBuilt('S7', 'ApiService.signOut');
+    return this.http.delete<void>('/api/session');
   }
 
   changePassword(body: PasswordChangeRequest): Observable<void> {
-    void body;
-    return notBuilt('S7', 'ApiService.changePassword');
+    return this.http.post<void>('/api/session/password', body);
   }
 
   createTurn(body: TurnRequest): Observable<TurnAccepted> {
-    void body;
-    return notBuilt('S7', 'ApiService.createTurn');
+    return this.http.post<TurnAccepted>('/api/turns', body);
   }
 
   getTurn(turnId: string): Observable<Turn> {
-    void turnId;
-    return notBuilt('S7', 'ApiService.getTurn');
+    return this.http.get<Turn>(`/api/turns/${encodeURIComponent(turnId)}`);
   }
 
   /** The address of the event stream of a turn. */
@@ -75,66 +77,60 @@ export class ApiService {
   }
 
   sendFeedback(turnId: string, body: FeedbackRequest): Observable<void> {
-    void [turnId, body];
-    return notBuilt('S7', 'ApiService.sendFeedback');
+    return this.http.post<void>(`/api/turns/${encodeURIComponent(turnId)}/feedback`, body);
   }
 
   recordCopy(turnId: string): Observable<void> {
-    void turnId;
-    return notBuilt('S7', 'ApiService.recordCopy');
+    return this.http.post<void>(`/api/turns/${encodeURIComponent(turnId)}/copy`, null);
   }
 
   listConversations(): Observable<ConversationList> {
-    return notBuilt('S7', 'ApiService.listConversations');
+    return this.http.get<ConversationList>('/api/conversations');
   }
 
   getConversation(conversationId: string): Observable<Conversation> {
-    void conversationId;
-    return notBuilt('S7', 'ApiService.getConversation');
+    return this.http.get<Conversation>(
+      `/api/conversations/${encodeURIComponent(conversationId)}`,
+    );
   }
 
   listStarters(query: StartersQuery): Observable<StarterList> {
-    void query;
-    return notBuilt('S7', 'ApiService.listStarters');
+    return this.http.get<StarterList>('/api/starters', { params: given(query) });
   }
 
   searchCompanies(q: string): Observable<CompanyOptionList> {
-    void q;
-    return notBuilt('S7', 'ApiService.searchCompanies');
+    return this.http.get<CompanyOptionList>('/api/companies', { params: { q } });
   }
 
   listReports(query: ReportsQuery = {}): Observable<ReportList> {
-    void query;
-    return notBuilt('S7', 'ApiService.listReports');
+    return this.http.get<ReportList>('/api/reports', { params: given(query) });
   }
 
   getReportFacets(): Observable<ReportFacets> {
-    return notBuilt('S7', 'ApiService.getReportFacets');
+    return this.http.get<ReportFacets>('/api/reports/facets');
   }
 
   getReport(documentId: string): Observable<ReportDetail> {
-    void documentId;
-    return notBuilt('S7', 'ApiService.getReport');
+    return this.http.get<ReportDetail>(`/api/reports/${encodeURIComponent(documentId)}`);
   }
 
   /** The PDF of a report. */
   getReportFile(documentId: string): Observable<Blob> {
-    void documentId;
-    return notBuilt('S7', 'ApiService.getReportFile');
+    return this.http.get(`/api/reports/${encodeURIComponent(documentId)}/file`, {
+      responseType: 'blob',
+    });
   }
 
   getCoverage(query: CoverageQuery = {}): Observable<CoverageList> {
-    void query;
-    return notBuilt('S7', 'ApiService.getCoverage');
+    return this.http.get<CoverageList>('/api/coverage', { params: given(query) });
   }
 
   getMyList(): Observable<MyList> {
-    return notBuilt('S7', 'ApiService.getMyList');
+    return this.http.get<MyList>('/api/my-list');
   }
 
   putMyList(body: MyListRequest): Observable<MyList> {
-    void body;
-    return notBuilt('S7', 'ApiService.putMyList');
+    return this.http.put<MyList>('/api/my-list', body);
   }
 
   /** The address of the development sign-in. The route exists only in a development build. */

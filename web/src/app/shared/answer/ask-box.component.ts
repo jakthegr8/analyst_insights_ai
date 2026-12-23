@@ -1,6 +1,18 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  inject,
+  Input,
+  OnDestroy,
+  OnInit,
+  Output,
+  ViewChild,
+} from '@angular/core';
+import { catchError, map, of, Subject, Subscription, switchMap, timer } from 'rxjs';
 
-import { Suggestion } from '../../core/api.types';
+import { ApiService } from '../../core/api.service';
+import { CompanyOption, Suggestion } from '../../core/api.types';
 
 /** What the user asks: the text, and the starter or follow-up that it came from, if any. */
 export interface AskEvent {
@@ -8,18 +20,117 @@ export interface AskEvent {
   suggestion_id?: string;
 }
 
+let boxes = 0;
+
 /**
  * The question box: a text area of up to 2,000 characters with a counter, the company
- * type-ahead and the starter chips. Stub with the final inputs and outputs; S7 builds it.
+ * type-ahead and the starter chips.
  */
 @Component({
   selector: 'aia-ask-box',
   standalone: false,
-  template: '',
+  templateUrl: './ask-box.component.html',
+  styleUrl: './ask-box.component.css',
 })
-export class AskBoxComponent {
+export class AskBoxComponent implements OnInit, OnDestroy {
   @Input() placeholder = '';
   @Input() starters: Suggestion[] = [];
   @Input() busy = false;
   @Output() readonly ask = new EventEmitter<AskEvent>();
+
+  @ViewChild('box', { static: true }) box!: ElementRef<HTMLTextAreaElement>;
+
+  readonly id = `ask-box-${(boxes += 1)}`;
+  readonly max = 2000;
+  text = '';
+  companies: CompanyOption[] = [];
+  /** The place of the company that Enter takes. -1: none, and Enter asks. */
+  chosen = -1;
+
+  private readonly api = inject(ApiService);
+  private readonly word = new Subject<string>();
+  private lookup?: Subscription;
+
+  ngOnInit(): void {
+    this.lookup = this.word
+      .pipe(
+        switchMap((word) =>
+          word.length < 2
+            ? of([])
+            : timer(200).pipe(
+                switchMap(() => this.api.searchCompanies(word)),
+                map((list) => list.items),
+                // A question can be asked without the type-ahead.
+                catchError(() => of([])),
+              ),
+        ),
+      )
+      .subscribe((companies) => {
+        this.companies = companies;
+        this.chosen = -1;
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.lookup?.unsubscribe();
+  }
+
+  typed(): void {
+    this.word.next(this.lastWord());
+  }
+
+  close(): void {
+    this.companies = [];
+    this.chosen = -1;
+    this.word.next('');
+  }
+
+  key(event: KeyboardEvent): void {
+    if (event.isComposing) return;
+    const count = this.companies.length;
+    if (event.key === 'Enter' && !event.shiftKey) {
+      if (this.chosen >= 0) this.take(this.companies[this.chosen]);
+      else this.send();
+    } else if (count && event.key === 'ArrowDown') {
+      this.chosen = (this.chosen + 1) % count;
+    } else if (count && event.key === 'ArrowUp') {
+      this.chosen = this.chosen <= 0 ? count - 1 : this.chosen - 1;
+    } else if (count && event.key === 'Escape') {
+      this.close();
+    } else {
+      return;
+    }
+    event.preventDefault();
+  }
+
+  /** Puts the company in the place of the word before the cursor. */
+  take(company: CompanyOption): void {
+    const box = this.box.nativeElement;
+    const end = box.selectionStart;
+    const start = end - this.lastWord().length;
+    const name = `${company.name} (${company.ticker}) `;
+    const text = this.text.slice(0, start) + name + this.text.slice(end).trimStart();
+    this.close();
+    if (text.length > this.max) return;
+    this.text = text;
+    box.value = text;
+    box.setSelectionRange(start + name.length, start + name.length);
+  }
+
+  send(): void {
+    const text = this.text.trim();
+    if (!text || this.busy) return;
+    this.text = '';
+    this.close();
+    this.ask.emit({ text });
+  }
+
+  start(starter: Suggestion): void {
+    if (!this.busy) this.ask.emit({ text: starter.text, suggestion_id: starter.suggestion_id });
+  }
+
+  private lastWord(): string {
+    const box = this.box.nativeElement;
+    return /[^\s(]{1,60}$/.exec(box.value.slice(0, box.selectionStart))?.[0] ?? '';
+  }
 }

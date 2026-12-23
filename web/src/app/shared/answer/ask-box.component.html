@@ -1,0 +1,68 @@
+<form (ngSubmit)="send()" [attr.aria-busy]="busy">
+  <label class="visually-hidden" [for]="id">Your question</label>
+  <div class="ask-row">
+    <div class="field">
+      <textarea
+        #box
+        [id]="id"
+        name="question"
+        rows="2"
+        data-testid="question"
+        autocomplete="off"
+        aria-autocomplete="list"
+        [attr.aria-controls]="companies.length ? id + '-list' : null"
+        [attr.aria-activedescendant]="chosen >= 0 ? id + '-' + chosen : null"
+        [attr.aria-describedby]="id + '-count'"
+        [maxlength]="max"
+        [placeholder]="placeholder"
+        [(ngModel)]="text"
+        (input)="typed()"
+        (keydown)="key($event)"
+        (blur)="close()"
+      ></textarea>
+      @if (companies.length) {
+        <ul role="listbox" aria-label="Companies" data-testid="companies" [id]="id + '-list'">
+          @for (company of companies; track company.company_key; let i = $index) {
+            <!-- mousedown: a click would first take the focus out of the text area. -->
+            <li
+              role="option"
+              [id]="id + '-' + i"
+              [class.chosen]="i === chosen"
+              [attr.aria-selected]="i === chosen"
+              (mousedown)="$event.preventDefault(); take(company)"
+            >
+              {{ company.name }} <span>{{ company.ticker }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+    <button
+      type="submit"
+      class="ask"
+      data-testid="ask"
+      [attr.aria-disabled]="busy || !text.trim()"
+    >
+      Ask
+    </button>
+  </div>
+  <div class="count" data-testid="counter" [id]="id + '-count'">
+    {{ text.length | number }} of {{ max | number }} characters
+  </div>
+  <div class="visually-hidden" role="status">
+    @if (companies.length) {
+      {{ companies.length }} companies match. Use the arrow keys and Enter.
+    }
+  </div>
+</form>
+@if (starters.length) {
+  <ul class="starters" aria-label="Suggested questions" data-testid="starters">
+    @for (starter of starters; track starter.suggestion_id) {
+      <li>
+        <button type="button" [attr.aria-disabled]="busy" (click)="start(starter)">
+          {{ starter.text }}
+        </button>
+      </li>
+    }
+  </ul>
+}

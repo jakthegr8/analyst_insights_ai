@@ -1,21 +1,26 @@
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Router } from '@angular/router';
+import { BehaviorSubject, catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
+import { ApiService } from './api.service';
 import { SessionState } from './api.types';
-import { notBuilt } from './not-built';
 
-/**
- * Who is signed in (docs/specs/09-web-ui.md, "Shared parts").
- *
- * Stub with the final signatures: nobody is signed in. Session S7 builds it: load the
- * session at start, sign in and out, and hold `report_count`.
- */
+/** Who is signed in (docs/specs/09-web-ui.md, "Shared parts"). */
 @Injectable({ providedIn: 'root' })
 export class SessionService {
+  private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
   private readonly current = new BehaviorSubject<SessionState | null>(null);
 
   /** The session state, and every change of it. `null`: nobody is signed in. */
   readonly state$: Observable<SessionState | null> = this.current.asObservable();
+
+  /** The last session ended during use. The sign-in screen says so. */
+  ended = false;
+
+  /** The session could not be read, so nobody knows whether there is one. The shell says so. */
+  failed = false;
 
   get state(): SessionState | null {
     return this.current.value;
@@ -28,20 +33,49 @@ export class SessionService {
 
   /** Reads the session from the server. Gives `null` when nobody is signed in. */
   load(): Observable<SessionState | null> {
-    return notBuilt('S7', 'SessionService.load');
+    return this.api.getSession().pipe(
+      catchError((error: HttpErrorResponse) => {
+        this.failed = error.status !== 401;
+        return this.failed ? throwError(() => error) : of(null);
+      }),
+      tap((state) => this.set(state)),
+    );
   }
 
   signIn(signInName: string, password: string): Observable<SessionState> {
-    void [signInName, password];
-    return notBuilt('S7', 'SessionService.signIn');
+    return this.api
+      .signIn({ sign_in_name: signInName, password })
+      .pipe(tap((state) => this.set(state)));
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<void> {
-    void [currentPassword, newPassword];
-    return notBuilt('S7', 'SessionService.changePassword');
+    return this.api
+      .changePassword({ current_password: currentPassword, new_password: newPassword })
+      .pipe(tap(() => this.state && this.set({ ...this.state, must_change_password: false })));
   }
 
   signOut(): Observable<void> {
-    return notBuilt('S7', 'SessionService.signOut');
+    return this.api.signOut().pipe(
+      // 401: the session had ended already.
+      catchError((error: HttpErrorResponse) =>
+        error.status === 401 ? of(undefined) : throwError(() => error),
+      ),
+      map(() => this.current.next(null)),
+    );
+  }
+
+  /** A call replied 401: forget the session, and sign in again before the same screen opens. */
+  end(): void {
+    this.current.next(null);
+    this.ended = true;
+    if (!this.router.url.startsWith('/sign-in')) {
+      void this.router.navigate(['/sign-in'], { queryParams: { next: this.router.url } });
+    }
+  }
+
+  private set(state: SessionState | null): void {
+    this.failed = false;
+    if (state) this.ended = false;
+    this.current.next(state);
   }
 }

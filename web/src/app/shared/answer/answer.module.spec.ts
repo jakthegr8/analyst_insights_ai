@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
@@ -40,6 +41,7 @@ describe('AnswerModule', () => {
     await TestBed.configureTestingModule({
       declarations: [HostComponent],
       imports: [AnswerModule],
+      providers: [provideHttpClient()],
     }).compileComponents();
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();

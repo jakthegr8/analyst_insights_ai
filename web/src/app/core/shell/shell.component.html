@@ -1,4 +1,22 @@
+@let state = session.state$ | async;
 <header>
+  <div class="page account">
+    <span>Proof of concept · sample data</span>
+    @if (state) {
+      <div class="who">
+        <span data-testid="user"
+          >{{ state.user.display_name }}
+          @if (sides[state.user.side]) {
+            · {{ sides[state.user.side] }}
+          }
+        </span>
+        <button type="button" data-testid="sign-out" (click)="signOut()">Sign out</button>
+      </div>
+    }
+  </div>
+  @if (signOutFailed) {
+    <p class="page" role="alert">You are still signed in. Try to sign out again.</p>
+  }
   <div class="brand">
     <div class="page brand-row">
       <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true">
@@ -12,14 +30,37 @@
       </div>
     </div>
   </div>
-  <nav class="navigation" aria-label="Screens">
-    <div class="page">
-      @for (link of links; track link.route) {
-        <a [routerLink]="link.route" routerLinkActive="active">{{ link.text }}</a>
-      }
+  @if (state && !state.must_change_password) {
+    <nav class="navigation" aria-label="Screens" data-testid="navigation">
+      <div class="page">
+        @for (link of links; track link.route) {
+          <a [routerLink]="link.route" routerLinkActive="active" ariaCurrentWhenActive="page">{{
+            link.text
+          }}</a>
+        }
+      </div>
+    </nav>
+  } @else {
+    <div class="navigation">
+      <div class="page"><span>Sign in</span></div>
     </div>
-  </nav>
+  }
 </header>
 <main class="page">
-  <router-outlet></router-outlet>
+  @if (session.failed) {
+    <div role="alert" data-testid="load-failed">
+      <p>This could not be loaded.</p>
+      <button type="button" class="again" (click)="reload()">Try again</button>
+    </div>
+  }
+  <div [hidden]="session.failed">
+    <router-outlet></router-outlet>
+  </div>
 </main>
+<footer>
+  <div class="page">
+    <span>Analyst Insights AI · proof of concept · sample data</span>
+    <span>The assistant reports what was published. It gives no advice beyond the research.</span>
+  </div>
+</footer>
+<ngx-ui-loader></ngx-ui-loader>

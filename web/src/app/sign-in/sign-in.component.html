@@ -1,0 +1,100 @@
+<section data-screen="sign-in">
+  <div class="band">
+    <h1>Research, answered with sources</h1>
+    <p>
+      Ask a question in plain words. The assistant reads the firm's published reports and shows
+      where each fact comes from.
+    </p>
+  </div>
+
+  <div class="columns">
+    <div class="panel aia-rise">
+      @if (session.ended) {
+        <p class="message" role="alert" data-testid="session-ended">
+          Your session ended. Sign in again.
+        </p>
+      }
+      @if (session.state?.must_change_password) {
+        <h2>Change your password</h2>
+        <p>Your password is temporary. Choose your own to continue.</p>
+        <form data-testid="change-form" (ngSubmit)="change()">
+          <label for="current-password">Current password</label>
+          <input
+            id="current-password"
+            name="current"
+            type="password"
+            autocomplete="current-password"
+            maxlength="256"
+            data-testid="current-password"
+            [(ngModel)]="password"
+          />
+          <label for="new-password">New password</label>
+          <input
+            id="new-password"
+            name="new"
+            type="password"
+            autocomplete="new-password"
+            maxlength="256"
+            aria-describedby="new-password-rule"
+            data-testid="new-password"
+            [(ngModel)]="newPassword"
+          />
+          <p class="small" id="new-password-rule">At least 12 characters.</p>
+          <label for="repeated-password">New password again</label>
+          <input
+            id="repeated-password"
+            name="repeated"
+            type="password"
+            autocomplete="new-password"
+            maxlength="256"
+            data-testid="repeated-password"
+            [(ngModel)]="repeated"
+          />
+          <button type="submit" data-testid="change-password" [disabled]="!canChange">
+            Change password
+          </button>
+        </form>
+      } @else {
+        <h2>Sign in</h2>
+        <form data-testid="sign-in-form" (ngSubmit)="signIn()">
+          <label for="user-name">User name</label>
+          <input
+            id="user-name"
+            name="name"
+            type="text"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+            maxlength="64"
+            data-testid="user-name"
+            [(ngModel)]="name"
+          />
+          <label for="password">Password</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="256"
+            data-testid="password"
+            [(ngModel)]="password"
+          />
+          <button type="submit" data-testid="sign-in" [attr.aria-disabled]="busy">Sign in</button>
+        </form>
+      }
+      <p class="message" role="alert" data-testid="message">{{ message }}</p>
+      <p class="small">Each question and answer is saved to the record.</p>
+    </div>
+
+    <ul class="capabilities">
+      @for (card of cards; track card.title) {
+        <li class="aia-rise" data-testid="capability">
+          <h3>{{ card.title }}</h3>
+          <p>{{ card.text }}</p>
+        </li>
+      }
+    </ul>
+  </div>
+</section>

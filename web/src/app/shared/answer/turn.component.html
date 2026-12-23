@@ -1,0 +1,153 @@
+<article [class.running]="turn.status === 'running'" data-testid="turn">
+  <!-- The answer is a live region: a screen reader reads each part when it arrives. -->
+  <div aria-live="polite" data-testid="answer">
+    @if (turn.status === 'running') {
+      <p class="step" data-testid="status"><span aria-hidden="true"></span>{{ stepText }}</p>
+    }
+    @if (turn.blocks.length) {
+      <p class="label" data-testid="label">{{ turn.label }}</p>
+    }
+    @if (turn.source_line) {
+      <p class="source-line" data-testid="source-line">{{ turn.source_line }}</p>
+    }
+    @for (block of turn.blocks; track block.seq) {
+      @if (block.kind === 'notice') {
+        <p class="notice aia-rise" data-testid="notice">{{ block.text }}</p>
+      } @else {
+        <div class="block aia-rise" [class.quoted]="block.kind === 'passage'" data-testid="block">
+          @if (block.report_hit; as hit) {
+            <a [href]="hitLink(hit.document_id, hit.page)">{{ hit.title }}</a>
+            <span class="meta">
+              {{ hit.doc_kind }} · {{ hit.published_at | aiaUtc }}
+              @if (hit.page) {
+                · page {{ hit.page }}
+              }
+            </span>
+            @if (hit.snippet; as snippet) {
+              <p>{{ snippet.pre }}<mark>{{ snippet.hit }}</mark>{{ snippet.post }}</p>
+            }
+          } @else {
+            <span data-testid="text">{{ block.text }}</span>
+          }
+          @for (no of block.citations; track no) {
+            <button
+              type="button"
+              class="citation"
+              data-testid="citation"
+              [attr.aria-label]="'Show source ' + no"
+              (click)="cite(no)"
+            >
+              {{ no }}
+            </button>
+          }
+          @if (block.view) {
+            <span class="tag" data-testid="view">{{ views[block.view] }}</span>
+          }
+          @for (label of block.labels; track label) {
+            <span class="tag strong" data-testid="block-label">{{ labels[label] }}</span>
+          }
+        </div>
+      }
+    }
+    @if (turn.decline; as decline) {
+      <div class="decline" data-testid="decline">
+        <p class="heading">No answer shown</p>
+        <p class="reason">{{ decline.text }}</p>
+        @if (decline.offer?.kind === 'ask_all_reports') {
+          <button
+            type="button"
+            class="plain"
+            data-testid="ask-all-reports"
+            (click)="askAllReports.emit()"
+          >
+            Ask all reports
+          </button>
+        }
+        @if (decline.offer?.kind === 'clarify') {
+          <div class="options" role="group" aria-label="Choose a company">
+            @for (option of decline.offer?.options; track option.company_key) {
+              <button
+                type="button"
+                class="plain"
+                data-testid="option"
+                (click)="chooseOption.emit(option.company_key)"
+              >
+                {{ option.label }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+    @if (turn.status === 'failed') {
+      <p class="notice" data-testid="failed">The assistant cannot answer at the moment.</p>
+    }
+  </div>
+
+  @if (turn.status === 'answered' || turn.status === 'declined') {
+    <div class="foot">
+      @if (sentences.length) {
+        <button type="button" class="plain" data-testid="copy" (click)="copyAnswer()">
+          Copy answer
+        </button>
+      }
+      <button
+        type="button"
+        class="plain thumb"
+        data-testid="thumbs-up"
+        aria-label="Good answer"
+        [attr.aria-pressed]="rated === 'up'"
+        (click)="up()"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 10h4v11H2zM8 21h10l4-9V9h-8l1-6-2-1-5 8z" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="plain thumb"
+        data-testid="thumbs-down"
+        aria-label="Poor answer"
+        [attr.aria-pressed]="rated === 'down'"
+        [attr.aria-expanded]="asking"
+        (click)="asking = !asking"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path transform="rotate(180 12 12)" d="M2 10h4v11H2zM8 21h10l4-9V9h-8l1-6-2-1-5 8z" />
+        </svg>
+      </button>
+      <span role="status">{{ copied ? 'Copied' : '' }}</span>
+      @if (turn.record_saved_at) {
+        <span class="saved" data-testid="saved"
+          >Saved to the record · {{ turn.record_saved_at | aiaUtc: 'time' }}</span
+        >
+      }
+    </div>
+    @if (asking) {
+      <form class="reasons" data-testid="feedback-form" (ngSubmit)="down()">
+        <label [for]="'reason-' + turn.turn_id">What is wrong? (optional)</label>
+        <select
+          name="reason"
+          data-testid="reason"
+          [id]="'reason-' + turn.turn_id"
+          [(ngModel)]="reason"
+        >
+          <option [ngValue]="null">No reason</option>
+          @for (item of reasons; track item.value) {
+            <option [ngValue]="item.value">{{ item.text }}</option>
+          }
+        </select>
+        <label [for]="'comment-' + turn.turn_id">Comment (optional, up to 1,000 characters)</label>
+        <textarea
+          name="comment"
+          rows="3"
+          maxlength="1000"
+          data-testid="comment"
+          [id]="'comment-' + turn.turn_id"
+          [(ngModel)]="comment"
+        ></textarea>
+        <button type="submit" class="plain" data-testid="send-feedback">Send</button>
+      </form>
+    }
+  }
+</article>

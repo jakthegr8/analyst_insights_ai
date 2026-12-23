@@ -1,0 +1,107 @@
+/* The panels beside an answer: sources, checks and follow-ups. */
+h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: var(--aia-caps-spacing);
+  text-transform: uppercase;
+  color: var(--aia-brand);
+}
+
+section {
+  margin-bottom: 28px;
+}
+
+ol,
+ul,
+dl {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+p {
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--aia-card);
+  font-size: 15px;
+}
+
+dt {
+  font-weight: 400;
+}
+
+dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+dd.good {
+  color: #1e6b45;
+}
+
+.source {
+  margin-bottom: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--aia-card);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.source.active {
+  border-color: var(--aia-brand);
+  background: #f6ecef;
+}
+
+.source:focus-visible {
+  outline: 2px solid var(--aia-brand);
+  outline-offset: 2px;
+}
+
+.meta {
+  font-size: 14px;
+  color: var(--aia-muted);
+}
+
+.title {
+  margin: 2px 0 8px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.values {
+  margin-top: 8px;
+}
+
+.source button {
+  margin-top: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  color: var(--aia-brand);
+  text-decoration: underline;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chips button {
+  min-height: 44px;
+  padding: 8px 22px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: var(--aia-radius-pill);
+  background: var(--aia-paper);
+  color: var(--aia-ink);
+  text-align: left;
+}
