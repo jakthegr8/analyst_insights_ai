@@ -181,7 +181,7 @@ class SearchQuery:
 
 @dataclass(frozen=True)
 class SearchHit:
-    passage: Mapping[str, Any]  # every field of the passage schema except `vector`
+    passage: Mapping[str, Any]  # the passage schema without `vector` and `text_exact`
     fused_score: float  # reciprocal rank fusion score of the keyword and vector results
     ranker_score: float | None  # 0.0 to 4.0; None when the ranker did not run or failed
 

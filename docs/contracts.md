@@ -97,6 +97,22 @@ Full text: [ports.py](../contracts/ports.py). Requirements and the behaviour of 
 | `Search` | `ensure_index`, `upsert`, `delete`, `count`, `query` | In memory: keyword overlap, cosine on vectors, reciprocal rank fusion, a ranker score from 0 to 4 | A local engine. Azure AI Search |
 | `Models` | `embed`, `count_tokens`, `structured`, `stream_items`, `support`, `shield`, `personal_data` | Rule-based replies, with canned replies from `fixtures/models/` first | Local models. Foundry deployments |
 
+Prompts. The instructions of a call are its system prompt: a file in `app/prompts/` with a
+version. The user prompt is one JSON object that holds the data of the call and nothing else,
+written with `json.dumps(..., ensure_ascii=False)`. The fakes read the names below; a prompt may
+hold more.
+
+| Role | Names in the user prompt | Reply |
+|---|---|---|
+| `router` | `question`, `companies`: a list of `{company_key, match}` with `match` `strong` or `weak` | `router_output` of [answer.schema.json](../contracts/schemas/answer.schema.json) |
+| `planner` | `question`, `companies`: a list of `{company_key}` | `plan` of the same file |
+| `writer` | `passages`: a list of `{passage_id, answer_text, view}`, best first | Items: `claim` of the same file |
+| `suggester` | `companies`: a list of `{name}`, `passages`: a list of `{passage_id}` | `{"candidates": [suggestion_candidate]}` |
+| `describer` | For a table: `rows`, `header_rows`. For a chart: `caption` | `{"text": "..."}` |
+| `summariser` | `text` | `{"text": "..."}` |
+
+A hit of `Search.query` holds the passage without `vector` and `text_exact`.
+
 ## 5. Data: files, formats and who writes them
 
 Each file is read and written through `FileStore`. "Engineer" means a person who puts the file in
@@ -280,6 +296,9 @@ The cost of the shorter order: S7 and S8 build against the API description and t
 section 10 before the server routes exist, and S5 and S6 build against the stubs of S3 and S4.
 A mismatch between two sessions of one wave shows at the gate of the wave, and not earlier.
 
+A session starts when the sessions it builds on have passed the lead's check: the server
+sessions of wave 3 need S1 and S2 and do not wait for S7 and S8.
+
 All sessions of a wave run on one machine and in one working tree. The lead starts them only
 while at least 30% of the memory is free and the use of swap is not growing. One build or test
 run of the Angular workspace runs at a time. A session runs the checks of its own folders; the
@@ -330,7 +349,8 @@ not land before they hold.
 4. The session changed no file outside its ownership.
 5. For a session with a screen or a route: the QA engineer signed in through the development
    sign-in route and saw each scenario in the running application.
-6. No secret, no real name and no rating word is in the diff.
+6. No secret and no real name is in the diff, and no rating word outside the fixture data: the
+   rating scale file and the reports that `fixtures/build.py` makes from it.
 7. The security engineer has no open finding of high or medium severity.
 
 ## 12. Calls only the product owner can make

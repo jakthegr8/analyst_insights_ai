@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import texts
+from app.auth.guards import require_user
 from app.main import build_ports, create_app
 from app.ports import ports
 from app.settings import settings
@@ -70,7 +71,14 @@ def test_a_request_that_is_not_valid_replies_invalid_request(client: TestClient)
 
 def test_an_unexpected_fault(client: TestClient, log_lines: list[dict[str, Any]]) -> None:
     """Scenario: An unexpected fault (docs/specs/03-accounts-and-sessions.md)."""
-    # A stub route raises an error that no code handles.
+
+    def fault() -> None:
+        raise RuntimeError("private words of a fault")
+
+    # The guard is replaced by code that raises an error that no code handles.
+    application = client.app
+    assert isinstance(application, FastAPI)
+    application.dependency_overrides[require_user] = fault
     reply = client.get("/api/companies", params={"q": "private words of a question"})
     assert reply.status_code == 500
     check_api("Error", reply.json())
@@ -81,8 +89,8 @@ def test_an_unexpected_fault(client: TestClient, log_lines: list[dict[str, Any]]
     assert reply.headers["cache-control"] == "no-store"
     (error,) = [line for line in log_lines if line["event"] == "error"]
     assert error["request_id"] == reply.headers["x-request-id"]
-    assert error["error"] == "NotImplementedError"
-    assert error["stack"][-1].startswith("app/auth/guards.py:")
+    assert error["error"] == "RuntimeError"
+    assert error["stack"][-1].startswith("tests/contract/test_application.py:")
     assert not any(place.startswith("/") for place in error["stack"])
     assert "private words" not in str(log_lines)
 
@@ -98,7 +106,7 @@ def test_the_request_line_holds_the_route_and_no_query(
         "request_id": reply.headers["x-request-id"],
         "method": "GET",
         "route": "/api/reports/{document_id}",
-        "status": 500,
+        "status": 401,
         "duration_ms": 0,
         "user_key": None,
     }

@@ -21,4 +21,5 @@ if [ ! -d "$AIA_STORE_ROOT" ]; then
   cp -R fixtures/store "$AIA_STORE_ROOT"
 fi
 
-exec uv run uvicorn app.main:app --host 127.0.0.1 --port "${PORT:-8000}"
+# No access log: it would print the query strings, and the application logs each request itself.
+exec uv run uvicorn app.main:app --host 127.0.0.1 --port "${PORT:-8000}" --no-access-log
