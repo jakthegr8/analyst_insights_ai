@@ -160,19 +160,26 @@ async def _current(a: Answer, key: str, facts: Sequence[Fact]) -> None:
     if asked:
         await _stated_where(a, key, [(type_, value) for right, type_, value in asked if not right])
 
-    if horizon := by_type.get("horizon"):
-        await a.code_sentence(templates.horizon(horizon.label), [horizon])
-    price, upside = by_type.get("price"), by_type.get("upside")
-    if target and price and upside:
-        await a.code_sentence(
-            templates.upside(upside.label, target.label, price.label, price.as_of),
-            [upside, target, price],
-            labels=["calculated"],
-        )
+    await _horizon_and_upside(a, by_type)
     for type_, kind in (("previous_rating", "rating"), ("previous_price_target", "price target")):
         if before := by_type.get(type_):
             sentence = templates.replaced(kind, before.label, before.as_of)
             await a.code_sentence(sentence, [before])
+
+
+async def _horizon_and_upside(
+    a: Answer, by_type: dict[str, Fact], *, stale_target: bool = False
+) -> None:
+    """Of the coverage list, or of the box of one report: each only when its facts are there."""
+    if horizon := by_type.get("horizon"):
+        await a.code_sentence(templates.horizon(horizon.label), [horizon])
+    upside, target, price = (by_type.get(name) for name in ("upside", "price_target", "price"))
+    if target and price and upside:
+        await a.code_sentence(
+            templates.upside(upside.label, target.label, price.label, price.as_of),
+            [upside, target, price],
+            labels=["calculated", "stale_number"] if stale_target else ["calculated"],
+        )
 
 
 def _premise(
@@ -313,8 +320,9 @@ async def _rows(a: Answer, facts: Sequence[Fact], left_out: Sequence[str], liste
 
 
 async def answer_in_report(a: Answer, row: CatalogDocument) -> bool:
-    """A question on the rating or the target inside one report: what the report states, and the
-    values in force when they differ. False when the report has no such value."""
+    """A question on the rating or the target inside one report: what the report states, with its
+    horizon and upside, and the values in force when they differ. False when the report states
+    neither."""
     by_type = _by_type(a.box_facts(row))
     rating, target = by_type.get("rating"), by_type.get("price_target")
     stated = [fact for fact in (rating, target) if fact]
@@ -338,6 +346,8 @@ async def answer_in_report(a: Answer, row: CatalogDocument) -> bool:
         stated,
         labels=labels,
     )
+    stale_target = now is not None and target is not None and target.value != now.price_target
+    await _horizon_and_upside(a, by_type, stale_target=stale_target)
     if differs and key:
         found = await lookups.current_rating(a.snapshot, a.user.role, key)
         facts = _by_type(

@@ -218,7 +218,9 @@ report, or one that the user may not read, never reaches `run_turn`: `createTurn
 - **WHEN** a turn on one report asks for the current rating
 - **THEN** the answer gives the rating that the report states, with the report date, from the
   report box
-- **AND** it gives the current rating from the coverage list as a second sentence when the two
+- **AND** it gives the horizon, and the upside with the price, its date and the label
+  `calculated`, when the report box holds them: as path F does for the coverage list
+- **AND** it gives the current rating from the coverage list as a further sentence when the two
   differ
 
 ### Requirement: The evidence gate decides whether a search may be answered

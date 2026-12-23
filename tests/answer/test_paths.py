@@ -151,11 +151,39 @@ async def test_a_rating_question_inside_a_report(desk: Desk) -> None:
     desk.route("coverage_fact", lookup="current_rating")
     result = await desk.ask("What is the current rating?", report="RPT000125")
     assert result.shown.path == "I"
-    stated, now = result.sentences
+    stated, horizon, upside, now = result.sentences
     assert rating(2) in stated.text and "$34.00" in stated.text and "7 Aug 2025" in stated.text
+    assert stated.labels == ["stale_number"]
+    assert horizon.text == "The horizon is 12 months."
+    # 34.00 / 29.10 - 1
+    assert "16.8%" in upside.text and "$29.10 on 6 Aug 2025" in upside.text
+    assert upside.labels == ["calculated", "stale_number"]
     assert rating(1) in now.text and "$38.00" in now.text and "26 Sep 2025" in now.text
+
+    facts = {fact.fact_id: fact.type for fact in result.shown.facts}
+    cited = [
+        {facts[str(result.shown.sources[no - 1].fact_id)] for no in sentence.citations}
+        for sentence in (stated, horizon, upside)
+    ]
+    assert cited == [{"rating", "price_target"}, {"horizon"}, {"upside", "price_target", "price"}]
+
     result = await desk.ask("What is the current rating?", report="RPT000124")
-    assert len(result.sentences) == 1  # nothing differs
+    assert len(result.sentences) == 3  # nothing differs
+    assert result.sentences[2].labels == ["calculated"]
+
+
+@pytest.mark.parametrize(("missing", "kept"), [("price", "The horizon"), ("horizon", "The upside")])
+async def test_a_report_box_with_no_price_or_no_horizon(
+    desk: Desk, missing: str, kept: str
+) -> None:
+    await desk.change(
+        "report_box.jsonl",
+        lambda rows: [row | {"box": row["box"] | {missing: None}} for row in rows],
+    )
+    desk.route("coverage_fact", lookup="price_target")
+    result = await desk.ask("What is the target?", report="RPT000124")
+    stated, other = result.sentences
+    assert "$38.00" in stated.text and other.text.startswith(kept)
 
 
 async def test_the_report_does_not_hold_the_answer(desk: Desk) -> None:
