@@ -1,12 +1,15 @@
-"""The fake parser. Stub: S1 builds it.
+"""The fake parser.
 
 It returns the stored elements of `<parsed_dir>/<sha256 of the PDF>.json`.
 Rules: docs/specs/02-interfaces-and-fakes.md.
 """
 
+import asyncio
+import hashlib
+import json
 from pathlib import Path
 
-from contracts.ports import ParsedDocument
+from contracts.ports import ParsedDocument, ParsedElement, Unavailable
 
 
 class FakeParser:
@@ -14,4 +17,14 @@ class FakeParser:
         self.parsed_dir = parsed_dir
 
     async def parse(self, pdf: bytes) -> ParsedDocument:
-        raise NotImplementedError("S1 builds the fake parser")
+        file = self.parsed_dir / f"{hashlib.sha256(pdf).hexdigest()}.json"
+        try:
+            stored = json.loads(await asyncio.to_thread(file.read_bytes))
+        except FileNotFoundError as fault:
+            raise Unavailable(f"No parsed elements are stored: {file.name}") from fault
+        elements = tuple(
+            ParsedElement(**{**element, "rows": rows and tuple(tuple(row) for row in rows)})
+            for element in stored["elements"]
+            for rows in [element["rows"]]
+        )
+        return ParsedDocument(**{**stored, "elements": elements})

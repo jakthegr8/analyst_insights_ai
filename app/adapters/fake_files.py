@@ -1,25 +1,50 @@
-"""The in-memory file store, for tests. Stub: S1 builds it.
+"""The in-memory file store, for tests.
 
 Rules: docs/specs/02-interfaces-and-fakes.md.
 """
 
-from contracts.ports import Area, FileInfo
+import hashlib
 
-_NOT_BUILT = "S1 builds the in-memory file store"
+from app import clock
+from app.adapters._paths import check_path, check_prefix
+from contracts.ports import Area, FileExists, FileInfo, FileMissing
 
 
 class MemoryFileStore:
     def __init__(self) -> None:
-        pass
+        self._files: dict[tuple[Area, str], tuple[bytes, FileInfo]] = {}
 
     async def get(self, area: Area, path: str) -> bytes:
-        raise NotImplementedError(_NOT_BUILT)
+        check_path(path)
+        if (area, path) not in self._files:
+            raise FileMissing(f"{area}/{path}")
+        return self._files[area, path][0]
 
     async def put(self, area: Area, path: str, data: bytes, *, overwrite: bool = False) -> FileInfo:
-        raise NotImplementedError(_NOT_BUILT)
+        # The check and the write are one step: nothing is awaited between them.
+        check_path(path)
+        if not overwrite and (area, path) in self._files:
+            raise FileExists(f"{area}/{path}")
+        info = FileInfo(
+            area=area,
+            path=path,
+            size=len(data),
+            etag=hashlib.sha256(data).hexdigest(),
+            modified_at=clock.to_text(clock.now()),
+        )
+        self._files[area, path] = (bytes(data), info)
+        return info
 
     async def stat(self, area: Area, path: str) -> FileInfo | None:
-        raise NotImplementedError(_NOT_BUILT)
+        check_path(path)
+        stored = self._files.get((area, path))
+        return stored[1] if stored else None
 
     async def list(self, area: Area, prefix: str = "") -> list[FileInfo]:
-        raise NotImplementedError(_NOT_BUILT)
+        check_prefix(prefix)
+        found = [
+            info
+            for (in_area, path), (_, info) in self._files.items()
+            if in_area == area and path.startswith(prefix)
+        ]
+        return sorted(found, key=lambda info: info.path)
