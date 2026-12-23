@@ -1,4 +1,4 @@
-"""The answer pipeline. Stub: S5 builds it (docs/specs/06-answering.md).
+"""The answer pipeline (docs/specs/06-answering.md).
 
 `run_turn` runs one turn to its end. It sets the parts of `context.turn.shown`
 that it decides (status, path, source line, sources, facts, decline, checks),
@@ -7,15 +7,65 @@ event of the stream. The suggestions, the record and the event `done` follow
 in `app/turns/`.
 """
 
-from collections.abc import Mapping
+import asyncio
+import json
+from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any
 
+from pydantic import ValidationError
+
 from app import clock, texts
-from app.models.answer import Decline, DeclineReason, Plan, RouterOutput, Turn
+from app.answer import coverage, templates
+from app.answer.search import RankerDown, evidence, gate, is_generated, query
+from app.answer.state import Answer, Declined, Finished, Passage, declined
+from app.answer.words import best_sentence, sentences
+from app.answer.writing import Task, no_evidence, write
+from app.facts import companies as matching
+from app.facts import lookups
+from app.models.answer import (
+    Checks,
+    Decline,
+    DeclineReason,
+    Offer,
+    OfferOption,
+    PathName,
+    Plan,
+    ReportHit,
+    RouterOutput,
+    SentenceCounts,
+    Snippet,
+    Turn,
+)
 from app.models.api import TurnRequest, User
+from app.models.loading import CatalogDocument, PassageEntry, PassageFile
 from app.models.records import ClaimResult, ClauseModel, Control, FromSuggestion, Retrieved
+from app.policy import snapshot as policy
+from app.ports import ports
+from app.prompts import system_prompt
+from app.records.store import log_fault
+from app.settings import settings
 from app.turns.release import Emit, LiveTurn
+from contracts.ports import ShieldResult, StructuredReply, Unavailable
+
+# The router type to the path (docs/specs/06-answering.md, "Paths").
+_PATHS: dict[str, PathName] = {
+    "report_question": "A",
+    "definition": "A",
+    "rating_scale": "A",
+    "disclosure": "A",
+    "multi_step": "B",
+    "find_by_attributes": "C1",
+    "find_by_topic": "C2",
+    "summary_stored": "D",
+    "summary_custom": "E",
+    "coverage_fact": "F",
+    "small_talk": "H",
+    "sensitive": "H",
+}
+_REPORTS_LISTED = 10
 
 
 @dataclass
@@ -52,21 +102,618 @@ class TurnOutcome:
 
 async def run_turn(context: TurnContext, emit: Emit) -> TurnOutcome:
     """Run one turn to its end. Never raises: a fault ends the turn with "Service problem"."""
-    # Not built: the turn ends as a fault ends it. S5 replaces this body.
-    decline = Decline(
-        reason="service_problem", text=texts.text("decline.service_problem"), offer=None
-    )
-    shown = context.turn.shown
-    shown.status = "declined"
-    shown.decline = decline
-    await emit("decline", decline.as_json())
-    return TurnOutcome(
-        decline_reason="service_problem",
+    now = clock.now()
+    # The times of a snapshot that is stale are not known: it is at least this old.
+    age = timedelta(seconds=settings.snapshot_stale_after_s)
+    outcome = TurnOutcome(
+        decline_reason=None,
         control=Control(
-            snapshot_at=clock.to_text(clock.now()),
-            snapshot_age_s=0,
+            snapshot_at=clock.to_text(now - age),
+            snapshot_age_s=age.total_seconds(),
             restricted_hits=[],
             degraded=[],
         ),
-        fault="NotImplementedError",
+    )
+    shown = context.turn.shown
+    try:
+        a = Answer(context, emit, outcome)
+        await a.status("checks")
+        built_at = a.snapshot.built_at
+        outcome.control.snapshot_at = clock.to_text(built_at)
+        outcome.control.snapshot_age_s = max((now - built_at).total_seconds(), 0)
+        await _answer(a, context.history)
+        shown.status = "answered"
+        return outcome
+    except Finished:
+        shown.status = "answered"
+        return outcome
+    except Declined as end:
+        decline = end.decline
+    except policy.SnapshotStale:
+        decline = declined("service_problem").decline
+    except Exception as fault:
+        outcome.fault = type(fault).__name__
+        log_fault(fault, shown.turn_id)
+        decline = declined("service_problem").decline
+    await _end_declined(shown, outcome, decline, emit)
+    return outcome
+
+
+async def _end_declined(shown: Turn, outcome: TurnOutcome, decline: Decline, emit: Emit) -> None:
+    shown.status = "declined"
+    shown.decline = decline
+    outcome.decline_reason = decline.reason
+    if not any(block.kind == "sentence" for block in shown.blocks):
+        shown.facts = []  # what no sentence states is not shown
+    with suppress(Exception):  # a stream that cannot be written changes no record
+        await emit("decline", decline.as_json())
+
+
+# --- The question ----------------------------------------------------------------
+
+
+async def _answer(a: Answer, history: Sequence[Turn]) -> None:
+    request = a.request
+    a.checks = a.shown.checks = Checks(
+        # A check that did not run on a question never reads as passed.
+        prompt_attack="unavailable" if request.question else "passed",
+        personal_data="unavailable" if request.question else "passed",
+        restricted_list="clear",
+        evidence_gate=None,
+        sentences=SentenceCounts(released=0, removed=0),
+    )
+    router = None
+    if request.question:
+        await _check_personal_data(a)
+        router = await _ask_router(a, history)
+    a.question = router.standalone_question if router else request.question or ""
+    unclear = _find_companies(a, router)
+
+    if router and router.type == "sensitive":
+        a.shown.path = "H"
+        raise declined("out_of_scope")
+    if router and router.type == "small_talk":
+        a.shown.path = "H"
+        _check_path_is_on(a)
+        await a.release("notice", texts.text("reply.small_talk"))
+        return
+
+    if request.scope:
+        await _answer_on_report(a, router, request.scope.document_id)
+        return
+    if unclear:
+        raise _which_company(a, unclear, history)
+    if request.action == "topic_search":
+        a.shown.path = "C2"
+    else:
+        a.shown.path = _PATHS[router.type] if router else "A"
+        if router and router.type == "coverage_fact" and router.lookup is None:
+            a.shown.path = "A"
+    _check_path_is_on(a)
+    match a.shown.path:
+        case "A":
+            await _path_a(a, router)
+        case "B":
+            await _path_b(a, router)
+        case "C1":
+            await _path_c1(a, router)
+        case "C2":
+            await _path_c2(a)
+        case "D" | "E":
+            await _answer_on_report(a, router, _named_report(a, router))
+        case "F":
+            assert router
+            await coverage.answer(a, router)
+
+
+def _check_path_is_on(a: Answer) -> None:
+    if a.shown.path in settings.paths_off:
+        a.degrade("path_off")
+        raise declined("service_problem")
+
+
+async def _check_personal_data(a: Answer) -> None:
+    """Replace each finding. The question of the browser is not used or kept after this."""
+    assert a.checks
+    question = a.request.question or ""
+    with a.timed("checks"):
+        try:
+            found = await ports().models.personal_data(question)
+        except Unavailable:
+            # Nothing has looked at the question, so no record may hold it.
+            a.request.question = a.shown.question = "[removed]"
+            raise declined("service_problem") from None
+    for span in reversed(found.spans):
+        question = f"{question[: span.start]}[removed]{question[span.end :]}"
+    a.request.question = a.shown.question = question[: settings.question_max_chars]
+    a.checks.personal_data = "blocked" if found.spans else "passed"
+    if found.spans:
+        raise Declined("out_of_scope", texts.text("decline.personal_data"))
+
+
+async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None:
+    """The prompt attack check and the router, in parallel. The check is read first."""
+    assert a.checks
+    await a.status("routing")
+    question = a.request.question or ""
+    matches: dict[str, str] = {}
+    for mention in matching.find_companies(question):
+        for key in mention.company_keys:
+            if matches.get(key) != "strong":
+                matches[key] = mention.strength
+    earlier = [
+        {
+            "question": turn.question,
+            "answer": " ".join(b.text for b in turn.blocks if b.kind == "sentence")
+            if turn.decline is None or turn.decline.reason != "restricted"
+            else "",
+        }
+        for turn in history[-settings.router_history_turns :]
+    ]
+    version, system = system_prompt("router")
+    a.outcome.prompts["router"] = version
+    user = json.dumps(
+        {
+            "question": question,
+            "companies": [
+                {"company_key": key, "name": a.company_name(key), "match": match}
+                for key, match in matches.items()
+            ],
+            "history": earlier,
+            "today": clock.now().date().isoformat(),
+        },
+        ensure_ascii=False,
+    )
+    models = ports().models
+    results: tuple[ShieldResult | BaseException, StructuredReply | BaseException]
+    with a.timed("routing"):
+        results = await asyncio.gather(
+            models.shield(question),
+            models.structured("router", system, user, RouterOutput.model_json_schema()),
+            return_exceptions=True,
+        )
+    shield, reply = results
+    if isinstance(reply, StructuredReply):
+        a.used("router", reply.usage)
+    if isinstance(shield, Unavailable):
+        raise declined("service_problem")
+    if isinstance(shield, BaseException):
+        raise shield
+    a.checks.prompt_attack = "blocked" if shield.attack_in_question else "passed"
+    if shield.attack_in_question:
+        raise declined("out_of_scope")
+    if isinstance(reply, Unavailable):
+        a.degrade("router_unavailable")
+        return None
+    if isinstance(reply, BaseException):
+        raise reply
+    data = dict(reply.data)
+    if data.get("type") not in _PATHS:
+        data["type"] = "report_question"
+    try:
+        router = RouterOutput.model_validate(data)
+        coverage.report_period(router)  # a period that is no date is invalid output as well
+    except (ValidationError, ValueError):
+        return None
+    router.companies = [key for key in router.companies if key in matches]
+    a.outcome.router = router
+    return router
+
+
+def _find_companies(a: Answer, router: RouterOutput | None) -> list[tuple[str, ...]]:
+    """Set the companies of the turn. Declines on a restricted one, before any other step.
+
+    Gives the mentions that match more than one company and that nothing makes clear.
+    """
+    chosen = a.request.company_key
+    listed = router.companies if router else []
+    found: list[str] = [chosen] if chosen else []
+    unclear: list[tuple[str, ...]] = []
+    restricted: list[str] = []
+    asked = a.request.question or ""
+    for point, text in (("question", asked), ("router_output", a.question)):
+        for mention in matching.find_companies(text):
+            keys = mention.company_keys
+            if mention.strength == "weak":
+                keys = tuple(key for key in keys if key in listed)
+            if chosen in keys:
+                keys = (str(chosen),)
+            for key in keys:
+                if key not in restricted and a.any_restricted([key]):
+                    restricted.append(key)
+                    a.hit("question" if point == "question" else "router_output")
+            if len(keys) == 1:
+                found.append(keys[0])
+            elif keys:
+                unclear.append(keys)
+    if chosen and a.any_restricted([chosen]):
+        restricted.append(chosen)
+        a.hit("question")
+    if restricted:
+        assert a.checks
+        a.checks.restricted_list = "blocked"
+        tickers = dict.fromkeys(key.partition(":")[0] for key in restricted)
+        raise Declined("restricted", texts.text("decline.restricted", tickers=", ".join(tickers)))
+    # "Sample Rail (ZZRL)": the ticker makes the name clear.
+    unclear = [keys for keys in unclear if not set(keys) & set(found)]
+    a.company_keys = list(dict.fromkeys([*found, *(key for keys in unclear for key in keys)]))
+    return [] if chosen else unclear
+
+
+def _which_company(
+    a: Answer, unclear: Sequence[tuple[str, ...]], history: Sequence[Turn]
+) -> Declined:
+    last = history[-1].decline if history else None
+    if last and last.reason == "needs_clarification":
+        return declined("needs_clarification")
+    options = []
+    for key in dict.fromkeys(key for keys in unclear for key in keys):
+        company = a.company(key)
+        if company:
+            label = f"{company.name} ({company.ticker}, {company.exchange})"
+            options.append(OfferOption(label=label, company_key=key))
+    return Declined(
+        "needs_clarification",
+        texts.text("decline.which_company"),
+        Offer(kind="clarify", options=options[:10]),
+    )
+
+
+# --- Paths A, B and C: all reports ---------------------------------------------------
+
+
+def _companies(a: Answer) -> list[str]:
+    return [a.company_name(key) for key in a.company_keys]
+
+
+async def _source_line(a: Answer, passages: Sequence[Passage]) -> None:
+    reports = {passage["document_id"] for passage in passages}
+    if reports:
+        await a.source_line(templates.searched(_companies(a), len(reports)))
+    else:
+        await a.source_line(templates.looked_up(_companies(a)))
+
+
+async def _path_a(a: Answer, router: RouterOutput | None) -> None:
+    try:
+        passages = await evidence(
+            a,
+            a.question,
+            a.company_keys,
+            settings.writer_passages_report_question,
+            current=router is not None and router.time_intent == "current",
+            # The rating scale of a report is a disclosure part as well.
+            disclosure=router is not None and router.type in ("disclosure", "rating_scale"),
+        )
+    except RankerDown as down:
+        await _source_line(a, down.passages[:5])
+        await a.show_passages(down.passages)
+        return
+    if not passages:
+        raise declined("no_evidence")
+    await _source_line(a, passages)
+    if not await write(a, "answer", passages):
+        await a.show_passages(passages)
+
+
+async def _path_b(a: Answer, router: RouterOutput | None) -> None:
+    assert router
+    if a.snapshot.entitlement(a.user.role) is None:
+        raise declined("no_evidence")
+    plan = await _plan(a)
+    passages: dict[str, Passage] = {}
+    for step in plan.steps:
+        # A plan names no company that the question does not name.
+        keys = [key for key in step.companies if key in a.company_keys]
+        if step.kind == "lookup" and step.lookup:
+            await a.status("lookup")
+            await coverage.step_facts(a, step.lookup, keys or a.company_keys, router)
+            continue
+        try:
+            found = await evidence(
+                a,
+                step.question or a.question,
+                keys,
+                settings.writer_passages_plan_step,
+                current=router.time_intent == "current",
+            )
+        except RankerDown as down:
+            await _source_line(a, down.passages[:5])
+            await a.show_passages(down.passages)
+            return
+        for passage in found:
+            passages.setdefault(passage["passage_id"], passage)
+    if not passages and not a.shown.facts:
+        raise declined("no_evidence")
+    await _source_line(a, list(passages.values()))
+    if not await write(a, "answer", list(passages.values())):
+        if not passages:
+            raise declined("service_problem")
+        await a.show_passages(list(passages.values()))
+
+
+async def _plan(a: Answer) -> Plan:
+    """The plan, with the first 4 steps. A planner that is not there or an invalid plan is a
+    fault: the turn ends with "Service problem"."""
+    version, system = system_prompt("planner")
+    a.outcome.prompts["planner"] = version
+    companies = [{"company_key": key, "name": a.company_name(key)} for key in a.company_keys]
+    user = json.dumps({"question": a.question, "companies": companies}, ensure_ascii=False)
+    with a.timed("planning"):
+        reply = await ports().models.structured("planner", system, user, Plan.model_json_schema())
+    a.used("planner", reply.usage)
+    plan = Plan.model_validate(
+        {**reply.data, "steps": reply.data["steps"][: settings.plan_max_steps]}
+    )
+    earlier: set[str] = set()
+    for step in plan.steps:
+        if step.step_id in earlier or not earlier.issuperset(step.depends_on):
+            raise ValueError("A step of the plan does not follow from an earlier one")
+        earlier.add(step.step_id)
+    a.outcome.plan = plan
+    return plan
+
+
+async def _path_c1(a: Answer, router: RouterOutput | None) -> None:
+    """Find reports by attributes: from the catalogue, newest first."""
+    await a.status("lookup")
+    found = {}
+    total = 0
+    analyst = coverage.analyst(router)[0] if router and router.analyst_ref else None
+    companies: list[str | None] = [*a.company_keys]
+    for key in companies or [None]:
+        listed = await lookups.report_list(
+            a.snapshot,
+            a.user.role,
+            company=key,
+            analyst=analyst,
+            page_size=_REPORTS_LISTED,
+            **coverage.report_period(router),
+        )
+        # A report on two of the companies is counted once when both lists show it.
+        total += listed.total - sum(item.document_id in found for item in listed.items)
+        found.update({item.document_id: item for item in listed.items})
+    if not found:
+        raise declined("no_evidence")
+    await a.source_line(templates.searched(_companies(a), total))
+    newest = sorted(found.values(), key=lambda item: item.published_at, reverse=True)
+    for item in newest[:_REPORTS_LISTED]:
+        await _release_hit(
+            a,
+            ReportHit(
+                document_id=item.document_id,
+                title=item.title,
+                doc_kind=item.doc_kind,
+                published_at=item.published_at,
+                company_names=item.company_names,
+                page_count=item.page_count,
+                page=None,
+                snippet=None,
+                ranker_score=None,
+            ),
+        )
+    _check_a_hit_was_sent(a)
+
+
+async def _path_c2(a: Answer) -> None:
+    """Find reports by topic: the best passage of each report."""
+    try:
+        hits, found = await query(
+            a, a.question, a.company_keys, content_types=("key_points", "doc_summary")
+        )
+    except RankerDown as down:
+        await _source_line(a, down.passages[:5])
+        await a.show_passages(down.passages)
+        return
+    best: dict[str, tuple[CatalogDocument, Passage, float | None]] = {}
+    for hit in gate(a, hits, found, drop_under=settings.gate_pass):
+        row = a.live_report(hit.passage["document_id"])
+        # A report that names a restricted company is not listed (docs/specs/11-lookups.md).
+        if row and not a.any_restricted([*row.company_keys, *row.named_company_keys]):
+            best.setdefault(row.document_id, (row, hit.passage, hit.ranker_score))
+    if not best:
+        raise declined("no_evidence")
+    await _source_line(a, [passage for _, passage, _ in best.values()])
+    for row, passage, score in best.values():
+        await _release_hit(
+            a,
+            ReportHit(
+                document_id=row.document_id,
+                title=row.title,
+                doc_kind=row.doc_kind,
+                published_at=row.published_at,
+                company_names=[c.name for key in row.company_keys if (c := a.company(key))],
+                page_count=row.page_count,
+                page=passage["page_from"],
+                snippet=_snippet(passage["answer_text"], a.question),
+                ranker_score=score,
+            ),
+        )
+    _check_a_hit_was_sent(a)
+
+
+def _snippet(text: str, question: str) -> Snippet | None:
+    """The sentence that fits the question best, and its neighbours."""
+    places = sentences(text)
+    if not places:
+        return None
+    at = best_sentence(text, question)
+    start, end = places[at]
+    first = places[at - 1][0] if at else start
+    last = places[at + 1][1] if at + 1 < len(places) else end
+    return Snippet(pre=text[first:start], hit=text[start:end], post=text[end:last])
+
+
+async def _release_hit(a: Answer, hit: ReportHit) -> None:
+    """The checks 6 and 8, then the block. A hit that fails is left out."""
+    snippet = hit.snippet
+    text = f"{snippet.pre}{snippet.hit}{snippet.post}" if snippet else ""
+    if a.live_report(hit.document_id) and a.screened(f"{hit.title}\n{text}"):
+        await a.release("report_hit", hit.title, report_hit=hit)
+
+
+def _check_a_hit_was_sent(a: Answer) -> None:
+    if not a.shown.blocks:
+        raise declined("no_evidence")
+
+
+# --- Paths D, E and I: one report ------------------------------------------------------
+
+
+def _named_report(a: Answer, router: RouterOutput | None) -> str:
+    """The one report that the question names: by its identifier, else by its title."""
+    wanted = (router.document_ref if router else None) or ""
+    readable = [
+        row
+        for row in policy.current_lists().catalogue
+        if (live := a.live_report(row.document_id)) and live.version == row.version
+    ]
+    found = [row for row in readable if row.document_id == wanted.strip()] or [
+        row for row in readable if row.title.casefold() == wanted.strip().casefold()
+    ]
+    if len(found) != 1:
+        raise declined("needs_clarification")
+    return found[0].document_id
+
+
+async def _answer_on_report(a: Answer, router: RouterOutput | None, document_id: str) -> None:
+    row = a.live_report(document_id)
+    not_available = texts.text("decline.restricted_report")
+    if row is None:  # withdrawn since the turn was created
+        raise Declined("no_evidence", not_available)
+    if a.any_restricted(row.company_keys):
+        assert a.checks
+        a.checks.restricted_list = "blocked"
+        a.hit("question")
+        raise Declined("restricted", not_available)
+
+    action, type_ = a.request.action, router.type if router else None
+    if action == "summary_short" or (action is None and type_ == "summary_stored"):
+        a.shown.path = "D"
+        _check_path_is_on(a)
+        if not await _stored_summary(a, row):
+            a.shown.path = "E"
+            _check_path_is_on(a)
+            await _write_summary(a, row, "summary_short")
+    elif action == "summary_long" or type_ == "summary_custom":
+        a.shown.path = "E"
+        _check_path_is_on(a)
+        await _write_summary(a, row, "summary_long")
+    else:
+        a.shown.path = "I"
+        _check_path_is_on(a)
+        await _path_i(a, router, row)
+
+
+async def _load(a: Answer, row: CatalogDocument) -> tuple[PassageFile, list[PassageEntry]]:
+    """The passage file of a report, and its passages in reading order without those that name a
+    restricted company."""
+    with a.timed("load"):
+        content = await ports().files.get("passages", f"{row.document_id}/v{row.version}.json")
+        file = PassageFile.model_validate_json(content)
+    restricted = a.snapshot.restricted_keys()
+    entries = [e for e in file.passages if restricted.isdisjoint(e.index_doc.company_keys)]
+    if len(entries) < len(file.passages):
+        a.hit("passages")
+    return file, sorted(entries, key=lambda entry: entry.seq)
+
+
+def _of_the_report(entries: Sequence[PassageEntry]) -> list[PassageEntry]:
+    return [entry for entry in entries if not is_generated(_as_found(entry))]
+
+
+def _as_found(entry: PassageEntry) -> Passage:
+    """A passage of the file, as a search returns it."""
+    return entry.index_doc.model_dump(mode="json", exclude={"vector", "text_exact"})
+
+
+async def _stored_summary(a: Answer, row: CatalogDocument) -> bool:
+    """Path D: the stored text, sentence by sentence. False when the report has none."""
+    if row.summary_passage_id is None:
+        return False
+    _, entries = await _load(a, row)
+    summary = next(
+        (_as_found(e) for e in entries if e.index_doc.passage_id == row.summary_passage_id), None
+    )
+    if summary is None:
+        return False
+    await a.source_line(templates.read_report(row.published_at))
+    text = summary["answer_text"]
+    for start, end in sentences(text):
+        await a.code_sentence(text[start:end], passage=summary)
+    return bool(a.released)
+
+
+async def _write_summary(a: Answer, row: CatalogDocument, task: Task) -> None:
+    """Path E: the writer summarises the report."""
+    file, entries = await _load(a, row)
+    entries = _of_the_report(entries)
+    partial = file.token_count > settings.whole_report_max_tokens
+    if partial:
+        entries = _top_of_each_section(entries)
+        a.start_with("partial_summary")
+    if not entries:
+        raise no_evidence(a, in_report=True)
+    a.box_facts(row)
+    await a.source_line(templates.read_report(row.published_at))
+    passages = [_as_found(entry) for entry in entries]
+    if not await write(a, task, passages, in_report=True, partial=partial) and not a.released:
+        raise declined("service_problem")  # no question, so no passage "matches" it
+
+
+def _top_of_each_section(entries: Sequence[PassageEntry]) -> list[PassageEntry]:
+    """The first passage of every section, then the second, up to the cap, in reading order."""
+    sections: dict[tuple[str, ...], int] = {}
+    ranked = []
+    for entry in entries:
+        section = tuple(entry.section_path)
+        sections[section] = sections.get(section, 0) + 1
+        ranked.append((sections[section], entry.seq, entry))
+    kept, tokens = [], 0
+    for _, _, entry in sorted(ranked, key=lambda item: item[:2]):
+        tokens += entry.tokens
+        if tokens > settings.whole_report_max_tokens:
+            break
+        kept.append(entry)
+    return sorted(kept, key=lambda entry: entry.seq)
+
+
+async def _path_i(a: Answer, router: RouterOutput | None, row: CatalogDocument) -> None:
+    """A question on one report, answered from that report only."""
+    if router and router.type == "coverage_fact":
+        if router.lookup in ("current_rating", "price_target"):
+            await a.status("lookup")
+            if await coverage.answer_in_report(a, row):
+                return
+    file, entries = await _load(a, row)
+    try:
+        if file.token_count > settings.whole_report_max_tokens:
+            passages = await _search_report(a, row)
+        else:
+            passages = [_as_found(entry) for entry in _of_the_report(entries)]
+        if not passages:
+            raise no_evidence(a, in_report=True)
+        a.box_facts(row)
+        await a.source_line(templates.read_report(row.published_at))
+        if await write(a, "answer", passages, in_report=True):
+            return
+        # The whole report is not "the passages that match": the search finds those.
+        if file.token_count <= settings.whole_report_max_tokens:
+            passages = await _search_report(a, row)
+            if not passages:
+                raise no_evidence(a, in_report=True)
+    except RankerDown as down:
+        passages = down.passages
+        await a.source_line(templates.read_report(row.published_at))
+    await a.show_passages(passages)
+
+
+async def _search_report(a: Answer, row: CatalogDocument) -> list[Passage]:
+    return await evidence(
+        a,
+        a.question,
+        [],
+        settings.writer_passages_report_question,
+        disclosure=True,
+        document_id=row.document_id,
     )

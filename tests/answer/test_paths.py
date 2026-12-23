@@ -1,0 +1,315 @@
+"""The paths that need no search, or more than one, and the paths on one report."""
+
+import json
+from typing import Any
+
+import pytest
+
+from app import texts
+from app.answer import templates
+from app.settings import settings
+from tests.answer.conftest import HOLDINGS, PIPELINES, RAIL, SCALE, Desk, claim, rating, user
+
+VOLUMES = "RPT000123_v1_0003"
+FUEL = claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"])
+
+
+def step(number: int, **values: Any) -> dict[str, Any]:
+    return {
+        "step_id": f"s{number}",
+        "kind": "search",
+        "question": "Weekly carloads of ZZRL",
+        "companies": [RAIL],
+        "lookup": None,
+        "depends_on": [],
+        **values,
+    }
+
+
+# --- Path F -------------------------------------------------------------------------
+
+
+async def test_the_current_rating_of_a_company(desk: Desk) -> None:
+    desk.route("coverage_fact", RAIL, lookup="current_rating")
+    result = await desk.ask("what is our rating on ZZRL?")
+    first = result.sentences[0].text
+    assert rating(1) in first and "$38.00" in first and "26 Sep 2025" in first
+    assert {"rating", "price_target", "horizon", "price", "upside"} <= {
+        fact.type for fact in result.shown.facts
+    }
+    calculated = next(b for b in result.sentences if "calculated" in b.labels)
+    assert "25.0%" in calculated.text and "$30.40" in calculated.text
+    assert not first.startswith(("Yes", "No"))
+    assert len(desk.called("router")) == 1 and not desk.called("writer")
+    assert all(block.citations for block in result.sentences)
+
+
+async def test_a_ticker_in_lower_case_counts_when_the_router_lists_it(desk: Desk) -> None:
+    desk.route("coverage_fact", RAIL, lookup="current_rating")
+    assert "ZZRL" in (await desk.ask("what is our rating on zzrl?")).text
+    desk.route("coverage_fact", lookup="current_rating")
+    result = await desk.ask("what is our rating on zzrl?")
+    assert result.decline[0] == "needs_clarification"
+
+
+async def test_a_wrong_premise(desk: Desk) -> None:
+    desk.route("coverage_fact", RAIL, lookup="current_rating")
+    result = await desk.ask(f"we are at {rating(2)} on ZZRL, right?")
+    assert result.text.startswith("No.")
+    assert rating(1) in result.sentences[0].text and "26 Sep 2025" in result.sentences[0].text
+    assert rating(2) in result.sentences[1].text and "7 Aug 2025" in result.sentences[1].text
+    result = await desk.ask(f"we are at {rating(1)} on ZZRL, right?")
+    assert result.text.startswith("Yes.")
+    result = await desk.ask("is the target of ZZRL $34?")
+    assert result.text.startswith("No.") and "7 Aug 2025" in result.sentences[1].text
+
+
+async def test_a_gap_in_the_history(desk: Desk) -> None:
+    desk.route("coverage_fact", RAIL, lookup="rating_history")
+    result = await desk.ask("How did our rating on ZZRL develop?")
+    assert "The date of the change is not in the loaded reports." in result.text
+    assert rating(1) in result.text and rating(2) in result.text
+
+
+async def test_a_count_on_my_names(desk: Desk) -> None:
+    """Scenario: A count on "my names"."""
+    await desk.change(
+        "restricted.jsonl",
+        lambda rows: [
+            row | {"effective_from": "2025-09-01T00:00:00Z"}
+            if row["company_key"] == PIPELINES
+            else row
+            for row in rows
+        ],
+    )
+    desk.route("coverage_fact", lookup="count_by_rating", list_owner="me")
+    result = await desk.ask(f"How many of my names are rated {rating(1)}?")
+    assert f"{rating(1)} 1" in result.text and f"{rating(2)} 1" in result.text
+    assert "ZZPL: restricted, not counted." in result.text
+    total = next(fact for fact in result.shown.facts if fact.type == "total_rated")
+    assert total.value == 2
+
+
+async def test_a_rating_that_is_not_rated_is_not_in_the_total(desk: Desk) -> None:
+    desk.route("coverage_fact", lookup="count_by_rating", list_owner="firm")
+    result = await desk.ask("How many companies per rating?")
+    outside = next(row for row in SCALE if not row["rated"])
+    assert f"Not in that total: {outside['name']} 1." in result.text
+    assert "ZZBK: restricted, not counted." in result.text
+
+
+async def test_a_screen_for_the_highest_upside(desk: Desk) -> None:
+    await desk.change(
+        "coverage.jsonl",
+        lambda rows: [
+            row | {"price_target": 90.0} if row["company_key"] == "ZZBK:XZZA" else row
+            for row in rows
+        ],
+    )
+    desk.route("coverage_fact", lookup="highest_upside", list_owner="firm")
+    result = await desk.ask("Which company has the highest upside?")
+    assert "ZZRL" in result.text and "25.0%" in result.text
+    assert "ZZBK" not in json.dumps(result.shown.as_json())
+
+
+async def test_my_names_without_a_list(desk: Desk) -> None:
+    """Scenario: "My names" without a list."""
+    desk.user = user(analyst_key=None)
+    desk.route("coverage_fact", lookup="coverage_list", list_owner="me")
+    result = await desk.ask("Show my names")
+    assert result.decline == ("needs_clarification", templates.MY_NAMES_EMPTY)
+
+
+async def test_the_list_of_a_named_analyst(desk: Desk) -> None:
+    desk.route(
+        "coverage_fact", lookup="coverage_list", list_owner="named_analyst", analyst_ref="analyst a"
+    )
+    result = await desk.ask("Which companies does Analyst A cover?")
+    assert "ZZRL" in result.text and "ZZRH" in result.text and "ZZ)" not in result.text
+
+
+async def test_an_estimate(desk: Desk) -> None:
+    desk.route("coverage_fact", RAIL, lookup="estimate")
+    result = await desk.ask("What is our 2026 EBITDA estimate for ZZRL?")
+    assert result.decline[1] == texts.text("decline.estimate")
+
+
+async def test_a_role_without_equity_gets_no_coverage_fact(desk: Desk) -> None:
+    await desk.change(
+        "entitlements.jsonl",
+        lambda rows: [row | {"research_areas": ["economics"]} for row in rows],
+    )
+    desk.route("coverage_fact", RAIL, lookup="current_rating")
+    result = await desk.ask("what is our rating on ZZRL?")
+    assert result.decline[0] == "no_evidence" and not result.shown.facts
+
+
+# --- One report -----------------------------------------------------------------------
+
+
+async def test_a_rating_question_inside_a_report(desk: Desk) -> None:
+    desk.route("coverage_fact", lookup="current_rating")
+    result = await desk.ask("What is the current rating?", report="RPT000125")
+    assert result.shown.path == "I"
+    stated, now = result.sentences
+    assert rating(2) in stated.text and "$34.00" in stated.text and "7 Aug 2025" in stated.text
+    assert rating(1) in now.text and "$38.00" in now.text and "26 Sep 2025" in now.text
+    result = await desk.ask("What is the current rating?", report="RPT000124")
+    assert len(result.sentences) == 1  # nothing differs
+
+
+async def test_the_report_does_not_hold_the_answer(desk: Desk) -> None:
+    desk.write()
+    result = await desk.ask("What does it say about shipping?", report="RPT000124")
+    assert result.decline == ("no_evidence", texts.text("decline.no_evidence_report"))
+    assert result.shown.decline and result.shown.decline.offer
+    assert result.shown.decline.offer.kind == "ask_all_reports"
+
+
+async def test_the_search_service_is_down(desk: Desk) -> None:
+    desk.search.available = False
+    desk.write(FUEL)
+    result = await desk.ask("What did fuel cost?", report="RPT000123")
+    assert result.text == "Fuel costs fell 4%." and not desk.queries
+
+
+async def test_a_passage_on_a_restricted_company_is_not_read(desk: Desk) -> None:
+    desk.write(claim("Household spending is not covered.", "RPT000501_v1_0003"))
+    await desk.ask("What of banks?", report="RPT000501")
+    prompt = json.loads(desk.called("writer")[0])
+    sent = {passage["passage_id"] for passage in prompt["passages"]}
+    assert "RPT000501_v1_0002" in sent and "RPT000501_v1_0003" not in sent
+
+
+async def test_a_report_over_the_cap(desk: Desk) -> None:
+    await desk.change_passages("RPT000123", token_count=60_001)
+    desk.write(FUEL)
+    result = await desk.ask("Fuel costs fell and staff costs rose", report="RPT000123")
+    (query,) = desk.queries
+    assert next(c.value for c in query.filter if c.field == "document_id") == "RPT000123"
+    assert result.text == "Fuel costs fell 4%."
+    result = await desk.ask("xa xb xc", report="RPT000123")
+    assert result.decline[1] == texts.text("decline.no_evidence_report")
+
+
+async def test_a_stored_summary(desk: Desk) -> None:
+    result = await desk.ask(report="RPT000123", action="summary_short")
+    assert result.shown.path == "D" and not desk.fakes.calls
+    assert len(result.sentences) == 5
+    assert all(block.citations == [1] for block in result.sentences)
+    assert result.shown.sources[0].page_from == 1
+
+
+async def test_no_stored_summary(desk: Desk) -> None:
+    await desk.change(
+        "catalog/documents.jsonl",
+        lambda rows: [row | {"summary_passage_id": None} for row in rows],
+    )
+    desk.write(FUEL)
+    result = await desk.ask(report="RPT000123", action="summary_short")
+    assert result.shown.path == "E" and result.text == "Fuel costs fell 4%."
+    assert json.loads(desk.called("writer")[0])["task"] == "summary_short"
+
+
+async def test_a_long_report(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "whole_report_max_tokens", 500)
+    desk.write(FUEL)
+    result = await desk.ask(report="RPT000123", action="summary_long")
+    assert result.shown.path == "E" and not desk.queries
+    assert result.shown.blocks[0].notice_kind == "partial_summary"
+    assert all(block.labels == ["partial"] for block in result.sentences) and result.sentences
+    sent = json.loads(desk.called("writer")[0])["passages"]
+    assert 1 < len(sent) < 11
+
+
+async def test_a_summary_of_a_report_that_the_question_names(desk: Desk) -> None:
+    title = "zzrl: volume recovery supports a higher multiple"
+    for ref, reason in (("RPT000123", None), (title, None), ("a note", "needs_clarification")):
+        desk.route("summary_stored", document_ref=ref)
+        result = await desk.ask("Summarise the note")
+        assert (result.shown.decline and result.shown.decline.reason) == reason
+
+
+# --- Finding reports ---------------------------------------------------------------------
+
+
+async def test_reports_by_topic(desk: Desk) -> None:
+    """Scenario: By topic."""
+    result = await desk.ask("carloads grain harvest", action="topic_search")
+    (query,) = desk.queries
+    assert set(query.content_types) == {"key_points", "doc_summary"}
+    hits = [block.report_hit for block in result.shown.blocks]
+    assert hits and len({hit.document_id for hit in hits if hit}) == len(hits)
+    assert not desk.called("writer")
+    for hit in hits:
+        assert hit and hit.ranker_score and hit.ranker_score >= 2.0
+        assert hit.snippet and hit.snippet.hit and hit.page
+        # A report that names a restricted company is not listed.
+        assert hit.document_id != "RPT000501"
+
+
+async def test_by_attributes_in_a_question(desk: Desk) -> None:
+    period = {"from": "2025-01-01", "to": "2025-12-31", "label": "this year"}
+    desk.route("find_by_attributes", RAIL, period=period)
+    result = await desk.ask("which reports did we publish on ZZRL this year?")
+    assert [b.report_hit and b.report_hit.document_id for b in result.shown.blocks] == [
+        "RPT000124",
+        "RPT000123",
+        "RPT000125",
+    ]
+    assert not desk.called("writer") and not desk.queries
+
+
+# --- Plans ------------------------------------------------------------------------------
+
+
+async def test_stated_then_and_current_now(desk: Desk) -> None:
+    desk.route("multi_step", RAIL)
+    lookup = {"kind": "lookup", "question": None}
+    desk.reply(
+        "planner",
+        {
+            "steps": [
+                step(1, lookup="rating_history", **lookup),
+                step(2, lookup="current_rating", **lookup),
+            ]
+        },
+    )
+    desk.write()
+    probe = await desk.ask("How does the August target of ZZRL compare with today's?")
+    prompt = json.loads(desk.called("writer")[0])
+    assert probe.shown.facts == []  # a declined turn shows no fact
+    then = next(f for f in prompt["facts"] if f["value"] == 34.0)
+    now = next(
+        f
+        for f in prompt["facts"]
+        if f["type"] == "price_target" and f["source"]["kind"] == "coverage_list"
+    )
+    desk.write(
+        claim(
+            f"The report of 2025-08-07 states a target of [[fact:{then['fact_id']}]].",
+            fact_ids=[then["fact_id"]],
+        ),
+        claim(
+            f"The target in force is [[fact:{now['fact_id']}]], as of 2025-09-26.",
+            fact_ids=[now["fact_id"]],
+        ),
+    )
+    result = await desk.ask("How does the August target of ZZRL compare with today's?")
+    assert "2025-08-07 states a target of $34.00" in result.text
+    assert "$38.00, as of 2025-09-26" in result.text
+    assert result.sentences[0].labels == ["stale_number"]
+
+
+async def test_a_plan_with_five_steps(desk: Desk) -> None:
+    desk.route("multi_step", RAIL, HOLDINGS)
+    desk.reply("planner", {"steps": [step(number) for number in range(1, 6)]})
+    result = await desk.ask("Weekly carloads of ZZRL and ZZRH")
+    assert len(desk.queries) == 4 and len(desk.called("writer")) == 1
+    assert result.outcome.plan and len(result.outcome.plan.steps) == 4
+
+
+async def test_a_planner_that_is_down(desk: Desk) -> None:
+    desk.route("multi_step", RAIL)
+    desk.fakes.unavailable = {"planner"}
+    assert (await desk.ask("Compare ZZRL then and now")).decline[0] == "service_problem"

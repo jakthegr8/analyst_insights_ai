@@ -1,0 +1,129 @@
+"""The sentences that code writes: path F, and the first line of an answer (decision D-14).
+
+No sentence holds a rating word or a value: each comes in as the label of a fact.
+"""
+
+from collections.abc import Sequence
+from datetime import date
+
+MY_NAMES_EMPTY = 'Your list "My names" is empty. Add companies to it on the coverage screen.'
+
+LISTS = {
+    "me": "your list",
+    "named_analyst": "the list of {analyst}",
+    "firm": "the coverage list",
+}
+
+
+def day(text: str) -> str:
+    """`2025-09-25` or a time as `25 Sep 2025`."""
+    moment = date.fromisoformat(text[:10])
+    return f"{moment.day} {moment:%b} {moment.year}"
+
+
+def money(value: float, currency: str | None) -> str:
+    if currency == "USD":
+        return f"${value:,.2f}"
+    return f"{currency} {value:,.2f}" if currency else f"{value:,.2f}"
+
+
+def _and(items: Sequence[str]) -> str:
+    return " and ".join([", ".join(items[:-1]), items[-1]] if len(items) > 1 else items)
+
+
+def _reports(count: int) -> str:
+    return "1 report" if count == 1 else f"{count} reports"
+
+
+# --- The first line ------------------------------------------------------------
+
+
+def searched(companies: Sequence[str], reports: int) -> str:
+    about = f" on {_and(companies)}" if companies else ""
+    return f"Searched the published research{about}. Found {_reports(reports)}."
+
+
+def looked_up(companies: Sequence[str]) -> str:
+    about = f" for {_and(companies)}" if companies else ""
+    return f"Looked up the coverage list and the report boxes{about}."
+
+
+def read_report(published_at: str) -> str:
+    return f"Read one report, published {day(published_at)}."
+
+
+# --- Coverage facts -----------------------------------------------------------
+
+
+def current(company: str, rating: str | None, target: str | None, as_of: str) -> str:
+    values = [f"rating on {company} is {rating}"] if rating else []
+    if target:
+        values.append(f"price target {'' if values else f'on {company} '}is {target}")
+    return f"The {' and the '.join(values)}, as of {day(as_of)}."
+
+
+def horizon(words: str) -> str:
+    return f"The horizon is {words}."
+
+
+def upside(value: str, target: str, price: str, price_day: str) -> str:
+    return (
+        f"The upside to the price target is {value}, calculated from the target of {target} and "
+        f"the price of {price} on {day(price_day)}."
+    )
+
+
+def replaced(kind: str, value: str, as_of: str) -> str:
+    return f"The {kind} before was {value}, as the report of {day(as_of)} states."
+
+
+def premise(right: bool, sentence: str) -> str:
+    return f"{'Yes' if right else 'No'}. {sentence}"
+
+
+def stated_in(value: str, days: Sequence[str]) -> str:
+    reports = "report" if len(days) == 1 else "reports"
+    return f"The value {value} was stated in the {reports} of {_and([day(d) for d in days])}."
+
+
+def stated(company: str, rating: str | None, target: str | None, report_day: str) -> str:
+    values = [f"the rating {rating}"] if rating else []
+    if target:
+        values.append(f"a price target of {target}")
+    return f"The report of {day(report_day)} on {company} states {' and '.join(values)}."
+
+
+def gap(first_day: str, second_day: str) -> str:
+    return (
+        f"The rating in the report of {day(second_day)} differs from that of {day(first_day)}. "
+        "The date of the change is not in the loaded reports."
+    )
+
+
+def row(company: str, rating: str, target: str | None) -> str:
+    return f"{company}: {rating}" + (f", price target {target}." if target else ".")
+
+
+def list_date(owner: str, count: int, as_of: str) -> str:
+    return f"Companies shown from {owner}: {count}, as of {day(as_of)}."
+
+
+def counts(owner: str, total: str, per_rating: Sequence[tuple[str, str]], as_of: str) -> str:
+    listed = ", ".join(f"{name} {count}" for name, count in per_rating)
+    return f"Total rated on {owner}: {total}, as of {day(as_of)}. By rating: {listed}."
+
+
+def not_rated(per_rating: Sequence[tuple[str, str]]) -> str:
+    return f"Not in that total: {', '.join(f'{name} {count}' for name, count in per_rating)}."
+
+
+# The words "restricted, not counted" and the ticker, and nothing else (contracts.md, Q103).
+def left_out(tickers: Sequence[str], *, counted: bool) -> str:
+    return f"{_and(tickers)}: restricted, not {'counted' if counted else 'shown'}."
+
+
+def highest_upside(owner: str, company: str, value: str, target: str, price: str, on: str) -> str:
+    return (
+        f"The highest upside on {owner} is that of {company}: {value}, calculated from the target "
+        f"of {target} and the price of {price} on {day(on)}."
+    )

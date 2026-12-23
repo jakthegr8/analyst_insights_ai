@@ -1,0 +1,369 @@
+"""Path F: coverage facts, answered by code with the sentences of `templates.py`."""
+
+from collections.abc import Sequence
+from typing import Any
+
+from app import clock, texts
+from app.answer import templates
+from app.answer.numbers import find_numbers
+from app.answer.state import Answer, Declined, Labels, declined
+from app.answer.words import phrase
+from app.facts import lookups
+from app.models.answer import Fact, RouterOutput
+from app.models.loading import CatalogDocument
+from app.policy import snapshot as policy
+
+
+def analyst(router: RouterOutput) -> tuple[str, str]:
+    """The key and the name of the one analyst that the question names."""
+    wanted = (router.analyst_ref or "").strip().casefold()
+    found = [
+        (one.analyst_key, one.name)
+        for one in policy.current_lists().analysts
+        if wanted in (one.name.casefold(), one.analyst_key.casefold())
+    ]
+    if len(found) != 1:
+        raise declined("needs_clarification")
+    return found[0]
+
+
+async def _list_facts(a: Answer, lookup: str, router: RouterOutput) -> tuple[list[Fact], Any, str]:
+    """The facts of a lookup on a list, what was left out of it, and the name of the list."""
+    owner = router.list_owner or "firm"
+    key, name = analyst(router) if owner == "named_analyst" else (None, "")
+    snapshot, user = a.snapshot, a.user
+    if owner == "me" and user.analyst_key is None:
+        if not await lookups.my_company_keys(snapshot, user.role, user):
+            raise Declined("needs_clarification", templates.MY_NAMES_EMPTY)
+    listed = templates.LISTS[owner].format(analyst=name)
+    if lookup == "count_by_rating":
+        found = await lookups.count_by_rating(
+            snapshot, user.role, user, list_owner=owner, analyst_key=key
+        )
+        return a.add_facts(found.facts), found.left_out, listed
+    if lookup == "highest_upside":
+        found = await lookups.highest_upside(
+            snapshot, user.role, user, list_owner=owner, analyst_key=key
+        )
+        return a.add_facts(found.facts), [], listed
+
+    coverage = await lookups.coverage_rows(
+        snapshot, user.role, user, analyst=key, mine=owner == "me"
+    )
+    facts: list[Fact] = []
+    for row in coverage.rows:
+        if row.restricted:
+            continue
+        money = {"unit": "per_share", "currency": row.currency}
+        for type_, value, label, unit in (
+            ("rating", row.rating_code, row.rating_name, {}),
+            (
+                "price_target",
+                row.price_target,
+                None
+                if row.price_target is None
+                else templates.money(row.price_target, row.currency),
+                money,
+            ),
+        ):
+            if value is not None:
+                facts.append(
+                    Fact.model_validate(
+                        {
+                            "fact_id": f"f{len(facts) + 1}",
+                            "type": type_,
+                            "company_key": row.company_key,
+                            "value": value,
+                            "unit": None,
+                            "currency": None,
+                            "period": None,
+                            "as_of": coverage.as_of,
+                            "label": label,
+                            "source": {
+                                "kind": "coverage_list",
+                                "document_id": None,
+                                "page": None,
+                                "input_fact_ids": [],
+                            },
+                            **unit,
+                        }
+                    )
+                )
+    return a.add_facts(facts), [row.ticker for row in coverage.rows if row.restricted], listed
+
+
+async def step_facts(
+    a: Answer, lookup: str, company_keys: Sequence[str], router: RouterOutput
+) -> None:
+    """A lookup step of a plan: its facts go on the facts card."""
+    if not a.reads_equity():
+        return
+    if lookup in ("current_rating", "price_target", "rating_history"):
+        for key in company_keys:
+            found = await getattr(lookups, lookup)(a.snapshot, a.user.role, key)
+            a.add_facts(found.facts)
+        return
+    await _list_facts(a, lookup, router)
+
+
+async def answer(a: Answer, router: RouterOutput) -> None:
+    if not a.reads_equity():
+        raise declined("no_evidence")
+    lookup = router.lookup
+    if lookup == "estimate":
+        raise Declined("no_evidence", texts.text("decline.estimate"))
+    await a.status("lookup")
+    with a.timed("lookup"):
+        if lookup in ("current_rating", "price_target", "rating_history"):
+            if not a.company_keys:
+                raise declined("needs_clarification")
+            for key in a.company_keys:
+                found = await getattr(lookups, lookup)(a.snapshot, a.user.role, key)
+                facts = a.add_facts(found.facts)
+                if lookup == "rating_history":
+                    await _history(a, key, facts)
+                else:
+                    await _current(a, key, facts)
+        else:
+            facts, left_out, listed = await _list_facts(a, str(lookup), router)
+            if lookup == "count_by_rating":
+                await _counts(a, facts, left_out, listed)
+            elif lookup == "highest_upside":
+                await _highest(a, facts, listed)
+            else:
+                await _rows(a, facts, left_out, listed)
+    if not a.released:
+        raise declined("no_evidence")
+
+
+def _by_type(facts: Sequence[Fact]) -> dict[str, Fact]:
+    return {fact.type: fact for fact in facts}
+
+
+async def _current(a: Answer, key: str, facts: Sequence[Fact]) -> None:
+    """The values in force, whether the question had them right, and what they replaced."""
+    by_type = _by_type(facts)
+    rating, target = by_type.get("rating"), by_type.get("price_target")
+    newest = rating or target
+    if newest is None:
+        return
+    first = templates.current(
+        a.company_name(key),
+        rating.label if rating else None,
+        target.label if target else None,
+        newest.as_of,
+    )
+    asked = _premise(a, rating, target)
+    if asked:
+        first = templates.premise(all(right for right, _, _ in asked), first)
+    await a.code_sentence(first, [fact for fact in (rating, target) if fact])
+    if asked:
+        await _stated_where(a, key, [(type_, value) for right, type_, value in asked if not right])
+
+    if horizon := by_type.get("horizon"):
+        await a.code_sentence(templates.horizon(horizon.label), [horizon])
+    price, upside = by_type.get("price"), by_type.get("upside")
+    if target and price and upside:
+        await a.code_sentence(
+            templates.upside(upside.label, target.label, price.label, price.as_of),
+            [upside, target, price],
+            labels=["calculated"],
+        )
+    for type_, kind in (("previous_rating", "rating"), ("previous_price_target", "price target")):
+        if before := by_type.get(type_):
+            sentence = templates.replaced(kind, before.label, before.as_of)
+            await a.code_sentence(sentence, [before])
+
+
+def _premise(
+    a: Answer, rating: Fact | None, target: Fact | None
+) -> list[tuple[bool, str, str | float]]:
+    """The rating and the amount that the question states: right or not, the type, the value.
+
+    A rating counts as written in the rating scale or in capitals. In small letters it may be a
+    plain verb, and the answer then says neither "Yes" nor "No".
+    """
+    question = a.question
+    codes = {
+        one.code
+        for one in policy.current_lists().ratings
+        for name in (one.name, *one.aliases)
+        for form in (name, name.upper())
+        if phrase(form, ignore_case=False).search(question)
+    }
+    currency = target.currency if target else None
+    amounts = {
+        number.value
+        for number in find_numbers(question)
+        if number.unit is not None and number.unit in ("$", currency)
+    }
+    stated: list[tuple[bool, str, str | float]] = []
+    if len(codes) == 1:
+        (code,) = codes
+        stated.append((rating is not None and rating.value == code, "rating", code))
+    if len(amounts) == 1:
+        amount = float(*amounts)
+        stated.append((target is not None and target.value == amount, "price_target", amount))
+    return stated
+
+
+async def _stated_where(a: Answer, key: str, wrong: Sequence[tuple[str, str | float]]) -> None:
+    """In which loaded reports each wrong value was stated."""
+    if not wrong:
+        return
+    history = await lookups.rating_history(a.snapshot, a.user.role, key)
+    for type_, value in wrong:
+        found = [fact for fact in history.facts if fact.type == type_ and fact.value == value]
+        if found:
+            found = a.add_facts(found)
+            sentence = templates.stated_in(found[0].label, [fact.as_of for fact in found])
+            await a.code_sentence(sentence, found)
+
+
+async def _history(a: Answer, key: str, facts: Sequence[Fact]) -> None:
+    """One sentence for each report, and one for each change whose date no report gives."""
+    reports: dict[str | None, list[Fact]] = {}
+    for fact in sorted(facts, key=lambda fact: fact.as_of):
+        reports.setdefault(fact.source.document_id, []).append(fact)
+    before: Fact | None = None
+    for stated in reports.values():
+        by_type = _by_type(stated)
+        rating, target = by_type.get("rating"), by_type.get("price_target")
+        await a.code_sentence(
+            templates.stated(
+                a.company_name(key),
+                rating.label if rating else None,
+                target.label if target else None,
+                stated[0].as_of,
+            ),
+            stated,
+        )
+        if before and rating and before.value != rating.value:
+            await a.code_sentence(templates.gap(before.as_of, rating.as_of), [before, rating])
+        before = rating or before
+
+
+async def _counts(a: Answer, facts: Sequence[Fact], left_out: Sequence[str], listed: str) -> None:
+    total = _by_type(facts).get("total_rated")
+    if total is None:
+        return
+    rated = {rating.code: rating.rated for rating in policy.current_lists().ratings}
+    counted = [
+        (rated.get(fact.rating_code or ""), a.rating_name(fact.rating_code) or "", fact)
+        for fact in facts
+        if fact.type == "count"
+    ]
+    inside = [(name, fact) for is_rated, name, fact in counted if is_rated]
+    outside = [(name, fact) for is_rated, name, fact in counted if not is_rated and fact.value]
+    sentence = templates.counts(
+        listed, total.label, [(name, fact.label) for name, fact in inside], total.as_of
+    )
+    await a.code_sentence(sentence, [total, *(fact for _, fact in inside)])
+    if outside:
+        await a.code_sentence(
+            templates.not_rated([(name, fact.label) for name, fact in outside]),
+            [fact for _, fact in outside],
+        )
+    await _left_out(a, left_out, total, counted=True)
+
+
+async def _left_out(a: Answer, tickers: Sequence[str], cited: Fact, *, counted: bool) -> None:
+    if tickers:
+        sentence = templates.left_out(tickers, counted=counted)
+        await a.code_sentence(sentence, [cited], restricted_tickers=sentence.partition(":")[0])
+
+
+async def _highest(a: Answer, facts: Sequence[Fact], listed: str) -> None:
+    by_type = _by_type(facts)
+    upside, target, price = (by_type.get(name) for name in ("upside", "price_target", "price"))
+    if upside and target and price and upside.company_key:
+        await a.code_sentence(
+            templates.highest_upside(
+                listed,
+                a.company_name(upside.company_key),
+                upside.label,
+                target.label,
+                price.label,
+                price.as_of,
+            ),
+            [upside, target, price],
+            labels=["calculated"],
+        )
+
+
+async def _rows(a: Answer, facts: Sequence[Fact], left_out: Sequence[str], listed: str) -> None:
+    """One sentence for each company of the list."""
+    rows: dict[str, dict[str, Fact]] = {}
+    for fact in facts:
+        rows.setdefault(fact.company_key or "", {})[fact.type] = fact
+    rows = {key: row for key, row in rows.items() if "rating" in row}
+    if not rows:
+        return
+    first = next(iter(rows.values()))["rating"]
+    await a.code_sentence(templates.list_date(listed, len(rows), first.as_of), [first])
+    for key, row in rows.items():
+        target = row.get("price_target")
+        await a.code_sentence(
+            templates.row(
+                a.company_name(key), row["rating"].label, target.label if target else None
+            ),
+            [fact for fact in (row["rating"], target) if fact],
+        )
+    await _left_out(a, left_out, first, counted=False)
+
+
+async def answer_in_report(a: Answer, row: CatalogDocument) -> bool:
+    """A question on the rating or the target inside one report: what the report states, and the
+    values in force when they differ. False when the report has no such value."""
+    by_type = _by_type(a.box_facts(row))
+    rating, target = by_type.get("rating"), by_type.get("price_target")
+    stated = [fact for fact in (rating, target) if fact]
+    if not stated:
+        return False
+    key = stated[0].company_key
+    now = await a.current(key)
+    differs = now is not None and (
+        (rating.label if rating else None, target.value if target else None)
+        != (now.rating_name, now.price_target)
+    )
+    labels: Labels = ["stale_number"] if differs else []
+    company = a.company_name(key) if key else row.title
+    await a.code_sentence(
+        templates.stated(
+            company,
+            rating.label if rating else None,
+            target.label if target else None,
+            stated[0].as_of,
+        ),
+        stated,
+        labels=labels,
+    )
+    if differs and key:
+        found = await lookups.current_rating(a.snapshot, a.user.role, key)
+        facts = _by_type(
+            a.add_facts([f for f in found.facts if f.type in ("rating", "price_target")])
+        )
+        in_force = [fact for name in ("rating", "price_target") if (fact := facts.get(name))]
+        await a.code_sentence(
+            templates.current(
+                company,
+                facts["rating"].label if "rating" in facts else None,
+                facts["price_target"].label if "price_target" in facts else None,
+                in_force[0].as_of,
+            ),
+            in_force,
+        )
+    return bool(a.released)
+
+
+def report_period(router: RouterOutput | None) -> dict[str, Any]:
+    """The period of the question as the two date filters of the list of reports."""
+    period = router.period if router else None
+    return {
+        name: clock.from_text(f"{text}T00:00:00Z").date()
+        for name, text in (
+            ("published_from", period and period.from_),
+            ("published_to", period and period.to),
+        )
+        if text
+    }

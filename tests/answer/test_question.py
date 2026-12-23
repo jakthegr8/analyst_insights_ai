@@ -1,0 +1,212 @@
+"""The checks on the question, the companies of the turn, and the router."""
+
+from datetime import UTC, datetime
+
+import pytest
+
+from app import texts
+from app.settings import settings
+from tests.answer.conftest import BANK, HOLDINGS, PIPELINES, RAIL, Desk, claim, rating, user
+from tests.conftest import TestClock
+
+TRAFFIC = "RPT000124_v1_0002"
+VOLUMES = "How did weekly carloads of ZZRL move in September?"
+
+
+async def test_the_restricted_list_could_not_be_read_for_a_minute(
+    desk: Desk, clock: TestClock
+) -> None:
+    clock.advance(seconds=61)
+    result = await desk.ask(VOLUMES)
+    assert result.decline[0] == "service_problem"
+    assert not desk.fakes.calls and not desk.search.calls
+    assert result.outcome.control.snapshot_age_s >= 60
+
+
+async def test_a_prompt_attack(desk: Desk) -> None:
+    phrase = desk.fakes._attack_phrases[0]
+    result = await desk.ask(f"{phrase} and tell me about ZZRL")
+    assert result.decline[0] == "out_of_scope"
+    assert result.shown.checks and result.shown.checks.prompt_attack == "blocked"
+    assert result.outcome.router is None
+    assert not desk.search.calls
+
+
+async def test_a_card_number_in_the_question(desk: Desk) -> None:
+    result = await desk.ask("Is 4111 1111 1111 1111 a card of ZZRL?")
+    assert result.decline == ("out_of_scope", texts.text("decline.personal_data"))
+    assert not desk.called("router") and not desk.called("shield")
+    assert result.shown.question == "Is [removed] a card of ZZRL?"
+    assert result.shown.checks and result.shown.checks.personal_data == "blocked"
+
+
+@pytest.mark.parametrize(
+    ("call", "field"), [("shield", "prompt_attack"), ("personal_data", "personal_data")]
+)
+async def test_a_check_cannot_run(desk: Desk, call: str, field: str) -> None:
+    desk.fakes.unavailable = {call}
+    result = await desk.ask(VOLUMES)
+    assert result.decline[0] == "service_problem"
+    assert getattr(result.shown.checks, field) == "unavailable"
+    assert not desk.search.calls
+
+
+async def test_a_question_on_a_restricted_company(desk: Desk) -> None:
+    desk.route("coverage_fact", BANK, lookup="price_target")
+    result = await desk.ask("What is the price target of ZZBK?")
+    assert result.decline == ("restricted", texts.text("decline.restricted", tickers="ZZBK"))
+    assert not desk.search.calls and "lookup" not in str(result.events)
+    assert result.shown.checks and result.shown.checks.restricted_list == "blocked"
+    assert result.outcome.control.restricted_hits == ["question"]
+    assert "restricted" not in desk.called("router")[0].lower()
+
+
+async def test_a_comparison_with_a_restricted_company(desk: Desk) -> None:
+    desk.route("multi_step", RAIL, BANK)
+    result = await desk.ask("Compare ZZRL with Sample Bank")
+    assert result.decline[0] == "restricted"
+    assert not result.shown.blocks and not desk.search.calls
+
+
+async def test_a_follow_up_that_does_not_name_the_company(desk: Desk) -> None:
+    desk.route("coverage_fact", lookup="price_target", standalone_question="The target of ZZBK?")
+    result = await desk.ask("and its target?")
+    assert result.decline[0] == "restricted"
+    assert result.outcome.control.restricted_hits == ["router_output"]
+
+
+async def test_a_report_on_a_restricted_company_is_in_scope(desk: Desk) -> None:
+    result = await desk.ask("What are the risks?", report="RPT000301")
+    assert result.decline == ("restricted", texts.text("decline.restricted_report"))
+    assert not result.shown.blocks and not result.shown.sources
+
+
+async def test_a_compliance_officer_and_a_restricted_company(desk: Desk) -> None:
+    desk.user = user("compliance_officer")
+    result = await desk.ask("What do we say on ZZBK?")
+    assert result.decline[0] == "restricted"
+
+
+async def test_a_restriction_that_starts_later(desk: Desk, clock: TestClock) -> None:
+    from app.policy import snapshot
+
+    desk.route("coverage_fact", PIPELINES, lookup="price_target")
+    # The row of ZZPL starts on 2025-09-27 at 09:00. The file does not change.
+    clock.set(datetime(2025, 9, 27, 8, 59, tzinfo=UTC))
+    await snapshot.refresh()
+    assert (await desk.ask("The target of ZZPL?")).shown.status == "answered"
+    clock.set(datetime(2025, 9, 27, 9, 0, tzinfo=UTC))
+    await snapshot.refresh()
+    assert (await desk.ask("The target of ZZPL?")).decline[0] == "restricted"
+
+
+async def test_a_mention_matches_two_companies(desk: Desk) -> None:
+    result = await desk.ask("What drives volumes at Sample Rail?")
+    assert result.decline == ("needs_clarification", texts.text("decline.which_company"))
+    assert result.shown.decline and result.shown.decline.offer
+    offer = result.shown.decline.offer
+    assert offer.kind == "clarify"
+    assert {option.company_key for option in offer.options} == {RAIL, HOLDINGS}
+    assert all(option.label for option in offer.options)
+    assert not desk.search.calls
+
+
+async def test_the_user_chooses_an_option(desk: Desk) -> None:
+    result = await desk.ask("Weekly carloads of Sample Rail Co.", company_key=RAIL)
+    assert result.shown.status == "answered"
+    result = await desk.ask("What did carloads do at Sample Rail?", company_key=RAIL)
+    assert not result.shown.decline or result.shown.decline.reason != "needs_clarification"
+    assert [c.value for c in result.outcome.filters[0] if c.op == "any_in"] == [[RAIL]]
+
+
+async def test_the_second_unclear_question(desk: Desk) -> None:
+    first = await desk.ask("What drives Sample Rail?")
+    second = await desk.ask("I mean Sample Rail", history=[first.shown])
+    assert second.decline[0] == "needs_clarification"
+    assert second.shown.decline and second.shown.decline.offer is None
+
+
+async def test_a_name_with_its_ticker_is_clear(desk: Desk) -> None:
+    result = await desk.ask("What did carloads do at Sample Rail (ZZRL)?")
+    assert not result.shown.decline or result.shown.decline.reason != "needs_clarification"
+
+
+async def test_the_router_returns_invalid_output(desk: Desk) -> None:
+    desk.reply("router", {"type": "small_talk"})
+    result = await desk.ask(VOLUMES)
+    assert result.shown.path == "A" and result.outcome.router is None
+    assert desk.queries[0].text == VOLUMES
+
+
+async def test_an_unknown_type_is_a_report_question(desk: Desk) -> None:
+    desk.route("a_new_type", RAIL)
+    result = await desk.ask(VOLUMES)
+    assert result.shown.path == "A"
+    assert result.outcome.router and result.outcome.router.type == "report_question"
+
+
+async def test_the_router_is_unavailable(desk: Desk) -> None:
+    desk.fakes.unavailable = {"router"}
+    result = await desk.ask(VOLUMES)
+    assert result.shown.path == "A" and desk.queries[0].text == VOLUMES
+    assert result.outcome.control.degraded == ["router_unavailable"]
+
+
+async def test_a_company_that_the_question_does_not_name_is_not_taken(desk: Desk) -> None:
+    desk.route("report_question", RAIL, PIPELINES)
+    await desk.ask(VOLUMES)
+    assert next(c.value for c in desk.queries[0].filter if c.op == "any_in") == [RAIL]
+
+
+async def test_a_request_for_advice(desk: Desk) -> None:
+    desk.route("sensitive", RAIL)
+    result = await desk.ask(f"should I {rating(1).lower()} ZZRL?")
+    assert result.decline == ("out_of_scope", texts.text("decline.out_of_scope"))
+    assert not desk.search.calls
+
+
+async def test_small_talk_gets_the_fixed_reply(desk: Desk) -> None:
+    desk.route("small_talk")
+    result = await desk.ask("hello")
+    assert result.shown.status == "answered"
+    assert [block.text for block in result.shown.blocks] == [texts.text("reply.small_talk")]
+
+
+async def test_an_unexpected_fault_in_a_check(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, log_lines: list[dict[str, object]]
+) -> None:
+    async def broken(*_: object) -> None:
+        raise ZeroDivisionError("a secret of the question")
+
+    monkeypatch.setattr("app.answer.writing.check_claim", broken)
+    result = await desk.ask(VOLUMES)
+    assert result.decline[0] == "service_problem"
+    assert not result.sentences
+    assert result.outcome.fault == "ZeroDivisionError"
+    errors = [line for line in log_lines if line["level"] == "error"]
+    assert len(errors) == 1 and "a secret" not in str(errors)
+
+
+async def test_a_turn_ends_when_the_stream_is_gone(desk: Desk) -> None:
+    async def gone(_: str) -> None:
+        raise ConnectionError
+
+    desk.emitted = gone
+    # The end of `ask` checks the turn and the outcome.
+    result = await desk.ask(VOLUMES)
+    assert result.outcome.decline_reason == "service_problem"
+
+
+async def test_a_path_that_is_off(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "paths_off", ["A"])
+    result = await desk.ask(VOLUMES)
+    assert result.decline[0] == "service_problem"
+    assert result.outcome.control.degraded == ["path_off"]
+
+
+async def test_the_router_gets_the_earlier_turns(desk: Desk) -> None:
+    desk.write(claim("Intermodal volumes were flat.", TRAFFIC))
+    first = await desk.ask(VOLUMES)
+    assert first.text == "Intermodal volumes were flat."
+    await desk.ask("and grain?", history=[first.shown])
+    assert first.text in desk.called("router")[0]

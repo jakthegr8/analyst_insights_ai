@@ -1,0 +1,219 @@
+"""The ten checks of a claim of the writer (docs/specs/06-answering.md)."""
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Literal
+
+from app.answer import templates
+from app.answer.numbers import SLOT, find_numbers, number_fault
+from app.answer.state import Answer, Labels, Passage
+from app.answer.words import phrase, plain
+from app.facts import companies as matching
+from app.models.answer import Claim, Fact
+from app.models.records import CheckResult
+from app.policy import snapshot as policy
+from app.ports import ports
+from app.settings import OWN_VIEW_PATTERNS, OWN_VIEW_RATING_FORMS, settings
+
+_QUOTED = re.compile(r"[\"“”]([^\"“”]*)(?:[\"“”]|$)")
+
+CheckName = Literal[
+    "citation",
+    "number",
+    "stale_number",
+    "support",
+    "entity",
+    "restricted",
+    "own_view",
+    "status",
+    "draft",
+    "output",
+]
+
+
+@dataclass
+class Verdict:
+    text: str  # as it may be shown: plain text, with the value of each fact in its slot
+    passages: list[Passage]
+    facts: list[Fact]
+    labels: Labels = field(default_factory=list)
+    stale: set[str] = field(default_factory=set)  # passages whose source shows the current value
+    results: list[CheckResult] = field(default_factory=list)
+
+    def note(self, check: CheckName, fault: str | float | None, *, failed: bool) -> None:
+        result: Literal["pass", "fail"] = "fail" if failed else "pass"
+        self.results.append(CheckResult(check=check, result=result, detail=fault))
+
+    def failed(self, *checks: CheckName) -> bool:
+        return any(r.result == "fail" and (not checks or r.check in checks) for r in self.results)
+
+
+def _slot_value(a: Answer, fact: Fact) -> str:
+    """The label of a fact. An upside always shows the price that it rests on, with its date."""
+    if fact.type == "upside":
+        prices = [
+            f
+            for f in a.shown.facts
+            if f.type == "price" and f.fact_id in fact.source.input_fact_ids
+        ]
+        for price in prices:
+            on = templates.day(price.as_of)
+            return f"{fact.label} (calculated from the price of {price.label} on {on})"
+    return fact.label
+
+
+def _rating_words(text: str, *, ignore_case: bool) -> list[str]:
+    """The names and aliases of a rating that stand in the text."""
+    return [
+        word
+        for rating in policy.current_lists().ratings
+        for word in (rating.name, *rating.aliases)
+        if phrase(word, ignore_case=ignore_case).search(text)
+    ]
+
+
+def _citation_fault(text: str, unknown: Sequence[str], v: Verdict) -> str | None:
+    if unknown:
+        return unknown[0]
+    if not v.passages and not v.facts:
+        return "no citation"
+    for quoted in _QUOTED.finditer(text):
+        if not any(quoted[1] in passage["answer_text"] for passage in v.passages):
+            return "quotation"
+    return None
+
+
+def _value_fault(claim: Claim, text: str, v: Verdict) -> str | None:
+    """Check 2. A rating is a value too: the writer gives it as a slot or from a passage."""
+    cited = {passage["passage_id"]: passage for passage in v.passages}
+    if fault := number_fault(text, claim.numbers, cited, v.facts):
+        return fault
+    bare = SLOT.sub("", text)
+    for word in _rating_words(bare, ignore_case=not v.passages):
+        if not any(phrase(word).search(passage["answer_text"]) for passage in v.passages):
+            return "rating"
+    return None
+
+
+async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
+    """Check 3: a rating or a target that a report states and that is not in force now."""
+    bare = SLOT.sub("", text)
+    amounts = {number.value for number in find_numbers(bare)}
+    for passage in v.passages:
+        found = a.box(passage["document_id"], passage["version"])
+        now = await a.current(found.company_key) if found else None
+        if found is None or now is None:
+            continue
+        target, rating = found.box.price_target, a.rating_name(found.box.rating_code)
+        if (target is not None and target != now.price_target and target in amounts) or (
+            rating is not None
+            and rating != now.rating_name
+            and phrase(rating, ignore_case=False).search(bare)
+        ):
+            v.stale.add(passage["passage_id"])
+    stale_fact = False
+    for fact in v.facts:
+        if fact.source.kind == "report_box" and (now := await a.current(fact.company_key)):
+            stale_fact |= (fact.type == "rating" and fact.label != now.rating_name) or (
+                fact.type == "price_target" and fact.value != now.price_target
+            )
+    if v.stale or stale_fact:
+        v.labels.append("stale_number")
+    v.results.append(
+        CheckResult(
+            check="stale_number",
+            result="label" if v.stale or stale_fact else "pass",
+            detail=None,
+        )
+    )
+
+
+async def _check_support(claim: Claim, v: Verdict) -> None:
+    """Check 4. Raises `Unavailable` when the support model cannot answer."""
+    views = {passage["view"] for passage in v.passages}
+    if not views:
+        v.note("support", None if claim.view is None else "view", failed=claim.view is not None)
+        return
+    if claim.view is None or views - {"mixed", claim.view}:
+        v.note("support", "view", failed=True)
+        return
+    if "mixed" in views:
+        v.labels.append("mixed_attribution")
+    # The values that code put in are evidence as well: a passage does not have them.
+    facts = [f"{fact.type}: {fact.label}, as of {templates.day(fact.as_of)}" for fact in v.facts]
+    score = await ports().models.support(v.text, [*(p["answer_text"] for p in v.passages), *facts])
+    v.note("support", score, failed=score < settings.support_pass)
+
+
+def _entity_fault(a: Answer, v: Verdict) -> str | None:
+    allowed = set(a.company_keys)
+    allowed.update(key for passage in v.passages for key in passage["company_keys"])
+    allowed.update(fact.company_key for fact in v.facts if fact.company_key)
+    for mention in matching.find_companies(v.text):
+        if mention.strength == "strong" and allowed.isdisjoint(mention.company_keys):
+            return mention.company_keys[0]
+    return None
+
+
+def _own_view_fault(v: Verdict) -> str | None:
+    names = [
+        word for rating in policy.current_lists().ratings for word in (rating.name, *rating.aliases)
+    ]
+    forms = [form.format(name=name) for form in OWN_VIEW_RATING_FORMS for name in names]
+    for words in (*OWN_VIEW_PATTERNS, *forms):
+        pattern = phrase(words)
+        if pattern.search(v.text) and not any(
+            pattern.search(passage["answer_text"]) for passage in v.passages
+        ):
+            return words
+    return None
+
+
+async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> Verdict:
+    """Run the checks on one claim. The caller releases it only when none failed.
+
+    Check 10 comes first, so that the other checks read the text that would be shown. Checks 6
+    and 7 run also when an earlier one failed: they stop the answer, a dropped sentence does not.
+    """
+    text = plain(claim.text)
+    card = {fact.fact_id: fact for fact in a.shown.facts}
+    fact_ids = list(dict.fromkeys([*SLOT.findall(text), *claim.fact_ids]))
+    passage_ids = list(dict.fromkeys(claim.passage_ids))
+    v = Verdict(
+        text=SLOT.sub(
+            lambda slot: _slot_value(a, card[slot[1]]) if slot[1] in card else slot[0], text
+        ),
+        passages=[sent[key] for key in passage_ids if key in sent],
+        facts=[card[key] for key in fact_ids if key in card],
+    )
+
+    unknown = [key for key in passage_ids if key not in sent]
+    unknown += [key for key in fact_ids if key not in card]
+    fault = _citation_fault(v.text, unknown, v)
+    v.note("citation", fault, failed=fault is not None)
+    fault = _value_fault(claim, text, v)
+    v.note("number", fault, failed=fault is not None)
+    await _find_stale(a, text, v)
+
+    entity = _entity_fault(a, v)
+    about_restricted = a.names_restricted(v.text) or any(
+        a.any_restricted(passage["company_keys"]) for passage in v.passages
+    )
+    own_view = _own_view_fault(v)
+    if not v.failed() and not about_restricted and own_view is None:
+        await _check_support(claim, v)  # the one model call: not for a sentence that is lost
+
+    v.note("entity", entity, failed=entity is not None)
+    v.note("restricted", None, failed=about_restricted)
+    v.note("own_view", own_view, failed=own_view is not None)
+    live = all(map(a.passage_is_live, v.passages)) and all(map(a.fact_is_live, v.facts))
+    v.note("status", None, failed=not live)
+    v.note("draft", None, failed=any(passage["draft"] for passage in v.passages))
+    v.note("output", None, failed=not v.text)
+
+    if any(fact.type == "upside" for fact in v.facts):
+        v.labels.append("calculated")
+    if a.older_than and any(p["published_at"] < a.older_than for p in v.passages):
+        v.labels.append("older_evidence")
+    return v
