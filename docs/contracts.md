@@ -356,7 +356,8 @@ not land before they hold.
 5. For a session with a screen or a route: the QA engineer signed in through the development
    sign-in route and saw each scenario in the running application.
 6. No secret and no real name is in the diff, and no rating word outside the fixture data: the
-   rating scale file and the reports that `fixtures/build.py` makes from it.
+   rating scale file, the reports that `fixtures/build.py` makes from it, and the sample cases
+   and canned replies of `eval/`, which use the words of that file.
 7. The security engineer has no open finding of high or medium severity.
 
 ## 12. Calls only the product owner can make

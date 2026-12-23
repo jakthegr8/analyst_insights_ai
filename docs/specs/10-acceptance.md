@@ -117,8 +117,10 @@ case, whatever else matches.
 ### Requirement: Each expected field has one grader, by its name
 
 For each field of `expected` the runner SHALL use the grader of the table below. The answer text
-is the text of all sentence blocks, with letter case and white space normalised. A field that
-the table does not have has no grader.
+is the text of all sentence blocks, with letter case and white space normalised. A fact counts
+for a grader only when a sentence block cites its source: a value that the turn holds and no
+sentence states does not pass. The one exception is a null `target`, which passes only when the
+turn holds no `price_target` fact at all. A field that the table does not have has no grader.
 
 | Field | Grader | Passes when |
 |---|---|---|
@@ -205,8 +207,9 @@ holds no block.
 ### Requirement: The results can be compared between runs
 
 The runner SHALL write `results.jsonl`, one `acceptance_result` per case and persona, and
-`summary.json` with the counts, the `bar` of the run, the base URL, the application version and
-the adapters of the first turn record that it can read from `getTurn`.
+`summary.json` with the counts, the `bar` of the run and the base URL. Each result holds the
+`turn_id` of its turn: the turn record of that turn holds the versions of the build, and no
+operation of the API returns them.
 
 #### Scenario: Two builds
 
