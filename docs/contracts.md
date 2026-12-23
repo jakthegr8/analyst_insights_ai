@@ -261,11 +261,15 @@ Order:
 | Wave | Sessions | Gate before the next wave | Working days |
 |---|---|---|---|
 | 1 | S0 | The lead's own check of section 11 | 1.5 |
-| 2 | S1 and S2 | QA: conformance tests and sign-in scenarios. Security: review of S2 | 1.5 |
-| 3 | S3 and S4 | QA: load the sample reports twice; lookups against the fixtures | 3 |
-| 4 | S5 and S6 | QA: every path through the API on the fakes. Security: review of the answer path and the records | 3 |
-| 5 | S7 and S8 | QA: each screen in the browser against its artboard | 1.5 |
-| 6 | S9 | QA: full pass. Security: final review. The lead lands the branch | 1 |
+| 2 | S1 and S2 | The lead: items 1 to 4 and 6 of section 11 | 1.5 |
+| 3 | S3 and S4 | The lead: the same items | 3 |
+| 4 | S5 and S6 | The lead: the same items | 3 |
+| 5 | S7 and S8 | The lead: the same items | 1.5 |
+| 6 | S9 | QA: one pass over every session: conformance tests, sign-in, the sample reports loaded twice, lookups, every path through the API on the fakes, each screen in the browser against its artboard. Security: one review of the whole branch, with S2, the answer path and the records first. The lead lands the branch | 1 |
+
+QA and the security review run once, after wave 6, and not after each wave (owner call of
+23 December 2026). A defect they find goes back to the developer who owns the file. The cost of
+this call: a defect of an early wave is found late, after later sessions are built on it.
 
 Total: 11.5 working days. Specifications 13 and 14 add half a day to wave 3 and half a day to
 wave 4 (estimate of 23 December 2026). The gap fixes of the same day add half a day to wave 3
@@ -301,8 +305,10 @@ calling session builds against the stub.
 
 ## 11. Done gate
 
-A session is done when all of this holds. The QA engineer confirms it; a developer's own word is
-not enough.
+A session is done when items 1 to 4 and 6 hold. The technical lead confirms them with the one
+command; a developer's own word is not enough. Items 5 and 7 are confirmed once for the whole
+branch, after wave 6, by the QA engineer and the security engineer (section 9). The branch does
+not land before they hold.
 
 1. One command runs every check and passes: lint and type check of the Python code; all Python
    tests; lint, unit tests and production build of the Angular workspace; the end-to-end tests in
@@ -317,7 +323,7 @@ not enough.
 5. For a session with a screen or a route: the QA engineer signed in through the development
    sign-in route and saw each scenario in the running application.
 6. No secret, no real name and no rating word is in the diff.
-7. The security engineer has no open finding of high or medium severity for the session.
+7. The security engineer has no open finding of high or medium severity.
 
 ## 12. Calls only the product owner can make
 
