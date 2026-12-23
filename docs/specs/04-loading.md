@@ -98,6 +98,8 @@ job. It SHALL take the first row of the second table that fits.
 - **WHEN** one run finds two new PDFs with equal bytes and different identifiers
 - **THEN** the file with the earlier publication time, or else the lower identifier, is loaded
 - **AND** the other gets `duplicate_content`
+- **AND** with `load_concurrency` above 1 the file that is read first is loaded, which can be
+  either of the two
 
 ### Requirement: A load that stopped can be run again
 
@@ -157,6 +159,30 @@ again. The file store has no lock and no delete, so the rule uses write-once fil
 - **WHEN** two runs claim an identifier at the same time
 - **THEN** they hold different identifiers, and at most one of them loads
 
+### Requirement: A run loads several reports at the same time
+
+A run SHALL load up to `load_concurrency` reports at the same time. The default is 1: one report
+after the other. Whatever the number:
+
+- The catalogue and the box file never lose a row to the write of another report.
+- Of two files with the same content, one is loaded and the other gets `duplicate_content`. A
+  report waits for a report with the same content that is being loaded.
+- The outcomes of the load job stand in the order of the files, and the step that an error names
+  is the step of its own report.
+
+The descriptions of the tables and charts of one report are asked for at the same time, and a
+run holds at most 4 times `load_concurrency` description calls open. The ceiling for the setting
+is the limit of the model deployments in tokens a minute: above it the service refuses calls. A
+describer or summariser call is tried 6 times, because a report that was loaded with no
+description is not loaded again by the next run.
+
+#### Scenario: Several reports at the same time
+
+- **WHEN** a run with `load_concurrency` 4 finds new reports, two of them with the same text
+- **THEN** four reports are in the parser at the same time
+- **AND** one of the two is loaded, and the other gets `duplicate_content`
+- **AND** every loaded report has its row in the catalogue
+
 ### Requirement: A file is checked before it is parsed
 
 In step 3 the loader SHALL open each PDF with `pypdf` and SHALL give it the outcome `failed`,
@@ -209,6 +235,20 @@ exchange and sector from the box on the first page of the PDF with fixed pattern
 the same fields from the web page where one exists. No model reads a box. An economics or FICC
 report has no such box: [14-economics-and-ficc.md](14-economics-and-ficc.md).
 
+The box is the first table of two columns on the first page with at least two rows that state a
+field. The reader knows two layouts, and a row of either can stand in one box:
+
+| Layout | A row | Read as |
+|---|---|---|
+| One label for each field | `Price Target` beside `US$36.00`; `Price date` beside `2026-01-23` | The field of the label |
+| A label with a detail | `Current Price (1/23/26):` beside `C$36.50` | The price, and its date. A date of this form has the month first |
+| A label with a detail | `Price Target (12-18 mos.):` beside `C$41.00` | The price target, and its horizon, written `12-18 months` |
+| The company line | `ZZRL-XZZA, Sector: Rail and Freight` with an empty second cell | Ticker, exchange and sector |
+| The heading | A heading directly before the table whose text is a name or an alias of a rating | The rating, when no row states one |
+
+With no row for the currency, `C$` before an amount gives `CAD` and `US$` gives `USD`. A bare `$`
+gives none.
+
 #### Scenario: Both readings agree
 
 - **WHEN** the PDF and the web page give the same values
@@ -226,6 +266,14 @@ report has no such box: [14-economics-and-ficc.md](14-economics-and-ficc.md).
 - **WHEN** the box states no horizon
 - **THEN** `horizon` is null in the row
 - **AND** no value is invented
+
+#### Scenario: The rating is the heading of the box
+
+- **WHEN** a heading with the name of a rating stands directly before a table whose rows are the
+  company line, `Current Price (1/23/26):` and `Price Target (12-18 mos.):`
+- **THEN** the row holds the rating, the price with its date, the price target with its horizon,
+  the currency of the amounts, and the ticker, exchange and sector of the company line
+- **AND** a heading that is no name of a rating gives no rating
 
 ### Requirement: Passages follow the structure of the report
 
@@ -363,11 +411,14 @@ print the number of open items at the end of each run.
 A chart description SHALL have at most 150 tokens, and a chart passage SHALL have
 `number_source` false. A generated summary SHALL have at most 500 tokens, SHALL be written only
 where the analyst wrote none, and SHALL pass the number check and the support check of
-[06-answering.md](06-answering.md) against the passages of its own report.
+[06-answering.md](06-answering.md) against the passages that it was written from. The support
+check is one call for the whole summary: a call for each sentence would send the text of the
+report to the model once for each of them.
 
 #### Scenario: A summary fails a check
 
-- **WHEN** a generated summary states a number that the report does not hold
+- **WHEN** a generated summary states a number that the report does not hold, and a second
+  summary, written after the model was told which numbers the report does not hold, does so too
 - **THEN** no summary passage is stored, and `summary_passage_id` is null
 - **AND** a review item of the kind `summary_rejected` is opened
 - **AND** the report is loaded

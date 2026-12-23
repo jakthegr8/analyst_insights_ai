@@ -396,7 +396,7 @@ number that code wrote. Every number that code finds in the sentence SHALL be in
 | `150 bps`, `150bp`, `150 basis points`, `150 basis-point` | 150, basis points. Code does not convert between these three units |
 | `3.50 - 3.75%`, `3.50–3.75%`, `3.50% to 3.75%` | Two numbers, 3.50 and 3.75, percent. In a range, a unit that stands only after the second number is also the unit of the first |
 | `11.5x` | 11.5, multiple |
-| `1.2 million`, `1.2m`, `1.2mn`, `1.2 billion`, `1.2bn` | The value times the scale: 1,200,000 and 1,200,000,000 |
+| `1.2 million`, `1.2m`, `1.2M`, `1.2MM`, `1.2mn`, `1.2 billion`, `1.2bn`, `1.2B`, `400K` | The value times the scale: 1,200,000, 1,200,000,000 and 400,000. A scale letter stands on the number with no space. Other letters on a number are a unit that code does not convert: `265MW` |
 | `(12.3)` in a table cell | −12.3 |
 | A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit |
 | `2026`, `FY26`, `2026E`, `Q3 2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact |
@@ -409,6 +409,12 @@ equal. The writer may change the scale. It may not round.
 
 - **WHEN** a table cell holds `1,234` under the header "$ millions" and the sentence says
   "$1.234 billion"
+- **THEN** the number check passes
+
+#### Scenario: A scale letter on the number
+
+- **WHEN** the passage says "5MM shares for $1.2B" and the sentence says "5 million shares for
+  $1.2 billion"
 - **THEN** the number check passes
 
 #### Scenario: A rounded number

@@ -15,7 +15,7 @@ from typing import get_args
 from app import __version__, prompts
 from app.auth import accounts
 from app.log import configure, log
-from app.main import build_ports
+from app.main import and_close, build_ports
 from app.models.base import Role, Side
 from app.ports import ports, set_ports
 from app.settings import settings
@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
         adapters=dict(ports().adapters),
     )
     try:
-        asyncio.run(_run(arguments))
+        asyncio.run(and_close(_run(arguments)))
     except accounts.AccountError as error:
         print(f"Nothing was changed. {error}", file=sys.stderr)
         return 1

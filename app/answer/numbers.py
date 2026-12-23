@@ -30,11 +30,14 @@ _SYMBOLS = {
 }
 _SCALES = {
     "thousand": Decimal(10**3),
+    "k": Decimal(10**3),
     "million": Decimal(10**6),
     "mn": Decimal(10**6),
+    "mm": Decimal(10**6),
     "m": Decimal(10**6),
     "billion": Decimal(10**9),
     "bn": Decimal(10**9),
+    "b": Decimal(10**9),
     "trillion": Decimal(10**12),
 }
 _WORD_UNITS = (
@@ -47,7 +50,7 @@ _NUMBER = re.compile(
     (?P<sign>(?<![\w.)%])[-−](?=[\d.$€£¥]))?
     (?<!\w)(?P<currency>[A-Z]{{0,2}}\$|[€£¥]|(?:{_CODES})\ ?(?=\d))?
     (?P<digits>(?:\d{{1,3}}(?:[,\u0020\u00a0\u202f]\d{{3}})+(?!\d)|\d+)(?:\.\d+)?|\.\d+)
-    (?P<scale>m(?!\w)|\s?(?i:thousand|million|billion|trillion|mn|bn)(?!\w))?
+    (?P<scale>(?:MM|[mMkKB])(?!\w)|\s?(?i:thousand|million|billion|trillion|mn|bn)(?!\w))?
     (?:
         (?P<points>\s?(?:%[\ -]?points?|(?i:percentage\ points?|points?|pp))(?!\w))
       | (?P<percent>\s?(?:%|(?i:percent|per\ cent)(?!\w)))
@@ -86,7 +89,7 @@ class Number:
     digits: Decimal
     scale: Decimal | None = None
     # percent, points, bps, multiple, a currency code, "$" for a bare dollar sign, or the letters
-    # that stand on the number when the table does not have them ("265B").
+    # that stand on the number when the table does not have them ("265MW").
     unit: str | None = None
     start: int = 0
     end: int = 0

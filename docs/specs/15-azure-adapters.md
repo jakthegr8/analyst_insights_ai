@@ -1,0 +1,296 @@
+# Specification 15: the Azure adapters
+
+One adapter for each of the four interfaces of [ports.py](../../contracts/ports.py), for
+version C of [azure-stack.md](../azure-stack.md). Rules that hold for every adapter:
+[02-interfaces-and-fakes.md](02-interfaces-and-fakes.md). Decision: [contracts.md](../contracts.md),
+D-03.
+
+No file of the common core changes for an adapter. `app/main.py` chooses it, and the settings name
+it.
+
+| Interface | Adapter name | Module | Class | Azure service |
+|---|---|---|---|---|
+| `FileStore` | `azure` | `app/adapters/azure_files.py` | `AzureBlobFileStore` | Blob Storage |
+| `Parser` | `azure` | `app/adapters/azure_parser.py` | `ContentUnderstandingParser` | Azure AI Content Understanding |
+| `Search` | `azure` | `app/adapters/azure_search.py` | `AzureSearch` | Azure AI Search |
+| `Models` | `azure` | `app/adapters/azure_models.py` | `AzureModels` | Models, Prompt Shields and the personal-data check of one Foundry resource |
+
+Settings (environment variables with the prefix `AIA_`): `azure_blob_url`, `azure_search_url`,
+`azure_search_index`, `azure_ai_url` and `azure_deployments`. They are read only when `adapters`
+names `azure`.
+
+## Requirements
+
+### Requirement: An adapter signs in with Microsoft Entra ID and holds no key
+
+Every adapter SHALL get its token from the one credential of `app/adapters/_azure.py`: the Azure
+sign-in of an engineer on a laptop, the managed identity of the web application in Azure. No
+setting, file or log line holds a key, a connection string or a token. The services refuse key
+sign-in where they can be set to. The credential reads no client secret from the environment. An
+address of the settings that does not start with `https://` stops the start, because the token
+goes to that address. A fault carries the class of the error and the status of the service, and
+not the text or the chain of the error of a library: such a text can name a tenant or an address.
+
+#### Scenario: A laptop with no Azure sign-in
+
+- **WHEN** an adapter makes its first call and no sign-in exists
+- **THEN** the call raises `Unavailable`, and the message says that the sign-in is missing
+- **AND** the message holds no token and no address of a tenant
+
+#### Scenario: A service fault
+
+- **WHEN** a service answers with a status of 500 or more, with 408 or with 429 after the tries of
+  the adapter, or does not answer in time
+- **THEN** the adapter raises `Unavailable` and no other error
+
+### Requirement: The Azure adapters pass the conformance test set on the live services
+
+`tests/ports/` SHALL run on the Azure adapters when the environment variable `AIA_LIVE_AZURE` is
+`1` and the Azure settings are set. Without it the set runs on the fakes only, so `./check.sh`
+needs no Azure service. The tests take their adapters from the code and not from the
+environment: with the `AIA_ADAPTERS` of a shell that runs a load, a test would write to the live
+services. A live test uses its own blob prefix and its own index and removes them
+when it ends, and removes nothing outside them. Code that needs no service (the filter text, the mapping of a parser reply, the
+places of a finding, the reading of a stream) has tests that always run.
+
+#### Scenario: The gate on a laptop with no Azure settings
+
+- **WHEN** `./check.sh` runs and `AIA_LIVE_AZURE` is not set
+- **THEN** no test calls an Azure service, and no test is reported as failed for that reason
+
+### Requirement: The file store is one container for each area
+
+`AzureBlobFileStore(blob_url, prefix="")` SHALL keep the area `raw` in the container `raw`, and
+`passages`, `facts` and `records` in the containers of the same names. A path is the blob name,
+after the prefix. The containers exist before the application starts: the adapter creates none.
+
+#### Scenario: A record is written twice
+
+- **WHEN** two calls write the same path with `overwrite=False` at the same time
+- **THEN** the service takes exactly one of them, and the other raises `FileExists`
+
+#### Scenario: The entity tag
+
+- **WHEN** `stat` or `list` returns a file
+- **THEN** `etag` is the entity tag of the blob, and `modified_at` is its time of last change in UTC
+
+#### Scenario: A path that leaves its area
+
+- **WHEN** a path holds `..`, a leading slash or a backslash
+- **THEN** the store raises `ValueError` before any call to the service
+
+### Requirement: The parser returns the elements of Content Understanding in reading order
+
+`ContentUnderstandingParser(ai_url)` SHALL send the PDF to the layout analyser of the service,
+wait for the result and return one `ParsedElement` for each paragraph, heading, table, figure,
+footnote, page header and page footer, in the reading order of the service, with `order` from 0
+and no gap. `parser_name` is `content_understanding`; `parser_version` holds the version of the
+service interface and the name of the analyser.
+
+- A table is one element with `rows`, and `header_rows` counts its leading header rows. Text that
+  lies inside a table or a figure is not also returned as a paragraph.
+- A table that the service gives in two parts over a page break, with the same number of columns
+  and with nothing but page headers, page footers and footnotes between the parts, is returned as
+  one table. A repeated header row is dropped.
+- A figure has its caption as `text`. Its `image` is the PNG that the service gives for the
+  figure, and `None` when the service gives no picture or one of another type, and for a figure
+  after the first 100 of a report.
+- The parser does not split, tag, describe or drop a page header: that is the work of the loader.
+
+#### Scenario: A report of 12 pages
+
+- **WHEN** the service returns its result for a PDF of 12 pages
+- **THEN** `page_count` is 12, and the first element is on page 1
+
+#### Scenario: The service does not finish
+
+- **WHEN** the result is not ready after 10 minutes
+- **THEN** the parser raises `Unavailable`
+
+### Requirement: The index of Azure AI Search follows the field table
+
+`AzureSearch(search_url, index_name)` SHALL create the index with the fields of
+[05-index.md](05-index.md): the key `passage_id`, the filter fields, the searched fields `text`
+(with language analysis), `text_exact` (with no stemming), `title` and `tickers`, the vector
+field of 1,024 numbers and one semantic configuration. `text_exact` and `tickers` use the
+standard analyser: lower case, no stemming, and a token ends at punctuation, so a ticker in
+brackets is found. The index holds one field more than the table: `write_id`, a filter field
+that no query returns (see "A write is seen by the next read"). `ensure_index` creates a missing
+index and raises an error that names the field when an index with another field set exists.
+
+#### Scenario: A filter value with a quote
+
+- **WHEN** a clause holds the value `O'Neil (A\B)`
+- **THEN** the filter that reaches the service matches exactly that value, and no other row
+
+#### Scenario: Every operator
+
+- **WHEN** a filter holds `eq`, `in`, `not_in`, `any_in`, `none_in`, `gte` and `lte`
+- **THEN** each becomes one condition of the filter language of the service, joined with "and"
+- **AND** a clause on a field that is not a filter field raises `ValueError` before any call
+
+### Requirement: A query is one hybrid request with the semantic ranker
+
+`query` SHALL send the text and the vector in one request. The service fuses the two results by
+reciprocal rank fusion and ranks the best 50 with its semantic ranker: the service takes no
+other number, so the `rank_top` of a query is not sent. `fused_score` is
+the fused score of the service. `ranker_score` is the ranker score of the service, which is on
+the scale of 0 to 4 of the contract, so the gate values of the settings hold. A hit holds the
+passage without `vector` and `text_exact`.
+
+#### Scenario: The ranker fails
+
+- **WHEN** the service returns the hits with no ranker score
+- **THEN** `query` returns them in fused order with `ranker_score=None`
+
+#### Scenario: Keyword alone and vector alone
+
+- **WHEN** `text` is empty, or `vector` is `None`
+- **THEN** the request holds only the other part, and `ranker_score` is `None` when no text was
+  sent
+
+### Requirement: A write is seen by the next read
+
+`upsert` and `delete` SHALL return only when a `count` or a `query` that follows sees the change.
+The loader counts the passages right after it pushed them. The service gives no such promise by
+itself, so `upsert` marks the documents of one call with a new `write_id` and reads the count of
+that mark until it is the number of documents, and `delete` reads the count of its identifiers
+until it is 0. One call for a report costs about one read more; one call for each passage would
+cost one read for each.
+
+#### Scenario: Count after upsert
+
+- **WHEN** `upsert` returned for 40 passages of one report
+- **THEN** `count` with a clause on that report returns 40
+
+#### Scenario: The service does not show the change
+
+- **WHEN** the change is not visible after 30 seconds
+- **THEN** the call raises `Unavailable`
+
+### Requirement: Each role uses the deployment that the settings name
+
+`AzureModels(ai_url, deployments)` SHALL take the deployment of a call from `azure_deployments`:
+the six roles of the contract, `support` for the support check and `embedding` for `embed`. A
+role with no entry is an error at start, not at the first question. `Usage.model` is the
+deployment name: the price table of the settings uses the same name. `Usage.model_version` is the
+model name and version that the service reports for the call, so a record holds the exact model.
+The adapter calls the version 1 interface of the resource (`/openai/v1/`), which has no dated
+interface version in its address, with a token of the sign-in in place of a key. A chat call
+asks for at most 8,000 tokens of reply: no reply of the core comes near it, and a reply that is
+cut there is a fault.
+
+#### Scenario: An embedding
+
+- **WHEN** `embed` is called with two texts
+- **THEN** it returns two vectors of 1,024 numbers in the order of the texts
+- **AND** `count_tokens` counts with the encoding of the embedding model, with no call to a service
+
+#### Scenario: A structured reply
+
+- **WHEN** `structured` is called with a schema
+- **THEN** the service is asked for a reply that follows the schema, and the adapter validates
+  what it gets
+- **AND** a reply that is not valid, or that the content filter of the service stopped, raises
+  `Unavailable`
+
+#### Scenario: A stream of claims
+
+- **WHEN** `stream_items` is called
+- **THEN** the adapter gives each item when its whole object arrived and is valid against the
+  item schema
+- **AND** the last item holds `data=None` and the usage of the call
+
+### Requirement: The support check returns a score from one call
+
+`support` SHALL ask the `support` deployment how far the passages support the claim and SHALL
+return a number from 0.0 to 1.0. The prompt of this call is a file in `app/prompts/`, with a
+version, as every prompt is. The passages stand before the claim in the request, so calls that
+share their passages share the start of the request, which the service bills at a lower price.
+
+#### Scenario: A quote and other words
+
+- **WHEN** the claim is a sentence of a passage
+- **THEN** the score is 0.8 or more
+- **AND** a claim on another subject scores under 0.8
+
+### Requirement: The shield and the personal-data check call the services of the resource
+
+`shield` SHALL call Prompt Shields with the question and the documents and SHALL return one flag
+for each document, in order. `personal_data` SHALL ask the personal-data service for three kinds
+only: payment card numbers (`card_number`), government identifiers (`government_id`) and bank
+account numbers (`bank_account`). It asks for no name of a person, organisation or place: a
+finding ends the turn, and a question names companies and analysts. `start` and `end` of a span
+count characters of the text as Python counts them.
+
+#### Scenario: A question with a company name
+
+- **WHEN** the question names a company and holds no number of the three kinds
+- **THEN** the check returns no span
+
+#### Scenario: A text with characters outside the basic plane
+
+- **WHEN** an emoji stands before a card number in the text
+- **THEN** `text[span.start:span.end]` is the card number
+
+### Requirement: A model with no price stops the start
+
+When `adapters` names a models adapter that is not a fake, `app/main.py` SHALL refuse to start
+when a deployment of `azure_deployments` has no entry in `model_prices_usd_per_token`, or an
+entry with no `input` or no `output` price. The daily cost cap counts a missing price as 0.
+
+#### Scenario: A deployment with no price
+
+- **WHEN** the settings name the deployment `chat-small` for the writer and hold no price for it
+- **THEN** the start fails, and the error names the deployment
+
+### Requirement: One script creates the services of version C
+
+`infra/azure/create.sh` SHALL create, in one resource group of the signed-in subscription: one
+storage account with the four containers and blob versioning, one Foundry resource with the
+model deployments, and one search service. It SHALL turn key sign-in off where the service
+allows it, and SHALL give the signed-in engineer the data roles that the adapters need. It
+prints the `AIA_` settings and no secret. Running it again creates only what is missing and
+turns key sign-in off again; it leaves the lifecycle rules of a storage account that has some.
+An option that it does not know stops it before any call. It prints `AIA_AZURE_DEPLOYMENTS` for
+its default deployments and names the price setting. It does not create the web application.
+
+The model of a deployment is a setting of the script, not of the application: the defaults are
+models that a new subscription has quota for and that still take a new deployment. A deployment
+of the kind `GlobalStandard` may process a request in any Azure region; choose a regional or a
+data-zone kind when the content must stay in one geography. The describer and the summariser
+have a deployment of their own, `chat-load`, on the regional quota of the same small model: a
+load of several reports at once then does not use up the tokens a minute of the questions. The storage account has a rule that
+removes, after one day, what a live test wrote under `test/`.
+
+#### Scenario: The script runs twice
+
+- **WHEN** the script runs on a subscription that holds the resource group
+- **THEN** it creates only what is missing
+
+## Known limits
+
+- The daily cost limit counts the usage that a call returns. The support check and `embed`
+  return none, and a reply that is cut or refused returns none, so the limit counts less than
+  the bill. The budget alert of the subscription is the backstop.
+- Prompt Shields reads the question. The text of a report reaches the summariser, the describer,
+  the support check and the writer with no shield call: the defence there is the wording of the
+  prompts. Shield the passages of a report at load when reports of other publishers are loaded
+  from a source that is not trusted.
+- `count_tokens` fetches the file of its encoding from a public address at its first use and
+  keeps it in the temporary folder. An image for Azure must hold that file.
+- A wait that a service asks for with `Retry-After` is followed in full, once, before a call
+  gives up after 60 seconds, so a question can wait longer than its timeout when a service
+  throttles. A model call follows up to two such waits.
+- `AzureBlobFileStore` takes a prefix that ends with `/`, or none.
+- `upsert` waits until the service shows its own write. Two calls that write the same passage
+  at the same time take the mark from each other: one loader runs at a time.
+- The parser fetches at most 100 pictures of one report.
+
+## Not in this change
+
+- The web application in Azure, and the script that deploys it.
+- The SharePoint fetch tool of [12-sharepoint-intake.md](12-sharepoint-intake.md).
+- A private network, a web firewall, monitoring and a second region: the parts that version C
+  leaves out.
+- Local adapters of parser, search and models.

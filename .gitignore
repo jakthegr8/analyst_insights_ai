@@ -15,7 +15,7 @@ web/test-results/
 web/playwright-report/
 
 # Local data: the store that a run on the fakes works on
-data/
+/data/
 
 # Local settings, never committed
 .env

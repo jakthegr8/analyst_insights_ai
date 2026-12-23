@@ -17,7 +17,7 @@ from typing import get_args
 from app import __version__, prompts
 from app.loading import review
 from app.log import configure, log
-from app.main import build_ports
+from app.main import and_close, build_ports
 from app.models.loading import ReviewItem
 from app.ports import ports, set_ports
 from app.settings import settings
@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         adapters=dict(ports().adapters),
     )
     try:
-        asyncio.run(_run(arguments))
+        asyncio.run(and_close(_run(arguments)))
     except review.ReviewError as error:
         print(f"Nothing was written. {error}", file=sys.stderr)
         return 1

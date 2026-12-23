@@ -24,6 +24,10 @@ from contracts.ports import FileStore
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# The tests run on the adapters that the code names, whatever the shell exports: with the
+# `AIA_ADAPTERS` of a shell that runs a load, a test would write to the live services.
+settings.adapters = dict(type(settings).model_fields["adapters"].default)
+
 # The fixed clock of the tests. The fixtures are built around it: the newest
 # sample report is of this morning, and one restricted row starts a day later.
 FIXED_NOW = datetime(2025, 9, 26, 9, 0, 0, tzinfo=UTC)

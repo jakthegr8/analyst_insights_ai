@@ -19,7 +19,7 @@ from app import __version__, prompts
 from app.loading import load, review
 from app.loading.lists import CannotLoad
 from app.log import configure, log
-from app.main import build_ports
+from app.main import and_close, build_ports
 from app.ports import ports, set_ports
 from app.settings import settings
 from contracts.ports import PortError
@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
         adapters=dict(ports().adapters),
     )
     try:
-        return asyncio.run(_run(arguments))
+        return asyncio.run(and_close(_run(arguments)))
     except CannotLoad as error:
         print(f"The run stopped. {error}", file=sys.stderr)
     except PortError as error:

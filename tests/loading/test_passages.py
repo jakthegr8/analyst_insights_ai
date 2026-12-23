@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from app.loading import enrich
 from app.loading.split import normalised_text, split, view_of
 from contracts.ports import ParsedElement
 from tests.contract.schemas import check
@@ -334,6 +335,22 @@ async def test_a_summary_fails_a_check(world: World, reply: str, reason: str) ->
     assert not by_type(await world.passages("RPT000124"), "doc_summary")
     (item,) = await world.reviews("summary_rejected")
     assert item["detail"] == {"check": reason}
+
+
+async def test_a_summary_gets_a_second_try_with_the_forms_named(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replies = iter(["Carloads rose in Q4.", "Carloads rose in 4Q25."])
+    asked: list[dict[str, Any]] = []
+
+    async def write(role: str, data: dict[str, Any], limit: int) -> str:
+        asked.append(data)
+        return next(replies)
+
+    monkeypatch.setattr(enrich, "_write", write)
+    text = "Carloads rose in 4Q25."
+    assert await enrich.summarise("A title", text, [text]) == (text, "")
+    assert "not_in_text" not in asked[0] and asked[1]["not_in_text"] == ["q4"]
 
 
 async def test_a_text_of_a_model_is_cut_to_its_limit(world: World) -> None:

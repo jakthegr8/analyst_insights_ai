@@ -170,6 +170,8 @@ writes the lines of its own module. The platform that runs the application keeps
 | `admin` | A command-line tool wrote an admin event | `event_id` and the action. Never the name after `--by` |
 | `spend_cap` | The cost of the day reached the cap | The cap and the sum of the day |
 | `load`, `fetch` | A run of the loader or of the fetch tool ended | The job identifier and its counts |
+| `service_fault` | An Azure adapter turned a fault of a service into `Unavailable` | The service, the class of the error and the status of the reply. No address and no body |
+| `close_failed` | An adapter could not close its network client when the application or a tool ended | The class of the error |
 | `error` | A fault that no code handles | `request_id` or `turn_id`, the class of the error, and the stack with no value of a variable |
 
 The application makes a random `request_id` for each request. The reply SHALL carry it in the

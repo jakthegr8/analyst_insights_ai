@@ -1,5 +1,6 @@
 """Loading a file again, stopped runs and withdrawals (docs/specs/04-loading.md)."""
 
+import asyncio
 import dataclasses
 import json
 from typing import Any
@@ -188,6 +189,44 @@ async def test_two_new_files_with_the_same_content_in_one_run(world: World) -> N
     for other in ("RPT000121", "RPT000123"):
         assert outcomes[other].outcome == "duplicate_content"
         assert outcomes[other].duplicate_of == "RPT000122"
+
+
+async def test_a_run_loads_several_reports_at_the_same_time(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: Several reports at the same time."""
+    parse = world.parser.parse
+    open_now, most = 0, 0
+
+    async def slow(data: bytes) -> Any:
+        nonlocal open_now, most
+        open_now += 1
+        most = max(most, open_now)
+        await asyncio.sleep(0.01)  # the other reports go on meanwhile
+        open_now -= 1
+        return await parse(data)
+
+    data = await world.pdf("RPT000123")
+    await world.put_pdf("RPT000999", data + b"% copy\n", await parse(data))  # the same text
+    monkeypatch.setattr(world.parser, "parse", slow)
+    monkeypatch.setattr(settings, "load_concurrency", 4)
+    outcomes = await world.run()
+    assert most == 4
+    assert list(outcomes) == sorted(outcomes, key=list(outcomes).index)  # the order of one by one
+    twins = sorted(outcomes[name].outcome for name in ("RPT000123", "RPT000999"))
+    assert twins == ["duplicate_content", "loaded"]  # never both
+    others = {o.outcome for name, o in outcomes.items() if name not in ("RPT000123", "RPT000999")}
+    assert others == {"loaded"}
+    # No row of the catalogue was lost to a write of another report.
+    rows = await world.rows("facts", "catalog/documents.jsonl")
+    assert sorted(row["document_id"] for row in rows if row["status"] == "live") == sorted(
+        name for name, outcome in outcomes.items() if outcome.outcome == "loaded"
+    )
+
+    monkeypatch.setattr(settings, "load_concurrency", 1)
+    monkeypatch.setattr(world.parser, "parse", parse)
+    again = await world.run()
+    assert {o.outcome for o in again.values()} <= {"unchanged", "duplicate_content"}
 
 
 async def test_a_run_stops_after_the_push(

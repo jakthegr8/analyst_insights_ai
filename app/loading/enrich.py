@@ -83,14 +83,23 @@ async def summarise(title: str, text: str, evidence: Sequence[str]) -> tuple[str
     """
     try:
         limit = settings.generated_summary_max_tokens
-        summary = await _write("summariser", {"title": title, "text": text}, limit)
-        if not summary:
-            return None, "unavailable"
-        if _numbers(summary) - {number for held in evidence for number in _numbers(held)}:
+        data: dict[str, Any] = {"title": title, "text": text}
+        known = {number for held in evidence for number in _numbers(held)}
+        for _ in range(2):
+            summary = await _write("summariser", data, limit)
+            if not summary:
+                return None, "unavailable"
+            if not (unknown := _numbers(summary) - known):
+                break
+            # A model writes a period or a unit in its own form (`Q4` for `4Q25`): the second
+            # try names the forms that the text does not hold.
+            data = {**data, "not_in_text": sorted(unknown)}
+        else:
             return None, "number"
-        for sentence in sentences(summary):
-            if await ports().models.support(sentence, evidence) < settings.support_pass:
-                return None, "support"
+        # One call for the whole summary: a call for each sentence would send the text of the
+        # report to the model that many times.
+        if await ports().models.support(summary, evidence) < settings.support_pass:
+            return None, "support"
         return summary, ""
     except Unavailable:
         return None, "unavailable"

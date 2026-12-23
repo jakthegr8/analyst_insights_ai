@@ -1,0 +1,1118 @@
+{
+ "id": "00000000-0000-4000-8000-000000000900",
+ "status": "Succeeded",
+ "result": {
+  "analyzerId": "prebuilt-layout",
+  "apiVersion": "2025-11-01",
+  "createdAt": "2025-09-26T09:00:00Z",
+  "warnings": [],
+  "contents": [
+   {
+    "kind": "document",
+    "mimeType": "application/pdf",
+    "markdown": "<!-- PageHeader=\"Sample Research | Company report | 2025-08-07\" -->\n\n# ZZRL: Notes from the investor day\n\nAnalyst A\n\n## Key points\n\nThe network of Sample Rail Co. (ZZRL) can carry 10% more carloads with no new track.\n\n## Traffic\n\n### Weekly carloads\n\nWeekly carloads have risen since March 2025.\n\n![Carloads (thousands) 2023 2024 2025](figures/1.1)\n\nFigure 1: Weekly carloads of Sample Rail Co., 2023 to 2025\n\nSource: Sample Rail Co.\n\n1 A carload is one loaded wagon.\n\n<!-- PageFooter=\"RPT000900 | Page 1 of 12\" -->\n\n<!-- PageNumber=\"1\" -->\n\n<!-- PageBreak -->\n\n<!-- PageHeader=\"Sample Research | Company report | 2025-08-07\" -->\n\n## Monthly volumes\n\nThe table gives the monthly carloads for two types of freight.\n\n<table>\n<caption>Table 1: Monthly carloads by type of freight</caption>\n<tr><th rowspan=\"2\">Month</th><th colspan=\"2\">Carloads (thousands)</th></tr>\n<tr><th>Grain</th><th>Coal</th></tr>\n<tr><td>2025-01</td><td>210</td><td>240</td></tr>\n<tr><td>2025-02</td><td>214</td><td>236</td></tr>\n</table>\nThe numbers of 2025 are not final.\n\n<!-- PageFooter=\"RPT000900 | Page 2 of 12\" -->\n\n<!-- PageNumber=\"2\" -->\n\n<!-- PageBreak -->\n\n<!-- PageHeader=\"Sample Research | Company report | 2025-08-07\" -->\n\n<table>\n<tr><th rowspan=\"2\">Month</th><th colspan=\"2\">Carloads (thousands)</th></tr>\n<tr><th>Grain</th><th>Coal</th></tr>\n<tr><td>2025-03</td><td>221</td><td>231</td></tr>\n<tr><td>2025-04</td><td>225</td><td></td></tr>\n</table>\n\nGrain volumes rose in each month.\n\n<table>\n<tr><td>Rating</td><td>Hold</td></tr>\n<tr><td>Price target</td><td>$34.00</td></tr>\n</table>\n\n<!-- PageFooter=\"RPT000900 | Page 3 of 12\" -->\n\n<!-- PageNumber=\"3\" -->\n\n<!-- PageBreak -->\n\n<!-- PageNumber=\"4\" -->\n\n<!-- PageBreak -->\n\n<!-- PageNumber=\"5\" -->\n\n<!-- PageBreak -->\n\n<!-- PageNumber=\"6\" -->\n\n<!-- PageBreak -->\n\n<!-- PageNumber=\"7\" -->\n\n<!-- PageBreak -->\n\n<!-- PageNumber=\"8\" -->\n\n<!-- PageBreak -->\n\n<!-- PageNumber=\"9\" -->\n\n<!-- PageBreak -->\n\n<!-- PageNumber=\"10\" -->\n\n<!-- PageBreak -->\n\n<!-- PageNumber=\"11\" -->\n\n<!-- PageBreak -->\n\n<!-- PageHeader=\"Sample Research | Company report | 2025-08-07\" -->\n\n## Disclosures\n\nSample Research rates Sample Rail Co. (ZZRL) as Hold.\n\n<!-- PageFooter=\"RPT000900 | Page 12 of 12\" -->\n\n<!-- PageNumber=\"12\" -->\n\n",
+    "startPageNumber": 1,
+    "endPageNumber": 12,
+    "unit": "inch",
+    "pages": [
+     {
+      "pageNumber": 1,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 0,
+        "length": 542
+       }
+      ]
+     },
+     {
+      "pageNumber": 2,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 562,
+        "length": 557
+       }
+      ]
+     },
+     {
+      "pageNumber": 3,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 1139,
+        "length": 508
+       }
+      ]
+     },
+     {
+      "pageNumber": 4,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 1667,
+        "length": 25
+       }
+      ]
+     },
+     {
+      "pageNumber": 5,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 1712,
+        "length": 25
+       }
+      ]
+     },
+     {
+      "pageNumber": 6,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 1757,
+        "length": 25
+       }
+      ]
+     },
+     {
+      "pageNumber": 7,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 1802,
+        "length": 25
+       }
+      ]
+     },
+     {
+      "pageNumber": 8,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 1847,
+        "length": 25
+       }
+      ]
+     },
+     {
+      "pageNumber": 9,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 1892,
+        "length": 25
+       }
+      ]
+     },
+     {
+      "pageNumber": 10,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 1937,
+        "length": 26
+       }
+      ]
+     },
+     {
+      "pageNumber": 11,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 1983,
+        "length": 26
+       }
+      ]
+     },
+     {
+      "pageNumber": 12,
+      "angle": 0,
+      "width": 8.5,
+      "height": 11,
+      "spans": [
+       {
+        "offset": 2029,
+        "length": 215
+       }
+      ]
+     }
+    ],
+    "paragraphs": [
+     {
+      "role": "pageHeader",
+      "content": "Sample Research | Company report | 2025-08-07",
+      "source": "D(1,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 0,
+       "length": 67
+      }
+     },
+     {
+      "role": "title",
+      "content": "ZZRL: Notes from the investor day",
+      "source": "D(1,1.0,1.1,7.0,1.1,7.0,1.3,1.0,1.3)",
+      "span": {
+       "offset": 69,
+       "length": 35
+      }
+     },
+     {
+      "content": "Analyst A",
+      "source": "D(1,1.0,1.4,7.0,1.4,7.0,1.6,1.0,1.6)",
+      "span": {
+       "offset": 106,
+       "length": 9
+      }
+     },
+     {
+      "role": "sectionHeading",
+      "content": "Key points",
+      "source": "D(1,1.0,1.7,7.0,1.7,7.0,1.9,1.0,1.9)",
+      "span": {
+       "offset": 117,
+       "length": 13
+      }
+     },
+     {
+      "content": "The network of Sample Rail Co. (ZZRL) can carry 10% more carloads with no new track.",
+      "source": "D(1,1.0,2.0,7.0,2.0,7.0,2.2,1.0,2.2)",
+      "span": {
+       "offset": 132,
+       "length": 84
+      }
+     },
+     {
+      "role": "sectionHeading",
+      "content": "Traffic",
+      "source": "D(1,1.0,2.3,7.0,2.3,7.0,2.5,1.0,2.5)",
+      "span": {
+       "offset": 218,
+       "length": 10
+      }
+     },
+     {
+      "role": "sectionHeading",
+      "content": "Weekly carloads",
+      "source": "D(1,1.0,2.6,7.0,2.6,7.0,2.8,1.0,2.8)",
+      "span": {
+       "offset": 230,
+       "length": 19
+      }
+     },
+     {
+      "content": "Weekly carloads have risen since March 2025.",
+      "source": "D(1,1.0,2.9,7.0,2.9,7.0,3.1,1.0,3.1)",
+      "span": {
+       "offset": 251,
+       "length": 44
+      }
+     },
+     {
+      "content": "Carloads (thousands)",
+      "source": "D(1,1.0,3.5,2.5,3.5,2.5,3.7,1.0,3.7)",
+      "span": {
+       "offset": 299,
+       "length": 20
+      }
+     },
+     {
+      "content": "2023 2024 2025",
+      "source": "D(1,1.0,3.8,2.5,3.8,2.5,4.0,1.0,4.0)",
+      "span": {
+       "offset": 320,
+       "length": 14
+      }
+     },
+     {
+      "content": "Figure 1: Weekly carloads of Sample Rail Co., 2023 to 2025",
+      "source": "D(1,1.0,4.1,7.0,4.1,7.0,4.3,1.0,4.3)",
+      "span": {
+       "offset": 350,
+       "length": 58
+      }
+     },
+     {
+      "content": "Source: Sample Rail Co.",
+      "source": "D(1,1.0,4.4,7.0,4.4,7.0,4.6,1.0,4.6)",
+      "span": {
+       "offset": 410,
+       "length": 23
+      }
+     },
+     {
+      "role": "footnote",
+      "content": "1 A carload is one loaded wagon.",
+      "source": "D(1,1.0,4.7,7.0,4.7,7.0,4.9,1.0,4.9)",
+      "span": {
+       "offset": 435,
+       "length": 32
+      }
+     },
+     {
+      "role": "pageFooter",
+      "content": "RPT000900 | Page 1 of 12",
+      "source": "D(1,1.0,5.0,7.0,5.0,7.0,5.2,1.0,5.2)",
+      "span": {
+       "offset": 469,
+       "length": 46
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "1",
+      "source": "D(1,1.0,5.3,7.0,5.3,7.0,5.5,1.0,5.5)",
+      "span": {
+       "offset": 517,
+       "length": 23
+      }
+     },
+     {
+      "role": "pageHeader",
+      "content": "Sample Research | Company report | 2025-08-07",
+      "source": "D(2,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 562,
+       "length": 67
+      }
+     },
+     {
+      "role": "sectionHeading",
+      "content": "Monthly volumes",
+      "source": "D(2,1.0,1.1,7.0,1.1,7.0,1.3,1.0,1.3)",
+      "span": {
+       "offset": 631,
+       "length": 18
+      }
+     },
+     {
+      "content": "The table gives the monthly carloads for two types of freight.",
+      "source": "D(2,1.0,1.4,7.0,1.4,7.0,1.6,1.0,1.6)",
+      "span": {
+       "offset": 651,
+       "length": 62
+      }
+     },
+     {
+      "content": "Table 1: Monthly carloads by type of freight",
+      "source": "D(2,1.0,2.0,2.5,2.0,2.5,2.2,1.0,2.2)",
+      "span": {
+       "offset": 732,
+       "length": 44
+      }
+     },
+     {
+      "content": "Month",
+      "source": "D(2,1.0,2.3,2.5,2.3,2.5,2.5,1.0,2.5)",
+      "span": {
+       "offset": 807,
+       "length": 5
+      }
+     },
+     {
+      "content": "Carloads (thousands)",
+      "source": "D(2,1.0,2.6,2.5,2.6,2.5,2.8,1.0,2.8)",
+      "span": {
+       "offset": 833,
+       "length": 20
+      }
+     },
+     {
+      "content": "Grain",
+      "source": "D(2,1.0,2.9,2.5,2.9,2.5,3.1,1.0,3.1)",
+      "span": {
+       "offset": 872,
+       "length": 5
+      }
+     },
+     {
+      "content": "Coal",
+      "source": "D(2,1.0,3.2,2.5,3.2,2.5,3.4,1.0,3.4)",
+      "span": {
+       "offset": 886,
+       "length": 4
+      }
+     },
+     {
+      "content": "2025-01",
+      "source": "D(2,1.0,3.5,2.5,3.5,2.5,3.7,1.0,3.7)",
+      "span": {
+       "offset": 909,
+       "length": 7
+      }
+     },
+     {
+      "content": "210",
+      "source": "D(2,1.0,3.8,2.5,3.8,2.5,4.0,1.0,4.0)",
+      "span": {
+       "offset": 925,
+       "length": 3
+      }
+     },
+     {
+      "content": "240",
+      "source": "D(2,1.0,4.1,2.5,4.1,2.5,4.3,1.0,4.3)",
+      "span": {
+       "offset": 937,
+       "length": 3
+      }
+     },
+     {
+      "content": "2025-02",
+      "source": "D(2,1.0,4.4,2.5,4.4,2.5,4.6,1.0,4.6)",
+      "span": {
+       "offset": 959,
+       "length": 7
+      }
+     },
+     {
+      "content": "214",
+      "source": "D(2,1.0,4.7,2.5,4.7,2.5,4.9,1.0,4.9)",
+      "span": {
+       "offset": 975,
+       "length": 3
+      }
+     },
+     {
+      "content": "236",
+      "source": "D(2,1.0,5.0,2.5,5.0,2.5,5.2,1.0,5.2)",
+      "span": {
+       "offset": 987,
+       "length": 3
+      }
+     },
+     {
+      "content": "The numbers of 2025 are not final.",
+      "source": "D(2,1.0,5.3,2.5,5.3,2.5,5.5,1.0,5.5)",
+      "span": {
+       "offset": 1010,
+       "length": 34
+      }
+     },
+     {
+      "role": "pageFooter",
+      "content": "RPT000900 | Page 2 of 12",
+      "source": "D(2,1.0,5.6,7.0,5.6,7.0,5.8,1.0,5.8)",
+      "span": {
+       "offset": 1046,
+       "length": 46
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "2",
+      "source": "D(2,1.0,5.9,7.0,5.9,7.0,6.1,1.0,6.1)",
+      "span": {
+       "offset": 1094,
+       "length": 23
+      }
+     },
+     {
+      "role": "pageHeader",
+      "content": "Sample Research | Company report | 2025-08-07",
+      "source": "D(3,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 1139,
+       "length": 67
+      }
+     },
+     {
+      "content": "Month",
+      "source": "D(3,1.0,1.4,2.5,1.4,2.5,1.6,1.0,1.6)",
+      "span": {
+       "offset": 1236,
+       "length": 5
+      }
+     },
+     {
+      "content": "Carloads (thousands)",
+      "source": "D(3,1.0,1.7,2.5,1.7,2.5,1.9,1.0,1.9)",
+      "span": {
+       "offset": 1262,
+       "length": 20
+      }
+     },
+     {
+      "content": "Grain",
+      "source": "D(3,1.0,2.0,2.5,2.0,2.5,2.2,1.0,2.2)",
+      "span": {
+       "offset": 1301,
+       "length": 5
+      }
+     },
+     {
+      "content": "Coal",
+      "source": "D(3,1.0,2.3,2.5,2.3,2.5,2.5,1.0,2.5)",
+      "span": {
+       "offset": 1315,
+       "length": 4
+      }
+     },
+     {
+      "content": "2025-03",
+      "source": "D(3,1.0,2.6,2.5,2.6,2.5,2.8,1.0,2.8)",
+      "span": {
+       "offset": 1338,
+       "length": 7
+      }
+     },
+     {
+      "content": "221",
+      "source": "D(3,1.0,2.9,2.5,2.9,2.5,3.1,1.0,3.1)",
+      "span": {
+       "offset": 1354,
+       "length": 3
+      }
+     },
+     {
+      "content": "231",
+      "source": "D(3,1.0,3.2,2.5,3.2,2.5,3.4,1.0,3.4)",
+      "span": {
+       "offset": 1366,
+       "length": 3
+      }
+     },
+     {
+      "content": "2025-04",
+      "source": "D(3,1.0,3.5,2.5,3.5,2.5,3.7,1.0,3.7)",
+      "span": {
+       "offset": 1388,
+       "length": 7
+      }
+     },
+     {
+      "content": "225",
+      "source": "D(3,1.0,3.8,2.5,3.8,2.5,4.0,1.0,4.0)",
+      "span": {
+       "offset": 1404,
+       "length": 3
+      }
+     },
+     {
+      "content": "Grain volumes rose in each month.",
+      "source": "D(3,1.0,4.1,7.0,4.1,7.0,4.3,1.0,4.3)",
+      "span": {
+       "offset": 1437,
+       "length": 33
+      }
+     },
+     {
+      "content": "Rating",
+      "source": "D(3,1.0,4.7,2.5,4.7,2.5,4.9,1.0,4.9)",
+      "span": {
+       "offset": 1488,
+       "length": 6
+      }
+     },
+     {
+      "content": "Hold",
+      "source": "D(3,1.0,5.0,2.5,5.0,2.5,5.2,1.0,5.2)",
+      "span": {
+       "offset": 1503,
+       "length": 4
+      }
+     },
+     {
+      "content": "Price target",
+      "source": "D(3,1.0,5.3,2.5,5.3,2.5,5.5,1.0,5.5)",
+      "span": {
+       "offset": 1526,
+       "length": 12
+      }
+     },
+     {
+      "content": "$34.00",
+      "source": "D(3,1.0,5.6,2.5,5.6,2.5,5.8,1.0,5.8)",
+      "span": {
+       "offset": 1547,
+       "length": 6
+      }
+     },
+     {
+      "role": "pageFooter",
+      "content": "RPT000900 | Page 3 of 12",
+      "source": "D(3,1.0,5.9,7.0,5.9,7.0,6.1,1.0,6.1)",
+      "span": {
+       "offset": 1574,
+       "length": 46
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "3",
+      "source": "D(3,1.0,6.2,7.0,6.2,7.0,6.4,1.0,6.4)",
+      "span": {
+       "offset": 1622,
+       "length": 23
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "4",
+      "source": "D(4,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 1667,
+       "length": 23
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "5",
+      "source": "D(5,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 1712,
+       "length": 23
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "6",
+      "source": "D(6,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 1757,
+       "length": 23
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "7",
+      "source": "D(7,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 1802,
+       "length": 23
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "8",
+      "source": "D(8,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 1847,
+       "length": 23
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "9",
+      "source": "D(9,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 1892,
+       "length": 23
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "10",
+      "source": "D(10,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 1937,
+       "length": 24
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "11",
+      "source": "D(11,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 1983,
+       "length": 24
+      }
+     },
+     {
+      "role": "pageHeader",
+      "content": "Sample Research | Company report | 2025-08-07",
+      "source": "D(12,1.0,0.8,7.0,0.8,7.0,1.0,1.0,1.0)",
+      "span": {
+       "offset": 2029,
+       "length": 67
+      }
+     },
+     {
+      "role": "sectionHeading",
+      "content": "Disclosures",
+      "source": "D(12,1.0,1.1,7.0,1.1,7.0,1.3,1.0,1.3)",
+      "span": {
+       "offset": 2098,
+       "length": 14
+      }
+     },
+     {
+      "content": "Sample Research rates Sample Rail Co. (ZZRL) as Hold.",
+      "source": "D(12,1.0,1.4,7.0,1.4,7.0,1.6,1.0,1.6)",
+      "span": {
+       "offset": 2114,
+       "length": 53
+      }
+     },
+     {
+      "role": "pageFooter",
+      "content": "RPT000900 | Page 12 of 12",
+      "source": "D(12,1.0,1.7,7.0,1.7,7.0,1.9,1.0,1.9)",
+      "span": {
+       "offset": 2169,
+       "length": 47
+      }
+     },
+     {
+      "role": "pageNumber",
+      "content": "12",
+      "source": "D(12,1.0,2.0,7.0,2.0,7.0,2.2,1.0,2.2)",
+      "span": {
+       "offset": 2218,
+       "length": 24
+      }
+     }
+    ],
+    "sections": [],
+    "tables": [
+     {
+      "rowCount": 4,
+      "columnCount": 3,
+      "cells": [
+       {
+        "kind": "stubHead",
+        "rowIndex": 0,
+        "columnIndex": 0,
+        "rowSpan": 2,
+        "content": "Month",
+        "source": "D(2,1.0,2.3,2.5,2.3,2.5,2.5,1.0,2.5)",
+        "span": {
+         "offset": 807,
+         "length": 5
+        },
+        "elements": [
+         "/paragraphs/19"
+        ]
+       },
+       {
+        "kind": "columnHeader",
+        "rowIndex": 0,
+        "columnIndex": 1,
+        "columnSpan": 2,
+        "content": "Carloads (thousands)",
+        "source": "D(2,1.0,2.6,2.5,2.6,2.5,2.8,1.0,2.8)",
+        "span": {
+         "offset": 833,
+         "length": 20
+        },
+        "elements": [
+         "/paragraphs/20"
+        ]
+       },
+       {
+        "kind": "columnHeader",
+        "rowIndex": 1,
+        "columnIndex": 1,
+        "content": "Grain",
+        "source": "D(2,1.0,2.9,2.5,2.9,2.5,3.1,1.0,3.1)",
+        "span": {
+         "offset": 872,
+         "length": 5
+        },
+        "elements": [
+         "/paragraphs/21"
+        ]
+       },
+       {
+        "kind": "columnHeader",
+        "rowIndex": 1,
+        "columnIndex": 2,
+        "content": "Coal",
+        "source": "D(2,1.0,3.2,2.5,3.2,2.5,3.4,1.0,3.4)",
+        "span": {
+         "offset": 886,
+         "length": 4
+        },
+        "elements": [
+         "/paragraphs/22"
+        ]
+       },
+       {
+        "kind": "rowHeader",
+        "rowIndex": 2,
+        "columnIndex": 0,
+        "content": "2025-01",
+        "source": "D(2,1.0,3.5,2.5,3.5,2.5,3.7,1.0,3.7)",
+        "span": {
+         "offset": 909,
+         "length": 7
+        },
+        "elements": [
+         "/paragraphs/23"
+        ]
+       },
+       {
+        "rowIndex": 2,
+        "columnIndex": 1,
+        "content": "210",
+        "source": "D(2,1.0,3.8,2.5,3.8,2.5,4.0,1.0,4.0)",
+        "span": {
+         "offset": 925,
+         "length": 3
+        },
+        "elements": [
+         "/paragraphs/24"
+        ]
+       },
+       {
+        "rowIndex": 2,
+        "columnIndex": 2,
+        "content": "240",
+        "source": "D(2,1.0,4.1,2.5,4.1,2.5,4.3,1.0,4.3)",
+        "span": {
+         "offset": 937,
+         "length": 3
+        },
+        "elements": [
+         "/paragraphs/25"
+        ]
+       },
+       {
+        "kind": "rowHeader",
+        "rowIndex": 3,
+        "columnIndex": 0,
+        "content": "2025-02",
+        "source": "D(2,1.0,4.4,2.5,4.4,2.5,4.6,1.0,4.6)",
+        "span": {
+         "offset": 959,
+         "length": 7
+        },
+        "elements": [
+         "/paragraphs/26"
+        ]
+       },
+       {
+        "rowIndex": 3,
+        "columnIndex": 1,
+        "content": "214",
+        "source": "D(2,1.0,4.7,2.5,4.7,2.5,4.9,1.0,4.9)",
+        "span": {
+         "offset": 975,
+         "length": 3
+        },
+        "elements": [
+         "/paragraphs/27"
+        ]
+       },
+       {
+        "rowIndex": 3,
+        "columnIndex": 2,
+        "content": "236",
+        "source": "D(2,1.0,5.0,2.5,5.0,2.5,5.2,1.0,5.2)",
+        "span": {
+         "offset": 987,
+         "length": 3
+        },
+        "elements": [
+         "/paragraphs/28"
+        ]
+       }
+      ],
+      "caption": {
+       "content": "Table 1: Monthly carloads by type of freight",
+       "source": "D(2,1.0,2.0,2.5,2.0,2.5,2.2,1.0,2.2)",
+       "span": {
+        "offset": 732,
+        "length": 44
+       },
+       "elements": [
+        "/paragraphs/18"
+       ]
+      },
+      "footnotes": [
+       {
+        "content": "The numbers of 2025 are not final.",
+        "source": "D(2,1.0,5.3,2.5,5.3,2.5,5.5,1.0,5.5)",
+        "span": {
+         "offset": 1010,
+         "length": 34
+        },
+        "elements": [
+         "/paragraphs/29"
+        ]
+       }
+      ],
+      "source": "D(2,1.0,1.7,7.0,1.7,7.0,1.9,1.0,1.9)",
+      "span": {
+       "offset": 715,
+       "length": 329
+      }
+     },
+     {
+      "rowCount": 4,
+      "columnCount": 3,
+      "cells": [
+       {
+        "kind": "stubHead",
+        "rowIndex": 0,
+        "columnIndex": 0,
+        "rowSpan": 2,
+        "content": "Month",
+        "source": "D(3,1.0,1.4,2.5,1.4,2.5,1.6,1.0,1.6)",
+        "span": {
+         "offset": 1236,
+         "length": 5
+        },
+        "elements": [
+         "/paragraphs/33"
+        ]
+       },
+       {
+        "kind": "columnHeader",
+        "rowIndex": 0,
+        "columnIndex": 1,
+        "columnSpan": 2,
+        "content": "Carloads (thousands)",
+        "source": "D(3,1.0,1.7,2.5,1.7,2.5,1.9,1.0,1.9)",
+        "span": {
+         "offset": 1262,
+         "length": 20
+        },
+        "elements": [
+         "/paragraphs/34"
+        ]
+       },
+       {
+        "kind": "columnHeader",
+        "rowIndex": 1,
+        "columnIndex": 1,
+        "content": "Grain",
+        "source": "D(3,1.0,2.0,2.5,2.0,2.5,2.2,1.0,2.2)",
+        "span": {
+         "offset": 1301,
+         "length": 5
+        },
+        "elements": [
+         "/paragraphs/35"
+        ]
+       },
+       {
+        "kind": "columnHeader",
+        "rowIndex": 1,
+        "columnIndex": 2,
+        "content": "Coal",
+        "source": "D(3,1.0,2.3,2.5,2.3,2.5,2.5,1.0,2.5)",
+        "span": {
+         "offset": 1315,
+         "length": 4
+        },
+        "elements": [
+         "/paragraphs/36"
+        ]
+       },
+       {
+        "kind": "rowHeader",
+        "rowIndex": 2,
+        "columnIndex": 0,
+        "content": "2025-03",
+        "source": "D(3,1.0,2.6,2.5,2.6,2.5,2.8,1.0,2.8)",
+        "span": {
+         "offset": 1338,
+         "length": 7
+        },
+        "elements": [
+         "/paragraphs/37"
+        ]
+       },
+       {
+        "rowIndex": 2,
+        "columnIndex": 1,
+        "content": "221",
+        "source": "D(3,1.0,2.9,2.5,2.9,2.5,3.1,1.0,3.1)",
+        "span": {
+         "offset": 1354,
+         "length": 3
+        },
+        "elements": [
+         "/paragraphs/38"
+        ]
+       },
+       {
+        "rowIndex": 2,
+        "columnIndex": 2,
+        "content": "231",
+        "source": "D(3,1.0,3.2,2.5,3.2,2.5,3.4,1.0,3.4)",
+        "span": {
+         "offset": 1366,
+         "length": 3
+        },
+        "elements": [
+         "/paragraphs/39"
+        ]
+       },
+       {
+        "kind": "rowHeader",
+        "rowIndex": 3,
+        "columnIndex": 0,
+        "content": "2025-04",
+        "source": "D(3,1.0,3.5,2.5,3.5,2.5,3.7,1.0,3.7)",
+        "span": {
+         "offset": 1388,
+         "length": 7
+        },
+        "elements": [
+         "/paragraphs/40"
+        ]
+       },
+       {
+        "rowIndex": 3,
+        "columnIndex": 1,
+        "content": "225",
+        "source": "D(3,1.0,3.8,2.5,3.8,2.5,4.0,1.0,4.0)",
+        "span": {
+         "offset": 1404,
+         "length": 3
+        },
+        "elements": [
+         "/paragraphs/41"
+        ]
+       },
+       {
+        "rowIndex": 3,
+        "columnIndex": 2,
+        "content": "",
+        "span": {
+         "offset": 1416,
+         "length": 0
+        }
+       }
+      ],
+      "source": "D(3,1.0,1.1,7.0,1.1,7.0,1.3,1.0,1.3)",
+      "span": {
+       "offset": 1208,
+       "length": 227
+      }
+     },
+     {
+      "rowCount": 2,
+      "columnCount": 2,
+      "cells": [
+       {
+        "kind": "rowHeader",
+        "rowIndex": 0,
+        "columnIndex": 0,
+        "content": "Rating",
+        "source": "D(3,1.0,4.7,2.5,4.7,2.5,4.9,1.0,4.9)",
+        "span": {
+         "offset": 1488,
+         "length": 6
+        },
+        "elements": [
+         "/paragraphs/43"
+        ]
+       },
+       {
+        "rowIndex": 0,
+        "columnIndex": 1,
+        "content": "Hold",
+        "source": "D(3,1.0,5.0,2.5,5.0,2.5,5.2,1.0,5.2)",
+        "span": {
+         "offset": 1503,
+         "length": 4
+        },
+        "elements": [
+         "/paragraphs/44"
+        ]
+       },
+       {
+        "kind": "rowHeader",
+        "rowIndex": 1,
+        "columnIndex": 0,
+        "content": "Price target",
+        "source": "D(3,1.0,5.3,2.5,5.3,2.5,5.5,1.0,5.5)",
+        "span": {
+         "offset": 1526,
+         "length": 12
+        },
+        "elements": [
+         "/paragraphs/45"
+        ]
+       },
+       {
+        "rowIndex": 1,
+        "columnIndex": 1,
+        "content": "$34.00",
+        "source": "D(3,1.0,5.6,2.5,5.6,2.5,5.8,1.0,5.8)",
+        "span": {
+         "offset": 1547,
+         "length": 6
+        },
+        "elements": [
+         "/paragraphs/46"
+        ]
+       }
+      ],
+      "source": "D(3,1.0,4.4,7.0,4.4,7.0,4.6,1.0,4.6)",
+      "span": {
+       "offset": 1472,
+       "length": 100
+      }
+     }
+    ],
+    "figures": [
+     {
+      "id": "1.1",
+      "source": "D(1,1.0,3.2,7.0,3.2,7.0,3.4,1.0,3.4)",
+      "span": {
+       "offset": 297,
+       "length": 51
+      },
+      "elements": [
+       "/paragraphs/8",
+       "/paragraphs/9"
+      ],
+      "caption": {
+       "content": "Figure 1: Weekly carloads of Sample Rail Co., 2023 to 2025",
+       "source": "D(1,1.0,4.1,7.0,4.1,7.0,4.3,1.0,4.3)",
+       "span": {
+        "offset": 350,
+        "length": 58
+       },
+       "elements": [
+        "/paragraphs/10"
+       ]
+      },
+      "footnotes": [
+       {
+        "content": "Source: Sample Rail Co.",
+        "source": "D(1,1.0,4.4,7.0,4.4,7.0,4.6,1.0,4.6)",
+        "span": {
+         "offset": 410,
+         "length": 23
+        },
+        "elements": [
+         "/paragraphs/11"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "usage": {
+  "documentPagesStandard": 12
+ }
+}

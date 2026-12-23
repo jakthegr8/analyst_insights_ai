@@ -12,6 +12,7 @@ import settings`. Tests change a value with `monkeypatch.setattr(settings, ...)`
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Path_ = Literal["A", "B", "C1", "C2", "D", "E", "F", "G", "H", "I"]
@@ -82,7 +83,8 @@ class Settings(BaseSettings):
 
     # --- Where the application runs -------------------------------------
     # Only `app/main.py` reads `adapters` (docs/specs/02-interfaces-and-fakes.md).
-    # files: `local` (a folder) or `fake` (in memory). parser, search, models: `fake`.
+    # files: `local` (a folder), `fake` (in memory) or `azure`. parser, search, models: `fake`
+    # or `azure`.
     adapters: dict[str, str] = {
         "files": "local",
         "parser": "fake",
@@ -93,6 +95,16 @@ class Settings(BaseSettings):
     fixtures_dir: Path = Path("fixtures")  # the fakes read `parsed/` and `models/` here
     web_dist: Path = Path("web/dist/web/browser")  # the Angular build that is served
     content_security_policy: str = CONTENT_SECURITY_POLICY
+
+    # --- The Azure adapters (docs/specs/15-azure-adapters.md) -------------
+    # Read only when `adapters` names `azure`. The sign-in is Microsoft Entra ID: no setting
+    # holds a key.
+    azure_blob_url: str = ""  # https://<account>.blob.core.windows.net
+    azure_search_url: str = ""  # https://<service>.search.windows.net
+    azure_search_index: str = "passages-v1"  # a change of a field is a new index
+    azure_ai_url: str = ""  # the Foundry resource: https://<name>.cognitiveservices.azure.com
+    # A role of `contracts/ports.py`, `support` or `embedding` to the name of its deployment.
+    azure_deployments: dict[str, str] = {}
 
     # --- Questions and answers ------------------------------------------
     question_max_chars: int = 2000
@@ -125,6 +137,9 @@ class Settings(BaseSettings):
     no_text_chars_per_page: int = 100
     run_seen_every_s: int = 60
     run_stopped_after_s: int = 300
+    # The reports that one run loads at the same time. The limit of the model deployment in
+    # tokens a minute is the ceiling: above it, calls are refused and reports fail.
+    load_concurrency: int = Field(default=1, ge=1, le=16)
     fetch_schedule_utc: str = "01:00"  # Azure build
 
     # --- Suggestions and type-ahead ---------------------------------------

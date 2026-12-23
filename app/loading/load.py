@@ -7,12 +7,14 @@ change. Write them once for a group of reports when the catalogue passes some th
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
 import re
 from collections import Counter
 from collections.abc import Collection, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date
 from io import BytesIO
@@ -47,7 +49,7 @@ from app.models.loading import (
 from app.policy import snapshot
 from app.ports import ports
 from app.settings import settings
-from contracts.ports import Clause, FileMissing, ParsedDocument
+from contracts.ports import Clause, FileMissing, ParsedDocument, ParsedElement
 
 CATALOGUE, REPORT_BOXES = "catalog/documents.jsonl", "report_box.jsonl"
 _REPORTS = "reports/"
@@ -132,16 +134,38 @@ async def _detect(lists: Lists) -> list[Source]:
     return sorted(sources, key=order)
 
 
+# The step of the report that a task loads, and the locks that the task holds until its report
+# is done: each task has its own, because a run loads several reports at the same time.
+_STEP: ContextVar[str] = ContextVar("load_step", default="")
+_HELD: ContextVar[contextlib.AsyncExitStack] = ContextVar("load_held")
+
+
 class Loader:
-    """One run over the reports. It holds the catalogue and the report boxes in memory."""
+    """One run over the reports. It holds the catalogue and the report boxes in memory.
+
+    `load` can run for several reports at the same time (`load_concurrency`). Three things keep
+    that safe: one writer of the catalogue and of the boxes at a time, one loader of the same
+    content at a time, and a limit on the model calls that are open.
+    """
 
     def __init__(self, job_id: str, force: Collection[str], companies: bytes) -> None:
         self.job_id = job_id
         # What decides the tags of a report: the rules of the loader and the company list.
         self.loader_version = f"{settings.loader_version}+{_sha256(companies)[:16]}"
         self.force = force
-        self.step = ""  # for the error of a file: which step failed
         self.index_ready = False
+        self._writes = asyncio.Lock()
+        self._same_content: dict[tuple[str, str], asyncio.Lock] = {}
+        self._model_calls = asyncio.Semaphore(4 * settings.load_concurrency)
+
+    @property
+    def step(self) -> str:
+        """For the error of a file: which step failed."""
+        return _STEP.get()
+
+    @step.setter
+    def step(self, name: str) -> None:
+        _STEP.set(name)
 
     async def start(self) -> list[Source]:
         self.lists = await read_lists()
@@ -162,8 +186,10 @@ class Loader:
         self.step = "read"
         data = b""
         try:
-            data = await ports().files.get("raw", source.path)
-            return await self._decide(source, data)
+            async with contextlib.AsyncExitStack() as held:
+                _HELD.set(held)
+                data = await ports().files.get("raw", source.path)
+                return await self._decide(source, data)
         except Failed as reason:
             error = str(reason)
         except Exception as fault:
@@ -200,7 +226,7 @@ class Loader:
             await self._withdraw(rows)
             version = rows[-1].version if rows else None
             return self._outcome(source, file_hash, "withdrawn", version=version)
-        if twin := self._live_twin(source, "file_hash", file_hash):
+        if twin := await self._twin(source, "file_hash", file_hash):
             return await self._duplicate(source, file_hash, twin)
 
         # A version that a stopped run left behind is loaded again as the same version.
@@ -230,7 +256,7 @@ class Loader:
             await self._review("no_text", source, version, detail)
             raise Failed("no_text")
         text_hash = _sha256(text.encode())
-        if twin := self._live_twin(source, "text_hash", text_hash):
+        if twin := await self._twin(source, "text_hash", text_hash):
             return await self._duplicate(source, file_hash, twin)
         if live and not must_load and live.text_hash == text_hash:
             await self._save_row(live.model_copy(update={"file_hash": file_hash}))
@@ -247,8 +273,17 @@ class Loader:
             error=missing,
         )
 
+    async def _twin(self, source: Source, field: str, value: str) -> str | None:
+        """The live report with the same content under another identifier.
+
+        A report with the same content that another task loads right now is waited for, so of
+        two such reports one is loaded and the other is its duplicate, never both.
+        """
+        same = self._same_content.setdefault((field, value), asyncio.Lock())
+        await _HELD.get().enter_async_context(same)
+        return self._live_twin(source, field, value)
+
     def _live_twin(self, source: Source, field: str, value: str) -> str | None:
-        """The live report with the same content under another identifier."""
         for row in self.catalogue:
             if row.status == "live" and row.document_id != source.document_id:
                 if getattr(row, field) == value:
@@ -285,10 +320,19 @@ class Loader:
         drafts, stored_parts = await split(parsed, analysts)
 
         self.step = "enrich"
-        descriptions: dict[int, str | None] = {}  # one for each table, also when it is cut
+        # One description for each table and chart, also when it is cut. They are asked for at
+        # the same time, within the limit on open model calls of the run.
+        described: dict[int, tuple[ParsedElement, str]] = {}
         for draft in drafts:
-            if draft.source and draft.source.order not in descriptions:
-                descriptions[draft.source.order] = await describe(draft.source, draft.caption)
+            if draft.source:
+                described.setdefault(draft.source.order, (draft.source, draft.caption))
+
+        async def description(element: ParsedElement, caption: str) -> str | None:
+            async with self._model_calls:
+                return await describe(element, caption)
+
+        texts = await asyncio.gather(*(description(*one) for one in described.values()))
+        descriptions: dict[int, str | None] = dict(zip(described, texts, strict=True))
         entries = [
             await self._entry(tags, seq, draft, descriptions)
             for seq, draft in enumerate(drafts, start=1)
@@ -381,9 +425,10 @@ class Loader:
         """
         self.step = "push"
         search = ports().search
-        if not self.index_ready:
-            await search.ensure_index()
-            self.index_ready = True
+        async with self._writes:  # the first two reports of a run do not both create the index
+            if not self.index_ready:
+                await search.ensure_index()
+                self.index_ready = True
         # A stopped run can have pushed more passages of this version than there are now.
         await self._delete_passages(row.document_id, row.version)
         await self._save_row(row)
@@ -577,9 +622,9 @@ class Loader:
             texts.append(entry.index_doc.answer_text)
         if not texts:
             return None, ""
-        return await summarise(
-            tags.title, "\n".join(texts), [entry.index_doc.answer_text for entry in held]
-        )
+        # The check reads what the summary was written from, and no more: the passages of a
+        # long report beyond the limit would go to the model once for each sentence.
+        return await summarise(tags.title, "\n".join(texts), texts)
 
     # --- the files that the loader writes -------------------------------------------
 
@@ -600,19 +645,21 @@ class Loader:
         if replaced:
             old = replaced.model_copy(update={"status": "replaced"})
             changed[old.document_id, old.version] = old
-        rows = [r for r in self.catalogue if (r.document_id, r.version) not in changed]
-        rows = sorted([*rows, *changed.values()], key=lambda r: (r.document_id, r.version))
-        await _write_rows(CATALOGUE, rows)
-        self.catalogue = rows
+        async with self._writes:  # a write of another report in between would be lost
+            rows = [r for r in self.catalogue if (r.document_id, r.version) not in changed]
+            rows = sorted([*rows, *changed.values()], key=lambda r: (r.document_id, r.version))
+            await _write_rows(CATALOGUE, rows)
+            self.catalogue = rows
 
     async def _save_box(self, row: CatalogDocument, report_box: ReportBox | None) -> None:
         key = (row.document_id, row.version)
-        rows = [r for r in self.boxes if (r.document_id, r.version) != key]
-        if report_box:
-            rows.append(report_box)
-        if rows != self.boxes:
-            await _write_rows(REPORT_BOXES, rows)
-            self.boxes = rows
+        async with self._writes:
+            rows = [r for r in self.boxes if (r.document_id, r.version) != key]
+            if report_box:
+                rows.append(report_box)
+            if rows != self.boxes:
+                await _write_rows(REPORT_BOXES, rows)
+                self.boxes = rows
 
     async def _review(
         self, kind: str, source: Source, version: int | None, detail: dict[str, Any]
@@ -660,8 +707,16 @@ async def _load_all(job_id: str, force: Collection[str], outcomes: list[LoadOutc
         except snapshot.SnapshotStale:
             raise CannotLoad("A list file is missing or not valid. Check the lists.") from None
         loader = Loader(job_id, force, companies)
-        for source in await loader.start():
-            outcomes.append(await loader.load(source))
+        sources = await loader.start()
+        gate = asyncio.Semaphore(settings.load_concurrency)  # it lets the tasks in in their order
+
+        async def one(source: Source) -> None:
+            async with gate:
+                outcomes.append(await loader.load(source))
+
+        await asyncio.gather(*(one(source) for source in sources))
+        place = {source.document_id: number for number, source in enumerate(sources)}
+        outcomes.sort(key=lambda outcome: place[outcome.document_id])
     finally:
         await snapshot.shutdown()
 

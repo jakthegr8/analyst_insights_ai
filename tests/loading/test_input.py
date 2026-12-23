@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from app.loading.box import html_tables, read_box
+from app.loading.box import HEADING, html_tables, pdf_tables, read_box
 from app.models.input import Rating
 from app.settings import settings
 from tests.contract.schemas import check
@@ -72,6 +72,53 @@ def test_an_alias_of_a_rating_is_read(fixtures_dir: Path) -> None:
     scale = [Rating(**{**rating(fixtures_dir, 1), "aliases": ["Sample word"]})]
     reading, unread = read_box([[["Rating", "SAMPLE WORD"], ["Price", "US$1,234.50"]]], scale)
     assert reading.rating_code == scale[0].code and reading.price == 1234.5 and not unread
+
+
+def test_the_rating_is_the_heading_of_the_box(fixtures_dir: Path) -> None:
+    """A second layout: a label carries the date of the price or the horizon of the target."""
+    scale = [Rating(**rating(fixtures_dir, 1))]
+    parsed = document(
+        [
+            element("heading", "A view on carloads"),
+            element("paragraph", "Carloads rose."),
+            element("heading", scale[0].name.upper()),
+            element(
+                "table",
+                rows=(
+                    ("ZZRL-XZZA, Sector: Rail and Freight", ""),
+                    ("Current Price (1/23/26):", "C$36.50"),
+                    ("Price Target 12-18 mos.", "C$41.00"),
+                ),
+            ),
+        ]
+    )
+    reading, unread = read_box(pdf_tables(parsed), scale)
+    assert not unread
+    assert reading.model_dump() == {
+        "rating_code": scale[0].code,
+        "price_target": 41.0,
+        "currency": "CAD",
+        "horizon": "12-18 months",
+        "price": 36.5,
+        "price_date": "2026-01-23",
+        "ticker": "ZZRL",
+        "exchange": "XZZA",
+        "sector": "Rail and Freight",
+    }
+
+
+def test_a_heading_that_names_no_rating_is_no_field(fixtures_dir: Path) -> None:
+    scale = [Rating(**rating(fixtures_dir, 1))]
+    rows = [[HEADING, "Key data"], ["Price", "$36.00"], ["Ticker", "ZZRL"]]
+    reading, unread = read_box([rows], scale)
+    assert (reading.rating_code, reading.price, reading.currency, unread) == (None, 36.0, None, [])
+
+
+def test_a_company_line_alone_is_no_box(fixtures_dir: Path) -> None:
+    scale = [Rating(**rating(fixtures_dir, 1))]
+    rows = [[HEADING, scale[0].name], ["ZZRL-XZZA", ""], ["Analyst", "Associate"]]
+    reading, unread = read_box([rows], scale)
+    assert not any(reading.model_dump().values()) and not unread
 
 
 def with_box(rows: dict[str, str | None]) -> Any:

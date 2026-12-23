@@ -22,7 +22,7 @@ from pydantic import ValidationError
 
 from app import __version__, clock, prompts
 from app.log import configure, log
-from app.main import build_ports
+from app.main import and_close, build_ports
 from app.models.records import AdminEvent, EventRecord
 from app.ports import ports, set_ports
 from app.records import store
@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
         adapters=dict(ports().adapters),
     )
     try:
-        print(json.dumps(asyncio.run(_run(arguments)), ensure_ascii=False, indent=2))
+        print(json.dumps(asyncio.run(and_close(_run(arguments))), ensure_ascii=False, indent=2))
     except RecordsError as error:
         print(error, file=sys.stderr)
         return 1

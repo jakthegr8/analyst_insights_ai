@@ -9,7 +9,7 @@ import logging
 import sys
 import traceback
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -43,25 +43,76 @@ from app.loading import load
 from app.log import configure, log
 from app.policy import snapshot
 from app.ports import Ports, set_ports
+from app.ports import ports as current_ports
 from app.records import store
 from app.settings import settings
 from contracts.ports import FileStore, Models, Parser, Search
 
 _ROOT = Path(__file__).resolve().parents[1]
 
+
+def _azure_setting(name: str) -> str:
+    """A setting that an Azure adapter needs (docs/specs/15-azure-adapters.md)."""
+    value = str(getattr(settings, name))
+    if not value:
+        raise RuntimeError(f"The setting {name} is empty, and the adapter `azure` needs it")
+    if name.endswith("_url") and not value.startswith("https://"):
+        # The sign-in token goes to this address: never over plain HTTP.
+        raise RuntimeError(f"The setting {name} must start with https://")
+    return value
+
+
+# An Azure adapter is imported only when the settings name it: an application on the fakes
+# loads no Azure library.
+def _azure_files() -> FileStore:
+    from app.adapters.azure_files import AzureBlobFileStore
+
+    return AzureBlobFileStore(_azure_setting("azure_blob_url"))
+
+
+def _azure_parser() -> Parser:
+    from app.adapters.azure_parser import ContentUnderstandingParser
+
+    return ContentUnderstandingParser(_azure_setting("azure_ai_url"))
+
+
+def _azure_search() -> Search:
+    from app.adapters.azure_search import AzureSearch
+
+    return AzureSearch(_azure_setting("azure_search_url"), _azure_setting("azure_search_index"))
+
+
+def _azure_models() -> Models:
+    deployments = settings.azure_deployments
+    for deployment in sorted(set(deployments.values())):
+        price = settings.model_prices_usd_per_token.get(deployment, {})
+        if not {"input", "output"} <= price.keys():
+            # The daily cost cap counts a model with no price, or half a price, as 0.
+            raise RuntimeError(
+                f"The deployment {deployment!r} has no price in model_prices_usd_per_token"
+            )
+    from app.adapters.azure_models import AzureModels
+
+    return AzureModels(_azure_setting("azure_ai_url"), deployments)
+
+
 # Adapter name to its builder, for each interface. A later adapter is added here.
 _FILES: dict[str, Callable[[], FileStore]] = {
     "local": lambda: LocalFolderFileStore(settings.store_root),
     "fake": lambda: MemoryFileStore(),
+    "azure": _azure_files,
 }
 _PARSERS: dict[str, Callable[[], Parser]] = {
     "fake": lambda: FakeParser(settings.fixtures_dir / "parsed"),
+    "azure": _azure_parser,
 }
 _SEARCHES: dict[str, Callable[[], Search]] = {
     "fake": lambda: FakeSearch(),
+    "azure": _azure_search,
 }
 _MODELS: dict[str, Callable[[], Models]] = {
     "fake": lambda: FakeModels(settings.fixtures_dir / "models"),
+    "azure": _azure_models,
 }
 
 
@@ -82,6 +133,34 @@ def build_ports() -> Ports:
         models=build("models", _MODELS),
         adapters=dict(names),
     )
+
+
+async def close_adapters(ports: Ports) -> None:
+    """Close the network clients of the adapters that hold one, and the Azure sign-in.
+
+    A close that fails does not keep the others open, and is not raised: the work of the caller
+    has ended, and its own error must reach the caller.
+    """
+    closes = [getattr(a, "aclose", None) for a in (ports.files, ports.parser, ports.search)]
+    closes.append(getattr(ports.models, "aclose", None))
+    if "azure" in ports.adapters.values():
+        from app.adapters._azure import close_credential
+
+        closes.append(close_credential)
+    for close in closes:
+        if close is not None:
+            try:
+                await close()
+            except Exception as error:
+                log("close_failed", level=logging.WARNING, error=type(error).__name__)
+
+
+async def and_close[T](work: Coroutine[Any, Any, T]) -> T:
+    """The work of a command-line tool; the adapters are closed when it ends."""
+    try:
+        return await work
+    finally:
+        await close_adapters(current_ports())
 
 
 def _place(filename: str) -> str:
@@ -227,18 +306,23 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         prompts=prompts.versions(),
         adapters=dict(ports.adapters),
     )
-    await snapshot.startup()
-    await guards.startup()
-    await store.startup()
-    if ports.adapters["search"] == "fake" and ports.adapters["files"] != "fake":
-        # The fake index is in the memory of this process: fill it from the passage files.
-        await load.run(rebuild_index=True)
+    try:
+        await snapshot.startup()
+        await guards.startup()
+        await store.startup()
+        if ports.adapters["search"] == "fake" and ports.adapters["files"] != "fake":
+            # The fake index is in the memory of this process: fill it from the passage files.
+            await load.run(rebuild_index=True)
+    except BaseException:
+        await close_adapters(ports)  # a start that fails leaves no client open
+        raise
     try:
         yield
     finally:
         await store.shutdown()
         await guards.shutdown()
         await snapshot.shutdown()
+        await close_adapters(ports)
 
 
 def _description(app: FastAPI) -> dict[str, Any]:

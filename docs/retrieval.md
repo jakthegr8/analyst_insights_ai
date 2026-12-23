@@ -522,7 +522,7 @@ interface version is `2026-10-01`.
 | `tickers` | Exact match, lower case |
 | `published_at`, `as_of` | Date; filter and sort |
 | `title`, `text` | Keyword search with the English language analyzer |
-| `text_exact` | Second copy for exact terms: whitespace tokenizer, lower-case filter, and a length filter that drops tokens over 300 characters |
+| `text_exact` | Second copy for exact terms: the standard analyser, which gives lower-case tokens with no stemming and ends a token at punctuation, so a ticker in brackets is found |
 | `answer_text`, `page_from`, `page_to` | Returned only. The writer sees `answer_text`. Code builds links from the pages |
 | `draft`, `number_source` | Flags |
 | `vector` | 1,024 dimensions; Hierarchical Navigable Small World (HNSW) search; scalar quantization; rescoring from kept originals; `stored` true |

@@ -35,6 +35,15 @@ def test_the_scale_changes() -> None:
     assert fault("Revenue was $1.23 billion.", MILLIONS, "$1.23 billion")
 
 
+def test_a_scale_letter_on_the_number() -> None:
+    text = "It bought back 5MM shares for $1.2B, at 400K a day, and added 265MW."
+    assert fault("It bought back 5 million shares.", text, "5MM") is None
+    assert fault("It paid $1.2 billion.", text, "$1.2B") is None
+    assert fault("It bought 400 thousand shares a day.", text, "400K") is None
+    assert fault("It paid $1.2 million.", text, "$1.2B") == "$1.2 million"
+    assert fault("It added 265 million.", text, "265MW") == "265 million"  # MW is no scale
+
+
 def test_a_rounded_number() -> None:
     assert fault("It rose to 39%.", "The margin rose to 39.4%.", "39%") == "39%"
 

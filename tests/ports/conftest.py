@@ -1,6 +1,7 @@
 """The adapters that the conformance test set runs on. A later adapter adds one line here."""
 
-from collections.abc import Callable
+import os
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
@@ -30,25 +31,48 @@ MODELS: dict[str, Callable[[Path], Models]] = {
     "fake": lambda folder: FakeModels(FIXTURES / "models"),
 }
 
+# The live services, only when asked for: `./check.sh` needs no Azure service.
+LIVE_AZURE = os.environ.get("AIA_LIVE_AZURE") == "1"
+if LIVE_AZURE:
+    from tests.ports import azure_live
+
+    FILE_STORES["azure"] = azure_live.file_store
+    PARSERS["azure"] = azure_live.parser
+    SEARCHES["azure"] = azure_live.search
+    MODELS["azure"] = azure_live.models
+
+
+async def _removed(adapter: object, name: str) -> None:
+    if name == "azure":
+        await azure_live.remove(adapter)
+
 
 @pytest.fixture(params=FILE_STORES)
-def file_store(request: pytest.FixtureRequest, tmp_path: Path) -> FileStore:
-    return FILE_STORES[request.param](tmp_path)
+async def file_store(request: pytest.FixtureRequest, tmp_path: Path) -> AsyncIterator[FileStore]:
+    store = FILE_STORES[request.param](tmp_path)
+    yield store
+    await _removed(store, request.param)
 
 
 @pytest.fixture(params=PARSERS)
-def parser(request: pytest.FixtureRequest, tmp_path: Path) -> Parser:
-    return PARSERS[request.param](tmp_path)
+async def parser(request: pytest.FixtureRequest, tmp_path: Path) -> AsyncIterator[Parser]:
+    adapter = PARSERS[request.param](tmp_path)
+    yield adapter
+    await _removed(adapter, request.param)
 
 
 @pytest.fixture(params=SEARCHES)
-def search(request: pytest.FixtureRequest, tmp_path: Path) -> Search:
-    return SEARCHES[request.param](tmp_path)
+async def search(request: pytest.FixtureRequest, tmp_path: Path) -> AsyncIterator[Search]:
+    adapter = SEARCHES[request.param](tmp_path)
+    yield adapter
+    await _removed(adapter, request.param)
 
 
 @pytest.fixture(params=MODELS)
-def models(request: pytest.FixtureRequest, tmp_path: Path) -> Models:
-    return MODELS[request.param](tmp_path)
+async def models(request: pytest.FixtureRequest, tmp_path: Path) -> AsyncIterator[Models]:
+    adapter = MODELS[request.param](tmp_path)
+    yield adapter
+    await _removed(adapter, request.param)
 
 
 @pytest.fixture
