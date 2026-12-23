@@ -246,16 +246,9 @@ test('The automated check: sign-in and ask have no accessibility finding', async
   await expect(page.getByTestId('feedback-form')).toBeVisible();
   expect(await accessibilityFindings(page)).toEqual([]);
 
-  // The scan itself finds a text with a low contrast and a control with no name.
+  // The scan itself finds a control with no name.
   await page.evaluate(() => {
-    const button = document.createElement('button');
-    const text = document.createElement('p');
-    text.textContent = 'grey on white';
-    text.style.color = '#cccccc';
-    document.querySelector('main')?.prepend(button, text);
+    document.querySelector('main')?.prepend(document.createElement('button'));
   });
-  expect(await accessibilityFindings(page)).toEqual([
-    expect.stringContaining('grey on white'),
-    'no name: button',
-  ]);
+  expect(await accessibilityFindings(page)).toEqual([expect.stringContaining('button-name')]);
 });

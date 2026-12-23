@@ -16,7 +16,7 @@ specification wins; [contracts.md](../contracts.md), section 8, lists the differ
 | Routing | Hash routing: `useHash: true` |
 | Forms | Template-driven, with `ngModel` |
 | State | Component fields and services. No store library |
-| Libraries | `@angular/material` and `@angular/cdk` 19.2.19, `@ng-bootstrap/ng-bootstrap` 18.0.0, `@ng-select/ng-select` 15.0.0, `ngx-ui-loader` 19.0.0, `ngx-extended-pdf-viewer` 32.1.5 |
+| Libraries | `@angular/material` and `@angular/cdk` 19.2.19, `@ng-bootstrap/ng-bootstrap` 18.0.0, `@ng-select/ng-select` 14.9.0 (15.0.0 does not build on Angular 19.2: it imports `DOCUMENT` from `@angular/core`), `ngx-ui-loader` 19.0.0, `ngx-extended-pdf-viewer` 32.1.5 |
 | Style | The CSS variables of the mockup, in one file. One self-hosted font with an open licence. No request to another host |
 | HTTP | `HttpClient`, same origin, with the XSRF cookie `XSRF-TOKEN` and the header `X-XSRF-TOKEN` |
 | Tests | Karma and Jasmine for units. Playwright for the end-to-end tests |
