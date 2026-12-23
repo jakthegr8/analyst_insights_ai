@@ -26,9 +26,14 @@ test('the shell loads and every screen opens, with no CSP violation', async ({
   await page.goto('/');
   await expect(page).toHaveTitle('Analyst Insights AI');
   await expect(page.locator('aia-shell')).toBeVisible();
+  // With no session, the guard sends every screen to the sign-in screen.
+  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'sign-in');
+
+  await page.goto(`/dev/login?as=p01&next=${encodeURIComponent('/#/ask')}`);
   await expect(page).toHaveURL(/#\/ask$/);
 
   for (const [route, screen] of SCREENS) {
+    if (screen === 'sign-in') continue; // a signed-in user is sent on to the ask screen
     await page.goto(`/#${route}`);
     await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', screen);
   }
