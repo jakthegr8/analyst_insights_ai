@@ -5,7 +5,9 @@ from typing import Any
 
 import pytest
 
+from app.facts import lookups
 from app.models.base import Role
+from app.policy.snapshot import current_snapshot
 from app.ports import ports
 from tests.conftest import TestClock
 from tests.contract.schemas import check_api
@@ -389,6 +391,53 @@ def test_a_previous_target_of_a_report_that_names_a_restricted_company(site: Sit
     site.run(add)
     rail = coverage(site)["rows"][2]
     assert (rail["previous_price_target"], rail["last_report_id"]) == (36.0, "RPT000124")
+
+
+def test_a_report_box_of_a_version_that_is_not_live(site: Site) -> None:
+    async def add() -> None:
+        rows = await rows_of(site.files, CATALOGUE)
+        live = next(row for row in rows if row["document_id"] == "RPT000123")
+        replaced = live | {"status": "replaced"}
+        live["version"] = 2
+        # Version 3 never went live, and RPT000126 is not in the catalogue.
+        never = live | {"version": 3, "status": "loading"}
+        unknown = document("RPT000126", published_at="2025-09-26T08:00:00Z")
+        boxes = [
+            one for one in await rows_of(site.files, BOXES) if one["document_id"] != "RPT000123"
+        ]
+        boxes = [
+            box(replaced, 4, 91.0),
+            box(never, 4, 93.0),
+            box(unknown, 4, 94.0),
+            box(live, 1, 36.0),
+            *boxes,
+        ]
+        await put_rows(site.files, CATALOGUE, [replaced, *rows, never])
+        await put_rows(site.files, BOXES, boxes)
+
+    site.run(add)
+    # The previous target of the coverage list, and the key facts of the report and of a newer one.
+    assert coverage(site)["rows"][2]["previous_price_target"] == 36.0
+    for number, target, previous in (
+        ("RPT000123", "$36.00", "$34.00"),
+        ("RPT000124", "$38.00", "$36.00"),
+    ):
+        facts = site.get(f"/api/reports/{number}").json()["key_facts"]
+        values = {fact["name"]: fact["value"] for fact in facts}
+        assert (values["price_target"], values["previous_price_target"]) == (target, previous)
+
+    async def stated() -> list[Any]:
+        held = current_snapshot()
+        found = []
+        for lookup in (lookups.current_rating, lookups.price_target, lookups.rating_history):
+            found += (await lookup(held, "analyst", RAIL)).facts
+        return found
+
+    found = site.run(stated)
+    assert {fact.value for fact in found if fact.type == "previous_rating"} == {code(2)}
+    assert {fact.value for fact in found if fact.type == "previous_price_target"} == {36.0}
+    history = [fact for fact in found if fact.source.kind == "report_box"]
+    assert {fact.value for fact in history} == {code(1), code(2), 34.0, 36.0, 38.0}
 
 
 def test_the_coverage_screen_without_access(site: Site) -> None:

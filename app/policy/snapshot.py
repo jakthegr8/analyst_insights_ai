@@ -147,7 +147,11 @@ def current_snapshot() -> Snapshot:
 
 
 def current_lists() -> Lists:
-    """The rows in force, for `app/facts/`. A caller screens them with the snapshot."""
+    """The rows in force, for every module of the core.
+
+    The rows are not screened. The caller screens each one with the snapshot: the restricted
+    companies, the live versions and what the role may read.
+    """
     return _state.lists
 
 
