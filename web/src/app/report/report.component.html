@@ -213,7 +213,7 @@
         <aia-report-viewer
           #viewer
           [document_id]="report.document_id"
-          [page]="page"
+          [page]="inReport(report, page)"
           [highlight]="highlight"
           (pageChange)="page = $event"
         ></aia-report-viewer>

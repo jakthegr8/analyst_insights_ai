@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { Subject } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { BehaviorSubject, Subject } from 'rxjs';
 
 import { StreamEvent, Turn } from '../core/api.types';
 import { SessionService } from '../core/session.service';
@@ -33,6 +33,8 @@ describe('AskComponent', () => {
   let fixture: ComponentFixture<AskComponent>;
   let page: HTMLElement;
   let stream: Subject<StreamEvent>;
+  let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let went: jasmine.Spy;
 
   const parts = (id: string) => [
     ...page.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`),
@@ -40,16 +42,19 @@ describe('AskComponent', () => {
   const text = (id: string) => parts(id)[0]?.textContent?.replace(/\s+/g, ' ').trim();
 
   beforeEach(() => {
+    query = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       declarations: [AskComponent],
       imports: [FormsModule, AnswerModule],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { queryParamMap: query } },
         { provide: TurnStreamService, useValue: { open: () => (stream = new Subject()) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    went = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     TestBed.inject(SessionService).load().subscribe();
     http.expectOne('/api/session').flush(session);
   });
@@ -157,7 +162,6 @@ describe('AskComponent', () => {
   });
 
   it('A citation is chosen: shows its source and opens the report at the page', async () => {
-    const went = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     await show();
     await ask();
     await accept();
@@ -167,7 +171,7 @@ describe('AskComponent', () => {
     const chosen = page.querySelector('[data-testid="source"][aria-current="true"]');
     expect(chosen?.textContent).toContain(source().quote ?? '');
     parts('open-report')[0].click();
-    expect(went).toHaveBeenCalledOnceWith(['/reports', 'RPT000123'], {
+    expect(went).toHaveBeenCalledWith(['/reports', 'RPT000123'], {
       queryParams: { page: 3 },
       state: { highlight: source().quote },
     });
@@ -238,6 +242,38 @@ describe('AskComponent', () => {
     expect(await accept(SECOND_ID)).toEqual(
       jasmine.objectContaining({ conversation_id: CONVERSATION_ID }),
     );
+  });
+
+  it('Back from a report: the conversation of the address opens and goes on', async () => {
+    query.next(convertToParamMap({ conversation: CONVERSATION_ID }));
+    await show();
+    http
+      .expectOne(`/api/conversations/${CONVERSATION_ID}`)
+      .flush({ conversation_id: CONVERSATION_ID, turns: [turn()] });
+    await settle();
+    expect(text('asked')).toBe(QUESTION);
+    expect(parts('source').length).toBe(1);
+    await ask('What next?');
+    expect(await accept(SECOND_ID)).toEqual(
+      jasmine.objectContaining({ conversation_id: CONVERSATION_ID }),
+    );
+    expect(went.calls.mostRecent().args[1].queryParams).toEqual({ conversation: CONVERSATION_ID });
+
+    query.next(convertToParamMap({})); // the link "Ask" of the navigation
+    await settle();
+    expect(parts('turn')).toEqual([]);
+  });
+
+  it('Back from a report: a conversation that is not there gives an empty screen', async () => {
+    query.next(convertToParamMap({ conversation: CONVERSATION_ID }));
+    await show();
+    http
+      .expectOne(`/api/conversations/${CONVERSATION_ID}`)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    await settle();
+    expect(text('message')).toBe('This conversation is not available.');
+    await ask();
+    expect(await accept()).toEqual(jasmine.objectContaining({ conversation_id: null }));
   });
 
   it('A new conversation: starts with no identifier and keeps the one of the reply', async () => {

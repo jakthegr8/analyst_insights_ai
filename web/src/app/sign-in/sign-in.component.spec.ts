@@ -125,4 +125,31 @@ describe('SignInComponent', () => {
       .flush(null, { status: 204, statusText: 'No Content' });
     expect(went).toHaveBeenCalledOnceWith('/reports/R1');
   });
+
+  it('A temporary password: a field that was left says why the button is off', async () => {
+    (await signIn()).flush({ ...session, must_change_password: true });
+    await settle();
+    const leave = async (id: string, value: string) => {
+      type(id, value);
+      await settle();
+      const before = part(`${id}-error`).textContent;
+      part(id).dispatchEvent(new Event('blur'));
+      await settle();
+      expect(part(id).getAttribute('aria-describedby')).toContain(part(`${id}-error`).id);
+      return [before, part(`${id}-error`).textContent];
+    };
+    expect(await leave('new-password', 'eleven char')).toEqual([
+      '',
+      'The new password needs at least 12 characters.',
+    ]);
+    expect(await leave('repeated-password', 'eleven chat')).toEqual([
+      '',
+      'The two entries are not the same.',
+    ]);
+    type('new-password', 'twelve chars');
+    type('repeated-password', 'twelve chars');
+    await settle();
+    expect(part('new-password-error').textContent).toBe('');
+    expect(part('repeated-password-error').textContent).toBe('');
+  });
 });

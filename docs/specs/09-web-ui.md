@@ -86,6 +86,8 @@ capability cards of the artboard. A failed sign-in shows one text for every caus
 - **THEN** the screen shows the change form: current password, new password, the new password
   again
 - **AND** the button is off until the new password has 12 characters and both entries are equal
+- **AND** once a field was left, the form says why the button is off: "The new password needs at
+  least 12 characters." or "The two entries are not the same."
 
 ### Requirement: The shell shows who is signed in
 
@@ -126,6 +128,23 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **WHEN** the user chooses a citation number
 - **THEN** the sources panel shows that source with its quote, and "Open the report" leads to the
   report screen at the cited page
+
+#### Scenario: Back from a report
+
+- **WHEN** the user opens a report from a source and then goes back in the browser
+- **THEN** the ask screen shows the same conversation with its answers and sources
+- **AND** the next question continues that conversation
+- **AND** the same holds after a reload of the ask screen
+- **AND** the address of the ask screen holds the conversation: `#/ask?conversation=<id>`. An
+  address of a conversation that does not exist, or that belongs to another user, shows an empty
+  screen with "This conversation is not available."
+
+#### Scenario: A company is chosen from the type-ahead
+
+- **WHEN** the user types "what about Sample Ra" and chooses "Sample Rail Co. (ZZRL)"
+- **THEN** the question is "what about Sample Rail Co. (ZZRL)": the option replaces every typed
+  word that matched it
+- **AND** at every width the open list leaves the Ask button free
 
 #### Scenario: A notice
 
@@ -356,6 +375,8 @@ user asks for reduced motion.
 - **WHEN** a user signs in, asks a question, opens a source and opens the report with the
   keyboard only
 - **THEN** each step works, and the focus is always visible
+- **AND** after each change of screen the focus is on the main region of the new screen, not on
+  the page body
 
 #### Scenario: The automated check
 

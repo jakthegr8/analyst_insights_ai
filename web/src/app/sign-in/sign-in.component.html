@@ -35,11 +35,16 @@
             type="password"
             autocomplete="new-password"
             maxlength="256"
-            aria-describedby="new-password-rule"
+            aria-describedby="new-password-rule new-password-error"
             data-testid="new-password"
+            #next="ngModel"
+            [attr.aria-invalid]="next.touched && tooShort"
             [(ngModel)]="newPassword"
           />
           <p class="small" id="new-password-rule">At least 12 characters.</p>
+          <p class="message" role="alert" id="new-password-error" data-testid="new-password-error">{{
+            next.touched && tooShort ? 'The new password needs at least 12 characters.' : ''
+          }}</p>
           <label for="repeated-password">New password again</label>
           <input
             id="repeated-password"
@@ -47,9 +52,19 @@
             type="password"
             autocomplete="new-password"
             maxlength="256"
+            aria-describedby="repeated-password-error"
             data-testid="repeated-password"
+            #again="ngModel"
+            [attr.aria-invalid]="again.touched && differs"
             [(ngModel)]="repeated"
           />
+          <p
+            class="message"
+            role="alert"
+            id="repeated-password-error"
+            data-testid="repeated-password-error"
+            >{{ again.touched && differs ? 'The two entries are not the same.' : '' }}</p
+          >
           <button type="submit" data-testid="change-password" [disabled]="!canChange">
             Change password
           </button>

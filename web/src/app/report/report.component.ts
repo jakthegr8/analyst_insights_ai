@@ -165,6 +165,11 @@ export class ReportComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** The page of the address may lie after the end of the report. */
+  inReport(report: ReportDetail, page: number): number {
+    return Math.min(page, report.page_count);
+  }
+
   showPage(page: number, highlight: string | null = null): void {
     this.page = page;
     this.highlight = highlight;

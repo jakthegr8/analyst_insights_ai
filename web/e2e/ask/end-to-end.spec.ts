@@ -33,7 +33,7 @@ test('The end-to-end run: sign-in, ask, one report, both searches and coverage',
     await box.getByRole('textbox').press('Enter');
     await expect(box.getByTestId('decline')).toContainText('This report does not cover that.');
     await box.getByTestId('ask-all-reports').click();
-    await expect(page).toHaveURL(/#\/ask$/);
+    await expect(page).toHaveURL(/#\/ask/);
     await expect(page.getByTestId('asked').first()).toHaveText(question);
     await expect(page.getByTestId('saved').first()).toBeVisible();
   });

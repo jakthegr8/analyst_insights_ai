@@ -13,6 +13,8 @@ test('The real session routes: development sign-in, sign-out and a refused sign-
   await openAs(page, 'P01');
   await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'ask');
   await page.getByTestId('sign-out').click();
+  await expect(page.getByTestId('sign-in-form')).toBeVisible();
+  await expect(page.locator('main')).toBeFocused();
   await page.getByTestId('user-name').fill('P01');
   await page.getByTestId('password').fill('not the password');
   await page.getByTestId('sign-in').click();
@@ -95,4 +97,7 @@ test('Keyboard only: sign in, ask, open a source and open the report', async ({ 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/reports\/RPT000124\?page=\d+$/);
   await expect(page.getByTestId('report-title')).toContainText('Target raised');
+  const main = page.locator('main');
+  await expect(main).toBeFocused();
+  expect(await main.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
 });

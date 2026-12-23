@@ -3,7 +3,7 @@ import { expect, test } from '../support/app';
 import { accessibilityFindings } from './accessibility';
 import { ask, openAs } from './server';
 
-// The server takes 10 questions a minute for each user: these tests ask as p03.
+// The server takes 10 questions a minute for each user: p03 has 9 here, p04 has 2.
 
 test('The session ends during use: the sign-in screen says so', async ({ page, context }) => {
   await openAs(page, 'p03');
@@ -61,10 +61,38 @@ test('A source whose report cannot be opened: a fixed text and no button', async
   await expect(source).toContainText('Volume recovery supports a higher multiple');
   await page.getByTestId('citation').first().click();
   await expect(source).toBeFocused();
-  await expect(page).toHaveURL(/#\/ask$/);
+  await expect(page).toHaveURL(/#\/ask\?conversation=/);
   await expect(source.getByTestId('report-closed')).toHaveText('This report is not available.');
   await expect(source.getByTestId('open-report')).toHaveCount(0);
   await expect(source.getByTestId('newer-report')).toBeVisible();
+});
+
+test('A narrow screen: the open list leaves the Ask button free', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openAs(page, 'p03');
+  const question = 'What are the risks on ZZRL';
+  await page.getByTestId('question').pressSequentially(question);
+  await expect(page.getByTestId('companies')).toBeVisible();
+  await page.getByTestId('ask').click();
+  await expect(page.getByTestId('asked')).toHaveText(question);
+});
+
+test('Back from a report: the conversation shows again and goes on', async ({ page }) => {
+  const question = 'What drives grain carloads at ZZRL?';
+  await openAs(page, 'p04');
+  await ask(page, question);
+  await page.getByTestId('open-report').first().click();
+  await expect(page.getByTestId('report-title')).toBeVisible();
+  for (const again of [() => page.goBack(), () => page.reload()]) {
+    await again();
+    await expect(page.getByTestId('asked')).toHaveText(question);
+    await expect(page.getByTestId('source').first()).toBeVisible();
+  }
+  await ask(page, 'What are the risks on ZZRL?');
+  await expect(page.getByTestId('asked')).toHaveText(['What are the risks on ZZRL?', question]);
+  // The server has both turns in the one conversation.
+  await page.reload();
+  await expect(page.getByTestId('asked')).toHaveText(['What are the risks on ZZRL?', question]);
 });
 
 test('A sentence with markup: shows as text and runs no script', async ({ page }) => {

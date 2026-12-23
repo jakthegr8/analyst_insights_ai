@@ -402,6 +402,22 @@ describe('The parts of an answer', () => {
       expect(parts('ask')[0].getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('The type-ahead: the company takes the place of every typed word that names it', () => {
+      const rail = { company_key: 'ZZRL:XZZA', name: 'Sample Rail Co.', ticker: 'ZZRL' };
+      const bank = { company_key: 'ZZBK:XZZA', name: 'Bank of Sample', ticker: 'ZZBK' };
+      for (const [typed, company, result] of [
+        ['what about Sample Ra', rail, 'what about Sample Rail Co. (ZZRL) '],
+        ['what about sample rail co. (ZZ', rail, 'what about Sample Rail Co. (ZZRL) '],
+        ['Sample Zinc Co. and Sam', rail, 'Sample Zinc Co. and Sample Rail Co. (ZZRL) '],
+        ['the risks of Sam', bank, 'the risks of Bank of Sample (ZZBK) '],
+        ['the risks of Bank of Sam', bank, 'the risks of Bank of Sample (ZZBK) '],
+      ] as const) {
+        type(typed);
+        fixture.componentInstance.take(company);
+        expect(area.value).toBe(result);
+      }
+    });
+
     it('completes a company name with the arrow keys and Enter', fakeAsync(() => {
       const http = TestBed.inject(HttpTestingController);
       const company = { company_key: 'ZZRL:XZZA', name: 'Sample Rail Co.', ticker: 'ZZRL' };

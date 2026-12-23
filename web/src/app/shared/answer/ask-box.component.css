@@ -1,6 +1,10 @@
 /* The box stands on a dark band and on white: its text takes the colour of the place. */
 :host {
+  position: relative;
+  /* The open list lies over what follows the box. */
+  z-index: 10;
   display: block;
+  container-type: inline-size;
 }
 
 .ask-row {
@@ -68,6 +72,14 @@ textarea::placeholder {
   background: var(--aia-paper);
   color: var(--aia-ink);
   list-style: none;
+}
+
+/* The Ask button is under the field here: the list opens above the field, not over the button. */
+@container (max-width: 460px) {
+  .field ul {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
 }
 
 .field li {

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { finalize, forkJoin, Subscription } from 'rxjs';
 
@@ -30,6 +30,7 @@ export class AskComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly runner = inject(TurnRunnerService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly loader = inject(NgxUiLoaderService);
 
   @ViewChild(AskBoxComponent, { static: true }) box!: AskBoxComponent;
@@ -57,6 +58,7 @@ export class AskComponent implements OnInit, OnDestroy {
 
   private run?: Subscription;
   private opening?: Subscription;
+  private address?: Subscription;
 
   get selected(): ShownTurn | undefined {
     return this.turns.find((turn) => turn.turn_id === this.selectedId);
@@ -64,6 +66,14 @@ export class AskComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.load();
+    // The address holds the conversation, so that Back and a reload show it again.
+    this.address = this.route.queryParamMap.subscribe((query) => {
+      const id = query.get('conversation');
+      if (id === this.conversationId) return;
+      if (!id) return this.clear();
+      this.conversationId = id;
+      this.open(id);
+    });
     // The report screen hands over a question for all reports. A reload does not ask it again.
     const { question, ...rest } = history.state ?? {};
     if (typeof question === 'string') {
@@ -73,6 +83,7 @@ export class AskComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.address?.unsubscribe();
     this.stop();
     this.loader.stop('ask');
   }
@@ -111,10 +122,7 @@ export class AskComponent implements OnInit, OnDestroy {
   }
 
   newConversation(): void {
-    this.stop();
-    this.show(null, []);
-    this.reportId = null;
-    this.oneReport = false;
+    this.clear();
     this.box.box.nativeElement.focus();
   }
 
@@ -127,7 +135,15 @@ export class AskComponent implements OnInit, OnDestroy {
         this.reportId = turns.at(-1)?.scope?.document_id ?? null;
         this.oneReport = !!this.reportId;
       },
-      error: () => (this.retry = () => this.open(conversationId)),
+      error: ({ status }: HttpErrorResponse) => {
+        // An address of another user, of a turn with no record, or no identifier at all.
+        if (status === 404 || status === 422) {
+          this.clear();
+          this.message = 'This conversation is not available.';
+        } else {
+          this.retry = () => this.open(conversationId);
+        }
+      },
     });
   }
 
@@ -172,7 +188,7 @@ export class AskComponent implements OnInit, OnDestroy {
             this.turns = this.turns.map((old) => (old.turn_id === turn.turn_id ? turn : old));
           } else {
             this.turns = [turn, ...this.turns];
-            this.conversationId = turn.conversation_id;
+            this.keep(turn.conversation_id);
             this.selectedId = turn.turn_id;
             this.activeSource = null;
           }
@@ -198,11 +214,29 @@ export class AskComponent implements OnInit, OnDestroy {
   }
 
   private show(conversationId: string | null, turns: ShownTurn[]): void {
-    this.conversationId = conversationId;
+    this.keep(conversationId);
     this.turns = turns;
     this.selectedId = turns[0]?.turn_id ?? null;
     this.activeSource = null;
     this.message = '';
+  }
+
+  private clear(): void {
+    this.stop();
+    this.retry = null;
+    this.show(null, []);
+    this.reportId = null;
+    this.oneReport = false;
+  }
+
+  /** Sets the open conversation, here and in the address. */
+  private keep(conversationId: string | null): void {
+    this.conversationId = conversationId;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { conversation: conversationId },
+      replaceUrl: true,
+    });
   }
 
   private stop(): void {

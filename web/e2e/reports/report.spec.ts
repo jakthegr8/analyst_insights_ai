@@ -80,7 +80,7 @@ test('From a report to all reports: the ask screen sends the question with no sc
   await open(page, '/reports/RPT000124');
   const place = await ask(page, question);
   await place.getByTestId('ask-all-reports').click();
-  await expect(page).toHaveURL(/#\/ask$/);
+  await expect(page).toHaveURL(/#\/ask/);
   await expect(page.getByTestId('decline')).toBeVisible();
   expect(sent.map((turn) => turn['question'])).toEqual([question, question]);
   expect(sent[1]['scope'] ?? null).toBeNull();

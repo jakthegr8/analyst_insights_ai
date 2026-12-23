@@ -103,11 +103,11 @@ export class AskBoxComponent implements OnInit, OnDestroy {
     event.preventDefault();
   }
 
-  /** Puts the company in the place of the word before the cursor. */
+  /** Puts the company in the place of the typed words that name it. */
   take(company: CompanyOption): void {
     const box = this.box.nativeElement;
     const end = box.selectionStart;
-    const start = end - this.lastWord().length;
+    const start = this.startOf(company, end - this.lastWord().length);
     const name = `${company.name} (${company.ticker}) `;
     const text = this.text.slice(0, start) + name + this.text.slice(end).trimStart();
     this.close();
@@ -127,6 +127,20 @@ export class AskBoxComponent implements OnInit, OnDestroy {
 
   start(starter: Suggestion): void {
     if (!this.busy) this.ask.emit({ text: starter.text, suggestion_id: starter.suggestion_id });
+  }
+
+  /** Where the typed words that belong to the company start. `start` is the start of the last one. */
+  private startOf(company: CompanyOption, start: number): number {
+    const plain = (word: string) => word.toLowerCase().replace(/[().]/g, '');
+    const words = `${company.name} ${company.ticker}`.split(/\s+/);
+    for (let at = start; ; ) {
+      const typed = /(\S+)\s+\(?$/.exec(this.text.slice(0, at));
+      const known = typed && words.find((word) => plain(word) === plain(typed[1]));
+      if (!known) return start;
+      at = typed.index;
+      // "risks of San": the "of" of "Bank of San" belongs to the question.
+      if (!/^[a-z]/.test(known)) start = at;
+    }
   }
 
   private lastWord(): string {

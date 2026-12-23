@@ -81,6 +81,12 @@ main.page {
   padding-bottom: 48px;
 }
 
+/* The focus comes here after a change of screen. */
+main:focus-visible {
+  outline: 2px solid var(--aia-brand);
+  outline-offset: -2px;
+}
+
 .account,
 .who,
 footer .page {

@@ -55,9 +55,17 @@ export class SignInComponent implements OnInit {
     return (
       !this.busy &&
       !!this.password &&
-      this.newPassword.length >= 12 &&
-      this.newPassword === this.repeated
+      !this.tooShort &&
+      !this.differs
     );
+  }
+
+  get tooShort(): boolean {
+    return this.newPassword.length < 12;
+  }
+
+  get differs(): boolean {
+    return this.newPassword !== this.repeated;
   }
 
   ngOnInit(): void {

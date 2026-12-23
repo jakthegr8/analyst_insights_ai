@@ -170,6 +170,29 @@ describe('ReportComponent', () => {
     expect(scroll).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the page inside the report when the address changes', () => {
+    open();
+    for (const [typed, shown] of [
+      ['99', 5],
+      ['3', 3],
+      ['0', 1],
+      ['-2', 1],
+    ] as const) {
+      query.next(convertToParamMap({ page: typed }));
+      fixture.detectChanges();
+      expect(viewer().page).withContext(typed).toBe(shown);
+    }
+  });
+
+  it('keeps the page of the address when another, longer report opens', () => {
+    open({ page_count: 2 });
+    doubles.api.getReport.and.returnValue(of({ ...REPORT, document_id: 'RPT000125' }));
+    query.next(convertToParamMap({ page: '4' })); // the router tells the page first
+    path.next(convertToParamMap({ document_id: 'RPT000125' }));
+    fixture.detectChanges();
+    expect(viewer().page).toBe(4);
+  });
+
   it('opens at page 1 when the page of the address is not a number', () => {
     query.next(convertToParamMap({ page: 'x' }));
     open();
