@@ -6,6 +6,7 @@ This module and `app/adapters/` are the only places that name an adapter
 
 import json
 import logging
+import re
 import sys
 import traceback
 import uuid
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -49,6 +51,9 @@ from app.settings import settings
 from contracts.ports import FileStore, Models, Parser, Search
 
 _ROOT = Path(__file__).resolve().parents[1]
+# The build puts the hash of the content of a file in its name: `main-VHOQJW5Q.js`. It does so
+# for its own files, which are in the root and in `media/`, and not for the copies in `assets/`.
+_HASH_IN_NAME = re.compile(r"^/(media/)?[^/]+-[A-Z0-9]{8}\.\w+$")
 
 
 def _azure_setting(name: str) -> str:
@@ -238,6 +243,12 @@ class RequestEnvelope:
                 ]
                 if from_api:
                     extra.append((b"cache-control", b"no-store"))
+                elif _HASH_IN_NAME.search(scope["path"]):
+                    # A new build gives a new name, so the browser never asks for this one again.
+                    extra.append((b"cache-control", b"public, max-age=31536000, immutable"))
+                else:
+                    # The page names the built files: the browser asks at each use if it changed.
+                    extra.append((b"cache-control", b"no-cache"))
                 names = {name for name, _ in extra}
                 kept = [(k, v) for k, v in message.get("headers", []) if k.lower() not in names]
                 message = {**message, "headers": kept + extra}
@@ -371,7 +382,11 @@ def create_app() -> FastAPI:
         app.include_router(module.router)
     # Last: the build of the front end answers every path that no route has.
     if settings.web_dist.is_dir():
-        app.mount("/", StaticFiles(directory=settings.web_dist, html=True), name="web")
+        # Only these files are compressed. An API reply, and so the stream of a turn, is not.
+        # shortcut: each reply is compressed again (20 ms for the files of the first load),
+        # write `.gz` files at the build when that time shows in the load of the server.
+        files = GZipMiddleware(StaticFiles(directory=settings.web_dist, html=True))
+        app.mount("/", files, name="web")
     return app
 
 

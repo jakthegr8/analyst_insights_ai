@@ -178,6 +178,28 @@ async def test_a_quiet_stream(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "event: status" in await anext(stream)
 
 
+@pytest.fixture
+def front_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A build of the front end is there, so the application compresses its files."""
+    folder = tmp_path / "front-end"
+    folder.mkdir()
+    (folder / "index.html").write_text("<!doctype html>")
+    monkeypatch.setattr(settings, "web_dist", folder)
+
+
+def test_an_api_reply_is_not_compressed(front_end: None, web: Any, run_as: Any) -> None:
+    """Scenario: An API reply is not compressed. The test client accepts gzip in each request."""
+    run_as(answers(*(f"Sentence {number}." for number in range(8))))
+    turn_id = web.ask_and_wait().turn_id
+    for path in ("", "/events"):
+        reply = web.get(f"/api/turns/{turn_id}{path}")
+        assert "gzip" in reply.request.headers["accept-encoding"]
+        assert len(reply.content) > 500, path  # a file of this size is compressed
+        assert "content-encoding" not in reply.headers, path
+    # The page of the same application is there: the build was found.
+    assert web.get("/").status_code == 200
+
+
 def test_the_browser_reconnects(web: Any, run_as: Any) -> None:
     """Scenario: The browser reconnects."""
     run_as(answers(*(f"Sentence {number}." for number in range(8))))

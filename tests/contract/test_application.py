@@ -1,6 +1,9 @@
 """The skeleton: the application starts on the fakes and replies as the contract says."""
 
+import gzip
 import logging
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -158,20 +161,70 @@ def test_an_adapter_that_does_not_exist_stops_the_start(monkeypatch: pytest.Monk
         build_ports()
 
 
-def test_the_application_serves_the_build_of_the_front_end(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+# A built file of code. It is longer than one part of a file reply, as the real ones are.
+CODE = b"const sentence = 'The answer shows here.';\n" * 5000
+
+
+@pytest.fixture
+def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """The application with a build of the front end: the page, the icon, one file of code,
+    one font, and one file of the report viewer."""
     (tmp_path / "index.html").write_text("<!doctype html><title>shell</title>")
+    (tmp_path / "favicon.svg").write_text("<svg/>")
+    (tmp_path / "main-ABCD1234.js").write_bytes(CODE)
+    for name in ("media/font-ABCD1234.woff2", "assets/viewer-ABCD1234.mjs"):
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / name).write_text("x")
     monkeypatch.setattr(settings, "web_dist", tmp_path)
     monkeypatch.setattr(settings, "adapters", {**settings.adapters, "files": "fake"})
     application: FastAPI = create_app()
     with TestClient(application) as client:
-        page = client.get("/")
-        assert page.status_code == 200
-        assert "shell" in page.text
-        assert page.headers["content-security-policy"] == settings.content_security_policy
-        assert "cache-control" not in page.headers or page.headers["cache-control"] != "no-store"
-        assert client.get("/healthz").status_code == 200
-        missing = client.get("/no-such-file.js")
-        assert missing.status_code == 404
-        assert missing.json()["error"]["code"] == "not_found"
+        yield client
+
+
+def test_the_application_serves_the_build_of_the_front_end(built: TestClient) -> None:
+    page = built.get("/")
+    assert page.status_code == 200
+    assert "shell" in page.text
+    assert page.headers["content-security-policy"] == settings.content_security_policy
+    assert built.get("/healthz").status_code == 200
+    missing = built.get("/no-such-file.js")
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "not_found"
+
+
+def test_a_file_of_the_front_end_is_sent_compressed(built: TestClient) -> None:
+    with built.stream("GET", "/main-ABCD1234.js", headers={"Accept-Encoding": "gzip"}) as reply:
+        sent = b"".join(reply.iter_raw())  # the bytes as the server sent them
+    assert reply.headers["content-encoding"] == "gzip"
+    assert reply.headers["vary"] == "Accept-Encoding"
+    assert gzip.decompress(sent) == CODE
+    assert len(sent) * 10 < len(CODE)
+
+    plain = built.get("/main-ABCD1234.js", headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers
+    assert plain.content == CODE
+    assert plain.headers["content-length"] == str(len(CODE))
+    for either in (reply, plain):
+        assert either.headers["content-security-policy"] == settings.content_security_policy
+        assert either.headers["x-content-type-options"] == "nosniff"
+    # The page of this build is under 500 bytes: it goes out as it is.
+    assert "content-encoding" not in built.get("/").headers
+
+
+def test_a_built_file_is_kept_the_page_is_not(built: TestClient) -> None:
+    for path in ("/main-ABCD1234.js", "/media/font-ABCD1234.woff2"):
+        kept = built.get(path).headers["cache-control"]
+        assert kept == "public, max-age=31536000, immutable", path
+    # The build copies the files of the report viewer: such a name holds no hash of the content.
+    for path in ("/", "/index.html", "/favicon.svg", "/assets/viewer-ABCD1234.mjs"):
+        assert built.get(path).headers["cache-control"] == "no-cache", path
+    # The browser asks whether the page changed: the reply has no body, and the same rule.
+    page = built.get("/")
+    same = built.get("/", headers={"If-None-Match": page.headers["etag"]})
+    assert same.status_code == 304
+    assert same.headers["cache-control"] == "no-cache"
+    # A file of an older build: the browser must not keep the reply that it is not there.
+    gone = built.get("/main-ZZZZ9999.js")
+    assert gone.status_code == 404
+    assert gone.headers["cache-control"] == "no-store"

@@ -26,6 +26,21 @@ test('Before the application starts: the page says that it loads', async ({ page
   expect(await motion()).toBe('none');
 });
 
+test('A file of the front end is sent compressed: the browser gets the code as gzip', async ({
+  page,
+}) => {
+  const code = page.waitForResponse(/\/main-\w{8}\.js$/);
+  const shell = await page.goto('/');
+  // The page is asked for at each load. A built file is kept: its name changes with its content.
+  expect(shell?.headers()['cache-control']).toBe('no-cache');
+  const headers = (await code).headers();
+  expect(headers['content-encoding']).toBe('gzip');
+  expect(headers['cache-control']).toBe('public, max-age=31536000, immutable');
+  expect(headers['content-security-policy']).toContain("script-src 'self'");
+  // The code ran: the application took the place of the line that waits.
+  await expect(page.locator('aia-root')).not.toContainText('Loading…');
+});
+
 // The `test` of `../support/app` fails it on a violation in the console.
 test('The policy does not break a screen: every screen opens, with a report in the viewer', async ({
   page,

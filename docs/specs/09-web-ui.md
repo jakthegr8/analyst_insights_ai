@@ -420,6 +420,47 @@ A wait SHALL show where it starts. The sign of a wait is a ring that turns. One 
 - **WHEN** the page is open and the code of the application has not arrived
 - **THEN** the page shows the ring and "Loading…"
 
+### Requirement: The files of the front end arrive small and are kept
+
+The server SHALL send a file of the built front end with `Content-Encoding: gzip` and
+`Vary: Accept-Encoding` when the request accepts gzip. Three kinds go out as they are: a file
+under 500 bytes, a font, and an image that is compressed already. The server SHALL compress
+nothing else: an API reply, the stream of a turn and the file of a report go out as before.
+
+The build puts the hash of the content of a file in its name: `main-VHOQJW5Q.js`. It does so
+for the code, for the style file, and for the fonts in `media/`. The server SHALL send such a
+file with `Cache-Control: public, max-age=31536000, immutable`, so the browser keeps it and
+does not ask for it again. Every other file of the front end SHALL carry
+`Cache-Control: no-cache`: the page, the icon, and the files of the report viewer in
+`assets/`, which the build copies as they are. The browser then asks at each use whether the
+file changed, so a new deployment shows at the next load. A reply with an error status
+carries `no-store`, as an API reply does
+([03-accounts-and-sessions.md](03-accounts-and-sessions.md)).
+
+The server compresses at each request. In December 2026 that took 20 ms for the 13 files of
+the first load, which were then 216 kB in the place of 876 kB.
+
+#### Scenario: A file of the front end is sent compressed
+
+- **WHEN** a request that accepts gzip asks for a file of the build
+- **THEN** the reply has `Content-Encoding: gzip`, and fewer bytes than the file
+- **AND** a request that does not accept gzip gets the bytes of the file
+- **AND** both replies carry the safe headers
+
+#### Scenario: A built file is kept, the page is not
+
+- **WHEN** the browser asks for `main-VHOQJW5Q.js` and for the page
+- **THEN** the file carries `Cache-Control: public, max-age=31536000, immutable`, and the
+  page carries `Cache-Control: no-cache`
+- **AND** a file of the report viewer carries `no-cache`, also when its name looks like one
+  with a hash
+- **AND** a file of an older build, which is not there, gets 404 with `no-store`
+
+#### Scenario: An API reply is not compressed
+
+- **WHEN** a request that accepts gzip reads a turn, or opens its stream
+- **THEN** the reply has no `Content-Encoding`
+
 ### Requirement: The screens work with a keyboard and a screen reader
 
 Every control SHALL be reachable and usable with the keyboard, have a visible focus mark and an
