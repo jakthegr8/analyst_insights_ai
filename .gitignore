@@ -27,6 +27,7 @@ web/playwright-report/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
 
 # Tools and system
 .DS_Store
