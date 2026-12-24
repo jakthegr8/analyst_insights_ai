@@ -1,28 +1,27 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, inject, Input, Output } from '@angular/core';
 
 import { Suggestion } from '../../core/api.types';
+import { SuggestionsService } from '../../core/suggestions.service';
 
-/** Up to 3 follow-up chips. */
+/** Up to 3 follow-up chips, and the switch that turns the suggestions off and on. */
 @Component({
   selector: 'aia-suggestions',
   standalone: false,
-  template: `
-    @if (items.length) {
-      <section data-testid="suggestions">
-        <h3>Suggested follow-ups</h3>
-        <ul class="chips">
-          @for (item of items; track item.suggestion_id) {
-            <li>
-              <button type="button" (click)="pick.emit(item)">{{ item.text }}</button>
-            </li>
-          }
-        </ul>
-      </section>
-    }
-  `,
-  styleUrl: './panel.css',
+  templateUrl: './suggestions.component.html',
+  styleUrls: ['./panel.css', './suggestions.component.css'],
 })
 export class SuggestionsComponent {
   @Input() items: Suggestion[] = [];
+  /** False while the turn runs. The row of the switch shows under a turn that has ended. */
+  @Input() ended = true;
   @Output() readonly pick = new EventEmitter<Suggestion>();
+
+  readonly choice = inject(SuggestionsService);
+  /** The user turned the suggestions on here: the row stays, and the focus with it. */
+  turnedOn = false;
+
+  set(on: boolean): void {
+    this.choice.set(on);
+    this.turnedOn = on;
+  }
 }

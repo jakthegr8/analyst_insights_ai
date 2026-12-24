@@ -64,6 +64,15 @@ TEXTS: Final[dict[str, str]] = {
     "notice.partial_summary": (
         "This report is too long to read whole. The summary covers the main passages of each section."
     ),
+    # The follow-up questions that code makes with no model (docs/specs/07-suggestions.md).
+    "follow_up.report_points": 'What are the key points of the report "{report}"?',
+    "follow_up.latest_reports": "What do the latest reports say about {company}?",
+    "follow_up.target_basis": "What is the price target on {company} based on?",
+    "follow_up.two_companies": "How does the view on {company} compare with the view on {other}?",
+    "follow_up.rating_history": "How did the rating on {company} change over time?",
+    "follow_up.price_target": "What is the price target on {company}?",
+    "follow_up.rating": "What is the rating on {company}?",
+    "follow_up.risks": "Which risks do the reports name for {company}?",
 }
 
 ERROR_MESSAGES: Final[dict[str, str]] = {

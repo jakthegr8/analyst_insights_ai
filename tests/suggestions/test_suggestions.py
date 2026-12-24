@@ -6,9 +6,12 @@ from typing import Any
 
 import pytest
 
+from app import prompts
+from app.models.answer import Fact, Source, SuggestionCandidate
 from app.records import store
 from app.settings import settings
 from app.suggestions import engine
+from app.suggestions.engine import Ranked
 from contracts.ports import StructuredReply, Usage
 from tests.contract.schemas import check
 from tests.turns.support import (
@@ -32,7 +35,7 @@ WITH_PASSAGE: dict[str, Any] = {"passages": [PASSAGE]}
 
 
 def candidate(kind: str, text: str, **values: Any) -> dict[str, Any]:
-    named = {"passage_ids": [PASSAGE["passage_id"]], "fact_types": []}
+    named = {"passage_ids": ["p1"], "fact_types": []}  # the short name of the first passage
     return {"kind": kind, "text": text, **named, **values}
 
 
@@ -56,6 +59,40 @@ def texts_of(turn: Any) -> list[str]:
     return [suggestion.text for suggestion in turn.suggestions]
 
 
+# What code makes by rule for a turn on Sample Rail Co., which is on the list of P01.
+TARGET = "What is the price target on Sample Rail Co.?"
+RATING = "What is the rating on Sample Rail Co.?"
+RISKS = "Which risks do the reports name for Sample Rail Co.?"
+BASIS = "What is the price target on Sample Rail Co. based on?"
+ON_RAIL = "ZZRL volumes rose."  # a sentence that names the company
+
+
+def passage(number: int, document_id: str = "RPT000123", **values: Any) -> dict[str, Any]:
+    named = {"passage_id": f"{document_id}_v1_{number:04}", "document_id": document_id}
+    return {**named, "title": "A title", "answer_text": "Volumes rose.", **values}
+
+
+def cites(*passages: dict[str, Any]) -> Any:
+    """A change of the shown turn: its first sentence cites these passages."""
+    empty = dict.fromkeys(
+        ("fact_id", "title", "doc_kind", "published_at", "page_from", "page_to", "quote")
+        + ("analyst_name", "stated", "current", "newer_report", "label")
+    )
+
+    def change(shown: Any) -> None:
+        for no, cited in enumerate(passages, start=1):
+            named = {"passage_id": cited["passage_id"], "document_id": cited["document_id"]}
+            source = {"no": no, "kind": "passage", "version": 1, **named, **empty}
+            shown.sources.append(Source.model_validate(source))
+        shown.blocks[0].citations = list(range(1, len(passages) + 1))
+
+    return change
+
+
+def no_suggester(ports: Any) -> None:
+    ports.models.unavailable = frozenset({"suggester"})
+
+
 def test_an_answered_turn(web: Any, ports: Any, run_as: Any, monkeypatch: Any) -> None:
     """Scenario: An answered turn: one call, after the last block."""
     order = []
@@ -76,38 +113,123 @@ def test_an_answered_turn(web: Any, ports: Any, run_as: Any, monkeypatch: Any) -
     assert prompt["question"] == "How are volumes?"
     assert prompt["answer"] == ["ZZRL volumes rose.", "Prices held."]
     assert prompt["companies"] == [{"name": "Sample Rail Co."}]
-    assert [passage["passage_id"] for passage in prompt["passages"]] == [PASSAGE["passage_id"]]
+    # The prompt names a passage by a short name, not by its key: the reply is then short.
+    assert [(one["passage_id"], one["title"]) for one in prompt["passages"]] == [("p1", "A title")]
     assert [name for _, name, _ in events[-2:]] == ["suggestions", "done"]
     assert events[-2][2]["items"] == events[-1][2]["suggestions"]
     assert 0 < len(events[-2][2]["items"]) <= 3
 
 
+def test_only_the_cited_passages_go_to_the_suggester(
+    web: Any, ports: Any, run_as: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: Only the cited passages go to the suggester. And 3 to 4 candidates come back."""
+    schemas = []
+    structured = ports.models.structured
+
+    async def noting(role: str, system: str, user: str, schema: Any) -> Any:
+        schemas.append(schema["properties"]["candidates"])
+        return await structured(role, system, user, schema)
+
+    monkeypatch.setattr(ports.models, "structured", noting)
+    text = "Volumes rose. " * 60
+    read = [passage(number, title=f"Title {number}", answer_text=text) for number in range(1, 6)]
+    run_as(answers(change=cites(read[1], read[3]), passages=read))
+    web.ask_and_wait()
+    run_as(answers(passages=read))  # no sentence cites a passage: the first 3
+    web.ask_and_wait()
+    cited, first = (prompt["passages"] for prompt in suggester_calls(ports))
+    assert [(one["passage_id"], one["title"]) for one in cited] == [
+        ("p1", "Title 2"),
+        ("p2", "Title 4"),
+    ]
+    assert [one["title"] for one in first] == ["Title 1", "Title 2", "Title 3"]
+    assert [one["passage_id"] for one in first] == ["p1", "p2", "p3"]
+    assert {len(one["answer_text"]) for one in cited + first} == {600}
+    assert [(one["minItems"], one["maxItems"]) for one in schemas] == [(3, 4), (3, 4)]
+
+
+def test_the_prompt_asks_for_the_number_of_candidates_of_the_settings() -> None:
+    version, text = prompts.system_prompt("suggester")
+    low, high = settings.suggestion_candidates_min, settings.suggestion_candidates_max
+    assert version == "3"
+    assert f"Return {low} to {high} candidates" in text
+
+
+def test_the_suggestions_are_off(web: Any, loaded: Any, ports: Any, run_as: Any) -> None:
+    """Scenario: The suggestions are off. No call, no rule-made question, an empty list."""
+    run_as(answers(ON_RAIL, **WITH_PASSAGE))
+    events = web.events(web.ask(suggestions=False).json()["turn_id"])
+    assert [name for _, name, _ in events] == ["status", "block", "done"]
+    assert events[-1][2]["suggestions"] == []
+    assert not {"suggester", "embed"} & {name for name, _ in ports.models.calls}
+    (record,) = records(loaded, "turns").values()
+    assert record["shown"]["suggestions"] == []
+    # The same turn with the field left out gets its suggestions.
+    assert len(web.ask_and_wait().suggestions) == 3
+
+
 def test_a_passage_only_answer(web: Any, ports: Any, run_as: Any) -> None:
-    """Scenario: A passage-only answer."""
+    """Scenario: A passage-only answer. No model wrote it: code makes the questions."""
 
     def change(shown: Any) -> None:
         shown.blocks.append(block(2, "notice", kind="notice", notice_kind="passage_only"))
 
-    run_as(answers(change=change, **WITH_PASSAGE))
-    assert web.ask_and_wait().suggestions == []
+    run_as(answers(ON_RAIL, change=change, **WITH_PASSAGE))
+    assert texts_of(web.ask_and_wait()) == [TARGET, RATING, RISKS]
     assert not suggester_calls(ports)
 
 
 def test_a_small_talk_reply(web: Any, ports: Any, run_as: Any) -> None:
-    """Scenario: A small-talk reply."""
+    """Scenario: A small-talk reply. The starters of the screen show under it."""
 
     def change(shown: Any) -> None:
         shown.path = "H"
 
     run_as(answers("Hello. Ask me about a report.", change=change))
-    assert web.ask_and_wait().suggestions == []
+    turn = web.ask_and_wait()
+    assert texts_of(turn) == starters(web) != []
+    assert {one.kind for one in turn.suggestions} == {"starter"}
     assert not suggester_calls(ports)
+    for one in turn.suggestions:  # a click on one is recorded as on a starter of the screen
+        assert engine.from_click(one.suggestion_id, one.text)
 
 
-def test_a_list_of_reports_gets_no_suggester_call(web: Any, ports: Any, run_as: Any) -> None:
-    run_as(answers(change=lambda shown: shown.blocks.clear()))
+def listed(*document_ids: str) -> Any:
+    """A change of the shown turn: it lists these reports and has no sentence."""
+
+    def change(shown: Any) -> None:
+        shown.blocks.clear()
+        for seq, document_id in enumerate(document_ids, start=1):
+            hit = {
+                "document_id": document_id,
+                "title": f"Title of {document_id}",
+                "doc_kind": "Company report",
+                "published_at": "2025-09-25T11:30:00Z",
+                "company_names": [],
+                "page_count": 2,
+                "page": None,
+                "snippet": None,
+                "ranker_score": None,
+            }
+            shown.blocks.append(block(seq, "", kind="report_hit", report_hit=hit))
+
+    return change
+
+
+def test_a_list_of_reports(web: Any, ports: Any, run_as: Any) -> None:
+    """Scenario: A list of reports. No suggester call: a question for each of the first reports."""
+    ports.models.calls.clear()
+    run_as(answers(change=listed("RPT000123", "RPT000202", "RPT000601")))
+    turn = web.ask_and_wait("Which reports were published this quarter?")
+    assert texts_of(turn) == [
+        f'What are the key points of the report "Title of {document_id}"?'
+        for document_id in ("RPT000123", "RPT000202", "RPT000601")
+    ]
+    assert {one.kind for one in turn.suggestions} == {"deepen"}
+    assert not {"suggester", "embed"} & {name for name, _ in ports.models.calls}
+    run_as(answers(change=lambda shown: shown.blocks.clear()))  # nothing is listed
     assert web.ask_and_wait().suggestions == []
-    assert not suggester_calls(ports)
 
 
 def test_a_candidate_repeats_the_question(web: Any, run_as: Any, reply_with: Any) -> None:
@@ -145,7 +267,11 @@ def test_a_candidate_names_a_restricted_company(
 
 
 def test_three_kinds_remain(web: Any, run_as: Any, reply_with: Any) -> None:
-    """Scenario: Three kinds remain. The first of each kind; "my names" come first."""
+    """Scenario: Three kinds remain. One of each kind, the highest score first.
+
+    The first names a company of the list of P01. Of the two that follow, the question shares
+    a word with "How large was the order book?", so that one is nearer to it and comes last.
+    """
     run_as(answers(**WITH_PASSAGE))
     reply_with(
         candidate("challenge", "Which risks does Sample Rail face?"),
@@ -178,10 +304,23 @@ def test_nothing_passes(web: Any, run_as: Any, reply_with: Any) -> None:
     assert events[-1][2]["suggestions"] == []
 
 
+def test_a_weak_candidate_is_not_shown(web: Any, run_as: Any, reply_with: Any) -> None:
+    """Scenario: A weak candidate is not shown.
+
+    Five of its six words are those of the question: a similarity of 0.83, under the limit of
+    a duplicate. It names a fact type only and no company of the list of the user.
+    """
+    run_as(answers(**WITH_PASSAGE))
+    near = candidate("quantify", "Which price target was in force?", passage_ids=[])
+    far = candidate("quantify", "How large is the upside?", passage_ids=[])
+    reply_with(near | {"fact_types": ["price_target"]}, far | {"fact_types": ["upside"]})
+    assert texts_of(web.ask_and_wait("Which price target is in force?")) == [far["text"]]
+
+
 def test_a_fact_needs_a_role_with_equity(
     web: Any, loaded: Any, run_as: Any, reply_with: Any
 ) -> None:
-    run_as(answers())
+    run_as(answers(**WITH_PASSAGE))
     text = "Which target is in force?"
     reply_with(candidate("quantify", text, passage_ids=[], fact_types=["price_target"]))
     assert texts_of(web.ask_and_wait()) == [text]
@@ -200,38 +339,268 @@ def test_a_fact_needs_a_role_with_equity(
 def test_the_suggester_is_slow(
     web: Any, loaded: Any, ports: Any, run_as: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Scenario: The suggester is slow."""
+    """Scenario: The suggester is slow. The rule-made questions are shown, and the late reply
+    of the model is not."""
+    late = candidate("deepen", "Why did ports gain freight?")
 
     async def slow(*args: Any, **values: Any) -> StructuredReply:
         await asyncio.sleep(30)
-        return StructuredReply({"candidates": []}, Usage("fake", "1", 0, 0))
+        return StructuredReply({"candidates": [late]}, Usage("fake", "1", 0, 0))
 
     assert settings.suggestion_wait_s == 3
     monkeypatch.setattr(settings, "suggestion_wait_s", 0.02)
     monkeypatch.setattr(ports.models, "structured", slow)
-    run_as(answers(**WITH_PASSAGE))
+    run_as(answers(ON_RAIL, **WITH_PASSAGE))
     turn = web.ask_and_wait()
-    assert (turn.status, turn.suggestions) == ("answered", [])
+    assert (turn.status, texts_of(turn)) == ("answered", [TARGET, RATING, RISKS])
     (record,) = records(loaded, "turns").values()
-    assert record["shown"]["suggestions"] == []
+    assert [one["text"] for one in record["shown"]["suggestions"]] == [TARGET, RATING, RISKS]
+    assert "embed" not in [name for name, _ in ports.models.calls]
 
 
 def test_the_suggester_is_unavailable(web: Any, ports: Any, run_as: Any, log_lines: Any) -> None:
     """Scenario: The suggester is unavailable."""
-    ports.models.unavailable = frozenset({"suggester"})
-    run_as(answers(**WITH_PASSAGE))
+    no_suggester(ports)
+    run_as(answers(ON_RAIL, **WITH_PASSAGE))
     events = web.events(web.ask().json()["turn_id"])
-    assert [name for _, name, _ in events] == ["status", "block", "done"]
+    assert [name for _, name, _ in events] == ["status", "block", "suggestions", "done"]
     assert events[-1][2]["status"] == "answered"
+    assert [one["text"] for one in events[-1][2]["suggestions"]] == [TARGET, RATING, RISKS]
     assert not [line for line in log_lines if line["event"] == "error"]
 
 
-def test_a_fault_gives_no_suggestion(web: Any, run_as: Any, ports: Any, log_lines: Any) -> None:
+def test_a_fault_of_the_suggester_is_logged(
+    web: Any, run_as: Any, ports: Any, log_lines: Any
+) -> None:
     ports.models.canned["suggester"] = [{"match": "", "reply": {"private words": 1}}]
     run_as(answers(**WITH_PASSAGE))
     assert web.ask_and_wait().suggestions == []
-    assert [line["error"] for line in log_lines if line["event"] == "error"] == ["ValidationError"]
+    run_as(answers(ON_RAIL, **WITH_PASSAGE))  # code still makes its questions
+    assert texts_of(web.ask_and_wait()) == [TARGET, RATING, RISKS]
+    errors = [line["error"] for line in log_lines if line["event"] == "error"]
+    assert errors == ["ValidationError", "ValidationError"]
     assert "private words" not in str(log_lines)
+
+
+# --- Candidates that code makes by rule ---------------------------------------------------------
+
+
+async def test_code_makes_questions_on_the_company_of_the_turn(
+    web: Any, loaded: Any, ports: Any, run_as: Any
+) -> None:
+    """Scenario: Code makes questions on the company of the turn. No model is called for them."""
+    key, before, after = "ZZRL:XZZA", "2025-08-01T08:00:00Z", "2025-09-25T08:00:00Z"
+    boxes = (box("RPT1", before, key, CODES[1]), box("RPT2", after, key, CODES[0]))
+    await load(loaded, report("RPT1", before, key), report("RPT2", after, key), boxes=boxes)
+    no_suggester(ports)
+    run_as(answers(ON_RAIL))  # no passage: the answer of a lookup
+    turn = web.ask_and_wait("How are volumes at ZZRL?")
+    assert texts_of(turn) == [
+        "What do the latest reports say about Sample Rail Co.?",
+        "How did the rating on Sample Rail Co. change over time?",
+        TARGET,
+    ]
+    assert [one.kind for one in turn.suggestions] == ["deepen", "compare", "quantify"]
+    assert "embed" not in [name for name, _ in ports.models.calls]
+    for one in turn.suggestions:  # a click on one is recorded as on any follow-up
+        clicked = engine.from_click(one.suggestion_id, one.text)
+        assert clicked and clicked.kind == one.kind
+
+
+def test_a_second_company_of_the_turn(web: Any, ports: Any, run_as: Any) -> None:
+    no_suggester(ports)
+    run_as(answers("ZZRL and ZZPL carried more freight.", **WITH_PASSAGE))
+    compared = "How does the view on Sample Rail Co. compare with the view on Sample Pipelines Co.?"
+    assert texts_of(web.ask_and_wait()) == [compared, TARGET, RISKS]
+
+
+def test_a_turn_with_no_company_and_no_cited_report(web: Any, ports: Any, run_as: Any) -> None:
+    """Scenario: A turn with no company and no cited report."""
+    no_suggester(ports)
+    run_as(answers(**WITH_PASSAGE))
+    events = web.events(web.ask().json()["turn_id"])
+    assert [name for _, name, _ in events] == ["status", "block", "done"]
+
+
+def test_a_rule_made_question_repeats_a_question(web: Any, ports: Any, run_as: Any) -> None:
+    """Scenario: A rule-made question repeats a question. Letter case and spaces do not count."""
+    no_suggester(ports)
+    run_as(answers(ON_RAIL, **WITH_PASSAGE))
+    first = web.ask_and_wait("what is the  price target on sample rail co.?")
+    assert texts_of(first) == [RATING, RISKS]
+    again = web.ask_and_wait("How are volumes?", conversation_id=first.conversation_id)
+    assert texts_of(again) == [RATING, RISKS]
+
+
+def shows_target(shown: Any) -> None:
+    """A change of the shown turn: the answer shows the price target of ZZRL as a fact."""
+    target: dict[str, Any] = {
+        "fact_id": "f1",
+        "type": "price_target",
+        "company_key": "ZZRL:XZZA",
+        "value": 38.0,
+        "unit": "per_share",
+        "currency": "USD",
+        "period": None,
+        "as_of": "2025-09-26",
+        "label": "$38.00",
+        "source": {
+            "kind": "coverage_list",
+            "document_id": None,
+            "page": None,
+            "input_fact_ids": [],
+        },
+    }
+    shown.facts.append(Fact.model_validate(target))
+
+
+def test_the_answer_showed_the_fact(web: Any, ports: Any, run_as: Any) -> None:
+    """Scenario: The answer showed the fact. Code asks what the target is based on."""
+    no_suggester(ports)
+    run_as(answers(ON_RAIL, change=shows_target, **WITH_PASSAGE))
+    assert texts_of(web.ask_and_wait()) == [BASIS, RATING, RISKS]
+
+
+def test_the_user_asked_about_the_topic_already(web: Any, ports: Any, run_as: Any) -> None:
+    """Scenario: The user asked about the topic already. Code embeds no rule-made question."""
+    no_suggester(ports)
+    run_as(answers(ON_RAIL, **WITH_PASSAGE))
+    first = web.ask_and_wait("What are the main RISKS for ZZRL?")
+    assert texts_of(first) == [TARGET, RATING]
+    # An earlier question of the conversation counts too.
+    again = web.ask_and_wait("How are volumes?", conversation_id=first.conversation_id)
+    assert texts_of(again) == [TARGET, RATING]
+    run_as(answers("ZZRL and ZZPL carried more freight.", **WITH_PASSAGE))
+    assert texts_of(web.ask_and_wait("Compare ZZRL with ZZPL")) == [TARGET, RATING, RISKS]
+    run_as(answers(ON_RAIL, change=shows_target, **WITH_PASSAGE))
+    asked = web.ask_and_wait("What is the target on ZZRL  Based On?")
+    assert texts_of(asked) == [RATING, RISKS]
+
+
+async def test_a_cited_report_with_a_title_of_its_own(
+    web: Any, loaded: Any, ports: Any, run_as: Any
+) -> None:
+    """Scenario: A cited report with a title of its own."""
+    no_suggester(ports)
+    note = passage(1, "RPT000601", company_keys=[])  # an economics report: it names no company
+    run_as(answers(change=cites(note), passages=[note]))
+    (asked,) = web.ask_and_wait().suggestions
+    assert asked.text == 'What are the key points of the report "Title of RPT000601"?'
+    assert asked.kind == "deepen"
+
+    def summary(shown: Any) -> None:
+        cites(note)(shown)
+        shown.path = "E"
+
+    run_as(answers(change=summary, passages=[note]))  # the turn was the summary of the report
+    assert web.ask_and_wait().suggestions == []
+    # A second report with the same title: the title names no report.
+    twin = report("RPT000602", "2025-09-19T07:00:00Z", area="economics")
+    await load(loaded, *REPORTS, twin | {"title": "TITLE OF RPT000601"})
+    run_as(answers(change=cites(note), passages=[note]))
+    assert web.ask_and_wait().suggestions == []
+
+
+def test_several_cited_reports(web: Any, ports: Any, run_as: Any) -> None:
+    """Scenario: Several cited reports. A late model still leaves a question for each report."""
+    no_suggester(ports)
+    read = [passage(1, "RPT000601"), passage(1, "RPT000123"), passage(1, "RPT000202")]
+    run_as(answers(change=cites(*read), passages=read))
+    assert texts_of(web.ask_and_wait("What do the reports say about freight?")) == [
+        f'What are the key points of the report "Title of {document_id}"?'
+        for document_id in ("RPT000601", "RPT000123", "RPT000202")
+    ]
+
+
+def test_the_one_company_of_the_cited_reports(web: Any, ports: Any, run_as: Any) -> None:
+    """Nothing names a company: code takes the one company of the passages that are cited."""
+    no_suggester(ports)
+    on_rail = passage(1, company_keys=["ZZRL:XZZA"])
+    run_as(answers(change=cites(on_rail), passages=[on_rail, passage(2, "RPT000202")]))
+    assert texts_of(web.ask_and_wait()) == [
+        RISKS,
+        'What are the key points of the report "Title of RPT000123"?',
+        TARGET,
+    ]
+
+
+# --- The ranking ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("nearest", "passage", "my_name", "expected"),
+    [
+        (0.0, False, False, 0.5),  # as far from the question as can be
+        (0.425, False, False, 0.25),  # half of the way to the limit of a duplicate
+        (0.85, False, False, 0.0),  # at the limit
+        (0.9, False, False, 0.0),  # never under 0
+        (-0.2, False, False, 0.5),  # never over the share of the distance
+        (0.85, True, False, 0.25),  # it names a passage of the turn
+        (0.85, False, True, 0.25),  # it names a company of "my names"
+        (0.0, True, True, 1.0),
+    ],
+)
+def test_the_score_of_a_candidate(
+    nearest: float, passage: bool, my_name: bool, expected: float
+) -> None:
+    assert settings.suggestion_duplicate_similarity == 0.85
+    assert engine.score(my_name=my_name, passage=passage, nearest=nearest) == pytest.approx(
+        expected
+    )
+
+
+def ranked(text: str, score: float, by_model: bool = True) -> Ranked:
+    """A candidate for the ranking. Its kind is the first word of its text."""
+    values = {"kind": text.split()[0], "text": text, "passage_ids": [], "fact_types": []}
+    return Ranked(SuggestionCandidate.model_validate(values), by_model, score)
+
+
+@pytest.mark.parametrize(
+    ("pool", "expected"),
+    [
+        pytest.param(
+            [ranked("deepen 1", 0.3), ranked("compare 1", 0.9), ranked("quantify 1", 0.6)],
+            ["compare 1", "quantify 1", "deepen 1"],
+            id="The highest score comes first",
+        ),
+        pytest.param(
+            [ranked("deepen 1", 0.049), ranked("compare 1", 0.05), ranked("quantify 1", 0.0)],
+            ["compare 1"],
+            id="A weak candidate is not shown: its score is under the floor",
+        ),
+        pytest.param(
+            [
+                ranked("deepen rule", 1.0, by_model=False),
+                ranked("quantify rule", 1.0, by_model=False),
+                ranked("compare 1", 0.2),
+                ranked("deepen 1", 0.6),
+            ],
+            ["deepen 1", "compare 1", "quantify rule"],
+            id="A rule-made question fills a free place",
+        ),
+        pytest.param(
+            [ranked("deepen 1", 0.9), ranked("deepen 2", 0.8), ranked("deepen 3", 0.7)]
+            + [ranked("compare rule", 0.5, by_model=False), ranked("quantify 1", 0.1)],
+            ["deepen 1", "quantify 1", "compare rule"],
+            id="One of each kind before a second of a kind",
+        ),
+        pytest.param(
+            [ranked(f"deepen {number}", 1 - number / 10) for number in range(1, 5)],
+            ["deepen 1", "deepen 2", "deepen 3"],
+            id="Only one kind is left",
+        ),
+        pytest.param(
+            [ranked("challenge 1", 0.5), ranked("quantify 1", 0.5), ranked("deepen 1", 0.5)]
+            + [ranked("compare 1", 0.5)],
+            ["deepen 1", "compare 1", "quantify 1"],
+            id="The same score: deepen, compare, quantify, challenge",
+        ),
+        pytest.param([], [], id="No candidate"),
+    ],
+)
+def test_the_best_candidates(pool: list[Ranked], expected: list[str]) -> None:
+    assert settings.suggestion_score_floor == 0.05 and settings.suggestions_shown == 3
+    assert [one.candidate.text for one in engine.best(pool)] == expected
 
 
 def test_the_user_clicks_a_follow_up(web: Any, loaded: Any, run_as: Any, reply_with: Any) -> None:

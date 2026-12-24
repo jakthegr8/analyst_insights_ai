@@ -84,7 +84,15 @@ The first release is narrower than the design in this document. The scope is in 
 - At most one suggestion widens the question to all reports. Its answerability check runs on the whole index.
 - When the report did not hold the answer, the decline offers the same question across all reports. That offer counts as one of the three.
 
-**Unchanged.** One separate small-model call, 6 to 8 candidates, the four filters in order, at most three shown, the restricted list on every turn, no per-user profile, no use of other users' questions, and type-ahead from the public company list.
+**The call and the ranking.** The first release changes five points of sections 3 and 8. The rules are in [specification 07](specs/07-suggestions.md).
+
+- **A smaller call.** The suggester reads only the passages that the answer cites, with at most 600 characters of each, and returns 3 to 4 candidates. The prompt names each passage by a short name, and the reply uses that name. Measured on the first loaded reports: a call with every passage of the turn took 3 to 4.5 seconds and missed the wait of 3 seconds in more than half of the turns. A smaller prompt alone did not help, because the length of the reply is most of the time: a reply of 4 to 6 candidates with full passage keys took 3.2 seconds (median of 12 calls). A reply of 3 to 4 candidates with short names took 2.1 seconds (median of 16 calls, the slowest 2.4 seconds).
+- **Rule-made candidates.** Code also makes candidates with no model call: fixed questions on the company of the turn and on the reports that the answer cites or lists, each made only when the lists hold what it asks for. They fill the places that the model leaves. So an answer has follow-ups also when the suggester is late or not there, and section 8 no longer ends with "shows none" for a turn with a company or a cited report.
+- **Every answered turn.** A list of reports and a passage-only answer hold no sentence of a model, and a lookup answer rests on no passage, so the suggester is not called for them: they get the rule-made questions. For a list of reports that is one question for each of the first reports with a title of its own. In a test on the first loaded reports, a suggester with no passage to read made a question up. A stored summary is the passage of its own call. A small-talk reply gets the starter questions of its screen.
+- **A score.** Code gives each candidate a score: far from the question, names a passage of the turn, names a company of the person's coverage list. A candidate under the floor is weak and is not shown. The candidates of the model come first, the best first, one per kind while other kinds have a candidate.
+- **A switch.** The user can turn the follow-ups off. The server then makes no suggestion call, and the turn ends without the wait.
+
+**Unchanged.** One separate small-model call, the four filters in order, at most three shown, the restricted list on every turn, no per-user profile, no use of other users' questions, and type-ahead from the public company list.
 
 **Phases.** The suggestion engine is built in phase 2 (weeks 8 to 12) and tuned in the pilot (weeks 13 to 16). The plan is in the [architecture](architecture.md), section 1a.6.
 

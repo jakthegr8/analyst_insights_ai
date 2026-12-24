@@ -11,13 +11,14 @@ CONTRACT = Path(__file__).resolve().parents[2] / "docs" / "contracts.md"
 
 def _texts_of_the_contract() -> dict[str, str]:
     section = CONTRACT.read_text().split("\n## 7.")[1].split("\n## 8.")[0]
-    rows = re.findall(r"^\| `((?:label|decline|reply|notice)[a-z_.]*)` \| (.+?) \|$", section, re.M)
+    keys = r"(?:label|decline|reply|notice|follow_up)[a-z_.]*"
+    rows = re.findall(rf"^\| `({keys})` \| (.+?) \|$", section, re.M)
     return dict(rows)
 
 
 def test_the_texts_are_those_of_the_contract() -> None:
     contract = _texts_of_the_contract()
-    assert len(contract) >= 19
+    assert len(contract) >= 27
     assert texts.TEXTS == contract
 
 

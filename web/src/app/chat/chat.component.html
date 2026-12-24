@@ -120,6 +120,7 @@
                   @if ($last) {
                     <aia-suggestions
                       [items]="turn.suggestions"
+                      [ended]="turn.status !== 'running'"
                       (pick)="talk.ask({ text: $event.text, suggestion_id: $event.suggestion_id })"
                     ></aia-suggestions>
                   }

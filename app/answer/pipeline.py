@@ -692,6 +692,7 @@ async def _stored_summary(a: Answer, row: CatalogDocument) -> bool:
     if summary is None:
         return False
     await a.source_line(templates.read_report(row.published_at))
+    a.outcome.passages = [summary]  # for the suggester: the stored text is the passage of the turn
     text = summary["answer_text"]
     for start, end in sentences(text):
         await a.code_sentence(text[start:end], passage=summary)

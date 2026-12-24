@@ -163,12 +163,11 @@
               @if (turn.checks) {
                 <aia-checks [checks]="turn.checks"></aia-checks>
               }
-              @if (turn.suggestions.length) {
-                <aia-suggestions
-                  [items]="turn.suggestions"
-                  (pick)="ask($event)"
-                ></aia-suggestions>
-              }
+              <aia-suggestions
+                [items]="turn.suggestions"
+                [ended]="turn.status !== 'running'"
+                (pick)="ask($event)"
+              ></aia-suggestions>
             </div>
           }
         </section>

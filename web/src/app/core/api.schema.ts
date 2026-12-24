@@ -346,6 +346,7 @@ export interface components {
             };
             company_key?: null | components["schemas"]["company_key"];
             suggestion_id?: string | null;
+            suggestions?: boolean;
         };
         TurnAccepted: {
             turn_id: string;

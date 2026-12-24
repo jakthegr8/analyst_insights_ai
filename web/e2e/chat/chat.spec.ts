@@ -3,7 +3,7 @@ import { expect, test } from '../support/app';
 import { askInChat, conversationLink, motion, openChat, watchSideScroll } from './chat';
 
 // The chat view (docs/specs/09-web-ui.md, "The two views"). The server takes 10 questions a
-// minute for each user: p01 has 4 here, p02 has 3, and p04 has 1. `views.spec.ts` has 1 as p02.
+// minute for each user: p01 has 5 here, p02 has 3, and p04 has 1. `views.spec.ts` has 1 as p02.
 
 const ANSWERED = 'What drives grain carloads at ZZRL?';
 const DECLINED = 'What is our view on ZZBK?';
@@ -78,6 +78,48 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
     await page.goBack();
     await expect(page.getByTestId('asked')).toHaveText([ANSWERED]);
   });
+
+  await test.step('The user turns the suggestions off', async () => {
+    const part = page.getByTestId('suggestions');
+    const control = part.getByTestId('suggestions-switch');
+    await expect(part.locator('.chips button')).toHaveCount(3);
+    await expect(control).toBeChecked();
+    await control.click();
+    await expect(part.locator('.chips button')).toHaveCount(0);
+    await expect(part.getByTestId('suggestions-state')).toHaveText('Suggestions are off.');
+    await expect(control).toBeFocused();
+    expect(await page.evaluate(() => localStorage.getItem('aia.suggestions'))).toBe('off');
+  });
+});
+
+test('A question with the suggestions off: the request says so, and the switch turns them on', async ({
+  page,
+}) => {
+  const sent = sentTurns(page);
+  // The page is opened again with the suggestions off: the browser kept the choice.
+  await page.addInitScript(() => {
+    if (localStorage.getItem('aia.suggestions') === null) {
+      localStorage.setItem('aia.suggestions', 'off');
+    }
+  });
+  await openChat(page, 'p01');
+  const turn = await askInChat(page, ANSWERED);
+  expect(sent).toEqual([expect.objectContaining({ suggestions: false })]);
+  const part = turn.getByTestId('suggestions');
+  const control = part.getByTestId('suggestions-switch');
+  await expect(control).toHaveAccessibleName('Suggestions');
+  await expect(control).not.toBeChecked();
+  await expect(part.getByTestId('suggestions-state')).toHaveText('Suggestions are off.');
+  await expect(part.locator('.chips button')).toHaveCount(0);
+
+  // The turn holds no suggestion: the row stays, so that the focus does not go away.
+  await control.click();
+  await expect(control).toBeChecked();
+  await expect(control).toBeFocused();
+  await expect(part.getByTestId('suggestions-state')).toHaveText(
+    'Suggestions are on. The next answer shows them.',
+  );
+  expect(await page.evaluate(() => localStorage.getItem('aia.suggestions'))).toBe('on');
 });
 
 test('A decline in the chat view: the text, and the checks in the panel', async ({ page }) => {

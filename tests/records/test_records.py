@@ -59,6 +59,8 @@ FULL: dict[str, Any] = {
             sent=True,
         )
     ],
+    # The passage that the writer read: the suggester is called for a turn that holds one.
+    "passages": [{"passage_id": "RPT000123_v1_0001", "answer_text": "Volumes recovered."}],
 }
 
 
@@ -129,7 +131,8 @@ def test_a_run_on_the_fakes(web: Any, loaded: Any, run_as: Any) -> None:
 
 def test_a_turn_on_the_fakes(web: Any, loaded: Any, run_as: Any) -> None:
     """Scenario: A turn on the fakes. And of specification 02: Usage reaches the record."""
-    run_as(answers(models={"writer": "fake 1"}, tokens={"writer": {"input": 120, "output": 30}}))
+    tokens = {"writer": {"input": 120, "output": 30}}
+    run_as(answers(models={"writer": "fake 1"}, tokens=tokens, passages=FULL["passages"]))
     web.ask_and_wait()
     (record,) = records(loaded, "turns").values()
     assert record["cost_usd"] == 0

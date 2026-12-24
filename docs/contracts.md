@@ -177,7 +177,7 @@ of [specs/01-input.md](specs/01-input.md) and changes nothing.
 | Passage size | 400 to 800 tokens; cap 1,024; overlap 12% where a section is cut |
 | Chart description; generated summary | Up to 150 tokens; up to 500 tokens |
 | Embedding | 1,024 dimensions |
-| Suggestions | 6 to 8 candidates; similarity 0.85 is a duplicate; wait 3 seconds; show up to 3 |
+| Suggestions | 3 to 4 candidates; the suggester reads the cited passages, or the first 3 when none is cited, and 600 characters of each, under short names; similarity 0.85 is a duplicate; a score under 0.05 is weak; wait 3 seconds; show up to 3 |
 | Type-ahead | From 2 characters; up to 10 results |
 | Policy snapshot | Check every 10 seconds; stale after 60 seconds |
 | Session | Ends after 8 hours, or after 30 minutes without a request |
@@ -222,6 +222,18 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `notice.older_evidence` | No report of the last 12 months that you can read covers this. The sources below are older. |
 | `notice.passage_only` | The assistant cannot write an answer at the moment. These passages match the question. |
 | `notice.partial_summary` | This report is too long to read whole. The summary covers the main passages of each section. |
+| `follow_up.report_points` | What are the key points of the report "{report}"? |
+| `follow_up.latest_reports` | What do the latest reports say about {company}? |
+| `follow_up.target_basis` | What is the price target on {company} based on? |
+| `follow_up.two_companies` | How does the view on {company} compare with the view on {other}? |
+| `follow_up.rating_history` | How did the rating on {company} change over time? |
+| `follow_up.price_target` | What is the price target on {company}? |
+| `follow_up.rating` | What is the rating on {company}? |
+| `follow_up.risks` | Which risks do the reports name for {company}? |
+
+The texts `follow_up.*` are the follow-up questions that code makes with no model
+([specs/07-suggestions.md](specs/07-suggestions.md)). Code fills `{company}` and `{other}` with
+company names of the company list and `{report}` with the title of a report.
 
 Pattern lists. They are in `app/settings.py`, are matched as whole words with letter case
 ignored, and are data: the product owner can change them without a change of the checks.

@@ -3,6 +3,7 @@ import { catchError, concat, finalize, Observable, of, scan, Subject, switchMap 
 
 import { ApiService } from './api.service';
 import { StreamEvent, Turn, TurnRequest } from './api.types';
+import { SuggestionsService } from './suggestions.service';
 import { TurnStreamService } from './turn-stream.service';
 
 export type TurnStep = Extract<StreamEvent, { event: 'status' }>['data']['step'];
@@ -18,6 +19,7 @@ export type ShownTurn = Turn & { step?: TurnStep };
 export class TurnRunnerService {
   private readonly api = inject(ApiService);
   private readonly stream = inject(TurnStreamService);
+  private readonly suggestions = inject(SuggestionsService);
 
   /** The number of accepted turns that run now. The mark of the chat view turns meanwhile. */
   running = 0;
@@ -30,7 +32,9 @@ export class TurnRunnerService {
    * `createTurn` is refused, with its `HttpErrorResponse`.
    */
   run(request: TurnRequest): Observable<ShownTurn> {
-    return this.api.createTurn(request).pipe(
+    // With the suggestions off, the server makes no call for them and the turn ends sooner.
+    const body = this.suggestions.on ? request : { ...request, suggestions: false };
+    return this.api.createTurn(body).pipe(
       switchMap((accepted) => {
         const started: ShownTurn = {
           ...accepted,

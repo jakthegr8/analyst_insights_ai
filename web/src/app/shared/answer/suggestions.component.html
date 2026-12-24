@@ -1,0 +1,33 @@
+@if (choice.on ? items.length || (ended && turnedOn) : ended) {
+  <section data-testid="suggestions">
+    <div class="head">
+      <h3>Suggested follow-ups</h3>
+      <label class="switch">
+        <input
+          #box
+          type="checkbox"
+          role="switch"
+          data-testid="suggestions-switch"
+          [checked]="choice.on"
+          (change)="set(box.checked)"
+        />
+        Suggestions
+      </label>
+    </div>
+    @if (!choice.on) {
+      <p class="state" data-testid="suggestions-state">Suggestions are off.</p>
+    } @else if (items.length) {
+      <ul class="chips">
+        @for (item of items; track item.suggestion_id) {
+          <li>
+            <button type="button" (click)="pick.emit(item)">{{ item.text }}</button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="state" data-testid="suggestions-state">
+        Suggestions are on. The next answer shows them.
+      </p>
+    }
+  </section>
+}

@@ -38,7 +38,7 @@ S7 builds these. S8 uses them and changes none.
 | `aia-turn` | `turn` (a turn, running or ended). Content of the screen: one control for this turn | `openSource`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps, the label, the source line, blocks with citation numbers, view tags and labels, notices, a decline with its offer, the saved time. With the class `free` it has no frame |
 | `aia-sources` | `sources`, `active` | `openReport` | The source list with quote, pages, date, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
 | `aia-checks` | `checks` | | The five lines of "Checks on this turn" |
-| `aia-suggestions` | `items` | `pick` | Up to 3 follow-up chips |
+| `aia-suggestions` | `items`, `ended` (false while the turn runs) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions" |
 | `aia-report-viewer` (S8) | `document_id`, `page`, `highlight` | `pageChange` | The PDF from `getReportFile`, opened at a page |
 | `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, and the conversation in the address. `#/ask` and `#/chat` use it |
 | `ConversationListService` | | The conversations of the user | Reads `listConversations` once for all readers, and forgets the list at sign-out |
@@ -230,6 +230,48 @@ conversation" control.
 
 - **WHEN** the list is empty
 - **THEN** the panel shows "No earlier conversations."
+
+### Requirement: The user can turn the suggestions off
+
+The part `aia-suggestions` SHALL show a heading row: the heading "Suggested follow-ups" and, at
+its right end, a switch with the label "Suggestions". The switch is a native checkbox with the
+role `switch`. The browser keeps the choice under the name `aia.suggestions`, and the start
+value is on. One choice holds for every screen with a question box.
+
+While the switch is off:
+
+- No screen shows follow-up chips, also for a turn that holds suggestions.
+- Every turn that a screen sends holds `suggestions: false`
+  ([07-suggestions.md](07-suggestions.md)). The server then makes no call for suggestions, and
+  the turn ends sooner.
+- Under a turn that has ended, the part shows the heading row and the line "Suggestions are
+  off.", so that the user can turn them on again. It shows nothing while the turn runs.
+
+While the switch is on, the part shows the chips of a turn that has some, and nothing for a
+turn with none. One case is different: the user turns the switch on under a turn with no
+suggestion. The row then stays with the line "Suggestions are on. The next answer shows them.",
+so that the switch and the keyboard focus do not go away.
+
+#### Scenario: The user turns the suggestions off
+
+- **WHEN** the user turns the switch off under an answer with follow-up chips
+- **THEN** the chips go, and the line "Suggestions are off." shows
+- **AND** the browser keeps the choice
+
+#### Scenario: A question with the suggestions off
+
+- **WHEN** the switch is off and the user asks a question
+- **THEN** the request holds `suggestions: false`
+
+#### Scenario: The page is opened again with the suggestions off
+
+- **WHEN** the browser keeps the choice "off" and the page loads
+- **THEN** the switch is off, no chip shows, and a question holds `suggestions: false`
+
+#### Scenario: The user turns the suggestions on again
+
+- **WHEN** the switch is off and the user turns it on under a turn with no suggestion
+- **THEN** the row stays with the line "Suggestions are on. The next answer shows them."
 
 ### Requirement: An answer can be copied with its label
 

@@ -161,7 +161,8 @@ async def _run(turn: RunningTurn, context: TurnContext, created_at: datetime) ->
         await _add_history(context)
         outcome = await _answer(context)
         began = clock.now()
-        shown.suggestions = await engine.suggest(context, outcome)
+        if context.request.suggestions:  # the user can turn them off: then no call is made
+            shown.suggestions = await engine.suggest(context, outcome)
         outcome.timings_ms["suggestions"] = _ms(began)
         if shown.suggestions:
             await turn.emit("suggestions", {"items": [s.as_json() for s in shown.suggestions]})

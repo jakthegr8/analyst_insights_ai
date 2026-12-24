@@ -69,6 +69,7 @@ class TurnRequest(Model):
     scope: Scope | None = None
     company_key: CompanyKey | None = None
     suggestion_id: str | None = None
+    suggestions: bool = True  # false: the user turned the follow-up suggestions off
 
 
 class TurnAccepted(Model):

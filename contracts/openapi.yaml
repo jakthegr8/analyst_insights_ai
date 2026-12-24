@@ -641,10 +641,21 @@ components:
             - type: "null"
             - { $ref: "schemas/input.schema.json#/$defs/company_key" }
         suggestion_id: { type: [string, "null"], description: Set when the question comes from a click on a suggestion or a starter. }
+        suggestions:
+          type: boolean
+          description: >
+            True when the request does not hold the field. False when the
+            user turned the follow-up suggestions off: the server then makes
+            no call for suggestions, and the turn ends with an empty
+            `suggestions` list.
       examples:
         - origin: ask
           conversation_id: null
           question: What is our target on ZZRL and what drives it?
+        - origin: ask
+          conversation_id: null
+          question: Which risks do the reports name for ZZRL?
+          suggestions: false
         - origin: report
           action: summary_short
           scope: { document_id: RPT000123 }

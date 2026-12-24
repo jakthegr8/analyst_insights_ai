@@ -143,9 +143,16 @@ class Settings(BaseSettings):
     fetch_schedule_utc: str = "01:00"  # Azure build
 
     # --- Suggestions and type-ahead ---------------------------------------
-    suggestion_candidates_min: int = 6
-    suggestion_candidates_max: int = 8
+    # A reply of 3 to 4 candidates comes inside the wait. One of 4 to 6 did not: see
+    # docs/suggestions.md, section 1a.
+    suggestion_candidates_min: int = 3
+    suggestion_candidates_max: int = 4
     suggestion_duplicate_similarity: float = 0.85
+    # What the suggester reads: the passages that the answer cites, or the first ones when it
+    # cites none, and the start of each. A small prompt gets its reply inside the wait.
+    suggestion_passages_uncited: int = 3
+    suggestion_passage_chars: int = 600
+    suggestion_score_floor: float = 0.05  # a candidate under it is weak and is not shown
     suggestion_wait_s: float = 3.0
     suggestions_shown: int = 3
     typeahead_min_chars: int = 2

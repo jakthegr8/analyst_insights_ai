@@ -52,6 +52,7 @@ export class StubChecksComponent {
 @Component({ selector: 'aia-suggestions', standalone: false, template: '' })
 export class StubSuggestionsComponent {
   @Input() items: Suggestion[] = [];
+  @Input() ended = true;
   @Output() readonly pick = new EventEmitter<Suggestion>();
 }
 
