@@ -560,7 +560,7 @@ The full specifications are in [retrieval.md](retrieval.md) and [suggestions.md]
 - **Answer writing.** The writer returns a list of claims. Each claim is one sentence tied to passages or facts. Code inserts structured values.
 - **Checks before release.** Code runs ten checks on each sentence: citation, number, stale number, support, entity, restricted, own view, status, draft and output. The support pass mark is 0.8 (starting value). After two dropped sentences the answer stops with a decline notice.
 - **Sentence release.** The first words are a code-written source line. Each checked sentence is appended to the ledger and then released.
-- **Suggestions.** Up to 3 follow-ups after an answer, up to 3 starters in an empty conversation, and type-ahead for company names. One separate small-model call returns 6 to 8 candidates. Four filters run in order. The call never blocks the answer. The system stores only counts per role, kind and template, and builds no per-user profile (D9).
+- **Suggestions.** Up to 3 follow-ups after an answer, up to 3 starters in an empty conversation, and type-ahead for company names. The user turns the follow-ups on with a switch that starts off. One separate small-model call returns 3 to 4 candidates, and code makes more by rule. Four filters run in order. The call never blocks the answer. The system stores only counts per role, kind and template, and builds no per-user profile (D9).
 
 Paths:
 

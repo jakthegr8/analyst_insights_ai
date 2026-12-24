@@ -242,7 +242,7 @@ Version C is the smallest Azure stack that keeps every function and every answer
 |---|---|
 | Users | About 20 testers (assumption) |
 | Questions | 2,000 a month (assumption). They include four runs of the acceptance set: 1,300 questions |
-| Reports | 4,000 in total. The set is fixed: no report is added. Each report is a PDF and its HTML page. About 3.2 GB, 48,000 pages and 120,000 passages |
+| Reports | 4,000 in total. The estimate adds no report after the load. Each report is a PDF and its HTML page. About 3.2 GB, 48,000 pages and 120,000 passages |
 | Other input | The publishing metadata, the coverage list, the restricted list, the entitlement list and the company names, as files |
 | Region | East US 2 (assumption) |
 
@@ -257,7 +257,7 @@ Four Azure services are created.
 | Models | One Microsoft Foundry resource: Azure OpenAI models | Data Zone Standard, pay-as-you-go | The four deployments of version A: router, writer, embedding and support check |
 | Checks on each question | The same Foundry resource: Prompt Shields and the personal-data check | Paid per call. About $3 a month | Both run on every question, as in versions A and B |
 | Parser | The same Foundry resource: Azure AI Content Understanding | Standard document extraction, paid per page | Used at load only: about 48,000 pages. It gives the reading order, each table with its rows and columns, and the text of a scanned page |
-| Search | Azure AI Search | Basic, 1 replica × 1 partition | One index: the passages, with the report attributes as filter fields. Hybrid search and the ranker. One replica has no service level agreement |
+| Search | Azure AI Search | Basic, 1 replica × 1 partition | One index: the passages, with the report attributes as filter fields. Hybrid search and the ranker. One synonym map of 42 research abbreviations. One replica has no service level agreement |
 | Files, lists, records | Azure Blob Storage | Hot tier, locally redundant, about 6 GB | Containers `raw`, `passages`, `facts` and `records`. Blob versioning on |
 
 The index needs about 4.2 GB of disk and 0.14 GB of vector memory. One Basic partition gives 15 GB and 5 GB.
@@ -288,7 +288,7 @@ The search service and the App Service plan are $86 of the $102. Versions A and 
 
 ### 8.5 What version C leaves out
 
-The rows below change speed, scale, security, records and operations. They do not change how an answer is made or checked. One row limits the content: no new report arrives after the load.
+The rows below change speed, scale, security, records and operations. They do not change how an answer is made or checked. One row limits the content: no new report arrives by itself after the load.
 
 | Part left out | Version C does this | Risk | Add it back |
 |---|---|---|---|
@@ -300,8 +300,8 @@ The rows below change speed, scale, security, records and operations. They do no
 | Admin application | An engineer replaces a list file. Blob versions keep the old file | No record of who approved a change of the restricted list or of the access of a role | Before the restricted list or the access of a role changes often |
 | Container Apps and registry | One App Service plan with one instance | No autoscale. Answers are slower when several testers ask at once. Enough for about 20 testers | When the testers become users |
 | Test packs and test environment | The acceptance set only: 325 cases | No proof at scale for the restricted list, for attacks or for numbers | Before launch |
-| Link to the publishing system | An engineer copies the 4,000 reports once. The set is fixed at 4,000 reports | No new report after the load | If the set must grow |
-| Key Vault, Azure Policy, delivery pipeline | No stored keys. One deployment script, run by hand | A setting can drift | Before a second environment exists |
+| Link to the publishing system | An engineer copies the first reports once. A fetch tool copies new reports from one SharePoint folder: an engineer starts it, and then the load | No new report arrives by itself. The tool did not run on a real site yet | If the set must grow |
+| Key Vault, Azure Policy, delivery pipeline | No stored keys. Terraform files and one deployment script, run by hand | A setting can drift | Before a second environment exists |
 
 The application code is the same in every version. To go from version C to version B, add the parts in this order: monitoring, the private network, the database with its ledger, the gateway, the test packs with their test environment, then the second region.
 
@@ -309,8 +309,7 @@ The application code is the same in every version. To go from version C to versi
 
 - Public endpoints for a proof of concept: the firm's security owner must accept them.
 - Load time and memory on one B1 instance. The rate of 1,200 documents an hour comes from the larger worker of the design.
-- Prompt Shields through the Foundry resource: Microsoft lists Content Safety and Language as bundled with it. The Prompt Shields quickstart names a Content Safety resource. The fallback is one Content Safety resource, a fifth service.
-- The background job feature of App Service on Linux: Microsoft lists it as supported. The page read does not state its release status. The fallback is to start the load from the console of the app.
+- The load job on the App Service plan: not built. A load runs on the machine of an engineer.
 - Fit of the Basic search tier: phase 0 measures the disk use on a sample.
 
 ## 9. Version D: proof of concept with savings
@@ -377,7 +376,7 @@ To get version C back, keep the plan on the B1 size, create a Basic search servi
 
 ### 9.4 Not verified
 
-- Each item of section 8.6, but for three: the load rate, the fit of the Basic search tier and Prompt Shields through the Foundry resource. The load job of version D reads the PDF text on its one vCPU, and its time is not measured.
+- Each item of section 8.6, but for two: the load rate and the fit of the Basic search tier. The load job of version D reads the PDF text on its one vCPU, and its time is not measured.
 - The CPU use of a question on the Free tier: not measured. The limit is 60 CPU minutes a day and 3 in any 5 minutes. The pages read do not state what happens at the limit.
 - A managed identity on the Free tier: the pages read do not state it. The fallback is the B1 size all month.
 - The compute use of the Serverless search tier: not measured. 20 Compute Unit hours a month and 10 at load are allowances.
