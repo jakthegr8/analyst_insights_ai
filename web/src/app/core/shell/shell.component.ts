@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { CREDIT } from '../credit';
 import { SessionService } from '../session.service';
 import { ViewService } from '../view.service';
 
@@ -26,6 +27,7 @@ export class ShellComponent {
     { route: '/coverage', text: 'Coverage and ratings' },
   ];
   readonly sides = { buy: 'Buy side', sell: 'Sell side', none: '' };
+  readonly credit = CREDIT;
   signOutFailed = false;
 
   /**

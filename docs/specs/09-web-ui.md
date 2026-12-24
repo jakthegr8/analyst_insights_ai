@@ -106,6 +106,19 @@ The chat view has them in the side bar.
 - **WHEN** the user chooses sign-out
 - **THEN** the session is deleted on the server, and the sign-in screen shows
 
+### Requirement: The application names its developer
+
+The application SHALL show one credit line: "Developed by" and the name of the developer. The text
+is in one file, `core/credit.ts`. The footer shows it: on every screen of the classic view, and on
+the sign-in screen in both views. The chat view shows it in the open side bar, below the label
+"Proof of concept · sample data".
+
+#### Scenario: The credit line
+
+- **WHEN** the sign-in screen or a screen of the classic view shows
+- **THEN** the footer shows the credit line
+- **AND** in the chat view the open side bar shows it, and the rail does not
+
 ### Requirement: The ask screen streams a checked answer
 
 The ask screen SHALL send a question with `createTurn` and read the answer with `streamTurn`. It
@@ -446,7 +459,8 @@ The sign-in screen has the header and the footer in both views.
 In the chat view the shell SHALL NOT draw the header, the tabs and the footer. It SHALL draw a
 side bar on the left with: the mark and the name of the product, "New conversation", links to the
 three screens, the conversations of the user with title and date, newest first, the display name
-with the role and the side, sign-out, the switch, and the label "Proof of concept · sample data".
+with the role and the side, sign-out, the switch, the label "Proof of concept · sample data", and
+the credit line.
 The report search, the report screen and the coverage screen open in this frame, and their content
 does not change.
 
@@ -579,7 +593,7 @@ this table know that there are two views. All paths are under `web/src/app/`.
 |---|---|
 | The classic view | `ask/`. In `core/shell/`: the tabs, which are the `nav` with `links` |
 | The chat view | `chat/` and `core/chat-frame/`. In `core/shell/`: the element `aia-chat-frame` around `main`, and `full`. In `shared/answer/`: the content and the class `free` of `aia-turn`. In `core/turn-runner.service.ts`: `running` and `ended`. `core/kept.ts`, which the view setting uses too |
-| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, the header and the footer of the shell, and every other screen and shared part |
+| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/credit.ts`, the header and the footer of the shell, and every other screen and shared part |
 | Both views exist | `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route), `core/core.module.ts`, `core/shell/` (`frame` and the switch), `core/chat-frame/` (the switch) and `report/report.component.ts` (the ask route of the view) |
 
 To remove the chat view:

@@ -243,12 +243,14 @@ ul {
 
 .date,
 .role,
-.poc {
+.poc,
+.credit {
   color: var(--aia-muted);
 }
 
 .date,
-.poc {
+.poc,
+.credit {
   display: block;
   font-size: 13px;
 }

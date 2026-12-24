@@ -8,6 +8,7 @@ import { BehaviorSubject } from 'rxjs';
 
 import { conversation, CONVERSATION_ID, session } from '../../shared/answer/samples';
 import { CoreModule } from '../core.module';
+import { CREDIT } from '../credit';
 import { sessionGuard } from '../session.guard';
 import { ShellComponent } from '../shell/shell.component';
 import { TurnRunnerService } from '../turn-runner.service';
@@ -213,6 +214,18 @@ describe('The frame of the chat view', () => {
     expect(mark.classList).withContext('it woke once, and does not wake again').not.toContain(
       'mark-in',
     );
+  });
+
+  it('The credit line: the footer shows it, and the open side bar of the chat view', async () => {
+    await router.navigateByUrl('/sign-in');
+    await settle();
+    expect(words(page.querySelector('footer'))).toContain(CREDIT);
+    await open('/reports');
+    expect(side()?.contains(part('credit'))).toBeTrue();
+    expect(words(part('credit'))).toBe(CREDIT);
+    TestBed.inject(ChatFrameService).sideOpen = false;
+    fixture.detectChanges();
+    expect(part('credit')).withContext('the rail has icons only').toBeNull();
   });
 
   it('signs out from the side bar, and the sign-in screen has the header and the footer', async () => {
