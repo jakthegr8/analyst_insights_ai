@@ -206,7 +206,7 @@ The service publishes no queries-per-second figure for search. The pilot load te
 | NFR-034 | Access by collection | Six collections, each with one switch. Access inside an open collection follows the role (NFR-143). States: off, all signed-in users, named roles. Every collection starts off. A change needs no rebuild | Paired-user pack: 0 of 200 pairs show a passage from a closed collection | Evaluation gate | Compliance | Must |
 | NFR-035 | Switch changes | One officer can tighten a switch. Loosening needs two officers | Admin action and approval records | Audit | Compliance | Must |
 | NFR-036 | Prompt-attack defence in documents | Every document is sanitised at load. External content, drafts and notes are also scanned, and hits are quarantined. Stored passages are re-scanned when the shield model changes | Quarantine table; injection pack: 0 of 300 | Evaluation gate | Security | Must |
-| NFR-037 | Prompt-attack defence in questions | Each question is scanned in parallel with the router | Injection pack: 0 of 300 | Evaluation gate | Security | Must |
+| NFR-037 | Prompt-attack defence in questions | Each question is scanned, in parallel with the router when the router is asked | Injection pack: 0 of 300 | Evaluation gate | Security | Must |
 | NFR-038 | Output handling | Code escapes the text and builds every link. Model-written links are removed | Sentence check 10 in [quality.md](quality.md) | Evaluation gate | Engineering lead | Must |
 | NFR-039 | No agency | The writer has no tools. The assistant is read-only. A multi-step plan has at most 4 steps, and code validates each step | Plan steps on the turn | Evaluation gate | Engineering lead | Must |
 | NFR-040 | Abuse limits | 10 questions a minute and 500 a day per user (starting values) | Application counters | Load test | Security | Should |
@@ -221,7 +221,7 @@ The service publishes no queries-per-second figure for search. The pilot load te
 | Risk | Control |
 |---|---|
 | LLM01:2026 Prompt Injection | Sanitise and scan (NFR-036, NFR-037); no tools |
-| LLM02:2026 Sensitive Information Disclosure | Collection switches; restricted list; no cache |
+| LLM02:2026 Sensitive Information Disclosure | Collection switches; restricted list; no answer cache |
 | LLM03:2026 Excessive Agency | Read-only; typed plan |
 | LLM04:2026 Supply Chain | Pinned versions; supplier register |
 | LLM05:2026 Data and Model Poisoning | Systems of record only; scan; quarantine |

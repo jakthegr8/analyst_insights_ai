@@ -342,7 +342,7 @@ async def test_reports_by_topic(desk: Desk) -> None:
     assert set(query.content_types) == {"key_points", "doc_summary"}
     hits = [block.report_hit for block in result.shown.blocks]
     assert hits and len({hit.document_id for hit in hits if hit}) == len(hits)
-    assert not desk.called("writer")
+    assert not desk.called("router") and not desk.called("writer")
     for hit in hits:
         assert hit and hit.ranker_score and hit.ranker_score >= 2.0
         assert hit.snippet and hit.snippet.hit and hit.page

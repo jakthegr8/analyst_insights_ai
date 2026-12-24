@@ -2,14 +2,17 @@
 
 import hashlib
 import json
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
+from app.adapters.fake_files import MemoryFileStore
 from app.facts import lookups
 from app.models.base import Role
+from app.models.loading import CatalogDocument
 from app.policy.snapshot import current_snapshot
-from app.ports import ports
+from app.ports import Ports, ports, set_ports
 from tests.conftest import TestClock
 from tests.contract.schemas import check_api
 from tests.facts.catalogue import (
@@ -25,6 +28,7 @@ from tests.facts.catalogue import (
     document,
     name,
     put_rows,
+    put_summary,
     rows_of,
 )
 from tests.facts.conftest import ANALYST, KEEPER, Site
@@ -295,6 +299,111 @@ def test_a_report_with_no_first_page_box(site: Site) -> None:
     check_api("ReportDetail", reply)
     assert (reply["key_facts"], reply["company"], reply["summary"]) == ([], None, None)
     assert not reply["has_summary"]
+
+
+@pytest.fixture
+def passage_reads(site: Site, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The paths of the passage files that the test reads, in their order."""
+    get = site.files.get
+    paths: list[str] = []
+
+    async def counted(area: Any, path: str) -> bytes:
+        if area == "passages":
+            paths.append(path)
+        return await get(area, path)
+
+    monkeypatch.setattr(site.files, "get", counted)
+    return paths
+
+
+def summary_text(site: Site, number: str = "RPT000123") -> str | None:
+    reply = site.get(f"/api/reports/{number}")
+    assert reply.status_code == 200
+    summary = reply.json()["summary"]
+    return summary["text"] if summary else None
+
+
+def test_a_report_that_is_opened_a_second_time(site: Site, passage_reads: list[str]) -> None:
+    first = site.get("/api/reports/RPT000123").json()
+    assert first["summary"]["text"] == "Text 2 of RPT000123."
+    assert site.get("/api/reports/RPT000123").json() == first
+    assert passage_reads == ["RPT000123/v1.json"]
+
+
+def test_a_report_that_was_loaded_again(site: Site, passage_reads: list[str]) -> None:
+    assert summary_text(site) == "Text 2 of RPT000123."
+    # A run that stopped left version 1 unfinished, and the next run writes its file again.
+    site.run(put_summary, site.files, "RPT000123_v1_0002", "Text of the second run.")
+    site.run(change, site.files, CATALOGUE, "RPT000123", load_job_id="load_20250926_02")
+    assert summary_text(site) == "Text of the second run."
+
+    # One part of the key changes at each step: the version, then the summary passage.
+    site.run(put_summary, site.files, "RPT000123_v2_0002", "Text of version 2.")
+    site.run(change, site.files, CATALOGUE, "RPT000123", version=2)
+    assert summary_text(site) is None  # the file of version 2 has another passage
+    site.run(change, site.files, CATALOGUE, "RPT000123", summary_passage_id="RPT000123_v2_0002")
+    assert summary_text(site) == "Text of version 2."
+    site.run(put_summary, site.files, "RPT000123_v2_0003", "Another passage of version 2.")
+    site.run(change, site.files, CATALOGUE, "RPT000123", summary_passage_id="RPT000123_v2_0003")
+    assert summary_text(site) == "Another passage of version 2."
+    assert summary_text(site) == "Another passage of version 2."
+    assert passage_reads == ["RPT000123/v1.json", "RPT000123/v1.json", *["RPT000123/v2.json"] * 3]
+
+
+def test_a_kept_summary_of_a_report_that_the_user_may_no_longer_read(
+    site: Site, clock: TestClock, passage_reads: list[str]
+) -> None:
+    for number in ("RPT000123", "RPT000124"):
+        assert summary_text(site, number) == f"Text 2 of {number}."
+    clock.advance(days=1)  # Sample Pipelines Co. is restricted now, and RPT000123 names it
+    site.run(site.files.stat, "facts", RESTRICTED)
+    reply = site.get("/api/reports/RPT000123")
+    failed(reply, 403, "restricted")
+    assert "Text 2" not in reply.text
+
+    grant(site, "trading", ["ficc"])
+    reply = site.get("/api/reports/RPT000124")
+    failed(reply, 404, "not_found")
+    assert "Text 2" not in reply.text
+    assert len(passage_reads) == 2
+
+
+def test_the_oldest_kept_summary_goes_first(
+    site: Site, passage_reads: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert lookups._SUMMARIES_KEPT == 256  # the number of docs/specs/11-lookups.md
+    monkeypatch.setattr(lookups, "_SUMMARIES_KEPT", 2)
+    site.run(put_summary, site.files, "RPT000125_v1_0001", "Text of RPT000125.")
+    site.run(change, site.files, CATALOGUE, "RPT000125", summary_passage_id="RPT000125_v1_0001")
+    opened = ["RPT000123", "RPT000124", "RPT000125", "RPT000124", "RPT000123"]
+    for number in opened:
+        assert summary_text(site, number)
+    # RPT000124 was kept when RPT000125 came, and RPT000123, the oldest, was not.
+    assert passage_reads == [f"{number}/v1.json" for number in [*opened[:3], "RPT000123"]]
+
+
+def test_a_summary_that_the_file_does_not_hold_is_not_kept(
+    site: Site, passage_reads: list[str]
+) -> None:
+    site.run(change, site.files, CATALOGUE, "RPT000125", summary_passage_id="RPT000125_v1_0001")
+    assert summary_text(site, "RPT000125") is None  # no passage file
+    site.run(put_summary, site.files, "RPT000125_v1_0009", "Another passage.")
+    assert summary_text(site, "RPT000125") is None  # a file with no such passage
+    site.run(put_summary, site.files, "RPT000125_v1_0001", "Text of RPT000125.")
+    assert summary_text(site, "RPT000125") == "Text of RPT000125."
+    assert passage_reads == ["RPT000125/v1.json"] * 3
+
+
+async def test_the_kept_summaries_of_two_file_stores_are_apart(ports: Ports) -> None:
+    """The same row in two stores, as in two tests: each store gives its own text."""
+    passage_id = "RPT000123_v1_0002"
+    row = CatalogDocument.model_validate(document("RPT000123", summary_passage_id=passage_id))
+    for text in ("Text of the first store.", "Text of the second store."):
+        store = MemoryFileStore()
+        await put_summary(store, passage_id, text)
+        set_ports(replace(ports, files=store))
+        summary = await lookups._summary(row)
+        assert summary and summary.text == text
 
 
 def test_a_withdrawn_report(site: Site) -> None:

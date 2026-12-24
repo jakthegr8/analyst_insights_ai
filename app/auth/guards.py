@@ -64,8 +64,15 @@ async def require_user(request: Request, session: str | None = Security(session_
     log reads it there. The session routes read `request.state.session`.
     """
     found = None
+    if session:
+        # Before any read: a session whose time is over ends also when the accounts file
+        # cannot be read, and its request gets 401.
+        sessions.end_timed_out()
     if session and sessions.find(session):
-        await sessions.sweep()
+        # The watcher reads the accounts file on each of its rounds. A request reads it only
+        # when the watcher is late by half a round: with the time of that read, the sessions
+        # of a changed account still end within 10 seconds.
+        await sessions.sweep(1.5 * _round_s())
         found = sessions.find(session)
     if found is None:
         headers = {}
@@ -120,13 +127,22 @@ async def start_session(
     return session
 
 
+def _round_s() -> float:
+    """One round of the watcher: half of the check period, and never over 5 seconds.
+
+    The sessions of a changed account end within 10 seconds (docs/specs/03-accounts-and-sessions.md)
+    also when the check period of the snapshot is set longer.
+    """
+    return min(settings.snapshot_check_every_s / 2, 5.0)
+
+
 async def _watch() -> None:
-    """Ends sessions with no request to notice it: within half of the check period."""
+    """Ends sessions with no request to notice it: within one round."""
     while True:
-        await asyncio.sleep(settings.snapshot_check_every_s / 2)
+        await asyncio.sleep(_round_s())
         try:
             await sessions.sweep()
-        except Exception as fault:  # the next round tries again; each request sweeps as well
+        except Exception as fault:  # the next round tries again; a request then reads as well
             log("error", level=logging.ERROR, error=type(fault).__name__)
 
 

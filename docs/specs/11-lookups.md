@@ -148,10 +148,41 @@ the fields of the catalogue row and these three parts.
 
 The reply gives `report_reason` and `industry` by the rules of `listReports`.
 
+`getReport` SHALL keep a summary that it has read in the memory of the process, so the passage
+file of a report version is read once and not at every request. The key of a kept summary is the
+`document_id`, the `version`, the `summary_passage_id` and the `load_job_id` of the catalogue
+row. The loader writes a passage file again only under a new version or in a new run, so a
+report that is loaded again is read again. The rules for 404 and 403 SHALL be applied at every
+request, before a kept summary is used. At most 256 summaries are kept, and the oldest goes
+first. A summary that could not be read, because the file is missing or does not hold the
+passage, is not kept. Nothing else of a report is kept, and no text that a model wrote for a
+turn: this is not the answer cache that NFR-042 forbids.
+
+`shortcut: a passage file that is changed by hand in the store, and not by the loader, is not
+noticed: the kept summary is given until the application starts again or the report is loaded
+again. Each process keeps its own summaries.`
+
 #### Scenario: A report with a generated summary
 
 - **WHEN** the catalogue row has a `summary_passage_id` and `has_analyst_summary` is false
 - **THEN** `summary.source` is `generated`, and the fake models record no call
+
+#### Scenario: A report that is opened a second time
+
+- **WHEN** `getReport` is called twice for the same live version of a report
+- **THEN** the second call reads no passage file, and gives the same reply
+
+#### Scenario: A report that was loaded again
+
+- **WHEN** the catalogue row of a report gets a new `load_job_id`, or a new `version`
+- **THEN** `getReport` reads the passage file again and gives the summary that it holds now
+
+#### Scenario: A kept summary of a report that the user may no longer read
+
+- **WHEN** the summary of a report is kept, and then a company that the report names becomes
+  restricted
+- **THEN** `getReport` replies 403 `restricted`, with no text of the summary
+- **AND** a user whose role may not read the report gets 404 `not_found`
 
 #### Scenario: A report that names other companies
 

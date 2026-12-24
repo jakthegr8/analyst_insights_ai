@@ -237,10 +237,14 @@ screened again against the restricted list in force now: an earlier answer on a 
 restricted now is shown as a decline, and its record file does not change. An answer that used
 a report with no live version now is shown as a decline with the text
 `decline.withdrawn_content`. A change of the user's role does not change the history. The index
-of conversations is held in memory and built at start from the record files.
+of conversations is held in memory and built at start from the record files. The start reads the
+record files 16 at a time and adds them to the index in their listed order. A record file that is
+not valid is logged and left out, and the start goes on. Any other fault of a read stops the
+start.
 
-`shortcut: the start reads every record file; fine for the record count of a pilot. Keep an
-index file, or use the database of versions A and B, when the start takes over 30 seconds.`
+`shortcut: the start reads every record file, 16 at a time; fine for the record count of a
+pilot. Keep an index file, or use the database of versions A and B, when the start takes over
+30 seconds.`
 
 #### Scenario: After a restart
 
@@ -271,6 +275,10 @@ shared store before a second instance runs.`
 
 The record SHALL hold the tokens per role and a cost in US dollars: tokens times the price of
 each model in the settings. A model with no price in the settings costs 0.
+
+`shortcut: the writer gives its tokens as the last item of its stream. An answer that stops
+before that item is used holds no writer tokens, so its cost is too low. Let the adapter report
+them if stops become common.`
 
 #### Scenario: A turn on the fakes
 

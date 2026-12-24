@@ -211,6 +211,31 @@ def _own_view_fault(v: Verdict) -> str | None:
     return None
 
 
+def _about_restricted(a: Answer, v: Verdict) -> bool:
+    """Check 6, on the snapshot of this moment."""
+    return a.names_restricted(v.text) or any(
+        a.passage_is_restricted(passage) for passage in v.passages
+    )
+
+
+def _is_live(a: Answer, v: Verdict) -> bool:
+    """Check 8, on the snapshot of this moment."""
+    return all(map(a.passage_is_live, v.passages)) and all(map(a.fact_is_live, v.facts))
+
+
+def check_again(a: Answer, v: Verdict) -> None:
+    """Apply checks 6 and 8 again, at the release of the claim.
+
+    A claim waits for the claims before it, and the snapshot may change in that time: a company
+    becomes restricted, a report is withdrawn. A check that failed stays failed: a claim that
+    was restricted when its checks ran has no support verdict, so it is never released.
+    """
+    fails_now = {"restricted": _about_restricted(a, v), "status": not _is_live(a, v)}
+    for result in v.results:
+        if fails_now.get(result.check):
+            result.result = "fail"
+
+
 async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> Verdict:
     """Run the checks on one claim. The caller releases it only when none failed.
 
@@ -244,9 +269,7 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     await _find_stale(a, written, v)  # as written: a value that became a slot counts too
 
     entity = _entity_fault(a, v)
-    about_restricted = a.names_restricted(v.text) or any(
-        a.passage_is_restricted(passage) for passage in v.passages
-    )
+    about_restricted = _about_restricted(a, v)
     own_view = _own_view_fault(v)
     if not v.failed() and not about_restricted and own_view is None:
         await _check_support(claim, v)  # the one model call: not for a sentence that is lost
@@ -254,8 +277,7 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     v.note("entity", entity, failed=entity is not None)
     v.note("restricted", None, failed=about_restricted)
     v.note("own_view", own_view, failed=own_view is not None)
-    live = all(map(a.passage_is_live, v.passages)) and all(map(a.fact_is_live, v.facts))
-    v.note("status", None, failed=not live)
+    v.note("status", None, failed=not _is_live(a, v))
     v.note("draft", None, failed=any(passage["draft"] for passage in v.passages))
     v.note("output", None, failed=not v.text)
 

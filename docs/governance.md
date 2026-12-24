@@ -436,7 +436,7 @@ The design does not yet hold the text of a staff privacy and monitoring notice. 
 | Data zone | Azure Policy denies Global model deployments | Not named yet |
 | Rate limits | 10 questions a minute and 500 a day per user (starting values) | Not named yet |
 | Injection, at load | Every document is sanitised. External content, drafts and notes are also scanned. Hits are quarantined | Not named yet |
-| Injection, at question | Each question is scanned in parallel with the router | Not named yet |
+| Injection, at question | Each question is scanned, in parallel with the router when the router is asked | Not named yet |
 | Quarantine release | In-house content | Content owner |
 | Kill switches | Per collection, per path, and one global passage-only mode | Named in each runbook |
 | Penetration test | | Security |
@@ -452,7 +452,7 @@ Controls mapped to the OWASP Top 10 for LLM applications, 2026 edition:
 | Risk | Control |
 |---|---|
 | LLM01:2026 Prompt Injection | Sanitise and scan; no tools |
-| LLM02:2026 Sensitive Information Disclosure | Switches; restricted list; no cache |
+| LLM02:2026 Sensitive Information Disclosure | Switches; restricted list; no answer cache |
 | LLM03:2026 Excessive Agency | Read-only; typed plan |
 | LLM04:2026 Supply Chain | Pinned versions; supplier register |
 | LLM05:2026 Data and Model Poisoning | Systems of record only; scan; quarantine |

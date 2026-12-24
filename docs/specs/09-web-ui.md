@@ -39,7 +39,7 @@ S7 builds these. S8 uses them and changes none.
 | `aia-sources` | `sources`, `active` | `openReport`, `choose` (the number of a source), `leave` (Escape on a source) | The source list, one box for each report: its title, kind, date and analyst, a row for each passage with number, pages and quote, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
 | `aia-checks` | `checks` | | The five lines of "Checks on this turn", each with one line that says what the check does. `checkSummary` gives the result in one line |
 | `aia-suggestions` | `items`, `ended` (false while the turn runs) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions". The look of the switch is the class `aia-switch` of `styles.css` |
-| `aia-report-viewer` (S8) | `document_id`, `page`, `highlight` | `pageChange` | The PDF from `getReportFile`, opened at a page |
+| `aia-report-viewer` (S8) | `document_id`, `page`, `highlight`, `startedFile` (not required: a request for the file that the screen started before the viewer was on the page) | `pageChange` | The PDF from `getReportFile`, opened at a page. It takes the reply of `startedFile` once, for its first load of that report, and calls `getReportFile` itself for every other load and for "Try again" |
 | `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, stop, ask again, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, the wait after too many questions, and the conversation in the address. `#/ask` and `#/chat` use it |
 | `ConversationListService` | | The conversations of the user | Reads `listConversations` once for all readers, and forgets the list at sign-out |
 
@@ -503,6 +503,25 @@ The screen SHALL load `getReport` and show the header, the summary panel, the "A
 report" panel, the key facts table and the report viewer. A tag of the header that does not say
 what it is has a name for a screen reader: "Industry", "Region", "Report reason" and "Analyst".
 
+The screen SHALL ask for the file with `getReportFile` at the same moment as `getReport`, so the
+file loads while the screen waits for the report. The viewer takes that request once, for its
+first load of the report. The screen SHALL cancel the request, and drop a reply that has come,
+when `getReport` fails, when another report opens and when the screen closes. Each open of a
+report SHALL ask for the file again: the screen keeps no file, because a report can be withdrawn
+or restricted in between.
+
+#### Scenario: The file is asked for with the report
+
+- **WHEN** the screen opens a report
+- **THEN** `getReportFile` is called before `getReport` replies
+- **AND** the viewer shows that file, and `getReportFile` is called once
+
+#### Scenario: Another report opens before the file arrived
+
+- **WHEN** the user opens a second report while the file of the first one loads
+- **THEN** the request of the first report is cancelled, and the viewer never shows its file
+- **AND** the screen asks for the file of the second report
+
 #### Scenario: The summary
 
 - **WHEN** `getReport` gives a `summary`
@@ -545,6 +564,8 @@ what it is has a name for a screen reader: "Industry", "Region", "Report reason"
 
 - **WHEN** `getReport` replies 403 `restricted`
 - **THEN** the screen shows "This report is not available." and no title, company or page
+- **AND** the request for the file is cancelled if it still runs, its reply is dropped, and no
+  viewer is shown
 
 #### Scenario: A newer report exists
 

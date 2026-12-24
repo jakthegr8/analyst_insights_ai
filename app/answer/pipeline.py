@@ -192,7 +192,13 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
     router = None
     if request.question:
         await _check_personal_data(a)
-        router = await _ask_router(a, history)
+        if request.action == "topic_search" and not request.scope:
+            # The screen has set the path, so the router is not asked. That is no fault: the
+            # turn is not degraded, and the question is used as written. With a scope the turn
+            # is a question on one report: the router types it, as it types any question.
+            await _check_prompt_attack(a)
+        else:
+            router = await _ask_router(a, history)
     a.question = router.standalone_question if router else request.question or ""
     unclear = _find_companies(a, router)
 
@@ -258,9 +264,36 @@ async def _check_personal_data(a: Answer) -> None:
         raise Declined("out_of_scope", texts.text("decline.personal_data"))
 
 
+def _read_shield(a: Answer, shield: ShieldResult | BaseException) -> None:
+    """Set the prompt attack check. Declines on an attack, and when the check did not run."""
+    assert a.checks
+    if isinstance(shield, Unavailable):
+        raise declined("service_problem")
+    if isinstance(shield, BaseException):
+        raise shield
+    a.checks.prompt_attack = "blocked" if shield.attack_in_question else "passed"
+    if shield.attack_in_question:
+        raise declined("out_of_scope")
+
+
+async def _check_prompt_attack(a: Answer) -> None:
+    """The prompt attack check alone, for a turn that asks no router.
+
+    The status and the timing have the names of the step with the router, so that the stream
+    and the record keep their shape.
+    """
+    await a.status("routing")
+    shield: ShieldResult | Unavailable
+    with a.timed("routing"):
+        try:
+            shield = await ports().models.shield(a.request.question or "")
+        except Unavailable as down:
+            shield = down  # `_read_shield` declines on it, as it does beside the router
+    _read_shield(a, shield)
+
+
 async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None:
     """The prompt attack check and the router, in parallel. The check is read first."""
-    assert a.checks
     await a.status("routing")
     question = a.request.question or ""
     matches: dict[str, str] = {}
@@ -302,13 +335,7 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
     shield, reply = results
     if isinstance(reply, StructuredReply):
         a.used("router", reply.usage)
-    if isinstance(shield, Unavailable):
-        raise declined("service_problem")
-    if isinstance(shield, BaseException):
-        raise shield
-    a.checks.prompt_attack = "blocked" if shield.attack_in_question else "passed"
-    if shield.attack_in_question:
-        raise declined("out_of_scope")
+    _read_shield(a, shield)
     if isinstance(reply, Unavailable):
         a.degrade("router_unavailable")
         return None

@@ -656,7 +656,7 @@ Six enforcement points:
 
 - Every document is sanitised at load. External content, drafts and notes are also scanned. Prompt Shields takes at most 5 documents and 10,000 characters a call, so about 5 passages. Hits are quarantined. Stored passages are re-scanned when the shield model changes.
 - In-house published reports are not scanned. They passed supervisory approval, and a false alarm would cut coverage.
-- Each question is scanned in parallel with the router.
+- Each question is scanned, in parallel with the router when the router is asked.
 - The application calls the shield itself, so the control does not depend on the model supplier. Not every model supplier in Foundry offers a deployment guardrail.
 
 ### 8.5 Records (D6)
@@ -680,7 +680,7 @@ Six enforcement points:
 | Risk | Control |
 |---|---|
 | LLM01:2026 Prompt Injection | Section 8.4; no tools |
-| LLM02:2026 Sensitive Information Disclosure | Switches; restricted list; no cache |
+| LLM02:2026 Sensitive Information Disclosure | Switches; restricted list; no answer cache |
 | LLM03:2026 Excessive Agency | Read-only; typed plan |
 | LLM04:2026 Supply Chain | Pinned versions; supplier register |
 | LLM05:2026 Data and Model Poisoning | Systems of record only; scan; quarantine |

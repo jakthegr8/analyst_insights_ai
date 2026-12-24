@@ -10,13 +10,13 @@ lookups of S4. Design: [retrieval.md](../retrieval.md), sections 1a, 5 and 6.
 |---|---|---|---|
 | 1 | Policy snapshot is fresh | `checks` | Code |
 | 2 | Personal-data check on the question. Findings are replaced; a finding ends the turn | | Code, model |
-| 3 | In parallel: prompt attack check and router | `routing` | Models |
+| 3 | In parallel: prompt attack check and router. A topic search with no scope runs the check alone and asks no router | `routing` | Models |
 | 4 | Companies are found with the matching rule. Restricted check | | Code |
 | 5 | The router output is validated. The path is chosen | | Code |
 | 6 | Lookups, or one hybrid query, the status filter and the evidence gate | `lookup`, `searching` | Code, search |
 | 7 | The source line is sent | | Code |
-| 8 | The writer returns claims, one at a time | `reading`, `writing` | Model |
-| 9 | Each claim passes the sentence checks and is released as a block | `checking` | Code, support model |
+| 8 | The writer returns claims, one at a time. The checks of a claim start when the writer has given it, at most 4 claims ahead of the release | `reading`, `writing` | Model |
+| 9 | Each claim passes the sentence checks, which run beside the writer stream, and is released as a block, in the order the writer gave the claims | `checking` | Code, support model |
 | 10 | Suggestions: one call and a wait of up to 3 seconds ([07-suggestions.md](07-suggestions.md)) | | S6 |
 | 11 | The turn record is written, then `done` is sent ([08-turns-and-records.md](08-turns-and-records.md)) | | S6 |
 
@@ -79,11 +79,22 @@ is the only form that a later step, a model, a log or the turn record gets. A fi
 turn. The prompt attack check SHALL then run in parallel with the router, and its result SHALL
 be read before any router output is used.
 
+For a turn with the action `topic_search` and no scope the prompt attack check SHALL run alone,
+after the personal-data check: the router is not asked. The turn SHALL send the status `routing`
+all the same, and SHALL record the time of the check under `routing`, so that the stream and the
+turn record keep their form.
+
 #### Scenario: A prompt attack
 
 - **WHEN** the shield reports an attack in the question
 - **THEN** the turn declines with `out_of_scope`, and `checks.prompt_attack` is `blocked`
 - **AND** the router output is thrown away
+
+#### Scenario: A prompt attack in a topic search
+
+- **WHEN** the shield reports an attack in the words of a topic search
+- **THEN** the turn declines with `out_of_scope`, and `checks.prompt_attack` is `blocked`
+- **AND** no search runs, and no report is shown
 
 #### Scenario: A card number in the question
 
@@ -97,6 +108,7 @@ be read before any router output is used.
 
 - **WHEN** the shield or the personal-data check raises `Unavailable`
 - **THEN** the turn declines with `service_problem`, and the check is recorded as `unavailable`
+- **AND** the same holds for a topic search, where the shield runs alone
 
 ### Requirement: Companies are found by one matching rule
 
@@ -219,10 +231,58 @@ not ask which company is meant.
 
 ### Requirement: The screen sets the scope, the router does not
 
-A turn with `scope.document_id` SHALL run path I, D or E on that report. A turn with the action
-`topic_search` SHALL run path C2. The router SHALL not change either. A scope that names no live
-report, or one that the user may not read, never reaches `run_turn`: `createTurn` replies 404, as
-[08-turns-and-records.md](08-turns-and-records.md) gives it.
+A turn with `scope.document_id` SHALL run path I, D or E on that report, or path H when the
+router types its question `sensitive` or `small_talk`. A turn with the action `topic_search` and
+no scope SHALL run path C2. The router SHALL not change either. A scope that names no live
+report, or one that the user may not read, never reaches `run_turn`: `createTurn` replies 404,
+as [08-turns-and-records.md](08-turns-and-records.md) gives it.
+
+The action of the screen decides the path of a topic search, so the router SHALL not be asked for it
+at all. This holds for a topic search with no scope, which is what the search screen sends. A turn
+with the action `topic_search` and a scope is a question on one report: the router SHALL be asked
+for it as for any question, so the question is typed, and a request for advice declines. No router
+output exists for a topic search with no scope, and these rules follow. The search SHALL run on the
+question as the user wrote it, after the personal-data check: no standalone question is written from
+the earlier turns of the conversation. The question SHALL not be typed: a topic search is never
+`sensitive` or `small_talk`, and path H does not run for it. A weak match SHALL count for nothing,
+because no router output lists its company. Beside the `company_key` of the request, only a company
+that the company list itself finds in the words, by a strong match, filters the hits, declines the
+turn with `restricted` or makes the turn ask which company is meant. A weak match of a restricted
+company does not decline the turn: the query and the gate still leave out every report that covers
+or names that company. The turn SHALL not count as degraded, and `control.degraded` SHALL not hold
+`router_unavailable`: the router was not asked, so it did not fail. The turn record SHALL hold no
+router output, and no prompt version, model or token use of the router.
+
+#### Scenario: A topic search asks no router
+
+- **WHEN** a turn has the action `topic_search` and no scope
+- **THEN** the fake models record a personal-data call, then a shield call, and no router call
+- **AND** the status `routing` is sent, and the timings of the turn hold `routing`
+- **AND** the hits are those that the same words get as a question of the type `find_by_topic`
+- **AND** the turn record holds no router output, and `control.degraded` is empty: also when the
+  router is unavailable
+
+#### Scenario: A topic search is not typed
+
+- **WHEN** a topic search holds words that the router types `sensitive` or `small_talk` in a
+  question
+- **THEN** the turn runs path C2 all the same, and no fixed reply or decline of path H is given
+
+#### Scenario: A topic search with a scope
+
+- **WHEN** a turn has the action `topic_search` and a scope, and the router types its question
+  `sensitive`
+- **THEN** the router is asked, and the turn declines with `out_of_scope` on path H
+- **AND** no writer is called
+
+#### Scenario: A ticker in lower case in a topic search
+
+- **WHEN** a topic search holds the ticker of a company in lower case, and nothing else names
+  that company
+- **THEN** the query holds no clause on that company
+- **AND** when the company is restricted, the turn does not decline with `restricted`, and no hit
+  is of a report that covers or names it
+- **AND** the same ticker in upper case filters the hits, or declines the turn with `restricted`
 
 #### Scenario: A rating question inside a report
 
@@ -349,6 +409,15 @@ pass.
 
 A sentence that code writes (paths C1, C2, D, F, H and every notice) runs checks 6, 8 and 10.
 
+The checks of a sentence SHALL start when the writer has given it, unless 4 sentences already
+wait for their turn: the writer stream is then read no further until the first of them is
+decided. So the checks run beside the writer stream, and at most 4 support checks run at one
+time. Code SHALL release the sentences in the order the writer gave them, each only after its
+own checks passed. Code SHALL apply checks 6 and 8 again at the release, on the policy snapshot
+of that moment: a sentence that fails one of them then is handled as one that failed it before.
+A stop of the answer SHALL cancel the checks of the sentences after it and close the writer
+stream.
+
 `shortcut: for a passage that holds more than one speaker, code cannot confirm who said the
 cited words; the label tells the reader to check the source. Tag the view per sentence at load
 when the acceptance run shows a wrong speaker.`
@@ -370,6 +439,26 @@ block or the hit is not sent, the suggestion is dropped. The record lists the hi
 - **WHEN** a second claim of one turn is dropped
 - **THEN** the answer stops with the notice `answer_stopped`
 - **AND** the writer stream is closed, and no repair call is made
+
+#### Scenario: A later check ends first
+
+- **WHEN** the support check of the first sentence ends after those of the next two
+- **THEN** the three sentences are released in the order the writer gave them
+- **AND** the turn record holds the claims in that order
+
+#### Scenario: A stop cancels the checks of the later sentences
+
+- **WHEN** the answer stops, by a second dropped claim or by check 6, while the checks of later
+  claims run and the writer still writes
+- **THEN** those checks are cancelled and the writer stream is closed
+- **AND** no later sentence is released, and the turn record holds no later claim
+
+#### Scenario: A company becomes restricted while a sentence waits
+
+- **WHEN** a claim has passed its checks, and a company that it is about becomes restricted
+  before the sentences before it are released
+- **THEN** the sentence is not released and the answer stops, as in the next scenario
+- **AND** the turn record holds the claim with its support check passed and check 6 failed
 
 #### Scenario: A sentence names a restricted company
 
@@ -628,14 +717,16 @@ It sends `summary_short` only when the user asks for a summary of a report that 
 
 ### Requirement: Finding reports needs no writer
 
-Paths C1 and C2 SHALL return blocks of the kind `report_hit` and call no writer.
+Paths C1 and C2 SHALL return blocks of the kind `report_hit` and call no writer. Path C2 of a
+turn with the action `topic_search` SHALL call no router either.
 
 #### Scenario: By topic
 
-- **WHEN** a turn has the action `topic_search`
+- **WHEN** a turn has the action `topic_search` and no scope
 - **THEN** one hybrid query runs, and the best passage of each report is one hit
 - **AND** a hit under 2.0 is not shown
 - **AND** code cuts the snippet from `answer_text`: the best-matching sentence and its neighbours
+- **AND** no router and no writer is called
 
 #### Scenario: By attributes in a question
 

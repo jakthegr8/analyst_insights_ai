@@ -102,7 +102,7 @@ The router does not guess the scope. The analyst can clear it at any time.
 
 1. Session and policy check. The status check and the restricted check run on the chosen report
    before anything is loaded. A withdrawn or restricted report cannot be asked about.
-2. Router and shield, as on every path. The router sends three kinds of question elsewhere:
+2. Router and shield, as for every question. The router sends three kinds of question elsewhere:
    small talk and sensitive questions to path H; a question about a current rating or price
    target to path F; a request for a summary to path D or E.
 3. Load the report from the passage files as its passages in reading order. So each claim still
@@ -819,7 +819,8 @@ No usage logs exist, so the shares are estimates. Pilot logs replace them.
 
 ### 5.3 Path steps and cost
 
-Every path starts with the router and the shield. Every path except H ends with suggestions (see
+Every path that has a question starts with the shield, and with the router too. The one exception
+is a topic search from the search screen, which asks no router. Every path except H ends with suggestions (see
 [suggestions](suggestions.md)). Costs are per question: lower-cost configuration / higher-quality
 configuration.
 
@@ -1009,7 +1010,8 @@ sequenceDiagram
 ```
 
 - **Order.** The application parses each claim as it arrives, runs the checks, appends the block
-  to the ledger and then releases the sentence. No ledger write, no release.
+  to the ledger and then releases the sentence. No ledger write, no release. The checks of up to
+  4 claims run at the same time, and the release keeps the order of the writer.
 - **First words.** When the evidence gate passes, code sends a source line: what was searched and
   which documents were found. The launch gate's "first words within 2 seconds" is measured on this
   line. Its budget is 1.15 seconds.

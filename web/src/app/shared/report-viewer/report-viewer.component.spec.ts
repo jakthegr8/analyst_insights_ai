@@ -1,9 +1,9 @@
 import { Component, EventEmitter, Input, NgZone, Output } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
-import { ReportViewerComponent } from './report-viewer.component';
+import { ReportViewerComponent, StartedFile } from './report-viewer.component';
 import { page, serviceDoubles } from './testing';
 
 /** Stands in for the library, which needs its scripts and a worker. */
@@ -44,7 +44,9 @@ describe('ReportViewerComponent', () => {
     fixture.debugElement.children[0].query((node) => node.componentInstance instanceof StubPdfComponent)
       ?.componentInstance as StubPdfComponent;
 
-  function open(inputs: { page?: number; highlight?: string } = {}): void {
+  function open(
+    inputs: { page?: number; highlight?: string; startedFile?: StartedFile } = {},
+  ): void {
     fixture = TestBed.createComponent(ReportViewerComponent);
     fixture.componentRef.setInput('document_id', 'RPT000123');
     for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
@@ -121,6 +123,16 @@ describe('ReportViewerComponent', () => {
     expect(page(fixture).has('viewer-marked')).toBeTrue();
   }));
 
+  it('ends the wait when the library reports the pages outside the zone of Angular', async () => {
+    open();
+    fixture.autoDetectChanges(true);
+    expect(fixture.nativeElement.textContent).toContain('Loading the report…');
+    TestBed.inject(NgZone).runOutsideAngular(() => library().pagesLoaded.emit({ pagesCount: 5 }));
+    await fixture.whenStable();
+    expect(page(fixture).text('viewer-page')).toBe('· page 1 of 5');
+    expect(fixture.nativeElement.textContent).not.toContain('Loading the report…');
+  });
+
   it('shows the note when the library reports the matches outside the zone of Angular', async () => {
     open({ highlight: 'the target' });
     pagesLoaded();
@@ -140,5 +152,50 @@ describe('ReportViewerComponent', () => {
     page(fixture).all('viewer-failed')[0].querySelector('button')!.click();
     fixture.detectChanges();
     expect(library().src).toBe(file);
+  });
+
+  it('shows the file of a started request, and asks for none itself', () => {
+    const request = new Subject<Blob>();
+    open({ startedFile: new StartedFile('RPT000123', request) });
+    expect(library()).toBeUndefined();
+    request.next(file);
+    request.complete();
+    fixture.detectChanges();
+    expect(library().src).toBe(file);
+    expect(doubles.api.getReportFile).not.toHaveBeenCalled();
+  });
+
+  it('A call fails: a started request failed before the viewer came, and the user tries again', () => {
+    open({ startedFile: new StartedFile('RPT000123', throwError(() => new Error('500'))) });
+    expect(page(fixture).text('viewer-failed')).toContain('This could not be loaded.');
+    expect(doubles.api.getReportFile).not.toHaveBeenCalled();
+    page(fixture).all('viewer-failed')[0].querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
+    expect(library().src).toBe(file);
+  });
+
+  it('asks for the file itself when the started request is of another report', () => {
+    const other = new Subject<Blob>();
+    open({ startedFile: new StartedFile('RPT000124', other) });
+    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
+    other.next(new Blob(['%PDF other']));
+    fixture.detectChanges();
+    expect(library().src).toBe(file);
+  });
+
+  it('A started request gives its reply once, and none after it is cancelled', () => {
+    const request = new Subject<Blob>();
+    const started = new StartedFile('RPT000123', request);
+    expect(request.observed).toBeTrue();
+    expect(started.take('RPT000124')).toBeNull();
+    expect(started.take('RPT000123')).not.toBeNull();
+    expect(started.take('RPT000123')).toBeNull();
+    started.cancel();
+    expect(request.observed).toBeFalse();
+
+    const arrived = new StartedFile('RPT000123', of(file));
+    arrived.cancel();
+    expect(arrived.take('RPT000123')).toBeNull();
   });
 });

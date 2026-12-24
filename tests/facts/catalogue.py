@@ -180,6 +180,14 @@ async def put_loaded(files: FileStore) -> None:
         await files.put("passages", f"{number}/v1.json", content, overwrite=True)
 
 
+async def put_summary(files: FileStore, passage_id: str, text: str) -> None:
+    """The passage file of the document and version that the identifier names, with one passage."""
+    number, version, _ = passage_id.split("_")
+    passage = {"passage_id": passage_id, "answer_text": text, "page_from": 2, "page_to": 3}
+    content = json.dumps({"passages": [{"index_doc": passage}]}).encode()
+    await files.put("passages", f"{number}/{version}.json", content, overwrite=True)
+
+
 async def change(files: FileStore, path: str, document_id: str, **values: Any) -> None:
     """Change one row of the catalogue."""
     rows = await rows_of(files, path)

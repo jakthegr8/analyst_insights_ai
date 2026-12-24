@@ -10,9 +10,42 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
-import { Subscription } from 'rxjs';
+import { Observable, ReplaySubject, Subscription } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
+
+/**
+ * A request for the file of a report that a screen starts before the viewer is on the page.
+ * The viewer takes its reply once. After that nothing here holds the file.
+ */
+export class StartedFile {
+  private reply: ReplaySubject<Blob> | null;
+  private readonly loading: Subscription;
+
+  constructor(
+    private readonly documentId: string,
+    request: Observable<Blob>,
+  ) {
+    const reply = new ReplaySubject<Blob>(1);
+    this.reply = reply;
+    // The request starts here. An error waits in `reply` for the viewer, which shows it.
+    this.loading = request.subscribe(reply);
+  }
+
+  /** The reply, for the first caller that wants the file of this report. Otherwise `null`. */
+  take(documentId: string): Observable<Blob> | null {
+    if (documentId !== this.documentId) return null;
+    const reply = this.reply;
+    this.reply = null;
+    return reply;
+  }
+
+  /** Ends the request, so the browser stops the download. A reply that came is dropped. */
+  cancel(): void {
+    this.loading.unsubscribe();
+    this.reply = null;
+  }
+}
 
 /** The PDF of a report, opened at a page, with a cited text marked in it. */
 @Component({
@@ -30,6 +63,8 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
   @Input() page = 1;
   /** The cited text to mark, or `null`. */
   @Input() highlight: string | null = null;
+  /** The request that the screen started for this report. Without it the viewer asks itself. */
+  @Input() startedFile: StartedFile | null = null;
   @Output() readonly pageChange = new EventEmitter<number>();
 
   file: Blob | null = null;
@@ -60,16 +95,23 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
     this.file = null;
     this.failed = false;
     this.pageCount = 0;
-    this.loading = this.api.getReportFile(this.document_id).subscribe({
+    // A started request serves the first load of its report only: "Try again" and a load of
+    // another report ask for the file again, so no file is shown a second time.
+    const reply =
+      this.startedFile?.take(this.document_id) ?? this.api.getReportFile(this.document_id);
+    this.loading = reply.subscribe({
       next: (file) => (this.file = file),
       error: () => (this.failed = true),
     });
   }
 
+  /** The library reports the pages outside the zone of Angular: the wait ends at once. */
   loaded(pageCount: number): void {
-    this.pageCount = pageCount;
-    if (this.page > pageCount) this.show(pageCount);
-    if (this.highlight) this.mark();
+    this.zone.run(() => {
+      this.pageCount = pageCount;
+      if (this.page > pageCount) this.show(pageCount);
+      if (this.highlight) this.mark();
+    });
   }
 
   show(page: number | undefined): void {

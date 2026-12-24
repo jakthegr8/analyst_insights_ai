@@ -11,6 +11,7 @@ import { ApiError, KeyFact, ReportDetail, Source, Suggestion } from '../core/api
 import { ViewService } from '../core/view.service';
 import { AskEvent } from '../shared/answer/ask-box.component';
 import { SourcesComponent } from '../shared/answer/sources.component';
+import { StartedFile } from '../shared/report-viewer/report-viewer.component';
 import { TurnPlace } from '../shared/report-viewer/turn-place';
 
 /** The report screen: header, summary, questions on the report, key facts and the viewer. */
@@ -44,6 +45,8 @@ export class ReportComponent implements OnInit, OnDestroy {
 
   page = 1;
   highlight: string | null = null;
+  /** The request for the file of this open of the report. The viewer takes it once. */
+  startedFile: StartedFile | null = null;
 
   length: 'short' | 'long' = 'short';
   readonly summaries = { short: new TurnPlace(), long: new TurnPlace() };
@@ -87,12 +90,14 @@ export class ReportComponent implements OnInit, OnDestroy {
     this.routeChanges.unsubscribe();
     this.loading.unsubscribe();
     this.startersLoading.unsubscribe();
+    this.dropFile();
     this.loader.stop('report');
   }
 
   load(): void {
     this.loading.unsubscribe();
     this.startersLoading.unsubscribe();
+    this.dropFile();
     this.report = null;
     this.problem = null;
     this.starters = [];
@@ -103,6 +108,9 @@ export class ReportComponent implements OnInit, OnDestroy {
     // The tab has the word "Report" until the report is here, and when it cannot be shown.
     this.tab.setTitle('Report · Analyst Insights AI');
     this.loader.start('report');
+    // The file is asked for now, and not when the viewer is on the page: that is after the reply
+    // of `getReport`. Each open asks again: a report can be withdrawn or restricted in between.
+    this.startedFile = new StartedFile(this.documentId, this.api.getReportFile(this.documentId));
     this.loading = this.api.getReport(this.documentId).subscribe({
       next: (report) => {
         this.report = report;
@@ -113,6 +121,7 @@ export class ReportComponent implements OnInit, OnDestroy {
       error: (error: HttpErrorResponse) => {
         const code = (error.error as ApiError | null)?.error?.code;
         this.problem = code === 'restricted' || code === 'not_found' ? 'not_available' : 'failed';
+        this.dropFile(); // no viewer is shown
         this.loader.stop('report');
       },
     });
@@ -199,6 +208,12 @@ export class ReportComponent implements OnInit, OnDestroy {
   /** The viewer is below the fold on most screens: a page link must show its page. */
   private reveal(): void {
     this.viewer?.nativeElement.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** The file of one report never reaches the viewer of another, or a screen that is closed. */
+  private dropFile(): void {
+    this.startedFile?.cancel();
+    this.startedFile = null;
   }
 
   private isHere(source: Source): boolean {

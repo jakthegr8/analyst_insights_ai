@@ -301,7 +301,7 @@ flowchart TD
 | # | Check | Kind | On failure |
 |---|---|---|---|
 | 1 | Policy snapshot. The application reloads it every 10 s. Its copy must be under 60 s old | Code | Decline every question and record |
-| 2 | Shield on the question. It runs in parallel with the router | Model | Blocked input: decline and record |
+| 2 | Shield on the question. It runs in parallel with the router, when the router is asked | Model | Blocked input: decline and record |
 | 3 | Personal-data check on the question | Model | Government identifiers and bank or card numbers block the question (default of an open decision) |
 | 4 | Restricted company in the question. The company dictionary finds names, tickers and aliases | Code | Decline and record |
 | 5 | Router output. Each company resolves to one identifier. A typed lookup has its mandatory fields. An unknown type goes to path A | Code | One clarifying question. If validation fails again, decline |
@@ -819,7 +819,7 @@ Full design: [suggestions.md](suggestions.md).
 |---|---|
 | Sanitise at load | Every document: remove hidden text, scripts, link targets and control characters |
 | Scan at load | External content, drafts and notes pass the Prompt Shields document check. A hit quarantines the passage. One call takes at most 5 documents and 10,000 characters, so about 5 passages |
-| Scan each question | In parallel with the router |
+| Scan each question | In parallel with the router, when the router is asked |
 | Re-scan | Stored passages are re-scanned when the shield model changes |
 | Passages are data | The writer's prompt marks passages as data |
 | No tools | The writer has a structured output and no tools. The assistant is read-only |

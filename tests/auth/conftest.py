@@ -25,11 +25,16 @@ Events = list[tuple[str, dict[str, Any]]]
 
 
 class Store:
-    """The smallest `FileStore`. `fail` names an area whose writes fail."""
+    """The smallest `FileStore`. `fail` names an area whose writes fail.
+
+    It counts the reads of the accounts file. While `down` is set, each of them fails.
+    """
 
     def __init__(self) -> None:
         self.files: dict[tuple[str, str], bytes] = {}
         self.fail: str | None = None
+        self.account_reads = 0
+        self.down = False
 
     def _info(self, area: Area, path: str) -> FileInfo:
         data = self.files[area, path]
@@ -39,6 +44,10 @@ class Store:
 
     async def get(self, area: Area, path: str) -> bytes:
         await asyncio.sleep(0)
+        if (area, path) == ("facts", accounts.ACCOUNTS_PATH):
+            self.account_reads += 1
+            if self.down:
+                raise Unavailable(path)
         if (area, path) not in self.files:
             raise FileMissing(path)
         return self.files[area, path]
@@ -113,6 +122,8 @@ def store(ports: Ports, monkeypatch: pytest.MonkeyPatch) -> Iterator[Store]:
     monkeypatch.setattr(accounts, "_write_lock", asyncio.Lock())  # one event loop per test
     sessions._sessions.clear()
     sessions._tries.clear()
+    # Every test starts at the same moment: a read of an earlier test would hide the first one.
+    sessions._read_at = None
     held.files["facts", "analysts.jsonl"] = b'{"analyst_key": "an_01", "name": "Analyst A"}\n'
     yield held
 

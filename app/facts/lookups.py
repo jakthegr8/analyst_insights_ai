@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal, get_args
+from weakref import WeakKeyDictionary
 
 from app import clock
 from app.models.answer import Fact, FactSource
@@ -41,7 +42,7 @@ from app.models.loading import CatalogDocument, ReportBox
 from app.policy.snapshot import Snapshot, current_lists
 from app.ports import ports
 from app.settings import settings
-from contracts.ports import FileMissing
+from contracts.ports import FileMissing, FileStore
 
 ListOwner = Literal["me", "named_analyst", "firm"]
 
@@ -647,9 +648,36 @@ async def report_detail(snapshot: Snapshot, role: Role, document_id: str) -> Rep
     )
 
 
+# The stored summaries that `getReport` has read. The passage file of a report version is large
+# (1.5 MB for 50 pages), and a summary is a few hundred characters of it. This is not an answer
+# cache (NFR-042): it keeps stored text of the report itself, as the store holds it, and no
+# model output of a turn. `readable_report` screens every request before a summary is used.
+# The key is the document, the version, the summary passage and the load job: the loader writes
+# a passage file again only under a new version or in a new run (`_decide` and `_push` of
+# app/loading/load.py). The summaries of a file store go with that store, so two stores, and
+# two tests, never share one.
+_SummaryKey = tuple[str, int, str, str]
+_SUMMARIES: WeakKeyDictionary[FileStore, dict[_SummaryKey, ReportSummary]] = WeakKeyDictionary()
+_SUMMARIES_KEPT = 256
+
+
 async def _summary(row: CatalogDocument) -> ReportSummary | None:
     if row.summary_passage_id is None:
         return None
+    kept = _SUMMARIES.setdefault(ports().files, {})
+    key = (row.document_id, row.version, row.summary_passage_id, row.load_job_id)
+    summary = kept.get(key)
+    if summary is None:
+        summary = await _read_summary(row)
+        # A missing file or passage is not kept: the next request reads again.
+        if summary is not None:
+            if len(kept) >= _SUMMARIES_KEPT:
+                del kept[next(iter(kept))]  # the oldest: a dict keeps the order of its entries
+            kept[key] = summary
+    return summary
+
+
+async def _read_summary(row: CatalogDocument) -> ReportSummary | None:
     with contextlib.suppress(FileMissing):
         path = f"{row.document_id}/v{row.version}.json"
         # Not read as a `PassageFile`: that would check every number of every vector.

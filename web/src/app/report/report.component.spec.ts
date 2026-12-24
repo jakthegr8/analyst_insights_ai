@@ -1,12 +1,14 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, EventEmitter, Input, Output, Type } from '@angular/core';
+import { Component, EventEmitter, Input, NO_ERRORS_SCHEMA, Output, Type } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router, RouterModule } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 
 import { ApiErrorCode, ReportDetail } from '../core/api.types';
+import { ReportViewerComponent, StartedFile } from '../shared/report-viewer/report-viewer.component';
 import { PIPELINES, REPORT, SOURCE, TURN } from '../shared/report-viewer/sample-replies';
 import {
   ANSWER_STUBS,
@@ -24,8 +26,11 @@ class StubViewerComponent {
   @Input() document_id = '';
   @Input() page = 1;
   @Input() highlight: string | null = null;
+  @Input() startedFile: StartedFile | null = null;
   @Output() readonly pageChange = new EventEmitter<number>();
 }
+
+const PDF = new Blob(['%PDF'], { type: 'application/pdf' });
 
 describe('ReportComponent', () => {
   let doubles: ReturnType<typeof serviceDoubles>;
@@ -257,6 +262,79 @@ describe('ReportComponent', () => {
     expect(doubles.api.listStarters).not.toHaveBeenCalled();
   });
 
+  it('The file is asked for with the report: before `getReport` answers, and once', () => {
+    const detail = new Subject<ReportDetail>();
+    const file = new Subject<Blob>();
+    doubles.api.getReport.and.returnValue(detail);
+    doubles.api.getReportFile.and.returnValue(file);
+    show();
+    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
+    expect(file.observed).toBeTrue();
+    expect(viewer()).toBeUndefined();
+
+    file.next(PDF); // the file can arrive first: it waits for the viewer
+    file.complete();
+    detail.next(REPORT);
+    fixture.detectChanges();
+    const taken: Blob[] = [];
+    const started = viewer().startedFile!;
+    started.take('RPT000123')!.subscribe((blob) => taken.push(blob));
+    expect(taken).toEqual([PDF]);
+    expect(started.take('RPT000123')).toBeNull();
+    expect(doubles.api.getReportFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('Another report opens before the file arrived: the first file is never shown', () => {
+    const first = new Subject<Blob>();
+    const second = new Subject<Blob>();
+    doubles.api.getReportFile.and.returnValues(first, second, first);
+    open();
+    doubles.api.getReport.and.returnValue(of({ ...REPORT, document_id: 'RPT000124' }));
+    path.next(convertToParamMap({ document_id: 'RPT000124' }));
+    fixture.detectChanges();
+    expect(first.observed).toBeFalse();
+    expect(viewer().document_id).toBe('RPT000124');
+    expect(doubles.api.getReportFile.calls.mostRecent().args).toEqual(['RPT000124']);
+
+    const taken: Blob[] = [];
+    const started = viewer().startedFile!;
+    expect(started.take('RPT000123')).toBeNull();
+    started.take('RPT000124')!.subscribe((blob) => taken.push(blob));
+    first.next(new Blob(['%PDF first']));
+    second.next(PDF);
+    expect(taken).toEqual([PDF]);
+
+    // A second open of the first report asks for its file again.
+    path.next(convertToParamMap({ document_id: 'RPT000123' }));
+    expect(doubles.api.getReportFile.calls.allArgs()).toEqual([
+      ['RPT000123'],
+      ['RPT000124'],
+      ['RPT000123'],
+    ]);
+    expect(second.observed).toBeFalse();
+  });
+
+  it('A restricted report: the file request is cancelled, also when the report failed', () => {
+    for (const reply of [refuse(403, 'restricted'), refuse(500, 'service_problem')]) {
+      const file = new Subject<Blob>();
+      doubles.api.getReportFile.and.returnValue(file);
+      doubles.api.getReport.and.returnValue(reply);
+      show();
+      expect(file.observed).toBeFalse();
+      expect(viewer()).toBeUndefined();
+      expect(fixture.componentInstance.startedFile).toBeNull();
+    }
+  });
+
+  it('cancels the file request when the screen closes', () => {
+    const file = new Subject<Blob>();
+    doubles.api.getReportFile.and.returnValue(file);
+    open();
+    expect(file.observed).toBeTrue();
+    fixture.destroy();
+    expect(file.observed).toBeFalse();
+  });
+
   it('says the same of a report that is not found', () => {
     doubles.api.getReport.and.returnValue(refuse(404, 'not_found'));
     show();
@@ -362,5 +440,45 @@ describe('ReportComponent', () => {
       queryParams: { page: 3 },
       state: { highlight: SOURCE.quote },
     });
+  });
+});
+
+describe('ReportComponent with its viewer', () => {
+  it('The file is asked for with the report: the viewer shows it with no second call', () => {
+    const doubles = serviceDoubles();
+    const detail = new Subject<ReportDetail>();
+    const file = new Subject<Blob>();
+    doubles.api.getReport.and.returnValue(detail);
+    doubles.api.getReportFile.and.returnValue(file);
+    TestBed.configureTestingModule({
+      declarations: [ReportComponent, ReportViewerComponent, ...ANSWER_STUBS],
+      imports: [RouterModule.forRoot([])],
+      providers: [
+        ...doubles.providers,
+        { provide: NgxExtendedPdfViewerService, useValue: {} },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ document_id: 'RPT000123' })),
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+      ],
+      schemas: [NO_ERRORS_SCHEMA], // the library of the PDF is not loaded
+    });
+    const fixture = TestBed.createComponent(ReportComponent);
+    fixture.detectChanges();
+    expect(file.observed).toBeTrue();
+
+    detail.next(REPORT);
+    fixture.detectChanges();
+    file.next(PDF);
+    file.complete();
+    fixture.detectChanges();
+    const library = (fixture.nativeElement as HTMLElement).querySelector<
+      HTMLElement & { src?: Blob }
+    >('ngx-extended-pdf-viewer');
+    expect(library?.src).toBe(PDF);
+    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
   });
 });

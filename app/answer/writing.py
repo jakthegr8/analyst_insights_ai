@@ -1,11 +1,12 @@
 """The writer: its prompt, the checks on each claim, and the end of an answer."""
 
+import asyncio
 import json
-from collections.abc import AsyncIterator, Sequence
-from typing import Literal
+from collections.abc import AsyncIterator, Mapping, Sequence
+from typing import Any, Literal
 
 from app import texts
-from app.answer.checks import check_claim
+from app.answer.checks import Verdict, check_again, check_claim
 from app.answer.numbers import SLOT
 from app.answer.state import Answer, Declined, Finished, Labels, Passage
 from app.models.answer import Claim, Offer
@@ -24,6 +25,13 @@ _FOR_THE_WRITER = (
     "view",
     "answer_text",
 )
+# The claims whose checks run beside the writer stream, and so the most support calls at one
+# time. A stop wastes the checks of the claims after it: at most this many.
+_CHECKS_AT_ONE_TIME = 4
+_Check = asyncio.Task[tuple[Claim, Verdict]]
+# What the reader hands on, in the order of the stream: the check of a claim, the usage item,
+# the fault that ended the stream, or None at its end.
+_Ahead = asyncio.Queue[_Check | StreamItem | Exception | None]
 
 
 def no_evidence(a: Answer, *, in_report: bool) -> Declined:
@@ -83,8 +91,10 @@ async def write(
         except Unavailable:
             return False
         finally:
-            # shortcut: a stream that is closed early gives no usage, so the tokens of a stopped
-            # answer are not in its cost. Let the adapter report them if stops become common.
+            # shortcut: the usage is the last item of the stream, and an answer that stops does
+            # not come to it: the stream is closed early, or the item was read ahead and is left.
+            # So the tokens of a stopped answer are not in its cost. Let the adapter report them
+            # if stops become common.
             close = getattr(stream, "aclose", None)
             if close:
                 await close()
@@ -103,29 +113,71 @@ async def _release_claims(
     A claim that names no passage and no fact is not counted: it states nothing that could be
     shown, most often that the research does not cover the question. It is in the record, and
     the turn goes on as if the writer had not written it.
+
+    The checks run beside the writer stream: a reader starts the check of each claim when the
+    writer has given it, and `_in_order` takes the verdicts in the order of the stream. No task
+    outlives this call, whatever ends it: the caller closes the stream next, and a stream that
+    the reader still waits on cannot be closed.
     """
+    ahead: _Ahead = asyncio.Queue()
+    slots = asyncio.Semaphore(_CHECKS_AT_ONE_TIME)
+    checks: list[_Check] = []
+
+    async def read() -> None:
+        try:
+            async for item in stream:
+                if item.data is None:
+                    ahead.put_nowait(item)
+                    continue
+                await slots.acquire()  # the reader goes no further ahead of the release
+                checks.append(asyncio.create_task(_check(a, item.data, sent)))
+                ahead.put_nowait(checks[-1])
+        except Exception as fault:  # raised at its place in the order, after the claims before it
+            ahead.put_nowait(fault)
+        else:
+            ahead.put_nowait(None)
+
+    reader = asyncio.create_task(read())
+    try:
+        return await _in_order(a, ahead, slots, labels)
+    finally:
+        for task in (reader, *checks):
+            task.cancel()
+        await asyncio.gather(reader, *checks, return_exceptions=True)
+
+
+async def _check(
+    a: Answer, data: Mapping[str, Any], sent: dict[str, Passage]
+) -> tuple[Claim, Verdict]:
+    claim = Claim.model_validate(data)
+    return claim, await check_claim(a, claim, sent)
+
+
+async def _in_order(a: Answer, ahead: _Ahead, slots: asyncio.Semaphore, labels: Labels) -> int:
+    """Decide on each claim at its turn, and release it when its checks passed."""
     claims = removed = empty = 0
     while True:
-        try:
-            item = await anext(stream)
-        except StopAsyncIteration:
+        item = await ahead.get()
+        if item is None:
             return claims - empty
-        except Unavailable:
-            a.degrade("writer_unavailable")
-            raise
-        if item.data is None:
+        if isinstance(item, Exception):
+            if isinstance(item, Unavailable):
+                a.degrade("writer_unavailable")
+            raise item
+        if isinstance(item, StreamItem):
             if item.usage:
                 a.used("writer", item.usage)
             continue
         claims += 1
         if claims == 1:
             await a.status("checking")
-        claim = Claim.model_validate(item.data)
         try:
-            verdict = await check_claim(a, claim, sent)
+            claim, verdict = await item
         except Unavailable:
             a.degrade("support_unavailable")
             raise
+        slots.release()
+        check_again(a, verdict)  # the snapshot may have changed while the claim waited
         result = ClaimResult(claim=claim, checks=verdict.results, released=False, block_seq=None)
         a.outcome.claims.append(result)
 

@@ -9,12 +9,15 @@ from typing import Any
 
 import pytest
 from argon2 import PasswordHasher
+from fastapi import Response
 from fastapi.routing import iter_route_contexts
 
 from app import texts
 from app.auth import accounts, sessions
+from app.auth.guards import _round_s, _watch, start_session
 from app.main import create_app
 from app.models.api import ReportList
+from app.models.input import Account
 from app.policy.snapshot import SnapshotStale
 from app.settings import settings
 from tests.auth.conftest import Browser, Store
@@ -236,7 +239,11 @@ def test_first_sign_in(store: Store, browser: Browser, password: str, password_h
 
 
 def test_the_password_is_changed(
-    store: Store, new_browser: Callable[[], Browser], password: str, password_hash: str
+    store: Store,
+    new_browser: Callable[[], Browser],
+    password: str,
+    password_hash: str,
+    clock: TestClock,
 ) -> None:
     store.add("p05", password_hash, must_change_password=True)
     browser, other = new_browser(), new_browser()
@@ -248,6 +255,11 @@ def test_the_password_is_changed(
     assert other.get("/api/session").status_code == 401
     assert other.sign_in("p05", password).status_code == 401
     assert other.sign_in("p05", new).status_code == 200
+    # The next read of the accounts file ends neither session: both hold the new hash.
+    reads = store.account_reads
+    clock.advance(seconds=10)
+    assert [each.get("/api/session").status_code for each in (browser, other)] == [200, 200]
+    assert store.account_reads == reads + 1
 
 
 def test_a_weak_new_password(p01: Store, browser: Browser, password: str) -> None:
@@ -354,6 +366,184 @@ def test_a_session_ends_with_no_request(
                 break
             time.sleep(0.01)
         assert not sessions._sessions
+
+
+# --- The reads of the accounts file ------------------------------------------------
+
+
+def test_many_requests_at_one_moment(p01: Store, browser: Browser, password: str) -> None:
+    browser.sign_in("p01", password)
+    reads = p01.account_reads
+    assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == reads + 1  # no sweep has read the file before
+    for _ in range(20):
+        assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == reads + 1
+
+
+def test_a_request_after_a_sign_in(p01: Store, browser: Browser, password: str) -> None:
+    """A sweep that read while the sign-in ran did not hold the new session."""
+    browser.sign_in("p01", password)
+    assert browser.get("/api/session").status_code == 200
+    reads = p01.account_reads
+    browser.sign_in("p01", password)
+    after_sign_in = p01.account_reads  # the sign-in reads the account itself
+    assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == after_sign_in + 1 > reads
+    assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == after_sign_in + 1
+
+
+def test_a_long_check_period(
+    p01: Store,
+    browser: Browser,
+    password: str,
+    clock: TestClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 10 seconds of the account rules do not grow with the check period of the snapshot."""
+    monkeypatch.setattr(settings, "snapshot_check_every_s", 60)
+    assert _round_s() == 5
+    browser.sign_in("p01", password)
+    assert browser.get("/api/session").status_code == 200
+    reads = p01.account_reads
+    clock.advance(seconds=7.4)
+    assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == reads
+    clock.advance(seconds=0.1)
+    assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == reads + 1
+
+
+def test_a_clock_that_went_back(
+    p01: Store, browser: Browser, password: str, clock: TestClock
+) -> None:
+    """The last read is then of a later moment, and says nothing: the request reads again."""
+    browser.sign_in("p01", password)
+    assert browser.get("/api/session").status_code == 200
+    reads = p01.account_reads
+    clock.advance(seconds=-1)
+    assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == reads + 1
+
+
+def test_the_accounts_file_cannot_be_read(
+    p01: Store,
+    browser: Browser,
+    password: str,
+    clock: TestClock,
+    log_lines: list[dict[str, Any]],
+) -> None:
+    """No request is answered on a read that is too old, and a failed read does not count."""
+    browser.sign_in("p01", password)
+    assert browser.get("/api/session").status_code == 200
+    p01.down = True
+    reads = p01.account_reads
+    clock.advance(seconds=7.4)
+    assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == reads
+    clock.advance(seconds=0.1)
+    for tries in (1, 2):
+        assert _code(browser.get("/api/session")) == (500, "service_problem")
+        assert p01.account_reads == reads + tries
+    assert [line["error"] for line in log_lines if line["event"] == "error"] == ["Unavailable"] * 2
+    p01.down = False
+    assert browser.get("/api/session").status_code == 200
+    assert not [line for line in log_lines if line["event"] == "session_end"]
+    # The time limits need no read: they end the session also while the file cannot be read.
+    p01.down = True
+    clock.advance(minutes=30)
+    assert _code(browser.get("/api/session")) == (401, "not_signed_in")
+    assert [line["cause"] for line in log_lines if line["event"] == "session_end"] == ["time"]
+
+
+def test_the_time_limits_hold_while_the_file_cannot_be_read(
+    p01: Store,
+    new_browser: Callable[[], Browser],
+    password: str,
+    password_hash: str,
+    clock: TestClock,
+    log_lines: list[dict[str, Any]],
+) -> None:
+    """A session over its time gets 401, and another session of that moment needs the read."""
+    p01.add("p02", password_hash)
+    idle, active = new_browser(), new_browser()
+    assert idle.sign_in("p01", password).status_code == 200
+    clock.advance(minutes=29)
+    assert active.sign_in("p02", password).status_code == 200
+    clock.advance(minutes=1)
+    p01.down = True
+    assert _code(idle.get("/api/session")) == (401, "not_signed_in")
+    assert _code(active.get("/api/session")) == (500, "service_problem")
+    assert [line["cause"] for line in log_lines if line["event"] == "session_end"] == ["time"]
+
+
+def test_the_time_of_a_read_is_the_moment_before_it(
+    p01: Store,
+    browser: Browser,
+    password: str,
+    clock: TestClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A change that a slow read missed is then never older than the time that is kept."""
+    read = accounts.read
+
+    async def slow() -> list[Account]:
+        rows = await read()
+        clock.advance(seconds=5)
+        return rows
+
+    browser.sign_in("p01", password)
+    monkeypatch.setattr(accounts, "read", slow)
+    assert browser.get("/api/session").status_code == 200  # reads for 5 seconds
+    monkeypatch.setattr(accounts, "read", read)
+    reads = p01.account_reads
+    clock.advance(seconds=2.4)
+    assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == reads
+    clock.advance(seconds=0.1)  # 7.5 seconds after the read began, 2.5 after it ended
+    assert browser.get("/api/session").status_code == 200
+    assert p01.account_reads == reads + 1
+
+
+async def test_the_time_limits_need_no_read(
+    p01: Store, clock: TestClock, log_lines: list[dict[str, Any]]
+) -> None:
+    account = Account.model_validate(p01.account("p01"))
+    await start_session(Response(), account, must_change_password=False)
+    await sessions.sweep()
+    assert (len(sessions._sessions), p01.account_reads) == (1, 1)
+    p01.down = True
+    clock.advance(minutes=30)
+    await sessions.sweep(max_age_s=24 * 60 * 60)
+    assert (len(sessions._sessions), p01.account_reads) == (0, 1)
+    assert [line["cause"] for line in log_lines if line["event"] == "session_end"] == ["time"]
+
+
+async def test_the_watcher_reads_on_each_round(p01: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also when no time passes between two rounds: the watcher accepts no earlier read."""
+    account = Account.model_validate(p01.account("p01"))
+    await start_session(Response(), account, must_change_password=False)
+    reads: list[int] = []
+    done = asyncio.Event()
+    sweep, sleep = sessions.sweep, asyncio.sleep
+
+    async def counted(max_age_s: float = 0) -> None:
+        await sweep(max_age_s)
+        reads.append(p01.account_reads)
+        if len(reads) == 3:
+            done.set()
+
+    monkeypatch.setattr(sessions, "sweep", counted)
+    # The check period keeps its value, and no round waits for it.
+    monkeypatch.setattr(asyncio, "sleep", lambda delay: sleep(0))
+    watcher = asyncio.create_task(_watch())
+    try:
+        await asyncio.wait_for(done.wait(), timeout=5)
+    finally:
+        watcher.cancel()
+        await asyncio.wait([watcher])
+    assert reads[:3] == [1, 2, 3]
 
 
 # --- The XSRF token ---------------------------------------------------------------

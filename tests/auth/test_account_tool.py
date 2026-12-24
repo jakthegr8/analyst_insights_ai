@@ -9,6 +9,7 @@ from argon2 import PasswordHasher
 
 from app.cli.accounts import main
 from tests.auth.conftest import Browser, Store
+from tests.conftest import TestClock
 from tests.contract.schemas import check
 
 BY = ("--by", "Engineer A")
@@ -93,10 +94,14 @@ def test_an_analyst_key_of_the_list_is_accepted(p01: Store) -> None:
     assert p01.account("p05")["analyst_key"] == "an_01"
 
 
-def test_an_account_is_removed(p01: Store, browser: Browser, password: str) -> None:
+def test_an_account_is_removed(
+    p01: Store, browser: Browser, password: str, clock: TestClock
+) -> None:
     assert browser.sign_in("p01", password).status_code == 200
+    assert browser.get("/api/session").status_code == 200  # reads the accounts file
     assert main(["remove", "p01", *BY]) == 0
     assert p01.account("p01")["status"] == "removed"
+    clock.advance(seconds=10)
     assert browser.get("/api/session").status_code == 401
     # A removed account stays removed.
     before = dict(p01.files)
@@ -111,6 +116,7 @@ def test_an_account_is_locked_or_reset(
     new_browser: Callable[[], Browser],
     password: str,
     command: str,
+    clock: TestClock,
     capsys: pytest.CaptureFixture[str],
     log_lines: list[dict[str, Any]],
 ) -> None:
@@ -118,8 +124,10 @@ def test_an_account_is_locked_or_reset(
     browsers = [new_browser(), new_browser()]
     for browser in browsers:
         assert browser.sign_in("p01", password).status_code == 200
+        assert browser.get("/api/session").status_code == 200  # reads the accounts file
     capsys.readouterr()
     assert main([command, "p01", *BY]) == 0
+    clock.advance(seconds=10)
     assert [browser.get("/api/session").status_code for browser in browsers] == [401, 401]
     ended = [line for line in log_lines if line["event"] == "session_end"]
     assert [line["cause"] for line in ended] == ["lock", "lock"]
@@ -135,14 +143,37 @@ def test_an_account_is_locked_or_reset(
         assert browsers[0].sign_in("p01", new).json()["must_change_password"] is True
 
 
-def test_a_person_changes_role(p01: Store, browser: Browser, password: str) -> None:
+def test_a_sign_in_after_a_reset_is_not_ended(
+    p01: Store,
+    new_browser: Callable[[], Browser],
+    password: str,
+    clock: TestClock,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A row of the read before the reset would end the new session: no row is kept."""
+    old, new = new_browser(), new_browser()
+    assert old.sign_in("p01", password).status_code == 200
+    assert old.get("/api/session").status_code == 200  # reads the accounts file
+    capsys.readouterr()
+    assert main(["reset", "p01", *BY]) == 0
+    assert new.sign_in("p01", _temporary_password(capsys.readouterr().out)).status_code == 200
+    assert new.get("/api/session").status_code == 200
+    clock.advance(seconds=10)
+    assert [each.get("/api/session").status_code for each in (old, new)] == [401, 200]
+
+
+def test_a_person_changes_role(
+    p01: Store, browser: Browser, password: str, clock: TestClock
+) -> None:
     before = p01.account("p01")
     assert browser.sign_in("p01", password).status_code == 200
+    assert browser.get("/api/session").status_code == 200  # reads the accounts file
     assert main(["set-role", "p01", *BY, "--role", "sales"]) == 0
     changed = {"role": "sales", "side": "none", "analyst_key": None}
     after = p01.account("p01")
     assert after["user_key"] == before["user_key"]
     assert {name: after[name] for name in changed} == changed
+    clock.advance(seconds=10)
     assert browser.get("/api/session").status_code == 401
 
 

@@ -205,6 +205,52 @@ Safari does not. S2 confirms this in the browser that the QA engineer uses.
 - **WHEN** the application restarts
 - **THEN** every user is signed out
 
+### Requirement: A request checks the time limits, and a watcher reads the accounts file
+
+At every request with a session the application SHALL check the two time limits of that
+session. This check reads no file, and comes before any read. A watcher SHALL read the accounts
+file on each of its rounds while a session is open. One round is half of
+`snapshot_check_every_s`, and never over 5 seconds. The watcher SHALL end
+each session whose account is gone, is not active, or has another password hash, role, side or
+analyst key. A request SHALL read the accounts file and apply the same account rules only when
+no read has succeeded in the last one and a half rounds (7.5 seconds). The time of a read is the
+moment before it starts. The application keeps that time and no row of the file. A sign-in
+SHALL forget that time: no read has compared the new session with the file, so the first request
+after a sign-in reads it.
+
+The bound that follows: the watcher ends the sessions of a changed account within one round and
+the time of one read. When the watcher is late or has stopped, a session of that account
+answers no request that arrives 7.5 seconds or more after the change: such a request reads the
+file first, and gets 401. Both are inside the 10 seconds of the account tool scenarios above,
+whatever value `snapshot_check_every_s` has. A request that arrives before that can still get
+its reply.
+
+When a request needs the read and the read fails, the reply SHALL be 500 `service_problem`, and
+the session stays. A read that failed does not count: the next request reads again. A session
+whose time is over ends all the same, and its request gets 401: the time limits need no read.
+
+`shortcut: the age of a read is taken from the wall clock. A clock that is set back by less than
+that age makes the read look younger by the step, for a request; the watcher waits on the clock
+of the event loop and reads all the same. Take the age from a monotonic clock in app/clock.py
+when the clock of the host is known to step.`
+
+#### Scenario: Many requests at one moment
+
+- **WHEN** a signed-in user sends 20 requests at one moment, after a request that read the
+  accounts file
+- **THEN** each of them gets its reply, and the accounts file is not read again
+
+#### Scenario: A request after a sign-in
+
+- **WHEN** a user signs in after a request that read the accounts file
+- **THEN** the next request with a session reads the accounts file again
+
+#### Scenario: A long check period
+
+- **WHEN** `snapshot_check_every_s` is 60
+- **THEN** a round of the watcher is 5 seconds
+- **AND** a request 7.5 seconds after the last read reads the accounts file
+
 ### Requirement: Every changing request carries the XSRF token
 
 The application SHALL set the cookie `XSRF-TOKEN`, readable by script, on every reply of
