@@ -1,0 +1,418 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T13:51:46+00:00",
+  "title": "Design System: Analyst Insights AI",
+  "extensions": {
+    "colorMeta": {
+      "claret": {
+        "role": "primary",
+        "displayName": "Claret",
+        "canonical": "#8b1d41",
+        "tonalRamp": [
+          "#1e0007",
+          "#4d001d",
+          "#7f0e38",
+          "#a73958",
+          "#ca647c",
+          "#e692a3",
+          "#f8c0ca",
+          "#ffe8eb"
+        ]
+      },
+      "claret-deep": {
+        "role": "primary",
+        "displayName": "Deep Claret",
+        "canonical": "#6a1532",
+        "tonalRamp": [
+          "#1d0008",
+          "#4b051f",
+          "#76213c",
+          "#9d455c",
+          "#bf6c80",
+          "#dc98a6",
+          "#f1c3cc",
+          "#fee8ec"
+        ]
+      },
+      "claret-wash": {
+        "role": "primary",
+        "displayName": "Claret Wash",
+        "canonical": "#f6ecef",
+        "tonalRamp": [
+          "#0e0a0b",
+          "#2b2526",
+          "#4a4345",
+          "#6c6366",
+          "#8f8789",
+          "#b2acae",
+          "#d4d0d1",
+          "#f0eeee"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#383b3e",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#242729",
+          "#424548",
+          "#63666a",
+          "#86898d",
+          "#acaeb1",
+          "#cfd1d3",
+          "#eeeeef"
+        ]
+      },
+      "ink-black": {
+        "role": "neutral",
+        "displayName": "Ink Black",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#555555",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#bbbcbc",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#444545",
+          "#656666",
+          "#888989",
+          "#adaeae",
+          "#d0d1d1",
+          "#eeeeee"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Strong Rule",
+        "canonical": "#707070",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "band-grey": {
+        "role": "neutral",
+        "displayName": "Band Grey",
+        "canonical": "#f5f5f5",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "card-grey": {
+        "role": "neutral",
+        "displayName": "Card Grey",
+        "canonical": "#e4e4e4",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "check-green": {
+        "role": "tertiary",
+        "displayName": "Check Green",
+        "canonical": "#1e6b45",
+        "tonalRamp": [
+          "#000f06",
+          "#022f1a",
+          "#075331",
+          "#2c7650",
+          "#599974",
+          "#8abb9d",
+          "#badac6",
+          "#e4f3e9"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "the page title on the dark band. One per screen."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "the lead sentence under a title, and the reason of a decline."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "the title of a source or of a report in a list (18px in a search hit)."
+      },
+      "answer": {
+        "displayName": "Answer",
+        "purpose": "the sentences of an answer. Larger than body, because the answer is what the person came for."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "everything else that is read."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "navigation tabs, buttons, small headings. A panel heading is the same style at 16px, in Claret."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "dates, pages, counters, the source line."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating-control",
+        "value": "0 3px 5px -1px rgb(0 0 0 / 20%), 0 6px 10px rgb(0 0 0 / 14%)",
+        "purpose": "Under the view switch, which floats at the edge of the window. The only shadow."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 6px #ffffff",
+        "purpose": "A ring of Paper outside the focus outline of the ask box, so the outline is visible on the dark band."
+      }
+    ],
+    "motion": [
+      {
+        "name": "rise",
+        "value": "aia-rise 0.5s ease-out both",
+        "purpose": "A new block rises 6px as it fades in."
+      },
+      {
+        "name": "wait-ring",
+        "value": "aia-turn 0.8s linear infinite",
+        "purpose": "The ring before the text of a busy button and of a line that waits."
+      },
+      {
+        "name": "step-pulse",
+        "value": "pulse 1.1s ease-in-out infinite",
+        "purpose": "The dot of a running step of an answer."
+      },
+      {
+        "name": "mark-work",
+        "value": "mark-work 1.4s cubic-bezier(0.6, 0, 0.4, 1) infinite",
+        "purpose": "The mark of the chat view turns while an answer is written."
+      },
+      {
+        "name": "mark-wake",
+        "value": "mark-wake 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both",
+        "purpose": "The mark of the chat view wakes when a screen opens."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "chat-narrow",
+        "value": "900px"
+      },
+      {
+        "name": "ask-box-container",
+        "value": "460px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action of a form: Ask, Sign in.",
+      "html": "<button class=\"ds-button-primary\">Ask</button>",
+      "css": ".ds-button-primary { height: 48px; padding: 0 30px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; font-weight: 500; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; cursor: pointer; } .ds-button-primary:hover { background: var(--aia-brand-dark, #6a1532); border-color: var(--aia-brand-dark, #6a1532); } .ds-button-primary:active { background: var(--aia-brand-dark, #6a1532); } .ds-button-primary:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-button-primary:disabled { border-color: var(--aia-line-strong, #707070); background: var(--aia-card, #e4e4e4); color: var(--aia-muted, #555555); cursor: not-allowed; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "A second action, an option of an answer, a feedback toggle.",
+      "html": "<button class=\"ds-button-outline\">Ask all reports</button>",
+      "css": ".ds-button-outline { min-height: 48px; padding: 0 20px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; font-weight: 500; cursor: pointer; } .ds-button-outline:hover, .ds-button-outline:active, .ds-button-outline[aria-pressed='true'] { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-button-outline:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "A starter question or a suggested follow-up. It is a button, so it has the 4px corner.",
+      "html": "<button class=\"ds-chip\">What are the main risks in the latest report?</button>",
+      "css": ".ds-chip { min-height: 44px; padding: 8px 16px; border: 1px solid var(--aia-line-strong, #707070); border-radius: var(--aia-radius-button, 4px); background: var(--aia-paper, #ffffff); color: var(--aia-ink, #383b3e); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; line-height: 26px; text-align: left; cursor: pointer; } .ds-chip:hover, .ds-chip:active { border-color: var(--aia-brand, #8b1d41); color: var(--aia-brand, #8b1d41); } .ds-chip:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A square text field with its bold label above.",
+      "html": "<label class=\"ds-field-label\" for=\"ds-field\">User name</label><input id=\"ds-field\" class=\"ds-field\" type=\"text\" value=\"analyst.one\">",
+      "css": ".ds-field-label { display: block; margin: 0 0 4px; font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 15px; font-weight: 700; color: var(--aia-ink, #383b3e); } .ds-field { width: 100%; max-width: 360px; height: 40px; box-sizing: border-box; padding: 6px 12px; border: 1px solid var(--aia-line-strong, #707070); border-radius: 0; background: var(--aia-paper, #ffffff); color: var(--aia-ink-strong, #000000); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; } .ds-field:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ask Box",
+      "kind": "custom",
+      "description": "The signature control of the chat view: one square box holds the question, the counter and the Ask button.",
+      "html": "<form class=\"ds-ask\"><textarea class=\"ds-ask-text\" rows=\"2\" aria-label=\"Your question\" placeholder=\"Ask about a company, a report or a topic\"></textarea><span class=\"ds-ask-count\">0 / 2,000</span><button type=\"button\" class=\"ds-ask-button\">Ask</button></form>",
+      "css": ".ds-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'field field' 'count ask'; align-items: center; gap: 10px 14px; max-width: 640px; padding: 12px 12px 12px 18px; border: 1px solid var(--aia-line-strong, #707070); background: var(--aia-paper, #ffffff); } .ds-ask:focus-within { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-ask-text { grid-area: field; display: block; width: 100%; box-sizing: border-box; padding: 0; border: 0; background: transparent; color: var(--aia-ink-strong, #000000); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 17px; line-height: 26px; resize: none; } .ds-ask-text:focus-visible { outline: none; } .ds-ask-text::placeholder { color: var(--aia-muted, #555555); opacity: 1; } .ds-ask-count { grid-area: count; justify-self: end; font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; color: var(--aia-muted, #555555); } .ds-ask-button { grid-area: ask; height: 48px; padding: 0 30px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; font-weight: 500; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; cursor: pointer; } .ds-ask-button:hover, .ds-ask-button:active { background: var(--aia-brand-dark, #6a1532); } .ds-ask-button:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
+    },
+    {
+      "name": "Citation",
+      "kind": "custom",
+      "refersTo": "citation",
+      "description": "The numbered circle after a sentence. It opens the source; the chosen one is filled.",
+      "html": "<p class=\"ds-cite-line\">Revenue grew in the quarter.<button class=\"ds-citation\" aria-label=\"Source 1\">1</button> <span class=\"ds-cited\">The margin was stable.</span><button class=\"ds-citation ds-citation-on\" aria-label=\"Source 2, chosen\">2</button></p>",
+      "css": ".ds-cite-line { margin: 0; font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 18px; line-height: 1.6; color: var(--aia-ink, #383b3e); } .ds-citation { min-width: 30px; height: 30px; margin-left: 6px; padding: 0 8px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: 50%; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; font-weight: 500; cursor: pointer; } .ds-citation:hover, .ds-citation:active, .ds-citation-on { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-citation:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-cited { padding: 2px 8px; background: var(--aia-brand-tint, #f6ecef); }"
+    },
+    {
+      "name": "Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "A small square label that names a kind of content. The strong one takes the accent.",
+      "html": "<span class=\"ds-tag\">Report view</span> <span class=\"ds-tag ds-tag-strong\">Current</span>",
+      "css": ".ds-tag { display: inline-block; padding: 2px 8px; border: 1px solid var(--aia-line, #bbbcbc); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; color: var(--aia-muted, #555555); } .ds-tag-strong { border-color: var(--aia-brand, #8b1d41); color: var(--aia-brand, #8b1d41); }"
+    },
+    {
+      "name": "Answer Card",
+      "kind": "card",
+      "refersTo": "answer-card",
+      "description": "The frame of an answer in the classic view: a hairline and a 3-pixel accent rule on top.",
+      "html": "<article class=\"ds-answer\"><p class=\"ds-answer-label\">Answer from 2 reports</p><p class=\"ds-answer-text\">The report keeps its rating and raises its price target.</p></article>",
+      "css": ".ds-answer { max-width: 640px; padding: 22px 28px 24px; border: 1px solid var(--aia-card, #e4e4e4); border-top: 3px solid var(--aia-brand, #8b1d41); background: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); color: var(--aia-ink, #383b3e); } .ds-answer-label { margin: 0 0 14px; font-size: 14px; color: var(--aia-muted, #555555); } .ds-answer-text { margin: 0; font-size: 18px; line-height: 1.6; }"
+    },
+    {
+      "name": "Source Card",
+      "kind": "card",
+      "refersTo": "source-card",
+      "description": "One cited source beside an answer. The chosen one has the accent border and the wash.",
+      "html": "<div class=\"ds-source\" tabindex=\"0\"><p class=\"ds-source-meta\">12 March 2026 · pages 3–4</p><p class=\"ds-source-title\">Quarterly results: a steady quarter</p><p class=\"ds-source-quote\">“Revenue grew on higher volumes.”</p></div><div class=\"ds-source ds-source-active\" tabindex=\"0\"><p class=\"ds-source-meta\">2 February 2026 · page 7</p><p class=\"ds-source-title\">Sector outlook for the year</p></div>",
+      "css": ".ds-source { max-width: 420px; margin-bottom: 12px; padding: 14px 18px; border: 1px solid var(--aia-card, #e4e4e4); background: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 15px; line-height: 1.5; color: var(--aia-ink, #383b3e); } .ds-source:hover { border-color: var(--aia-line-strong, #707070); } .ds-source:active, .ds-source-active { border-color: var(--aia-brand, #8b1d41); background: var(--aia-brand-tint, #f6ecef); } .ds-source:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-source p { margin: 0; } .ds-source-meta { font-size: 14px; color: var(--aia-muted, #555555); } .ds-source .ds-source-title { margin: 2px 0 8px; font-size: 17px; font-weight: 500; line-height: 1.35; }"
+    },
+    {
+      "name": "Navigation Bar",
+      "kind": "nav",
+      "refersTo": "nav-tab",
+      "description": "The tab bar of the classic view. The current tab is underlined, and nothing else marks it.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Screens\"><a class=\"ds-nav-tab ds-nav-active\" href=\"#\" aria-current=\"page\">Ask</a><a class=\"ds-nav-tab\" href=\"#\">Reports</a><a class=\"ds-nav-tab\" href=\"#\">Coverage</a></nav>",
+      "css": ".ds-nav { display: flex; background: var(--aia-brand, #8b1d41); } .ds-nav-tab { padding: 14px 20px; color: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; line-height: 32px; font-weight: 500; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; text-decoration: none; } .ds-nav-tab:hover, .ds-nav-tab:active, .ds-nav-active { text-decoration: underline; text-underline-offset: 6px; } .ds-nav-tab:focus-visible { outline: 2px solid var(--aia-paper, #ffffff); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Printed Research Note",
+    "overview": "The screen reads like a page of the firm's published research. Ruled lines and grey bands divide the page, every block is square, and one ink colour marks what a person can act on. A citation is a small numbered circle beside the sentence it supports, like a footnote mark, and the source it points to sits beside the answer.\n\nNothing on the page is decoration. A line separates two things, a band names a region, and the accent says \"this is a control\" or \"this is the product\". The look matches the firm's reference site, so a person who knows that site already knows this one. Pill shapes, rounded boxes and small stacked lines of text in the side bar are rejected.",
+    "keyCharacteristics": [
+      "Square boxes, fields and panels; a small corner on buttons only.",
+      "One accent colour on white paper, with grey bands and 1-pixel rules.",
+      "Flat: no shadow, except under a control that floats over the page.",
+      "Uppercase, letter-spaced labels for navigation, headings and buttons.",
+      "Citations as numbered circles, with the source beside the answer."
+    ],
+    "rules": [
+      {
+        "name": "The One Ink Rule",
+        "body": "Claret is the only accent. A second accent colour is never added; a new state uses a grey, a rule or a weight.",
+        "section": "colors"
+      },
+      {
+        "name": "The Wash Is a Selection Rule",
+        "body": "Claret Wash appears only where the user chose something. It is never the resting background of a card, a band or a page.",
+        "section": "colors"
+      },
+      {
+        "name": "The Medium Is the Emphasis Rule",
+        "body": "Emphasis is medium (500). Bold (700) is for a field label only. Semibold (600) is not loaded and is never used.",
+        "section": "typography"
+      },
+      {
+        "name": "The Capitals Carry Spacing Rule",
+        "body": "Uppercase text always has letter spacing (1px). Text in sentence case never has any.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Floating Control Rule",
+        "body": "Only a control that floats over the page may have a shadow. If a second shadow seems needed, the element should be a bordered box in the page instead.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Box Rule",
+        "body": "No box and no text field has a rounded corner. Only a button does, and it is 4px. There is no pill shape anywhere.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep every box, card, panel, field and text area square (0px). Give a button, and only a button, a 4px corner.",
+      "Do use Claret (#8b1d41) as the only accent, and the greys for everything else.",
+      "Do draw structure with a 1-pixel rule, a 3-pixel accent rule or a grey band.",
+      "Do write navigation, button and heading labels in capitals with 1px of letter spacing.",
+      "Do use medium (500) for emphasis and bold (700) for a field label.",
+      "Do take every colour, the font, the page width and the button corner from the variables in `web/src/styles.css`.",
+      "Do keep a text button 48px high, and an icon button or a side-bar row 44px.",
+      "Do show focus with the 2-pixel Claret outline, 2px away, on every control.",
+      "Do stop every animation under `prefers-reduced-motion: reduce`."
+    ],
+    "donts": [
+      "Don't use a pill shape or a rounded box anywhere. The citation number, the step dot and the wait ring are the only circles.",
+      "Don't add a shadow to a card, a menu, a list or a field. The floating view switch has the only one.",
+      "Don't add a second accent colour, a gradient, or a tinted background at rest. Claret Wash is for a selection.",
+      "Don't stack small lines of text in the side bar or its footer. The footer credit is one small line.",
+      "Don't add a label, a hint or a switch to the side bar or the header without a clear need.",
+      "Don't let the view switch take room in the layout. It floats at the edge of the window.",
+      "Don't use semibold (600), a second font family, or a font from another host.",
+      "Don't nest one card inside another."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "488673addb835cffa9712931e1ba429ef0d1b48c64873f52e28d192683a35479"
+  }
+}
