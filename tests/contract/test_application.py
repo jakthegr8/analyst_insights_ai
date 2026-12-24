@@ -2,6 +2,7 @@
 
 import gzip
 import logging
+import mimetypes
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -174,7 +175,10 @@ def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClien
     (tmp_path / "main-ABCD1234.js").write_bytes(CODE)
     for name in ("media/font-ABCD1234.woff2", "assets/viewer-ABCD1234.mjs"):
         (tmp_path / name).parent.mkdir()
-        (tmp_path / name).write_text("x")
+        (tmp_path / name).write_bytes(CODE)  # long enough to be compressed, if its type allows it
+    # A host with no table of types, as the one in Azure: Python itself does not know a font.
+    mimetypes.init()
+    monkeypatch.delitem(mimetypes.types_map, ".woff2", raising=False)
     monkeypatch.setattr(settings, "web_dist", tmp_path)
     monkeypatch.setattr(settings, "adapters", {**settings.adapters, "files": "fake"})
     application: FastAPI = create_app()
@@ -210,6 +214,11 @@ def test_a_file_of_the_front_end_is_sent_compressed(built: TestClient) -> None:
         assert either.headers["x-content-type-options"] == "nosniff"
     # The page of this build is under 500 bytes: it goes out as it is.
     assert "content-encoding" not in built.get("/").headers
+    # A font is compressed already: it goes out as it is. The server names its type itself.
+    font = built.get("/media/font-ABCD1234.woff2", headers={"Accept-Encoding": "gzip"})
+    assert font.headers["content-type"] == "font/woff2"
+    assert "content-encoding" not in font.headers
+    assert font.content == CODE
 
 
 def test_a_built_file_is_kept_the_page_is_not(built: TestClient) -> None:

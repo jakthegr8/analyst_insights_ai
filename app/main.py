@@ -6,6 +6,7 @@ This module and `app/adapters/` are the only places that name an adapter
 
 import json
 import logging
+import mimetypes
 import re
 import sys
 import traceback
@@ -382,6 +383,10 @@ def create_app() -> FastAPI:
         app.include_router(module.router)
     # Last: the build of the front end answers every path that no route has.
     if settings.web_dist.is_dir():
+        # Python reads the type of a file from the tables of the host, and the host in Azure has
+        # none: a font went out as `application/octet-stream`, and compressed, which gains nothing.
+        mimetypes.add_type("font/woff", ".woff")
+        mimetypes.add_type("font/woff2", ".woff2")
         # Only these files are compressed. An API reply, and so the stream of a turn, is not.
         # shortcut: each reply is compressed again (20 ms for the files of the first load),
         # write `.gz` files at the build when that time shows in the load of the server.

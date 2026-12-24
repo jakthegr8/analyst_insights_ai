@@ -427,6 +427,10 @@ The server SHALL send a file of the built front end with `Content-Encoding: gzip
 under 500 bytes, a font, and an image that is compressed already. The server SHALL compress
 nothing else: an API reply, the stream of a turn and the file of a report go out as before.
 
+The server SHALL send a font with the type `font/woff` or `font/woff2` on every host. The
+type of a file comes from the tables of the host, and the Linux host of the deployment has no
+table that knows a font: the font would go out as `application/octet-stream`, and compressed.
+
 The build puts the hash of the content of a file in its name: `main-VHOQJW5Q.js`. It does so
 for the code, for the style file, and for the fonts in `media/`. The server SHALL send such a
 file with `Cache-Control: public, max-age=31536000, immutable`, so the browser keeps it and
@@ -446,6 +450,8 @@ the first load, which were then 216 kB in the place of 876 kB.
 - **THEN** the reply has `Content-Encoding: gzip`, and fewer bytes than the file
 - **AND** a request that does not accept gzip gets the bytes of the file
 - **AND** both replies carry the safe headers
+- **AND** a font goes out as it is, with the type `font/woff2`, also where the host does not
+  know that type
 
 #### Scenario: A built file is kept, the page is not
 
