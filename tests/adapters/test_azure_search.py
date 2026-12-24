@@ -16,7 +16,7 @@ from azure.core.exceptions import (
     HttpResponseError,
     ResourceNotFoundError,
 )
-from azure.search.documents.indexes.models import SearchIndex
+from azure.search.documents.indexes.models import SearchIndex, SynonymMap
 from azure.search.documents.models import IndexingResult
 
 from app.adapters import azure_search
@@ -26,6 +26,7 @@ from app.adapters.azure_search import (
     filter_text,
     first_difference,
     index_definition,
+    synonym_rules,
 )
 from contracts.ports import Clause, PortError, SearchQuery, Unavailable
 
@@ -104,6 +105,12 @@ class Stand:
 
     async def create_index(self, index: SearchIndex) -> None:
         self._called("create_index", index)
+
+    async def create_or_update_index(self, index: SearchIndex) -> None:
+        self._called("update_index", index)
+
+    async def create_or_update_synonym_map(self, synonyms: SynonymMap) -> None:
+        self._called("put_synonyms", synonyms)
 
     async def close(self) -> None:
         self._called("close", None)
@@ -331,18 +338,67 @@ def test_the_first_field_that_differs_is_named() -> None:
     assert first_difference(SearchIndex({**index, "fields": more}).fields) == "added"
 
 
+def _maps(index: SearchIndex) -> dict[str, list[str]]:
+    """Field name to the synonym maps that it names, for the fields that name one."""
+    named = {field.name: list(field.synonym_map_names or []) for field in index.fields}
+    return {name: maps for name, maps in named.items() if maps}
+
+
 async def test_ensure_index_creates_a_missing_index(search: AzureSearch, stand: Stand) -> None:
     await search.ensure_index()
-    (asked, created) = stand.calls
+    (asked, rules, created) = stand.calls
     assert asked == ("get_index", "passages")
+    # The map stands before the index that names it.
+    assert rules[0] == "put_synonyms" and rules[1].name == "passages-synonyms"
+    assert rules[1].synonyms == synonym_rules()
     assert created[0] == "create_index" and created[1].name == "passages"
+    # The fields with stemming name the map. `text_exact` and `tickers` stay exact.
+    assert _maps(created[1]) == {"title": ["passages-synonyms"], "text": ["passages-synonyms"]}
+
+
+async def test_an_index_from_before_the_synonym_map(search: AzureSearch, stand: Stand) -> None:
+    """Scenario: An index from before the synonym map."""
+    index = _as_the_service_returns_it()
+    for field in index["fields"]:
+        field.pop("synonymMaps", None)
+    stand.index = SearchIndex(index)
+    await search.ensure_index()
+    (asked, rules, updated) = stand.calls  # and no write of a passage
+    assert (asked[0], rules[0], updated[0]) == ("get_index", "put_synonyms", "update_index")
+    assert _maps(updated[1]) == {"title": ["passages-synonyms"], "text": ["passages-synonyms"]}
+    # The index goes back as the service gave it: nothing else changes.
+    sent = json.loads(json.dumps(updated[1].as_dict()))
+    assert sent == _as_the_service_returns_it()
+
+
+async def test_the_rules_of_the_synonym_map_changed(search: AzureSearch, stand: Stand) -> None:
+    """Scenario: The rules of the synonym map changed."""
+    stand.index = SearchIndex(_as_the_service_returns_it())
+    await search.ensure_index()
+    (asked, rules) = stand.calls  # the rules go to the map, and the index is not written
+    assert asked == ("get_index", "passages")
+    assert rules[0] == "put_synonyms" and rules[1].synonyms == synonym_rules()
+
+
+def test_each_rule_of_the_synonym_file_is_safe() -> None:
+    """A term has no sign that an analyser could split or that the rule format reads."""
+    rules = synonym_rules()
+    assert 0 < len(rules) <= 5000  # the lowest limit of a service tier
+    seen: set[str] = set()
+    for rule in rules:
+        terms = [term.strip() for term in rule.split(",")]
+        assert 2 <= len(terms) <= 20, rule
+        for term in terms:
+            assert re.fullmatch(r"[A-Za-z0-9]+( [A-Za-z0-9]+)*", term), rule
+            assert term.lower() not in seen, f"{term!r} stands in two rules"
+            seen.add(term.lower())
 
 
 async def test_ensure_index_on_an_index_that_exists(search: AzureSearch, stand: Stand) -> None:
     """Scenario: The field set changed (docs/specs/05-index.md)."""
     stand.index = SearchIndex(_as_the_service_returns_it())
     await search.ensure_index()
-    assert stand.calls == [("get_index", "passages")]
+    assert [name for name, _ in stand.calls] == ["get_index", "put_synonyms"]
     index = _as_the_service_returns_it()
     index["fields"] = [field for field in index["fields"] if field["name"] != "region"]
     stand.index = SearchIndex(index)

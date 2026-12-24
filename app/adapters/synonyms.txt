@@ -1,0 +1,50 @@
+# Abbreviations of research and their long forms: the rules of the synonym map of the search.
+# The search widens a word of a question that a rule holds to every term of that rule.
+# Rules for this file: docs/specs/15-azure-adapters.md.
+#
+# One rule a line: an abbreviation and its long forms, with commas between them.
+# A term holds letters, digits and spaces only, and stands in one rule only.
+# Leave out an abbreviation with two meanings (EV, PE, GM, NII, LTV), and every name of a
+# company, a ticker or a person.
+AFFO, adjusted funds from operations
+AISC, all in sustaining cost
+ARPU, average revenue per user
+ARR, annual recurring revenue
+AUM, assets under management
+bps, basis points
+BVPS, book value per share
+CAGR, compound annual growth rate
+capex, capital expenditure
+CET1, common equity tier 1
+COGS, cost of goods sold
+CPI, consumer price index
+DCF, discounted cash flow
+DPS, dividend per share
+EBIT, earnings before interest and taxes
+EBITDA, earnings before interest taxes depreciation and amortization
+EPS, earnings per share
+FCF, free cash flow
+FFO, funds from operations
+FX, foreign exchange
+GDP, gross domestic product
+IPO, initial public offering
+LNG, liquefied natural gas
+LTM, last twelve months
+NAV, net asset value
+NIM, net interest margin
+NOI, net operating income
+NTM, next twelve months
+OCF, operating cash flow
+opex, operating expense
+PT, price target, target price
+QoQ, quarter over quarter
+ROA, return on assets
+ROE, return on equity
+ROIC, return on invested capital
+SSS, same store sales
+TAM, total addressable market
+TBV, tangible book value
+TTM, trailing twelve months
+WACC, weighted average cost of capital
+YoY, year over year
+YTD, year to date

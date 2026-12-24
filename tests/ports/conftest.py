@@ -33,6 +33,8 @@ MODELS: dict[str, Callable[[Path], Models]] = {
 
 # The live services, only when asked for: `./check.sh` needs no Azure service.
 LIVE_AZURE = os.environ.get("AIA_LIVE_AZURE") == "1"
+# What only the Azure search does has no fake to run on.
+collect_ignore = [] if LIVE_AZURE else ["test_search_azure.py"]
 if LIVE_AZURE:
     from tests.ports import azure_live
 

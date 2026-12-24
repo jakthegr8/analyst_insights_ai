@@ -49,7 +49,7 @@ not the text or the chain of the error of a library: such a text can name a tena
 `1` and the Azure settings are set. Without it the set runs on the fakes only, so `./check.sh`
 needs no Azure service. The tests take their adapters from the code and not from the
 environment: with the `AIA_ADAPTERS` of a shell that runs a load, a test would write to the live
-services. A live test uses its own blob prefix and its own index and removes them
+services. A live test uses its own blob prefix and its own index with its synonym map and removes them
 when it ends, and removes nothing outside them. Code that needs no service (the filter text, the mapping of a parser reply, the
 places of a finding, the reading of a stream) has tests that always run.
 
@@ -128,6 +128,35 @@ index and raises an error that names the field when an index with another field 
 - **WHEN** a filter holds `eq`, `in`, `not_in`, `any_in`, `none_in`, `gte` and `lte`
 - **THEN** each becomes one condition of the filter language of the service, joined with "and"
 - **AND** a clause on a field that is not a filter field raises `ValueError` before any call
+
+### Requirement: The index has one synonym map of research abbreviations
+
+`ensure_index` SHALL write the rules of `app/adapters/synonyms.txt` to one synonym map of the
+service, with the name `<index name>-synonyms`, and SHALL name that map on the fields `title`
+and `text`. `text_exact` and `tickers` name no map: an exact field stays exact. When the service
+runs the keyword part of a query, it widens a word of the question that a rule holds to every
+term of that rule. The vector part and the filter do not change. A change of the rules needs no
+new index and no new load: the next `ensure_index` (a load, or a rebuild of the index) writes
+the rules, and the next query uses them. An index from before the map gets the map in place.
+
+A rule is one line: an abbreviation and its long forms, with commas between them. A term holds
+letters, digits and spaces only, and stands in one rule only. The file holds no abbreviation
+with two meanings, and no name of a company, a ticker or a person.
+
+#### Scenario: An abbreviation in the question
+
+- **WHEN** a passage holds "free cash flow" and not "FCF", and a keyword query asks for "FCF"
+- **THEN** the passage is a hit
+
+#### Scenario: An index from before the synonym map
+
+- **WHEN** `ensure_index` runs on an index whose fields name no synonym map
+- **THEN** it names the map on `title` and `text` in place, and writes no passage
+
+#### Scenario: The rules of the synonym map changed
+
+- **WHEN** `ensure_index` runs on an index that names the map
+- **THEN** it writes the rules of the file to the map, and does not write the index
 
 ### Requirement: A query is one hybrid request with the semantic ranker
 
@@ -286,6 +315,12 @@ removes, after one day, what a live test wrote under `test/`.
 - `upsert` waits until the service shows its own write. Two calls that write the same passage
   at the same time take the mark from each other: one loader runs at a time.
 - The parser fetches at most 100 pictures of one report.
+- The synonym map widens an abbreviation in a question to its long form. It widens a long form
+  to its abbreviation only when the question holds the long form in quotation marks: that is a
+  rule of the service. The vector part of the query covers the other direction.
+- The basic tier of the search service holds 3 synonym maps. Each index has one, and a live test
+  makes one for its own index and removes it. An index that is removed leaves its map: remove
+  the map by hand.
 
 ## Not in this change
 
@@ -294,3 +329,5 @@ removes, after one day, what a live test wrote under `test/`.
 - A private network, a web firewall, monitoring and a second region: the parts that version C
   leaves out.
 - Local adapters of parser, search and models.
+- Tickers and company aliases in the synonym map, which [retrieval.md](../retrieval.md) names.
+  The company dictionary finds a company in a question, and the query filters on it.

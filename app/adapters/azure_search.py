@@ -14,12 +14,16 @@ a time. Wait on the keys of the call when that changes.
 
 shortcut: the wait holds for one replica. With more replicas a later read can reach a replica
 that has not caught up: read with a session identifier then.
+
+The index has one synonym map: the rules of `synonyms.txt`. The service widens a word of the
+keyword query that a rule holds, so the rules change with no new index and no new load.
 """
 
 import json
 from asyncio import sleep
 from collections.abc import Awaitable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -36,6 +40,7 @@ from azure.search.documents.indexes.models import (
     SemanticField,
     SemanticPrioritizedFields,
     SemanticSearch,
+    SynonymMap,
     VectorSearch,
     VectorSearchProfile,
 )
@@ -58,6 +63,8 @@ _DAYS = ("as_of", "report_date")  # a date in a passage, a time in the index
 _DATES = ("published_at", *_DAYS)
 _PROFILE = "vectors"
 _RANKER = "passages"
+_SYNONYMS = Path(__file__).with_name("synonyms.txt")
+_SYNONYM_FIELDS = ("title", "text")  # `text_exact` and `tickers` stay exact: no map
 
 # The limits of one indexing request are 1,000 documents and 16 MB. The size is counted here
 # before the library writes the request, so half of the 16 MB is the limit.
@@ -74,6 +81,7 @@ def _field(
     filtered: bool = False,
     analyser: str | None = None,
     returned: bool = True,
+    synonyms: str | None = None,
 ) -> SearchField:
     """One field. Every switch is written out: the service turns on a switch that is left out."""
     return SearchField(
@@ -82,6 +90,7 @@ def _field(
         key=name == _KEY,
         searchable=analyser is not None,
         analyzer_name=analyser,
+        synonym_map_names=[synonyms] if synonyms else None,
         filterable=filtered,
         retrievable=returned,
         sortable=False,
@@ -89,50 +98,82 @@ def _field(
     )
 
 
-# The table of docs/specs/05-index.md, in its order, and then the mark of a write.
-_FIELDS = [
-    _field(_KEY, filtered=True),
-    _field("document_id", filtered=True),
-    _field("version", _INT, filtered=True),
-    _field("load_job_id", filtered=True),
-    _field("collection", filtered=True),
-    _field("content_type", filtered=True),
-    _field("company_keys", _TEXTS, filtered=True),
-    _field("tickers", _TEXTS, filtered=True, analyser=_EXACT),
-    _field("author_ids", _TEXTS, filtered=True),
-    *(
-        _field(name, filtered=True)
-        for name in ("view", "research_area", "sector", "region", "doc_kind", "language")
-    ),
-    *(_field(name, _DATE, filtered=True) for name in _DATES),
-    _field("report_currency"),
-    _field("title", analyser=_ENGLISH),
-    _field("text", analyser=_ENGLISH),
-    _field("text_exact", analyser=_EXACT, returned=False),
-    _field("answer_text"),
-    _field("page_from", _INT),
-    _field("page_to", _INT),
-    _field("draft", _BOOL, filtered=True),
-    _field("number_source", _BOOL, filtered=True),
-    SearchField(
-        name="vector",
-        type="Collection(Edm.Single)",
-        searchable=True,
-        retrievable=False,
-        vector_search_dimensions=1024,
-        vector_search_profile_name=_PROFILE,
-    ),
-    _field(_WRITE, filtered=True, returned=False),
-]
+def _fields(synonyms: str | None = None) -> list[SearchField]:
+    """The table of docs/specs/05-index.md, in its order, and then the mark of a write.
+
+    With the name of a synonym map, the fields of `_SYNONYM_FIELDS` name it.
+    """
+    return [
+        _field(_KEY, filtered=True),
+        _field("document_id", filtered=True),
+        _field("version", _INT, filtered=True),
+        _field("load_job_id", filtered=True),
+        _field("collection", filtered=True),
+        _field("content_type", filtered=True),
+        _field("company_keys", _TEXTS, filtered=True),
+        _field("tickers", _TEXTS, filtered=True, analyser=_EXACT),
+        _field("author_ids", _TEXTS, filtered=True),
+        *(
+            _field(name, filtered=True)
+            for name in ("view", "research_area", "sector", "region", "doc_kind", "language")
+        ),
+        *(_field(name, _DATE, filtered=True) for name in _DATES),
+        _field("report_currency"),
+        _field("title", analyser=_ENGLISH, synonyms=synonyms),
+        _field("text", analyser=_ENGLISH, synonyms=synonyms),
+        _field("text_exact", analyser=_EXACT, returned=False),
+        _field("answer_text"),
+        _field("page_from", _INT),
+        _field("page_to", _INT),
+        _field("draft", _BOOL, filtered=True),
+        _field("number_source", _BOOL, filtered=True),
+        SearchField(
+            name="vector",
+            type="Collection(Edm.Single)",
+            searchable=True,
+            retrievable=False,
+            vector_search_dimensions=1024,
+            vector_search_profile_name=_PROFILE,
+        ),
+        _field(_WRITE, filtered=True, returned=False),
+    ]
+
+
+_FIELDS = _fields()
 # Filter field to its type. `write_id` is no field of a passage: no clause may name it.
 _FILTER_TYPES = {f.name: f.type for f in _FIELDS if f.filterable and f.name != _WRITE}
+
+
+def synonym_rules() -> list[str]:
+    """The rules of `synonyms.txt`: each line that is not empty and is no comment."""
+    lines = (line.strip() for line in _SYNONYMS.read_text(encoding="utf-8").splitlines())
+    return [line for line in lines if line and not line.startswith("#")]
+
+
+def synonym_map_name(index_name: str) -> str:
+    """Each index has its own map, so a test index changes no rule of another index."""
+    return f"{index_name}-synonyms"
+
+
+def _name_synonyms(fields: Sequence[SearchField], synonyms: str) -> bool:
+    """Make the fields of an index that exists name the map as the table does.
+
+    It returns True when a field changed. The service takes this change with no new index.
+    """
+    changed = False
+    for field in fields:
+        wanted = [synonyms] if field.name in _SYNONYM_FIELDS else []
+        if list(field.synonym_map_names or []) != wanted:
+            field.synonym_map_names = wanted
+            changed = True
+    return changed
 
 
 def index_definition(name: str) -> SearchIndex:
     """The index: the fields, the vector search and the fields that the ranker reads."""
     return SearchIndex(
         name=name,
-        fields=_FIELDS,
+        fields=_fields(synonym_map_name(name)),
         vector_search=VectorSearch(
             algorithms=[HnswAlgorithmConfiguration(name="hnsw")],
             # One byte for each number in memory. The service keeps the numbers as they came and
@@ -306,6 +347,7 @@ def _batches(documents: Sequence[dict[str, Any]]) -> Iterator[list[dict[str, Any
 class AzureSearch:
     def __init__(self, search_url: str, index_name: str) -> None:
         self._name = index_name
+        self._synonyms = synonym_map_name(index_name)
         # The library tries for minutes and waits 5 minutes for a reply: too long for a question.
         limits = {
             "retry_total": 3,
@@ -325,16 +367,22 @@ class AzureSearch:
             found = None
         except AzureError as error:
             raise unavailable(_SERVICE, error) from None
-        if found is None:
-            try:
-                await self._indexes.create_index(index_definition(self._name))
-            except AzureError as error:
-                raise unavailable(_SERVICE, error) from None
-        elif name := first_difference(found.fields):
+        if found is not None and (name := first_difference(found.fields)):
             raise PortError(
                 f"The index {self._name!r} has another field set than docs/specs/05-index.md: "
                 f"see the field {name!r}. A change of a field is a new index."
             )
+        try:
+            # The rules go first: a field cannot name a map that the service does not hold.
+            await self._indexes.create_or_update_synonym_map(
+                SynonymMap(name=self._synonyms, synonyms=synonym_rules())
+            )
+            if found is None:
+                await self._indexes.create_index(index_definition(self._name))
+            elif _name_synonyms(found.fields, self._synonyms):
+                await self._indexes.create_or_update_index(found)
+        except AzureError as error:
+            raise unavailable(_SERVICE, error) from None
 
     async def upsert(self, passages: Sequence[Mapping[str, Any]]) -> None:
         if not passages:

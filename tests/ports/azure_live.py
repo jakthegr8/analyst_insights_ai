@@ -1,12 +1,16 @@
 """The Azure adapters of a live run of the conformance set (docs/specs/15-azure-adapters.md).
 
 Imported only when `AIA_LIVE_AZURE` is `1`. The Azure settings come from the environment. A test
-gets its own blob prefix and its own index, and `remove` takes them away when it ends.
+gets its own blob prefix and its own index with its synonym map, and `remove` takes them away
+when it ends.
 """
 
 import uuid
+from contextlib import suppress
 from pathlib import Path
 from typing import get_args
+
+from azure.core.exceptions import ResourceNotFoundError
 
 from app.adapters._azure import close_credential
 from app.adapters.azure_files import AzureBlobFileStore
@@ -47,7 +51,11 @@ async def remove(adapter: object) -> None:
                 await container.delete_blob(blob.name)
     if isinstance(adapter, AzureSearch):
         assert adapter._name.startswith("test-"), adapter._name
-        await adapter._indexes.delete_index(adapter._name)
+        # The service holds few synonym maps: a test that failed early must leave none.
+        with suppress(ResourceNotFoundError):
+            await adapter._indexes.delete_index(adapter._name)
+        with suppress(ResourceNotFoundError):
+            await adapter._indexes.delete_synonym_map(adapter._synonyms)
     aclose = getattr(adapter, "aclose", None)
     if aclose is not None:
         await aclose()
