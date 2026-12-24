@@ -63,6 +63,7 @@ async def test_every_filter_operator_is_exact(search: Search, passage: Build) ->
 async def test_a_filter_value_with_a_quote_a_backslash_and_a_bracket(
     search: Search, passage: Build
 ) -> None:
+    """Scenario: A value with a quote (docs/specs/05-index.md)."""
     value = 'O\'Sample \\ [x] ("y")'
     await search.ensure_index()
     await search.upsert(

@@ -181,6 +181,23 @@ def test_a_value_matches_exactly_itself() -> None:
     )
 
 
+async def test_a_value_with_a_quote(search: AzureSearch, stand: Stand) -> None:
+    """Scenario: A value with a quote (docs/specs/05-index.md): what the service gets.
+
+    The value is that of the conformance set, tests/ports/test_search.py.
+    """
+    value = 'O\'Sample \\ [x] ("y")'
+    quoted = "'O''Sample \\ [x] (\"y\")'"  # the rule of the service: a quote is doubled
+    await search.count([Clause("sector", "eq", value)])
+    await search.query(
+        SearchQuery(text="carloads", vector=None, filter=[Clause("sector", "in", [value])])
+    )
+    assert [sent["filter"] for _, sent in stand.calls] == [
+        f"sector eq {quoted}",
+        f"search.in(sector, {quoted}, '|')",
+    ]
+
+
 def test_a_value_is_written_by_the_type_of_its_field() -> None:
     def one(field: str, op: Any, value: Any) -> str:
         return filter_text([Clause(field, op, value)])

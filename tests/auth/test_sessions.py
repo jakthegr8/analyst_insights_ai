@@ -304,6 +304,16 @@ def test_a_session_ends_after_30_minutes_without_a_request(
     assert _code(browser.get("/api/session")) == (401, "not_signed_in")
 
 
+def test_a_test_of_a_period(p01: Store, browser: Browser, password: str, clock: TestClock) -> None:
+    """Scenario: A test of a period (docs/specs/02-interfaces-and-fakes.md)."""
+    started = time.perf_counter()
+    browser.sign_in("p01", password)
+    assert browser.get("/api/session").status_code == 200
+    clock.advance(hours=8)
+    assert _code(browser.get("/api/session")) == (401, "not_signed_in")
+    assert time.perf_counter() - started < 1  # the clock moved: nobody waited
+
+
 def test_sign_out(p01: Store, browser: Browser, password: str) -> None:
     browser.sign_in("p01", password)
     old = dict(browser.cookies)

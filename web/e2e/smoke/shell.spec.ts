@@ -11,7 +11,8 @@ test('the application starts on the fakes and serves the front end', async ({ re
   expect(await page.text()).toContain('<aia-root>');
 });
 
-test('the shell loads and every screen opens, with no CSP violation', async ({
+// The `test` of `../support/app` fails it on a violation in the console.
+test('The policy does not break a screen: every screen opens, with a report in the viewer', async ({
   page,
   baseURL,
 }) => {
@@ -36,6 +37,12 @@ test('the shell loads and every screen opens, with no CSP violation', async ({
     if (screen === 'sign-in') continue; // a signed-in user is sent on to the ask screen
     await page.goto(`/#${route}`);
     await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', screen);
+    if (screen === 'report') {
+      // The viewer has read the file in its worker and has drawn the page.
+      await expect(page.locator('.pdfViewer .page[data-page-number="1"]')).toContainText(
+        'September traffic',
+      );
+    }
   }
 
   await page.getByRole('link', { name: 'Coverage and ratings' }).click();
@@ -59,5 +66,18 @@ test('an inline script is refused, and the console check sees it', async ({
   });
   await expect.poll(() => cspViolations.length).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.name)).toBe('');
+  cspViolations.length = 0; // caused on purpose
+});
+
+test('a worker may not run a text as code, and the console check sees it', async ({
+  page,
+  cspViolations,
+}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    new Worker(URL.createObjectURL(new Blob(['eval("1")'])));
+  });
+  // Not the refusal of the worker itself: the worker ran, and its `eval` was refused.
+  await expect.poll(() => cspViolations.join()).toContain("'unsafe-eval'");
   cspViolations.length = 0; // caused on purpose
 });

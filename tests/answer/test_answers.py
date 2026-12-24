@@ -60,6 +60,21 @@ async def test_a_report_that_was_withdrawn_a_moment_ago(desk: Desk) -> None:
     assert not any("RPT000124" in prompt for prompt in desk.called("writer"))
 
 
+async def test_the_same_paragraph_in_two_reports(desk: Desk) -> None:
+    passage = desk.search._passages[TRAFFIC]
+    again = "RPT000125_v1_0099"  # in another report, with its lines broken at other places
+    text = passage["answer_text"].replace(". ", ".\n")
+    await desk.search.upsert(
+        [passage | {"passage_id": again, "document_id": "RPT000125", "answer_text": text}]
+    )
+    result = await desk.ask(QUESTION)
+    hits = [hit.passage_id for hit in result.outcome.retrieved]
+    assert hits.index(TRAFFIC) < hits.index(again)  # both are hits
+    (prompt,) = desk.called("writer")
+    received = [passage["passage_id"] for passage in json.loads(prompt)["passages"]]
+    assert TRAFFIC in received and again not in received
+
+
 async def test_weak_evidence(desk: Desk) -> None:
     # The fake ranker gives 4 times the share of the words that a passage holds.
     result = await desk.ask("carloads xa xb xc xd")
@@ -572,10 +587,23 @@ async def test_an_answer_of_passages_only(
     assert result.outcome.control.degraded == [expected]
 
 
-async def test_the_embedding_is_down(desk: Desk) -> None:
+async def test_the_ranker_is_unavailable(desk: Desk) -> None:
+    desk.search.ranker_fails = True
+    result = await desk.ask(QUESTION)
+    hits = result.outcome.retrieved
+    assert hits and all(hit.ranker_score is None for hit in hits)
+    gate = result.shown.checks and result.shown.checks.evidence_gate
+    assert gate and not gate.passed and not desk.called("writer")
+    notice, *passages = result.shown.blocks
+    assert notice.notice_kind == "passage_only"
+    assert 1 <= len(passages) <= 5 and {block.kind for block in passages} == {"passage"}
+
+
+async def test_the_embedding_is_unavailable(desk: Desk) -> None:
     desk.fakes.unavailable = {"embed"}
     result = await desk.ask(QUESTION)
-    assert result.shown.status == "answered" and desk.queries[0].vector is None
+    assert result.shown.status == "answered"
+    assert [query.vector for query in desk.queries] == [None]
     assert result.outcome.control.degraded == ["embedding_unavailable"]
 
 

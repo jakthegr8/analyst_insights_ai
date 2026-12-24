@@ -366,6 +366,24 @@ def test_a_sign_in_fails(web: Any, log_lines: Any) -> None:
     assert not any(word in str(log_lines) for word in ("giraffe", "zebra"))
 
 
+def test_a_search_for_a_company(web: Any, log_lines: Any) -> None:
+    """Scenario: A search for a company (the application log)."""
+    reply = web.get("/api/companies", params={"q": "Sample Rail"})
+    assert reply.json()["items"]  # the text found companies
+    (line,) = [line for line in log_lines if line["event"] == "request"]
+    assert line == {
+        "level": "info",
+        "event": "request",
+        "request_id": reply.headers["x-request-id"],
+        "method": "GET",
+        "route": "/api/companies",
+        "status": 200,
+        "duration_ms": 0,
+        "user_key": P01.user_key,
+    }
+    assert "rail" not in str(log_lines).lower()
+
+
 def test_a_decline_on_a_stale_snapshot_reaches_the_screen(
     web: Any, run_as: Any, clock: Any
 ) -> None:
