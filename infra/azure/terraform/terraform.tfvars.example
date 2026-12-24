@@ -1,0 +1,24 @@
+# The settings of one environment. Copy this file to ~/.aia/azure/terraform.tfvars and fill it
+# in: infra/azure/deploy.sh reads it there, outside the checkout. Guide: docs/deployment.md.
+# No setting of this stack is a secret.
+
+# The addresses that may open the web application and deploy to it, in CIDR form. Every other
+# address is refused. The address of this machine: curl -s https://api.ipify.org
+allowed_ips = ["203.0.113.7/32"]
+
+# US dollars for one token, for each deployment name. The application does not start without
+# them: the daily cost limit counts with them. These are the list prices of the default
+# deployments in Sweden Central on 2026-12-24. Read the prices of your region and your models
+# at https://prices.azure.com/api/retail/prices: a price there is for 1,000 tokens.
+model_prices_usd_per_token = {
+  chat-small  = { input = 0.0000004, output = 0.0000016 }
+  chat-load   = { input = 0.000000484, output = 0.000001936 }
+  chat-writer = { input = 0.000003025, output = 0.0000121 }
+  embedding   = { input = 0.000000158, output = 0 }
+}
+
+# Optional. The defaults and the other settings are in variables.tf.
+# name         = "aia-poc" # the start of every resource name
+# location     = "swedencentral"
+# app_size     = "B1"
+# app_settings = { AIA_SUGGESTION_WAIT_S = "15" }

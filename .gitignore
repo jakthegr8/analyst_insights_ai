@@ -21,6 +21,13 @@ web/playwright-report/
 .env
 .env.*
 
+# Terraform: the provider files. The state and the settings of an environment are kept outside
+# the checkout (infra/azure/deploy.sh); these lines cover a run by hand.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
 # Tools and system
 .DS_Store
 *.log

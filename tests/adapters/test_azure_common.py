@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -76,25 +75,6 @@ def test_the_gate_on_a_laptop_with_no_azure_settings() -> None:
         [sys.executable, "-c", code], env=shell, cwd=root, capture_output=True, text=True
     )
     assert done.returncode == 0, done.stderr
-
-
-def test_the_script_runs_twice() -> None:
-    """Scenario: The script runs twice. A creation waits on a look that found nothing."""
-    script = (Path(__file__).resolve().parents[2] / "infra" / "azure" / "create.sh").read_text()
-    steps = re.sub(r"(\\|&&)\n\s*", r"\1 ", script).splitlines()
-    creations = [step.strip() for step in steps if re.search(r"\baz\b.* create ", step)]
-    assert len(creations) >= 7
-    for step in creations:
-        # Giving a role that is held changes nothing: it needs no look.
-        assert step.startswith("missing az ") or "role assignment create" in step, step
-
-
-def test_a_mistyped_option_of_the_script_creates_nothing() -> None:
-    script = Path(__file__).resolve().parents[2] / "infra" / "azure" / "create.sh"
-    done = subprocess.run(  # noqa: S603, S607 - a script of the repository, a fixed option
-        ["bash", str(script), "--plna"], env={"PATH": "/usr/bin:/bin"}, capture_output=True
-    )
-    assert done.returncode == 2 and b"Unknown option" in done.stderr
 
 
 def test_the_sign_in_reads_no_secret_of_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -38,6 +38,15 @@ Then open http://127.0.0.1:8000. The application works on a copy of `fixtures/st
 For work on the front end, `(cd web && npm start)` serves it on http://localhost:4200 with
 reload, and passes API calls to the application on port 8000.
 
+## Deploy to Azure
+
+    infra/azure/deploy.sh --plan
+    infra/azure/deploy.sh
+
+The first shows what would change in Azure and changes nothing. The second creates the Azure
+services of the proof of concept and the web application, then deploys the code. The guide, the
+settings and the costs: `docs/deployment.md`.
+
 ## Layout
 
 | Path | What it holds |
@@ -45,6 +54,7 @@ reload, and passes API calls to the application on port 8000.
 | `app/` | The server. `app/main.py` builds it and is, with `app/adapters/`, the only place that names an adapter. |
 | `contracts/` | The schemas, the API description and the ports. Read-only for a build session. |
 | `fixtures/` | The invented sample data, and the program that builds it (`fixtures/README.md`). |
+| `infra/azure/` | The Terraform files of the Azure resources, and the script that deploys (`docs/deployment.md`). |
 | `tests/` | The Python tests. `tests/contract/` holds the contract tests. |
 | `web/` | The Angular workspace. `web/e2e/` holds the end-to-end tests. |
 

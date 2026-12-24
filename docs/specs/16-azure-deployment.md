@@ -1,0 +1,139 @@
+# Specification 16: the deployment to Azure
+
+The Terraform files of `infra/azure/terraform` describe every Azure resource of version C of
+[azure-stack.md](../azure-stack.md), section 8: the three services that the adapters of
+[15-azure-adapters.md](15-azure-adapters.md) use, and the web application. The script
+`infra/azure/deploy.sh` runs the files and deploys the code. Guide for an engineer:
+[deployment.md](../deployment.md).
+
+| Part | Place |
+|---|---|
+| Resources | `infra/azure/terraform/main.tf` |
+| Settings of an environment | `infra/azure/terraform/variables.tf`; a start: `terraform.tfvars.example` |
+| The one command | `infra/azure/deploy.sh` |
+| Settings and state of one environment | A private folder outside the checkout: `~/.aia/azure`, or the folder that `AIA_ENV_DIR` names |
+
+## Requirements
+
+### Requirement: The Terraform files create every service of version C
+
+The files SHALL create, in one resource group of the signed-in subscription: one storage account
+with the four containers and blob versioning, one Foundry resource with the model deployments,
+one search service, and one App Service plan with one web application. The names of the storage
+account, the search service, the Foundry resource and the web application end with a suffix made
+from the subscription, so no file holds the name of an environment. The setting `name` is the
+start of every name: another value makes a second environment in the same subscription.
+
+The model of a deployment is a setting of the files, not of the application: the defaults are
+models that a new subscription has quota for and that still take a new deployment. A deployment
+of the kind `GlobalStandard` may process a request in any Azure region; choose a regional or a
+data-zone kind when the content must stay in one geography. The describer and the summariser
+have a deployment of their own, `chat-load`, on the regional quota of the same small model: a
+load of several reports at once then does not use up the tokens a minute of the questions. The
+storage account has one lifecycle rule: it removes, after one day, what a live test wrote under
+`test/`. The files own the lifecycle rules of the account.
+
+The storage account and the search service refuse `terraform destroy`: they hold the reports,
+the records and the index.
+
+### Requirement: Every sign-in is Microsoft Entra ID
+
+The files SHALL turn key sign-in off on the storage account, the Foundry resource and the search
+service, and SHALL turn the publishing passwords of the web application off. The web application
+has a managed identity. That identity and the signed-in engineer get the same data roles, the
+ones that the adapters need: `Storage Blob Data Contributor` on the storage account, `Search
+Service Contributor` and `Search Index Data Contributor` on the search service, `Cognitive
+Services User` and `Cognitive Services OpenAI User` on the Foundry resource. No Terraform file,
+setting or output holds a secret.
+
+#### Scenario: No service takes a key
+
+- **WHEN** the Terraform files are read
+- **THEN** key sign-in is off on the storage account, the Foundry resource and the search
+  service, and the two publishing passwords of the web application are off
+
+#### Scenario: The web application gets the data roles of the engineer
+
+- **WHEN** the Terraform files are read
+- **THEN** the role assignments of the web application and of the engineer are made from one
+  list of roles
+
+### Requirement: The web application answers the named addresses only
+
+The web application and its deployment site SHALL refuse every address that the setting
+`allowed_ips` does not name. The setting has no default and takes at least one address in CIDR
+form: a deployment comes from one. The data services of version C have public endpoints
+([azure-stack.md](../azure-stack.md), section 8.5): the address list is the only network limit
+of this stack.
+
+#### Scenario: An address that is not named
+
+- **WHEN** the Terraform files are read
+- **THEN** the default action of the web application is to deny, and its deployment site uses
+  the same rules
+
+### Requirement: One process serves the application
+
+The web application SHALL run on one instance of a Linux plan, size Basic B1 by default, with
+Python 3.12, HTTPS only and Always On. It starts one `uvicorn` process with no access log: the
+sessions, the limits and the lists are in the memory of that process
+([03-accounts-and-sessions.md](03-accounts-and-sessions.md)). Its settings are the `AIA_`
+settings of the Azure adapters, made from the resources of the files, with the roles of the
+model deployments and the price of each deployment. The setting `app_settings` adds more
+`AIA_` settings. The output `settings` gives the same values as `export` lines for a run on the
+machine of an engineer.
+
+### Requirement: One command deploys
+
+`infra/azure/deploy.sh` SHALL read the settings of the environment from `terraform.tfvars` in
+the private folder of the environment, and SHALL keep the Terraform state in the same folder,
+readable by its owner only. With `--plan` it shows what would change and changes nothing. With
+no option it:
+
+1. builds the package: the front end, the list of the libraries from `uv.lock` with their
+   hashes, `app/` and `contracts/`. A build that fails changes nothing in Azure;
+2. shows the changes of the Azure resources, and makes them after the engineer says yes;
+3. sends the package with the Azure sign-in of the engineer. The platform installs the libraries
+   and starts the application;
+4. waits until `/healthz` answers, for at most 20 minutes, and ends with an error when it does
+   not. A start reads every list from the storage, and the platform waits 30 minutes for it.
+
+An option that it does not know stops it before any call. So does a missing settings file.
+
+#### Scenario: A mistyped option of the deploy script
+
+- **WHEN** the script gets the option `--plna`
+- **THEN** it ends with status 2 and makes no call
+
+#### Scenario: No settings file
+
+- **WHEN** the private folder of the environment holds no `terraform.tfvars`
+- **THEN** the script ends with status 1, names the file and makes no call
+
+## Known limits
+
+- One instance and one process. A second instance or a second worker process would each hold its
+  own sessions and its own limits. A restart, and so every deployment, signs everyone out.
+- The front end of App Service sends every request from one address. The limit of sign-in tries
+  for one address ([03-accounts-and-sessions.md](03-accounts-and-sessions.md)) then counts all
+  users together.
+- The development sign-in route is closed on the web application: the platform sets
+  `WEBSITE_SITE_NAME`. A person signs in with an account that the account tool made.
+- The state is one file on one machine. A second engineer needs that file, or a Terraform
+  backend that both can reach.
+- When the address of the engineer changes, the deployment site refuses the package. Change
+  `allowed_ips` and run the script again: the Azure resources change before the package is sent.
+- `count_tokens` fetches the file of its encoding from a public address at its first use. The
+  web application can reach it.
+- The application reads a new price or a new setting only at a start. A change of a setting
+  restarts it.
+
+## Not in this change
+
+- A container image, a registry and a Kubernetes chart: version C runs the code on App Service.
+- A delivery pipeline. The script runs by hand.
+- The load job on the App Service plan. A load runs on the machine of an engineer
+  ([04-loading.md](04-loading.md)).
+- A private network, a web firewall, monitoring and a second region: the parts that version C
+  leaves out.
+- A shared Terraform backend.

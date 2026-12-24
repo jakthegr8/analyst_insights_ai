@@ -19,6 +19,9 @@ Settings (environment variables with the prefix `AIA_`): `azure_blob_url`, `azur
 `azure_search_index`, `azure_ai_url` and `azure_deployments`. They are read only when `adapters`
 names `azure`.
 
+The Terraform files of [16-azure-deployment.md](16-azure-deployment.md) create the services
+and give the values of these settings.
+
 ## Requirements
 
 ### Requirement: An adapter signs in with Microsoft Entra ID and holds no key
@@ -277,30 +280,6 @@ entry with no `input` or no `output` price. The daily cost cap counts a missing 
 - **WHEN** the settings name the deployment `chat-small` for the writer and hold no price for it
 - **THEN** the start fails, and the error names the deployment
 
-### Requirement: One script creates the services of version C
-
-`infra/azure/create.sh` SHALL create, in one resource group of the signed-in subscription: one
-storage account with the four containers and blob versioning, one Foundry resource with the
-model deployments, and one search service. It SHALL turn key sign-in off where the service
-allows it, and SHALL give the signed-in engineer the data roles that the adapters need. It
-prints the `AIA_` settings and no secret. Running it again creates only what is missing and
-turns key sign-in off again; it leaves the lifecycle rules of a storage account that has some.
-An option that it does not know stops it before any call. It prints `AIA_AZURE_DEPLOYMENTS` for
-its default deployments and names the price setting. It does not create the web application.
-
-The model of a deployment is a setting of the script, not of the application: the defaults are
-models that a new subscription has quota for and that still take a new deployment. A deployment
-of the kind `GlobalStandard` may process a request in any Azure region; choose a regional or a
-data-zone kind when the content must stay in one geography. The describer and the summariser
-have a deployment of their own, `chat-load`, on the regional quota of the same small model: a
-load of several reports at once then does not use up the tokens a minute of the questions. The storage account has a rule that
-removes, after one day, what a live test wrote under `test/`.
-
-#### Scenario: The script runs twice
-
-- **WHEN** the script runs on a subscription that holds the resource group
-- **THEN** it creates only what is missing
-
 ## Known limits
 
 - The daily cost limit counts the usage that a call returns. The support check and `embed`
@@ -328,7 +307,8 @@ removes, after one day, what a live test wrote under `test/`.
 
 ## Not in this change
 
-- The web application in Azure, and the script that deploys it.
+- The Azure resources, the web application and the script that deploys it:
+  [16-azure-deployment.md](16-azure-deployment.md).
 - The SharePoint fetch tool of [12-sharepoint-intake.md](12-sharepoint-intake.md).
 - A private network, a web firewall, monitoring and a second region: the parts that version C
   leaves out.
