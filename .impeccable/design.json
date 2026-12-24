@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-24T15:08:28+00:00",
+  "generatedAt": "2026-12-24T17:18:11+00:00",
   "title": "Design System: Analyst Insights AI",
   "extensions": {
     "colorMeta": {
@@ -188,7 +188,11 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "the page title on the dark band. One per screen."
+        "purpose": "the page title on the dark band, and the title of the empty chat screen (30px there in a narrow window). One per screen."
+      },
+      "screen-title": {
+        "displayName": "Screen title",
+        "purpose": "the title of a screen with no dark band: a report, the search, the coverage list. In sentence case, because the title of a report is a sentence. The question above an answer in the classic view is the same style at 26px."
       },
       "headline": {
         "displayName": "Headline",
@@ -200,26 +204,34 @@
       },
       "answer": {
         "displayName": "Answer",
-        "purpose": "the sentences of an answer. Larger than body, because the answer is what the person came for."
+        "purpose": "the sentences of an answer. Larger than body, because the answer is what the person came for. A line is at most 31em long, about 74 characters."
       },
       "body": {
         "displayName": "Body",
         "purpose": "everything else that is read."
       },
+      "button": {
+        "displayName": "Button",
+        "purpose": "the primary button. An outline button has the same size and weight in sentence case, with no spacing."
+      },
       "label": {
         "displayName": "Label",
-        "purpose": "navigation tabs, buttons, small headings. A panel heading is the same style in Claret: 16px for the head of the chat panel, 14px for a section of it."
+        "purpose": "navigation tabs, the rows of the side bar, small headings. A panel heading is the same style in Claret: 16px for the head of the chat panel, 14px for a section of it."
       },
       "meta": {
         "displayName": "Meta",
         "purpose": "dates, pages, counters, the source line."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "a floating note, a date in the side bar, the line under the question box. The head of a table is the same size in capitals. No sentence is smaller than this: under 13px there is only a number or a few words in capitals, as a citation (12px), a tag (10.5px) and the two tabs at the edge of the window (12px and 11px)."
       }
     },
     "shadows": [
       {
-        "name": "floating-control",
+        "name": "floating-part",
         "value": "0 3px 5px -1px rgb(0 0 0 / 20%), 0 6px 10px rgb(0 0 0 / 14%)",
-        "purpose": "Under the view switch, which floats at the edge of the window. The only shadow."
+        "purpose": "Under the view switch, the credit tab and a floating note. The only shadow. The variable is --aia-float-shadow."
       },
       {
         "name": "focus-halo",
@@ -251,17 +263,58 @@
       {
         "name": "mark-wake",
         "value": "mark-wake 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both",
-        "purpose": "The mark of the chat view wakes when a screen opens."
+        "purpose": "The mark in the side bar wakes once, when the application opens. The large mark wakes with the empty chat screen."
+      },
+      {
+        "name": "mark-blink",
+        "value": "mark-blink 1.6s ease-in-out infinite",
+        "purpose": "The large mark of the empty chat screen, until the switch \"Motion\" stops it."
+      },
+      {
+        "name": "sound-wave",
+        "value": "wave 1.1s ease-in-out infinite",
+        "purpose": "The bars in the question box while the microphone listens. Some bars take 0.9s or 1.3s, so that they do not move together."
+      },
+      {
+        "name": "hint",
+        "value": "opacity 0.15s ease-out",
+        "purpose": "The hint of a tag, under the pointer."
+      },
+      {
+        "name": "hint-dissolve",
+        "value": "hint-intro 5s ease-in both",
+        "purpose": "The hint under the first tag of an answer shows by itself, and then dissolves."
+      },
+      {
+        "name": "note-dissolve",
+        "value": "note-fade 6s ease-in forwards",
+        "purpose": "The note on speed after the suggestions are turned on."
       }
     ],
     "breakpoints": [
+      {
+        "name": "chat-tight",
+        "value": "1200px"
+      },
       {
         "name": "chat-narrow",
         "value": "900px"
       },
       {
+        "name": "view-switch-thin",
+        "value": "600px"
+      },
+      {
         "name": "ask-box-container",
         "value": "460px"
+      },
+      {
+        "name": "credit-tab-height",
+        "value": "640px"
+      },
+      {
+        "name": "low-window-height",
+        "value": "600px"
       }
     ]
   },
@@ -272,23 +325,23 @@
       "refersTo": "button-primary",
       "description": "The one main action of a form: Ask, Sign in.",
       "html": "<button class=\"ds-button-primary\">Ask</button>",
-      "css": ".ds-button-primary { height: 48px; padding: 0 30px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; font-weight: 500; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; cursor: pointer; } .ds-button-primary:hover { background: var(--aia-brand-dark, #6a1532); border-color: var(--aia-brand-dark, #6a1532); } .ds-button-primary:active { background: var(--aia-brand-dark, #6a1532); } .ds-button-primary:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-button-primary:disabled { border-color: var(--aia-line-strong, #707070); background: var(--aia-card, #e4e4e4); color: var(--aia-muted, #555555); cursor: not-allowed; }"
+      "css": ".ds-button-primary { height: 48px; padding: 0 30px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; font-weight: 500; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; cursor: pointer; } .ds-button-primary:hover { background: var(--aia-brand-dark, #6a1532); border-color: var(--aia-brand-dark, #6a1532); } .ds-button-primary:active { background: var(--aia-brand-dark, #6a1532); } .ds-button-primary:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-button-primary:disabled, .ds-button-primary[aria-disabled='true'] { border-color: var(--aia-line-strong, #707070); background: var(--aia-card, #e4e4e4); color: var(--aia-muted, #555555); cursor: not-allowed; }"
     },
     {
       "name": "Outline Button",
       "kind": "button",
       "refersTo": "button-outline",
-      "description": "A second action, an option of an answer, a feedback toggle.",
-      "html": "<button class=\"ds-button-outline\">Ask all reports</button>",
-      "css": ".ds-button-outline { min-height: 48px; padding: 0 20px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; font-weight: 500; cursor: pointer; } .ds-button-outline:hover, .ds-button-outline:active, .ds-button-outline[aria-pressed='true'] { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-button-outline:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
+      "description": "A second action, an option of an answer, a feedback toggle. A pressed one is filled; one that is not active keeps the focus.",
+      "html": "<button class=\"ds-button-outline\">Ask all reports</button> <button class=\"ds-button-outline\" aria-pressed=\"true\">Long</button> <button class=\"ds-button-outline\" aria-disabled=\"true\">Next</button>",
+      "css": ".ds-button-outline { min-height: 48px; padding: 0 20px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; font-weight: 500; cursor: pointer; } .ds-button-outline:hover, .ds-button-outline:active { background: var(--aia-band, #f5f5f5); } .ds-button-outline[aria-pressed='true'] { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-button-outline[aria-pressed='true']:hover { background: var(--aia-brand-dark, #6a1532); } .ds-button-outline[aria-disabled='true'] { border-color: var(--aia-line, #bbbcbc); background: var(--aia-band, #f5f5f5); color: var(--aia-muted, #555555); cursor: not-allowed; } .ds-button-outline:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
     },
     {
       "name": "Chip",
       "kind": "chip",
       "refersTo": "chip",
       "description": "A starter question or a suggested follow-up. It is a button, so it has the 4px corner.",
-      "html": "<button class=\"ds-chip\">What are the main risks in the latest report?</button>",
-      "css": ".ds-chip { min-height: 44px; padding: 8px 16px; border: 1px solid var(--aia-line-strong, #707070); border-radius: var(--aia-radius-button, 4px); background: var(--aia-paper, #ffffff); color: var(--aia-ink, #383b3e); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; line-height: 26px; text-align: left; cursor: pointer; } .ds-chip:hover, .ds-chip:active { border-color: var(--aia-brand, #8b1d41); color: var(--aia-brand, #8b1d41); } .ds-chip:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
+      "html": "<button class=\"ds-chip\"><svg class=\"ds-spark\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"currentColor\"><path d=\"M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z\"/><path d=\"M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z\"/></svg><span>What are the main risks in the latest report?</span></button>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; border: 1px solid var(--aia-line-strong, #707070); border-radius: var(--aia-radius-button, 4px); background: var(--aia-paper, #ffffff); color: var(--aia-ink, #383b3e); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; line-height: 26px; text-align: left; cursor: pointer; } .ds-chip:hover, .ds-chip:active { border-color: var(--aia-brand, #8b1d41); } .ds-chip:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-spark { flex: none; color: var(--aia-brand, #8b1d41); }"
     },
     {
       "name": "Field",
@@ -301,25 +354,17 @@
     {
       "name": "Ask Box",
       "kind": "custom",
-      "description": "The signature control of the chat view: one square box holds the question, the counter and the Ask button.",
-      "html": "<form class=\"ds-ask\"><textarea class=\"ds-ask-text\" rows=\"2\" aria-label=\"Your question\" placeholder=\"Ask about a company, a report or a topic\"></textarea><span class=\"ds-ask-count\">0 / 2,000</span><button type=\"button\" class=\"ds-ask-button\">Ask</button></form>",
-      "css": ".ds-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'field field' 'count ask'; align-items: center; gap: 10px 14px; max-width: 640px; padding: 12px 12px 12px 18px; border: 1px solid var(--aia-line-strong, #707070); background: var(--aia-paper, #ffffff); } .ds-ask:focus-within { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-ask-text { grid-area: field; display: block; width: 100%; box-sizing: border-box; padding: 0; border: 0; background: transparent; color: var(--aia-ink-strong, #000000); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 17px; line-height: 26px; resize: none; } .ds-ask-text:focus-visible { outline: none; } .ds-ask-text::placeholder { color: var(--aia-muted, #555555); opacity: 1; } .ds-ask-count { grid-area: count; justify-self: end; font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; color: var(--aia-muted, #555555); } .ds-ask-button { grid-area: ask; height: 48px; padding: 0 30px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; font-weight: 500; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; cursor: pointer; } .ds-ask-button:hover, .ds-ask-button:active { background: var(--aia-brand-dark, #6a1532); } .ds-ask-button:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
+      "description": "The signature control of the chat view: one square box holds the question, the scope, the microphone and the Ask button.",
+      "html": "<form class=\"ds-ask\"><textarea class=\"ds-ask-text\" rows=\"2\" aria-label=\"Your question\" placeholder=\"Ask about a company, a report or a topic\"></textarea><span class=\"ds-ask-scope\">Scope: all reports that you can read</span><span class=\"ds-ask-actions\"><button type=\"button\" class=\"ds-ask-mic\" aria-label=\"Speak your question\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"currentColor\"><path d=\"M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9z\"/></svg></button><button type=\"button\" class=\"ds-ask-button\">Ask</button></span></form>",
+      "css": ".ds-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'field field' 'scope ask'; align-items: center; gap: 10px 14px; max-width: 720px; padding: 12px 12px 12px 18px; border: 1px solid var(--aia-line-strong, #707070); background: var(--aia-paper, #ffffff); } .ds-ask:focus-within { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-ask-text { grid-area: field; display: block; width: 100%; box-sizing: border-box; padding: 0; border: 0; background: transparent; color: var(--aia-ink-strong, #000000); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 17px; line-height: 26px; resize: none; } .ds-ask-text:focus-visible { outline: none; } .ds-ask-text::placeholder { color: var(--aia-muted, #555555); opacity: 1; } .ds-ask-scope { grid-area: scope; font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; color: var(--aia-muted, #555555); } .ds-ask-actions { grid-area: ask; display: flex; gap: 12px; } .ds-ask-mic { width: 48px; height: 48px; padding: 0; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); cursor: pointer; } .ds-ask-mic svg { display: block; margin: auto; } .ds-ask-mic:active { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-ask-button { height: 48px; padding: 0 30px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: var(--aia-radius-button, 4px); background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; font-weight: 500; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; cursor: pointer; } .ds-ask-button:hover, .ds-ask-button:active { background: var(--aia-brand-dark, #6a1532); } .ds-ask-mic:focus-visible, .ds-ask-button:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
     },
     {
-      "name": "Citation",
+      "name": "Citation, Tag and Hint",
       "kind": "custom",
       "refersTo": "citation",
-      "description": "The numbered circle after a sentence. It opens the source; the chosen one is filled.",
-      "html": "<p class=\"ds-cite-line\">Revenue grew in the quarter.<button class=\"ds-citation\" aria-label=\"Source 1\">1</button> <span class=\"ds-cited\">The margin was stable.</span><button class=\"ds-citation ds-citation-on\" aria-label=\"Source 2, chosen\">2</button></p>",
-      "css": ".ds-cite-line { margin: 0; font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 18px; line-height: 1.6; color: var(--aia-ink, #383b3e); } .ds-citation { min-width: 30px; height: 30px; margin-left: 6px; padding: 0 8px; border: 1px solid var(--aia-brand, #8b1d41); border-radius: 50%; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; font-weight: 500; cursor: pointer; } .ds-citation:hover, .ds-citation:active, .ds-citation-on { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-citation:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-cited { padding: 2px 8px; background: var(--aia-brand-tint, #f6ecef); }"
-    },
-    {
-      "name": "Tag",
-      "kind": "chip",
-      "refersTo": "tag",
-      "description": "A small square label that names a kind of content. The strong one takes the accent.",
-      "html": "<span class=\"ds-tag\">Report view</span> <span class=\"ds-tag ds-tag-strong\">Current</span>",
-      "css": ".ds-tag { display: inline-block; padding: 2px 8px; border: 1px solid var(--aia-line, #bbbcbc); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; color: var(--aia-muted, #555555); } .ds-tag-strong { border-color: var(--aia-brand, #8b1d41); color: var(--aia-brand, #8b1d41); }"
+      "description": "What stands after a sentence: the small pale number that opens the source, a tag that names another view, and the hint of the tag. The chosen number is filled, and its sentence has the wash.",
+      "html": "<p class=\"ds-cite-line\">Revenue grew in the quarter.<button class=\"ds-citation\" aria-label=\"Source 1\">1</button> <span class=\"ds-cited\">The network can carry more volume.</span><button class=\"ds-citation ds-citation-on\" aria-label=\"Source 2, chosen\">2</button><span class=\"ds-tag\" tabindex=\"0\">Management view</span><span class=\"ds-hint\" role=\"tooltip\">Management view: what the management of the company said.</span></p>",
+      "css": ".ds-cite-line { position: relative; max-width: 31em; margin: 0 0 34px; font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 18px; line-height: 1.6; color: var(--aia-ink, #383b3e); } .ds-citation { min-width: 24px; height: 24px; margin-left: 6px; padding: 0 6px; border: 1px solid var(--aia-line, #bbbcbc); border-radius: 50%; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 12px; font-weight: 500; line-height: 1; vertical-align: 2px; cursor: pointer; } .ds-citation:hover { border-color: var(--aia-brand, #8b1d41); background: var(--aia-band, #f5f5f5); } .ds-citation-on, .ds-citation:active { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-citation-on:hover { background: var(--aia-brand-dark, #6a1532); } .ds-citation:focus-visible, .ds-tag:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-cited { padding: 2px 8px; background: var(--aia-brand-tint, #f6ecef); } .ds-tag { margin-left: 6px; padding: 0 6px; border: 1px solid var(--aia-card, #e4e4e4); font-size: 10.5px; line-height: 22px; letter-spacing: 0.6px; text-transform: uppercase; white-space: nowrap; vertical-align: 2px; color: var(--aia-muted, #555555); } .ds-hint { position: absolute; top: 100%; left: 0; max-width: 100%; padding: 4px 10px; border: 1px solid var(--aia-line-strong, #707070); background: var(--aia-paper, #ffffff); box-shadow: var(--aia-float-shadow, 0 3px 5px -1px rgb(0 0 0 / 20%), 0 6px 10px rgb(0 0 0 / 14%)); font-size: 13px; line-height: 18px; visibility: hidden; opacity: 0; transition: opacity 0.15s ease-out, visibility 0.15s; } .ds-tag:hover + .ds-hint, .ds-tag:focus-visible + .ds-hint { visibility: visible; opacity: 1; } @media (prefers-reduced-motion: reduce) { .ds-hint { transition: none; } }"
     },
     {
       "name": "Answer Card",
@@ -333,9 +378,9 @@
       "name": "Source Card",
       "kind": "card",
       "refersTo": "source-card",
-      "description": "One cited source beside an answer. The chosen one has the accent border and the wash.",
-      "html": "<div class=\"ds-source\" tabindex=\"0\"><p class=\"ds-source-meta\">12 March 2026 · pages 3–4</p><p class=\"ds-source-title\">Quarterly results: a steady quarter</p><p class=\"ds-source-quote\">“Revenue grew on higher volumes.”</p></div><div class=\"ds-source ds-source-active\" tabindex=\"0\"><p class=\"ds-source-meta\">2 February 2026 · page 7</p><p class=\"ds-source-title\">Sector outlook for the year</p></div>",
-      "css": ".ds-source { max-width: 420px; margin-bottom: 12px; padding: 14px 18px; border: 1px solid var(--aia-card, #e4e4e4); background: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 15px; line-height: 1.5; color: var(--aia-ink, #383b3e); } .ds-source:hover { border-color: var(--aia-line-strong, #707070); } .ds-source:active, .ds-source-active { border-color: var(--aia-brand, #8b1d41); background: var(--aia-brand-tint, #f6ecef); } .ds-source:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-source p { margin: 0; } .ds-source-meta { font-size: 14px; color: var(--aia-muted, #555555); } .ds-source .ds-source-title { margin: 2px 0 8px; font-size: 17px; font-weight: 500; line-height: 1.35; }"
+      "description": "One card for each report beside an answer. Each cited passage is a row with its number; the chosen row has the accent border and the wash.",
+      "html": "<div class=\"ds-source\"><p class=\"ds-source-title\">Quarterly results: a steady quarter</p><p class=\"ds-source-meta\">Company report · 12 March 2026</p><div class=\"ds-passage\"><button class=\"ds-source-no\" aria-label=\"Source 1\">1</button><div><p class=\"ds-source-meta\">page 3</p><p>Revenue grew on higher volumes.</p></div></div><div class=\"ds-passage ds-passage-active\"><button class=\"ds-source-no\" aria-pressed=\"true\" aria-label=\"Source 2\">2</button><div><p class=\"ds-source-meta\">page 7</p><p>The margin was stable.</p></div></div></div>",
+      "css": ".ds-source { max-width: 340px; margin-bottom: 12px; padding: 14px 18px; border: 1px solid var(--aia-card, #e4e4e4); background: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 15px; line-height: 1.5; color: var(--aia-ink, #383b3e); } .ds-source p { margin: 0; } .ds-source .ds-source-title { margin: 0 0 2px; font-size: 17px; font-weight: 500; line-height: 1.35; } .ds-source-meta { font-size: 14px; color: var(--aia-muted, #555555); } .ds-passage { display: flex; align-items: flex-start; gap: 12px; margin: 0 -10px; padding: 10px; border: 1px solid transparent; border-top-color: var(--aia-card, #e4e4e4); } .ds-source-title + .ds-source-meta { margin-bottom: 8px; } .ds-passage-active { border-color: var(--aia-brand, #8b1d41); background: var(--aia-brand-tint, #f6ecef); } .ds-source-no { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--aia-brand, #8b1d41); border-radius: 50%; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; font-weight: 500; cursor: pointer; } .ds-source-no:hover { background: var(--aia-band, #f5f5f5); } .ds-source-no[aria-pressed='true'], .ds-source-no:active { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-source-no:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
     },
     {
       "name": "Navigation Bar",
@@ -344,6 +389,14 @@
       "description": "The tab bar of the classic view. The current tab is underlined, and nothing else marks it.",
       "html": "<nav class=\"ds-nav\" aria-label=\"Screens\"><a class=\"ds-nav-tab ds-nav-active\" href=\"#\" aria-current=\"page\">Ask</a><a class=\"ds-nav-tab\" href=\"#\">Reports</a><a class=\"ds-nav-tab\" href=\"#\">Coverage</a></nav>",
       "css": ".ds-nav { display: flex; background: var(--aia-brand, #8b1d41); } .ds-nav-tab { padding: 14px 20px; color: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; line-height: 32px; font-weight: 500; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; text-decoration: none; } .ds-nav-tab:hover, .ds-nav-tab:active, .ds-nav-active { text-decoration: underline; text-underline-offset: 6px; } .ds-nav-tab:focus-visible { outline: 2px solid var(--aia-paper, #ffffff); outline-offset: 2px; }"
+    },
+    {
+      "name": "Edge Tabs",
+      "kind": "custom",
+      "refersTo": "edge-tab",
+      "description": "The two narrow tabs that float at the right edge of the window: the credit in the upper corner, and the view switch at half height. They take no room, and nothing stands under them.",
+      "html": "<div class=\"ds-edge\"><p class=\"ds-credit\">Credit line</p><div class=\"ds-view\" role=\"group\" aria-label=\"View\"><button aria-pressed=\"false\">Classic</button><button aria-pressed=\"true\">Chat</button></div></div>",
+      "css": ".ds-edge { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 24px; } .ds-credit { margin: 0; padding: 10px 4px; border: 1px solid var(--aia-brand, #8b1d41); border-right: 0; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-weight: 500; line-height: 16px; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; font-size: 11px; border-radius: 4px 0 0 4px; box-shadow: var(--aia-float-shadow, 0 3px 5px -1px rgb(0 0 0 / 20%), 0 6px 10px rgb(0 0 0 / 14%)); white-space: nowrap; writing-mode: vertical-rl; } .ds-view { display: flex; writing-mode: vertical-rl; box-shadow: var(--aia-float-shadow, 0 3px 5px -1px rgb(0 0 0 / 20%), 0 6px 10px rgb(0 0 0 / 14%)); } .ds-view button { padding: 10px 4px; border: 1px solid var(--aia-brand, #8b1d41); border-right: 0; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-weight: 500; line-height: 16px; letter-spacing: var(--aia-caps-spacing, 1px); text-transform: uppercase; font-size: 12px; cursor: pointer; } .ds-view button:first-of-type { border-radius: 4px 0 0 0; } .ds-view button + button { border-top: 0; border-radius: 0 0 0 4px; } .ds-view button[aria-pressed='true'], .ds-view button:active { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-view button:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
     }
   ],
   "narrative": {
@@ -352,14 +405,14 @@
     "keyCharacteristics": [
       "Square boxes, fields and panels; a small corner on buttons only.",
       "One accent colour on white paper, with grey bands and 1-pixel rules.",
-      "Flat: no shadow, except under a control that floats over the page.",
+      "Flat: one shadow, and only under a small part that floats over the page.",
       "Uppercase, letter-spaced labels for navigation, headings and buttons.",
       "Citations as numbered circles, with the source beside the answer."
     ],
     "rules": [
       {
         "name": "The One Ink Rule",
-        "body": "Claret is the only accent. A second accent colour is never added; a new state uses a grey, a rule or a weight.",
+        "body": "Claret is the only accent. A second accent colour is never added; a new state uses a grey, a rule or a weight. A chart follows it too: the parts of the ratings bar are Claret, Strong Rule, Rule and Ink.",
         "section": "colors"
       },
       {
@@ -369,43 +422,52 @@
       },
       {
         "name": "The Medium Is the Emphasis Rule",
-        "body": "Emphasis is medium (500). Bold (700) is for a field label only. Semibold (600) is not loaded and is never used.",
+        "body": "Emphasis is medium (500). Bold (700) is for a field label and the head of a table only. Semibold (600) is not loaded and is never used.",
         "section": "typography"
       },
       {
         "name": "The Capitals Carry Spacing Rule",
-        "body": "Uppercase text always has letter spacing (1px). Text in sentence case never has any.",
+        "body": "Uppercase text always has letter spacing: 1px, and 0.6px in a tag, which is smaller. Text in sentence case has none. The one exception is the brand band of the classic view: 1.6px on the name of the product, and 0.7px on the line under it.",
         "section": "typography"
       },
       {
-        "name": "The One Floating Control Rule",
-        "body": "Only a control that floats over the page may have a shadow. If a second shadow seems needed, the element should be a bordered box in the page instead.",
+        "name": "The Clear Edge Rule",
+        "body": "Two tabs float at the right edge of the window, and they take no room. So no control and no text stands under them: the chat view keeps 28px free at the right end of its bars, and at the side of its text in a window of 1200px or less.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Shadow Rule",
+        "body": "There is one shadow, and only a small part that floats over the page and takes no room in it may have it. If a box in the page seems to need a shadow, it needs a border instead.",
         "section": "elevation"
       },
       {
         "name": "The Square Box Rule",
-        "body": "No box and no text field has a rounded corner. Only a button does, and it is 4px. There is no pill shape anywhere.",
+        "body": "No box, no note and no text field has a rounded corner. Only a button, a switch and a tab at the edge of the window do, and it is 4px. There is no pill shape anywhere.",
         "section": "shapes"
       }
     ],
     "dos": [
-      "Do keep every box, card, panel, field and text area square (0px). Give a button, and only a button, a 4px corner.",
+      "Do keep every box, card, panel, field and text area square (0px). Give a button, a switch and a tab at the edge of the window a 4px corner, and nothing else.",
       "Do use Claret (#8b1d41) as the only accent, and the greys for everything else.",
       "Do draw structure with a 1-pixel rule, a 3-pixel accent rule or a grey band.",
       "Do write navigation, button and heading labels in capitals with 1px of letter spacing.",
-      "Do use medium (500) for emphasis and bold (700) for a field label.",
-      "Do take every colour, the font, the page width and the button corner from the variables in `web/src/styles.css`.",
-      "Do keep a text button 48px high, and an icon button or a side-bar row 44px.",
+      "Do use medium (500) for emphasis, and bold (700) for a field label and the head of a table.",
+      "Do take every colour, the font, the page width, the button corner and the shadow from the variables in `web/src/styles.css`.",
+      "Do keep a text button 48px high, an icon button or a side-bar row 44px, a small button 32px, and nothing that can be pressed under 24px.",
+      "Do keep 28px free at the right edge of the chat view, for the tabs that float there.",
+      "Do tell a state once: by the name of the control or by `aria-pressed`, never by both.",
+      "Do use `aria-disabled` on a button that can lose its use while it has the focus.",
       "Do show focus with the 2-pixel Claret outline, 2px away, on every control.",
-      "Do stop every animation under `prefers-reduced-motion: reduce`."
+      "Do stop every loop and every fade under `prefers-reduced-motion: reduce`."
     ],
     "donts": [
       "Don't use a pill shape or a rounded box anywhere. The citation number, the step dot and the wait ring are the only circles.",
-      "Don't add a shadow to a card, a menu, a list or a field. The floating view switch has the only one.",
+      "Don't add a shadow to a card, a menu, a list or a field. The one shadow is for the tabs at the edge of the window and for a floating note.",
       "Don't add a second accent colour, a gradient, or a tinted background at rest. Claret Wash is for a selection.",
-      "Don't stack small lines of text in the side bar or its footer. The footer credit is one small line.",
+      "Don't stack small lines of text in the side bar or its footer. The credit is a tab at the edge of the window, not a line there.",
       "Don't add a label, a hint or a switch to the side bar or the header without a clear need.",
-      "Don't let the view switch take room in the layout. It floats at the edge of the window.",
+      "Don't let the view switch or the credit tab take room in the layout, and put nothing under them.",
+      "Don't make a citation or a tag stronger than the sentence beside it.",
       "Don't use semibold (600), a second font family, or a font from another host.",
       "Don't nest one card inside another."
     ]
@@ -413,6 +475,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "56bd6744dc20cc68d49fd27b0affffaf3316d725baa096a4b0248943d2c08ee2"
+    "digest": "28a963e3d546f5a380cb762947c3a96b313b5d9eb1e348440d0d8441f1987ce6"
   }
 }

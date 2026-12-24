@@ -343,7 +343,7 @@ p {
   --mat-menu-item-label-text-color: var(--aia-ink);
 }
 
-/* Flat, with a rule: the only shadow of the application is under the view switch. */
+/* Flat, with a rule: the one shadow is for a small part that floats over the page. */
 ::ng-deep .aia-account-menu.mat-mdc-menu-panel {
   border: 1px solid var(--aia-line-strong);
   box-shadow: none;
