@@ -26,6 +26,11 @@ To list the scenarios of a specification that no test carries the name of yet:
 
     uv run python -m tests.contract.scenarios 02 09
 
+To write `docs/specs-review.html` again after a change to a specification (the gate fails when
+the page is old):
+
+    uv run python -m tests.contract.specs_review
+
 ## Run on the fakes
 
     (cd web && npm run build)
