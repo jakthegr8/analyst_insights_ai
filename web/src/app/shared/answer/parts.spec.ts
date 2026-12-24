@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { Block, FeedbackRequest, Source } from '../../core/api.types';
 import { AnswerModule } from './answer.module';
@@ -23,6 +24,7 @@ import { SourcesComponent } from './sources.component';
 import { SuggestionsComponent } from './suggestions.component';
 import { TurnComponent } from './turn.component';
 import { UtcPipe } from './utc.pipe';
+import { ReadAloudComponent } from './voice.components';
 
 describe('The parts of an answer', () => {
   let page: HTMLElement;
@@ -292,6 +294,25 @@ describe('The parts of an answer', () => {
       expect(page.querySelector('mark')?.textContent).toBe('volume');
     });
 
+    it('Read aloud: the label, then the sentences with no citation numbers', () => {
+      const answer = turn({
+        blocks: [block({ citations: [1, 2] }), notice, block({ text: 'Second.' })],
+      });
+      const fixture = show(TurnComponent, { turn: answer });
+      expect(fixture.componentInstance.spoken.split('\n')).toEqual([
+        answer.label,
+        block().text,
+        'Second.',
+      ]);
+      const reader = fixture.debugElement.query(By.directive(ReadAloudComponent));
+      expect((reader.componentInstance as ReadAloudComponent).text).toBe(
+        fixture.componentInstance.spoken,
+      );
+      // A turn with no released sentence has nothing to read.
+      const none = show(TurnComponent, { turn: turn({ blocks: [notice] }) });
+      expect(none.debugElement.query(By.directive(ReadAloudComponent))).toBeNull();
+    });
+
     it('Copy: the label, the sentences with their numbers and the sources', fakeAsync(() => {
       let copied = '';
       let events = 0;
@@ -554,11 +575,13 @@ describe('The parts of an answer', () => {
   });
 
   it('aia-suggestions gives the chosen follow-up', () => {
+    localStorage.setItem('aia.suggestions', 'on'); // the start value is off
     const picked: unknown[] = [];
     const fixture = show(SuggestionsComponent, { items: [suggestion] });
     fixture.componentInstance.pick.subscribe((item) => picked.push(item));
     page.querySelector('button')?.click();
     expect(picked).toEqual([suggestion]);
+    localStorage.removeItem('aia.suggestions');
   });
 
   describe('aia-ask-box', () => {
@@ -592,6 +615,18 @@ describe('The parts of an answer', () => {
       fixture.detectChanges();
       return event;
     };
+
+    it('The microphone: the words join the question and are not sent', () => {
+      type('Rating on ZZRL ');
+      fixture.componentInstance.heard('and the target');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.text).toBe('Rating on ZZRL and the target');
+      expect(asked).toEqual([]);
+      expect(document.activeElement).toBe(area);
+      // Spoken words do not pass the length of a question.
+      fixture.componentInstance.heard('x'.repeat(2500));
+      expect(fixture.componentInstance.text.length).toBe(2000);
+    });
 
     it('counts the characters and asks on Enter, not on Shift+Enter', () => {
       expect(area.maxLength).toBe(2000);

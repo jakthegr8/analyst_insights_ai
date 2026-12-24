@@ -169,13 +169,14 @@ CODE = b"const sentence = 'The answer shows here.';\n" * 5000
 @pytest.fixture
 def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """The application with a build of the front end: the page, the icon, one file of code,
-    one font, and one file of the report viewer."""
+    one font, and two files of the report viewer: its code has its version in the name."""
     (tmp_path / "index.html").write_text("<!doctype html><title>shell</title>")
     (tmp_path / "favicon.svg").write_text("<svg/>")
     (tmp_path / "main-ABCD1234.js").write_bytes(CODE)
     for name in ("media/font-ABCD1234.woff2", "assets/viewer-ABCD1234.mjs"):
         (tmp_path / name).parent.mkdir()
         (tmp_path / name).write_bytes(CODE)  # long enough to be compressed, if its type allows it
+    (tmp_path / "assets/viewer-6.5.1538.min.mjs").write_bytes(CODE)
     # A host with no table of types, as the one in Azure: Python itself does not know a font.
     mimetypes.init()
     monkeypatch.delitem(mimetypes.types_map, ".woff2", raising=False)
@@ -221,8 +222,41 @@ def test_a_file_of_the_front_end_is_sent_compressed(built: TestClient) -> None:
     assert font.content == CODE
 
 
+def test_a_file_that_never_changes_is_compressed_once(built: TestClient, tmp_path: Path) -> None:
+    wants = {"Accept-Encoding": "gzip"}
+    for name in ("main-ABCD1234.js", "assets/viewer-6.5.1538.min.mjs"):
+        first = built.get(f"/{name}", headers=wants)
+        assert first.headers["content-encoding"] == "gzip"
+        assert int(first.headers["content-length"]) * 10 < len(CODE)
+        # "Did it change?" is not a matter of the kept reply: the file answers, with no body.
+        same = built.get(f"/{name}", headers={**wants, "If-None-Match": first.headers["etag"]})
+        assert same.status_code == 304
+        # The name is never used for other content, so the kept reply goes out again: here even
+        # with the file gone. Each reply has its own request identifier.
+        (tmp_path / name).unlink()
+        again = built.get(f"/{name}", headers=wants)
+        assert again.status_code == 200
+        assert again.content == CODE
+        assert again.headers["content-length"] == first.headers["content-length"]
+        assert again.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert again.headers["x-request-id"] != first.headers["x-request-id"]
+        # A browser that takes no gzip gets the file itself, and the file is gone.
+        assert built.get(f"/{name}", headers={"Accept-Encoding": "identity"}).status_code == 404
+    # A reply that says "not there" is not kept.
+    for _ in range(2):
+        assert built.get("/main-ZZZZ9999.js", headers=wants).status_code == 404
+    # The page has no such name: it is read at each request.
+    (tmp_path / "index.html").write_text("<!doctype html><title>next</title>" + "<p>text</p>" * 80)
+    assert "next" in built.get("/", headers=wants).text
+
+
 def test_a_built_file_is_kept_the_page_is_not(built: TestClient) -> None:
-    for path in ("/main-ABCD1234.js", "/media/font-ABCD1234.woff2"):
+    # The code of the report viewer has its version in the name: a new version, a new name.
+    for path in (
+        "/main-ABCD1234.js",
+        "/media/font-ABCD1234.woff2",
+        "/assets/viewer-6.5.1538.min.mjs",
+    ):
         kept = built.get(path).headers["cache-control"]
         assert kept == "public, max-age=31536000, immutable", path
     # The build copies the files of the report viewer: such a name holds no hash of the content.

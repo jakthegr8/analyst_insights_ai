@@ -14,6 +14,45 @@ async function ask(page: Page, question: string) {
   return place;
 }
 
+test('The tags of a report: the header shows the reason and the industry', async ({ page }) => {
+  await open(page, '/reports/RPT000124');
+  await expect(page.getByTestId('report-reason')).toHaveText('Target change');
+  await expect(page.getByTestId('report-industry')).toHaveText('Railways');
+});
+
+test('Read aloud: the stored summary is read with its kind first', async ({ page }) => {
+  // A device with one voice of its own. The test keeps what the voice is asked to say.
+  await page.addInitScript(() => {
+    const said: string[] = [];
+    const voice = { name: 'Local', lang: 'en-US', localService: true };
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        getVoices: () => [{ name: 'Network', lang: 'en-US', localService: false }, voice],
+        speak: (speech: { text: string; voice: { name: string } }) =>
+          said.push(`${speech.voice.name}: ${speech.text}`),
+        cancel: () => undefined,
+      },
+    });
+    Object.assign(window, {
+      said,
+      SpeechSynthesisUtterance: class {
+        voice: unknown = null;
+        lang = '';
+        constructor(readonly text: string) {}
+      },
+    });
+  });
+  await open(page, '/reports/RPT000124');
+  const button = page.getByTestId('summary').getByTestId('read-aloud');
+  await button.click();
+  await expect(button).toHaveText('Stop reading');
+  const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
+  expect(said).toHaveLength(1);
+  expect(said[0]).toMatch(/^Local: (Analyst summary\.|AI-generated summary, not a research report\.)/);
+  await button.click();
+  await expect(button).toHaveText('Read aloud');
+});
+
 test('The summary: the report opens with its header, its summary and its PDF', async ({ page }) => {
   const sent = sentTurns(page);
   await open(page, '/reports/RPT000124');
@@ -72,6 +111,7 @@ test('A page link: a citation of an answer opens its page with the cited text ma
       scope: { document_id: 'RPT000124' },
       conversation_id: null,
       suggestion_id: null,
+      suggestions: false, // the start value of the switch is off
     },
   ]);
 

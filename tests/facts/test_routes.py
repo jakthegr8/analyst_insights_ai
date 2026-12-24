@@ -188,12 +188,67 @@ def test_an_invalid_request(site: Site) -> None:
         failed(site.get("/api/reports", **query), 422, "invalid_request")
 
 
+def test_a_reason_and_an_industry(site: Site) -> None:
+    site.run(change, site.files, CATALOGUE, "RPT000125", report_reason="Rating change")
+    assert ids(site, report_reason="rating CHANGE") == ["RPT000125"]
+    assert ids(site, industry="pipelines") == ["RPT000202", "RPT000201"]
+    assert ids(site, report_reason="Rating change", industry="Pipelines") == []
+    (item,) = site.get("/api/reports", report_reason="Rating change").json()["items"]
+    assert (item["report_reason"], item["industry"]) == ("Rating change", "Railways")
+    facets = site.get("/api/reports/facets").json()
+    assert facets["report_reasons"] == ["Rating change"]
+
+
+def test_an_industry_from_the_coverage_list(site: Site) -> None:
+    assert site.get("/api/reports/RPT000123").json()["industry"] == "Railways"
+    # No company, so no row of the coverage list: only the report itself can state one.
+    assert site.get("/api/reports/RPT000601").json()["industry"] is None
+    site.run(change, site.files, CATALOGUE, "RPT000123", industry="Freight")
+    assert site.get("/api/reports/RPT000123").json()["industry"] == "Freight"
+    assert ids(site, industry="railways") == ["RPT000124", "RPT000125"]
+    assert "Freight" in site.get("/api/reports/facets").json()["industries"]
+
+
+def test_a_row_that_was_written_before_the_two_fields_existed(site: Site) -> None:
+    # `document` of tests/facts/catalogue.py writes rows with neither field.
+    (row,) = [
+        row for row in site.run(rows_of, site.files, CATALOGUE) if row["document_id"] == "RPT000124"
+    ]
+    assert "report_reason" not in row and "industry" not in row
+    reply = site.get("/api/reports/RPT000124").json()
+    check_api("ReportDetail", reply)
+    assert reply["report_reason"] is None
+
+
+def test_a_part_of_the_title_or_of_the_file_name(site: Site) -> None:
+    site.run(change, site.files, CATALOGUE, "RPT000125", title="Notes from the Investor Day")
+    assert ids(site, name="investor_day") == ["RPT000125"]
+    assert ids(site, name="  Investor   DAY ") == ["RPT000125"]
+    assert ids(site, name="rpt000125.PDF") == ["RPT000125"]
+    assert ids(site, name="rpt00012", company=RAIL) == ["RPT000124", "RPT000123", "RPT000125"]
+    assert ids(site, name="no such words") == []
+    # Only signs that the filter drops: no filter is left.
+    assert ids(site, name=" _-") == LISTED
+    failed(site.get("/api/reports", name="x" * 101), 422, "invalid_request")
+
+
+def test_a_report_that_names_other_companies(site: Site) -> None:
+    site.run(change, site.files, CATALOGUE, "RPT000123", named_company_keys=[RAIL, PIPELINES])
+    reply = site.get("/api/reports/RPT000123").json()
+    check_api("ReportDetail", reply)
+    assert [company["ticker"] for company in reply["mentioned_companies"]] == ["ZZPL"]
+    assert site.get("/api/reports/RPT000124").json()["mentioned_companies"] == []
+
+
 def test_a_sector_with_restricted_reports_only(site: Site) -> None:
     reply = site.get("/api/reports/facets").json()
     check_api("ReportFacets", reply)
     assert reply == {
         "research_areas": ["economics", "equity", "ficc"],
         "doc_kinds": ["Company report", "Economics note", "Rates note"],
+        "report_reasons": [],
+        # No industry of the bank: its only report is restricted.
+        "industries": ["Metals and mining", "Pipelines", "Railways"],
         "sectors": ["Energy", "Materials", "Transportation"],
         "regions": ["Region A"],
         "analysts": [

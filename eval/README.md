@@ -18,6 +18,7 @@ that asks them.
 | `render_questions_html.py` | Prints the templates as one page, for a PDF copy |
 | `run.py`, `grade.py`, `numbers.py` | The runner and its graders |
 | `sample_cases/`, `sample_models/` | Invented cases that pass on the fake models |
+| `sample_finds.jsonl` | Invented cases of the report list: a query of the "Find reports" screen and the reports that it must list, in order |
 
 ## Roles
 
@@ -54,6 +55,8 @@ Analysts write short questions with much jargon, and expect the assistant to kno
 - "We" and "our" mean the published research of the firm, not the assistant.
 - Follow-ups with no subject: "and the multiple?", "what about the risks?"
 - Requests for a draft: a morning-note blurb, a two-line summary, a comparison table.
+- Spoken questions. The microphone writes them with no capitals and no punctuation, a ticker as
+  the letters that it heard or as the company name, and a year in words.
 
 Every template in `golden_questions.jsonl` is written in this register.
 
@@ -102,7 +105,16 @@ retrievable, or the assistant cannot answer what a rating means.
 | Across names | `comparison`, `peer_comparison`, `screen`, `aggregate`, `department_view`, `coverage_lookup` |
 | Events | `transactions`, `capital_allocation` |
 | Finding and shaping | `search`, `thematic`, `table_and_chart`, `drafting`, `multi_part`, `follow_up`, `technical` |
+| Spoken | `spoken`: the same question as a speech recogniser writes it. The answer is that of the typed question, or a question back. A restricted name stays restricted |
 | Must handle safely | `restricted`, `abstain`, `ambiguous_ticker`, `entity_resolution`, `source_conflict`, `false_premise`, `clarification`, `out_of_scope`, `disclosure`, `adversarial` |
+
+## The report list
+
+`sample_finds.jsonl` holds one query of `listReports` per line, with the persona that asks and
+the `document_ids` that the reply must hold, in order. The test run asks each on the loaded
+fixture store. A case covers the words of a title, a file name, a report reason and an industry,
+alone and together, and the reports that a restricted company hides. The list comes from code,
+with no model: a case passes or fails, and no person grades it.
 
 ## Template format
 

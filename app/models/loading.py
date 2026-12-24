@@ -138,6 +138,9 @@ class CatalogDocument(Model):
     research_area: ResearchArea | None
     sector: str | None
     region: str | None
+    # Not required: a row that was written before these two fields existed has neither.
+    report_reason: str | None = None
+    industry: str | None = None
     language: str
     author_ids: list[str]
     page_count: int = Field(ge=1)

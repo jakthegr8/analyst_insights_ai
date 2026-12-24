@@ -93,13 +93,21 @@ class PublishingRecord(Model):
     title: str | None = None
     region: str | None = None
     language: str | None = None
+    report_reason: str | None = None
+    industry: str | None = None
     withdrawn: bool = False
 
 
 class StarterTemplate(Model):
     template_id: str = Field(pattern=r"^[a-z0-9_]{1,40}$")
     screen: Literal["ask", "report", "coverage"]
-    trigger: Literal["always", "new_report_last_7_days", "rating_change_last_7_days"]
+    trigger: Literal[
+        "always",
+        "new_report_last_7_days",
+        "rating_change_last_7_days",
+        "company_has_report",
+        "my_list_has_upside",
+    ]
     text: str = Field(max_length=200)
 
 

@@ -92,8 +92,13 @@
   padding: 6px 12px;
   border: 1px solid var(--aia-line-strong);
   border-radius: 0;
-  background: var(--aia-paper);
+  background-color: var(--aia-paper);
   color: var(--aia-ink-strong);
+}
+
+/* Room for the arrow that the page draws in a list of choices (styles.css). */
+.field > select {
+  padding-right: 36px;
 }
 
 .table-frame {

@@ -49,6 +49,8 @@ describe('Conversation', () => {
   let went: jasmine.Spy;
 
   beforeEach(() => {
+    // The user turned the follow-ups on: a question then holds no `suggestions` field.
+    localStorage.setItem('aia.suggestions', 'on');
     query = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       declarations: [ScreenComponent],
@@ -66,7 +68,12 @@ describe('Conversation', () => {
     http.expectOne('/api/session').flush(session);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    localStorage.removeItem('aia.suggestions');
+    http.verify();
+    // A source that a test opened leaves its place in the history: the next test starts clean.
+    history.replaceState(null, '');
+  });
 
   function show(): void {
     fixture = TestBed.createComponent(ScreenComponent);

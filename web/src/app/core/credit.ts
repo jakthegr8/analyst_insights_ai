@@ -1,2 +1,2 @@
-/** Who built the application. The footer of the shell and the side bar of the chat view show it. */
-export const CREDIT = 'POC by Arun';
+/** Who built the application. The tab of `credit.component.ts` shows it. */
+export const CREDIT = 'POC by Arun Kumar Jayakodi';

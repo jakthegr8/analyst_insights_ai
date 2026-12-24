@@ -108,16 +108,19 @@ The chat view has them in the side bar.
 
 ### Requirement: The application names its developer
 
-The application SHALL show one credit line, in small letters: "POC by" and the first name of the
-developer. The text is in one file, `core/credit.ts`. The footer shows it: on every screen of the
-classic view, and on the sign-in screen in both views. The chat view shows it at the end of the
-open side bar.
+The application SHALL show one credit line, in small letters: "POC by" and the name of the
+developer. The text is in one file, `core/credit.ts`. A tab shows it, with the look of the view
+switch: it floats at the right edge of the window, in the top corner, with the text running down
+the edge. It is on every screen of both views and on the sign-in screen, at one place. It takes
+no room of a screen, and it is no control: a click goes to what lies under it. The footer and
+the side bar do not show the line. A window of 640 pixels or less in height has no room for the
+tab above the view switch, and shows none.
 
 #### Scenario: The credit line
 
-- **WHEN** the sign-in screen or a screen of the classic view shows
-- **THEN** the footer shows the credit line
-- **AND** in the chat view the open side bar shows it, and the rail does not
+- **WHEN** the sign-in screen, a screen of the classic view or a screen of the chat view shows
+- **THEN** one tab in the top right corner of the window shows the credit line
+- **AND** the footer, the header and the side bar do not hold it
 
 ### Requirement: The ask screen streams a checked answer
 
@@ -187,6 +190,17 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **THEN** its report shows no link "Open the report", and once the line "This report cannot be
   opened. The passages above are the parts that the answer used."
 - **AND** no reason shows
+
+#### Scenario: A view tag explains itself
+
+- **WHEN** an answer shows a sentence with a view tag, which is a view other than the firm view
+- **THEN** the tag has a hint that says whose view it is: "Management view: what the management
+  of the company said." or "Third-party view: a view from outside the firm and the company."
+  The firm view has no tag and no hint: one line of the answer names it
+- **AND** the hint shows while the pointer is on the tag, as a small note under the line of the
+  tag that moves no text, and a screen reader hears it as the description of the tag
+- **AND** under the first tag of an answer the hint shows by itself for about 4 seconds when the
+  answer arrives, and then dissolves; with reduced motion it goes away in one step
 
 #### Scenario: Back from a report
 
@@ -278,7 +292,17 @@ conversation" control.
 The part `aia-suggestions` SHALL show a heading row: the heading "Suggested follow-ups" and, at
 its right end, the label "Suggestions" with its switch after it. The switch is a native checkbox
 with the role `switch`. The browser keeps the choice under the name `aia.suggestions`, and the start
-value is on. One choice holds for every screen with a question box.
+value is off: a browser that keeps no choice shows no follow-up and asks the server for none, so
+the first answers end as soon as they can. One choice holds for every screen with a question
+box.
+
+When the user turns the switch on, the part SHALL show the note "Suggestions are on. An answer
+can take a little longer to finish." near the switch. The note is a status for a screen reader.
+It dissolves by itself after about 6 seconds, and with reduced motion it goes away in one step.
+It stands under the chips, so no chip moves when it goes. Under a turn with no suggestion the
+note shows first, and the line "Suggestions are on. The next answer shows them." takes its place:
+the two start with the same sentence and never show together. A choice "on" that the browser
+kept shows no note when the page loads: the note is for the moment of the change.
 
 While the switch is off:
 
@@ -294,6 +318,29 @@ While the switch is on, the part shows the chips of a turn that has some, and no
 turn with none. One case is different: the user turns the switch on under a turn with no
 suggestion. The row then stays with the line "Suggestions are on. The next answer shows them.",
 so that the switch and the keyboard focus do not go away.
+
+Each follow-up chip, and each starter of a question box, shows sparkles before its text: a
+large and a small four-point star, in the brand colour, 20 pixels wide. The picture is
+decoration: it has no name, and a screen reader says the text alone.
+
+#### Scenario: A suggestion shows sparkles before its text
+
+- **WHEN** a turn has follow-up chips, or a question box has starters
+- **THEN** each shows the sparkles before its text
+- **AND** the accessible name of each is its text alone
+
+#### Scenario: A first visit has the suggestions off
+
+- **WHEN** the browser keeps no choice and a turn ends
+- **THEN** the switch is off, no chip shows, and the line "Suggestions are off." stands under the
+  turn
+- **AND** a question holds `suggestions: false`
+
+#### Scenario: The user turns the suggestions on and sees a note on speed
+
+- **WHEN** the user turns the switch on
+- **THEN** the note "Suggestions are on. An answer can take a little longer to finish." shows
+- **AND** it goes away by itself, and at once when the user turns the switch off
 
 #### Scenario: The user turns the suggestions off
 
@@ -328,6 +375,102 @@ citation numbers, and the source list. It SHALL then call `recordCopy`.
 - **AND** one copy event is recorded
 - **AND** the turn shows "Copied" for 3 seconds
 
+### Requirement: A question can be spoken, and an answer read aloud
+
+The question box and the topic field SHALL have a microphone control. It listens for one phrase
+and puts the words in the field. It never sends them: the user reads the words first, because a
+recogniser can write a ticker wrongly. Each answered turn and the stored summary of a report
+SHALL have a "Read aloud" control, which reads the label and then the released sentences, with
+no citation numbers, and which stops the reading on a second use.
+
+The microphone SHALL use the language pack of the device when the browser has one: the sound
+then stays on the device. A browser with no pack recognises the speech with the service of its
+maker, which gets the sound of the question, and a pack that the browser can get is fetched for
+the next time. One setting, `ON_DEVICE_ONLY` in `core/speech.service.ts`, forbids that service: a
+browser with no pack then shows no microphone control. It is off for the proof of concept. Turn
+it on where a spoken question must not leave the device, because a question can name a
+restricted company. The reader SHALL use a voice of the device only, never a network voice: the
+text of an answer does not leave the device.
+
+A problem of the microphone shows as a small note at the control, with a ground of its own.
+
+While the microphone listens, the control is a stop button: a filled square, with the name "Stop
+listening". The question box then shows that it listens: its placeholder reads "Listening…", and
+a row of thin bars moves in the box. The bars are decoration with no name; a screen reader hears
+the status "Listening…" instead. They stand still with reduced motion. The topic field of the
+search screen shows the note "Listening…" at the control.
+
+`shortcut: the bars are a fixed animation and do not follow the level of the voice. Read the
+level from the microphone when a real meter is wanted.`
+
+`shortcut: the language is en-US only. Add a choice of language when a user asks questions in
+another one.`
+
+#### Scenario: The microphone: the words are recognised on the device
+
+- **WHEN** the user starts the microphone
+- **THEN** the browser is asked for recognition on the device, in en-US
+- **AND** a phrase that the browser may still change is not put in the field
+
+#### Scenario: A browser with no language pack on the device: its own service recognises the speech
+
+- **WHEN** the browser has no language pack, or can only fetch one
+- **THEN** the microphone listens with the service of the browser, and the words reach the field
+- **AND** a pack that the browser can get is fetched for the next time, and nobody waits for it
+
+#### Scenario: A question must not leave the device
+
+- **WHEN** `ON_DEVICE_ONLY` is set
+- **THEN** a browser that can fetch the language pack fetches it first, then listens on the device
+- **AND** a browser with no pack shows no microphone control, and records no sound
+
+#### Scenario: A ticker that the speaker spells
+
+- **WHEN** the recogniser writes three or more single letters in a row, such as "z z b k"
+- **THEN** the field gets them as one word in capitals, "ZZBK", which the company finder knows
+- **AND** two letters, and whole words, stay as the recogniser wrote them
+
+#### Scenario: The microphone: the words join the question and are not sent
+
+- **WHEN** the box holds text and the microphone hears a phrase
+- **THEN** the phrase joins the text after a space, within the 2,000 characters
+- **AND** no turn is sent, and the focus is on the box
+
+#### Scenario: The question box shows that it listens
+
+- **WHEN** the user starts the microphone of a question box
+- **THEN** the placeholder of the box reads "Listening…", a row of bars moves in the box, and
+  the control is a stop button with the name "Stop listening"
+- **AND** the bars and the placeholder go back when the listening ends
+
+#### Scenario: A browser with no speech recognition: no microphone button
+
+- **WHEN** the browser has no speech recognition
+- **THEN** no microphone control is shown, and its place takes no room
+
+#### Scenario: The microphone is blocked: a fixed text
+
+- **WHEN** the user or the organisation blocks the microphone for the site
+- **THEN** the control shows the note "The microphone is blocked for this site."
+- **AND** a browser whose speech service does not answer shows "Speech recognition does not work
+  in this browser."
+
+#### Scenario: Read aloud: the label, then the sentences with no citation numbers
+
+- **WHEN** the user chooses "Read aloud" on an answer
+- **THEN** the voice says the label first, then each released sentence
+- **AND** a turn with no released sentence has no such control
+
+#### Scenario: Read aloud: one part reads at a time
+
+- **WHEN** one answer is read and the user starts another
+- **THEN** the first reading stops, and only the control of the second shows "Stop reading"
+
+#### Scenario: A device with no voice of its own: nothing is read
+
+- **WHEN** the device has network voices only
+- **THEN** nothing is read, and the control shows "This device has no voice to read with."
+
 ### Requirement: Feedback is one click and an optional reason
 
 Each ended turn SHALL have a thumbs-up and a thumbs-down control. Thumbs-down opens a reason
@@ -361,6 +504,13 @@ report" panel, the key facts table and the report viewer.
 - **THEN** the panel shows its text and its pages, with "Analyst summary" for the source
   `analyst`, and with the label for the source `generated`
 - **AND** no turn is sent when the screen opens
+
+#### Scenario: The tags of a report
+
+- **WHEN** `getReport` gives a `report_reason`, an `industry` and `mentioned_companies`
+- **THEN** the header shows the reason and the industry, and the line "Also names" with each
+  company
+- **AND** a report with none of them shows no empty place for them
 
 #### Scenario: A report with no stored summary
 
@@ -398,8 +548,14 @@ report" panel, the key facts table and the report viewer.
 
 ### Requirement: The search screen finds reports in two ways
 
-"By attributes" SHALL call `listReports` with the chosen company, type, research area, sector,
-region, analyst and dates. "By topic" SHALL send a turn with the action `topic_search`.
+"By attributes" SHALL call `listReports` with the chosen company, the words of a title or a
+file name, type, reason, research area, sector, industry, region, analyst and dates. "By topic"
+SHALL send a turn with the action `topic_search`.
+
+The topic field SHALL offer the last 8 topics that this user searched in this browser, the
+newest first, and those that hold the typed text when the field has text. A topic that the user
+takes is searched at once. The browser keeps the list for each user apart, and the "Clear recent
+searches" control empties it. The server keeps no such list.
 
 #### Scenario: By attributes
 
@@ -407,6 +563,25 @@ region, analyst and dates. "By topic" SHALL send a turn with the action `topic_s
 - **THEN** the screen calls `listReports` with `page_size=20`
 - **AND** the table shows date, report, company, type and pages, newest first, 20 a page
 - **AND** each row opens the report screen
+
+#### Scenario: By attributes: a part of the title or of the file name
+
+- **WHEN** the user types a file name such as `RPT000124.pdf`, chooses a reason and an industry,
+  and searches
+- **THEN** the screen calls `listReports` with `name`, `report_reason` and `industry`
+
+#### Scenario: A store with no report reason: no empty list
+
+- **WHEN** `getReportFacets` gives no reason and no industry
+- **THEN** the screen shows no list for the reason and none for the industry
+- **AND** the field for the title or the file name stays
+
+#### Scenario: Recent topics: kept, offered and cleared
+
+- **WHEN** the user searched two topics, and opens the screen again
+- **THEN** the topic field offers both, the newest first, and each once
+- **AND** a topic that the user takes is searched at once
+- **AND** after "Clear recent searches" the field offers none
 
 #### Scenario: By topic
 
@@ -419,6 +594,55 @@ region, analyst and dates. "By topic" SHALL send a turn with the action `topic_s
 
 - **WHEN** a search returns nothing
 - **THEN** the screen shows "No report matches." and keeps the filters
+
+### Requirement: A long list shows in pages
+
+Every list of a screen that can grow SHALL show in pages, with one part for the page buttons
+(`aia-pager`): "Previous", the line "Page 2 of 5" and "Next". A list of one page shows no
+button. A screen reader hears the new page, and the buttons have the name of their list.
+
+| List | Rows a page | The pages are made by |
+|---|---|---|
+| The report list of the search screen | 20 | The server (`page`, `page_size`) |
+| The topic results of the search screen | 10 | The screen |
+| The coverage list | 25 | The screen |
+| The earlier conversations of the ask screen | 10 | The screen |
+| The conversations in the side bar of the chat view | 20 | The screen, with the small form of the buttons |
+
+A list that the screen makes the pages of arrives whole, so its counts stay those of the whole
+list: the count line and the rating mix of the coverage screen do not change with the page. A new
+search, and a new filter of the coverage list, start at the first page. When a list gets
+shorter, the last page shows.
+
+`shortcut: the screen makes the pages of four lists, because their calls return every row. Give
+those calls a page of the server when a list passes some hundreds of rows.`
+
+#### Scenario: The pages of a list
+
+- **WHEN** a list has more rows than one page holds
+- **THEN** the first page shows with "Page 1 of 3", and "Previous" is not active
+- **AND** "Next" shows the next rows, and on the last page "Next" is not active
+- **AND** a list of one page shows no button
+
+#### Scenario: A long coverage list
+
+- **WHEN** the coverage list has 30 rows
+- **THEN** the table shows 25 rows and "Page 1 of 2", and the count line says "30 rows"
+
+#### Scenario: Many topic results
+
+- **WHEN** a topic search returns 12 results
+- **THEN** 10 show with "Page 1 of 2", and a new search starts at the first page
+
+#### Scenario: Many earlier conversations
+
+- **WHEN** the user has 12 conversations and opens the ask screen
+- **THEN** the list shows the 10 newest, and "Next" shows the other 2
+
+#### Scenario: Many earlier conversations in the chat view
+
+- **WHEN** the user has 23 conversations and the chat view is on
+- **THEN** the side bar shows the 20 newest with the small page buttons
 
 ### Requirement: The coverage screen shows the list and never a restricted value
 
@@ -533,15 +757,26 @@ table that knows a font: the font would go out as `application/octet-stream`, an
 The build puts the hash of the content of a file in its name: `main-VHOQJW5Q.js`. It does so
 for the code, for the style file, and for the fonts in `media/`. The server SHALL send such a
 file with `Cache-Control: public, max-age=31536000, immutable`, so the browser keeps it and
-does not ask for it again. Every other file of the front end SHALL carry
-`Cache-Control: no-cache`: the page, the icon, and the files of the report viewer in
-`assets/`, which the build copies as they are. The browser then asks at each use whether the
-file changed, so a new deployment shows at the next load. A reply with an error status
-carries `no-store`, as an API reply does
+does not ask for it again. The code of the report viewer in `assets/` has the version of its
+library in its name (`viewer-6.5.1538.min.mjs`, and its worker). A new version has a new name,
+so the server SHALL send that code as it sends a file with a hash. Every other file of the
+front end SHALL carry `Cache-Control: no-cache`: the page, the icon, and the other files of the
+report viewer in `assets/`, which the build copies as they are. The browser then asks at each
+use whether the file changed, so a new deployment shows at the next load. A reply with an error
+status carries `no-store`, as an API reply does
 ([03-accounts-and-sessions.md](03-accounts-and-sessions.md)).
 
-The server compresses at each request. In December 2026 that took 20 ms for the 13 files of
-the first load, which were then 216 kB in the place of 876 kB.
+A file with a hash or a version in its name never changes, so the server SHALL compress it
+once: it keeps the reply of the first request in memory and sends it again to each browser that
+takes gzip. A request for a part of a file, and one that asks whether the file changed, is
+answered by the file itself. A reply that is not a success is not kept. Every other file is
+compressed at each request, which takes under 1 ms. In December 2026 the first load was 12
+files, 199 kB as sent in the place of 818 kB, and the server spent under 1 ms on a kept file in
+the place of 26 ms for the first screen and 107 ms more for a report.
+
+The first load SHALL NOT hold the animation engine of the framework (61 kB). No part of the
+application has an animation of the framework, and the parts of the component library move
+with CSS: the engine is a file of its own, which comes only when a part asks for it.
 
 #### Scenario: A file of the front end is sent compressed
 
@@ -558,8 +793,17 @@ the first load, which were then 216 kB in the place of 876 kB.
 - **THEN** the file carries `Cache-Control: public, max-age=31536000, immutable`, and the
   page carries `Cache-Control: no-cache`
 - **AND** a file of the report viewer carries `no-cache`, also when its name looks like one
-  with a hash
+  with a hash, but its code with the version of the library in the name is kept as a built
+  file is
 - **AND** a file of an older build, which is not there, gets 404 with `no-store`
+
+#### Scenario: A file that never changes is compressed once
+
+- **WHEN** two browsers that take gzip ask for `main-VHOQJW5Q.js`
+- **THEN** the second gets the reply that the server kept from the first, with its own request
+  identifier
+- **AND** a request that asks whether the file changed gets 304 from the file itself
+- **AND** a reply "not there" is not kept, and the page is read at each request
 
 #### Scenario: An API reply is not compressed
 
@@ -572,13 +816,22 @@ A box, a card, a panel, a list, a text field and a text area SHALL have square c
 SHALL have a corner of 4 pixels, and a button with text for the main action of a form is 48 pixels
 high. The number of a citation is a circle. Text in capitals has a letter spacing of 1 pixel. The
 weight for emphasis is medium (500), and the label of a field is bold. A field keeps a border that
-a user with low vision can see: its colour is `--aia-line-strong`.
+a user with low vision can see: its colour is `--aia-line-strong`. A list of choices (`select`)
+shows an arrow that the page draws, 14 pixels from the right edge of its box, and the box leaves
+room for it: the arrow of the browser stands at the very edge. With a forced palette the arrow
+of the browser shows.
 
 #### Scenario: The shape of a field and of a button
 
 - **WHEN** a screen shows a text field, a text area or a box
 - **THEN** its corner radius is 0
 - **AND** a button with text has a corner radius of 4 pixels
+
+#### Scenario: The arrow of a list of choices
+
+- **WHEN** a screen shows a list of choices
+- **THEN** its arrow is the one that the page draws, 14 pixels from the right edge
+- **AND** the text of a choice does not run under the arrow
 
 ### Requirement: The screens work with a keyboard and a screen reader
 
@@ -662,8 +915,8 @@ The sign-in screen has the header and the footer in both views.
 In the chat view the shell SHALL NOT draw the header, the tabs and the footer. It SHALL draw a
 side bar on the left with: the mark and the name of the product, "New conversation", links to the
 three screens, the conversations of the user with title, date and time, newest first, the
-display name with the role and the side, sign-out, and the credit line. The line of the open
-conversation is the current one: the address names it.
+display name with the role and the side, and sign-out. The line of the open conversation is the
+current one: the address names it.
 The report search, the report screen and the coverage screen open in this frame, and their content
 does not change.
 
@@ -849,7 +1102,7 @@ this table know that there are two views. All paths are under `web/src/app/`.
 |---|---|
 | The classic view | `ask/`. In `core/shell/`: the tabs, which are the `nav` with `links` |
 | The chat view | `chat/` and `core/chat-frame/`. In `core/shell/`: the element `aia-chat-frame` around `main`, and `full`. In `shared/answer/`: the content and the class `free` of `aia-turn`. In `core/turn-runner.service.ts`: `running` and `ended`. `core/kept.ts`, which the view setting uses too |
-| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/credit.ts`, the header and the footer of the shell, and every other screen and shared part |
+| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/credit.ts`, `core/credit.component.ts`, the header and the footer of the shell, and every other screen and shared part |
 | Both views exist | `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route), `core/core.module.ts`, `core/shell/` (`frame` and the switch) and `report/report.component.ts` (the ask route of the view) |
 
 To remove the chat view:

@@ -5,7 +5,7 @@ import {
 } from '@angular/common/http';
 import { NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
@@ -20,8 +20,11 @@ import { CoreModule } from './core/core.module';
  */
 @NgModule({
   declarations: [AppComponent],
-  imports: [BrowserModule, BrowserAnimationsModule, CoreModule, AppRoutingModule],
+  imports: [BrowserModule, CoreModule, AppRoutingModule],
   providers: [
+    // The animation engine is 61 kB, and no component of the application has an Angular
+    // animation: Material moves with CSS. The engine comes only when a component needs it.
+    provideAnimationsAsync(),
     provideHttpClient(
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
       withInterceptorsFromDi(),

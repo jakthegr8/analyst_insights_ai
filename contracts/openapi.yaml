@@ -340,9 +340,12 @@ paths:
         - { name: company, in: query, required: false, schema: { type: string }, description: A company key. }
         - { name: research_area, in: query, required: false, schema: { $ref: "schemas/input.schema.json#/$defs/research_area" } }
         - { name: doc_kind, in: query, required: false, schema: { type: string } }
+        - { name: report_reason, in: query, required: false, schema: { type: string } }
         - { name: sector, in: query, required: false, schema: { type: string } }
+        - { name: industry, in: query, required: false, schema: { type: string } }
         - { name: region, in: query, required: false, schema: { type: string } }
         - { name: analyst, in: query, required: false, schema: { type: string }, description: An analyst key. }
+        - { name: name, in: query, required: false, schema: { type: string, maxLength: 100 }, description: Words of the title or of the file name. }
         - { name: published_from, in: query, required: false, schema: { type: string, format: date } }
         - { name: published_to, in: query, required: false, schema: { type: string, format: date } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
@@ -703,7 +706,7 @@ components:
     ReportListItem:
       type: object
       additionalProperties: false
-      required: [document_id, title, doc_kind, published_at, company_names, tickers, sector, region, page_count, has_summary]
+      required: [document_id, title, doc_kind, published_at, company_names, tickers, sector, region, report_reason, industry, page_count, has_summary]
       properties:
         document_id: { type: string }
         title: { type: string }
@@ -713,6 +716,8 @@ components:
         tickers: { type: array, items: { type: string } }
         sector: { type: [string, "null"] }
         region: { type: [string, "null"] }
+        report_reason: { type: [string, "null"] }
+        industry: { type: [string, "null"] }
         page_count: { type: integer, minimum: 1 }
         has_summary: { type: boolean }
     ReportList:
@@ -729,11 +734,13 @@ components:
     ReportFacets:
       type: object
       additionalProperties: false
-      required: [research_areas, doc_kinds, sectors, regions, analysts]
+      required: [research_areas, doc_kinds, report_reasons, sectors, industries, regions, analysts]
       properties:
         research_areas: { type: array, items: { $ref: "schemas/input.schema.json#/$defs/research_area" } }
         doc_kinds: { type: array, items: { type: string } }
+        report_reasons: { type: array, items: { type: string } }
         sectors: { type: array, items: { type: string } }
+        industries: { type: array, items: { type: string } }
         regions: { type: array, items: { type: string } }
         analysts:
           type: array
@@ -757,7 +764,7 @@ components:
     ReportDetail:
       type: object
       additionalProperties: false
-      required: [document_id, version, title, doc_kind, published_at, report_date, company, sector, region, analysts, page_count, has_summary, summary, key_facts, newer_report]
+      required: [document_id, version, title, doc_kind, published_at, report_date, company, mentioned_companies, sector, region, report_reason, industry, analysts, page_count, has_summary, summary, key_facts, newer_report]
       properties:
         document_id: { type: string }
         version: { type: integer, minimum: 1 }
@@ -769,8 +776,14 @@ components:
           oneOf:
             - type: "null"
             - { $ref: "#/components/schemas/CompanyOption" }
+        mentioned_companies:
+          description: The other companies that the report names, in the order of the catalogue.
+          type: array
+          items: { $ref: "#/components/schemas/CompanyOption" }
         sector: { type: [string, "null"] }
         region: { type: [string, "null"] }
+        report_reason: { type: [string, "null"] }
+        industry: { type: [string, "null"] }
         analysts:
           type: array
           items: { $ref: "#/components/schemas/AnalystOption" }

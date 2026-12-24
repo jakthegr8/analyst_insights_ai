@@ -44,8 +44,11 @@ export const REPORT: ReportDetail = {
   published_at: '2025-09-25T22:30:00Z',
   report_date: '2025-09-25',
   company: RAIL,
+  mentioned_companies: [],
   sector: 'Transportation',
   region: 'Region A',
+  report_reason: 'Earnings update',
+  industry: 'Railways',
   analysts: [{ analyst_key: 'an_01', name: 'Analyst A' }],
   page_count: 5,
   has_summary: true,
@@ -149,7 +152,9 @@ export const TURN: Turn = {
 export const FACETS: ReportFacets = {
   research_areas: ['economics', 'equity', 'ficc'],
   doc_kinds: ['Company report', 'Rates note'],
+  report_reasons: ['Earnings update', 'Target change'],
   sectors: ['Transportation'],
+  industries: ['Railways'],
   regions: ['Region A'],
   analysts: [{ analyst_key: 'an_01', name: 'Analyst A' }],
 };
@@ -163,6 +168,8 @@ export const RAIL_ITEM: ReportListItem = {
   tickers: ['ZZRL'],
   sector: 'Transportation',
   region: 'Region A',
+  report_reason: 'Target change',
+  industry: 'Railways',
   page_count: 3,
   has_summary: true,
 };
@@ -176,6 +183,8 @@ export const RATES_ITEM: ReportListItem = {
   tickers: [],
   sector: null,
   region: 'Region A',
+  report_reason: null,
+  industry: null,
   page_count: 4,
   has_summary: false,
 };

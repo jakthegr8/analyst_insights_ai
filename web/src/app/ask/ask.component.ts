@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, ViewChild } from '@angular/core';
 
 import { Source } from '../core/api.types';
+import { Pages } from '../core/pager.component';
 import { SessionService } from '../core/session.service';
 import { ShownTurn } from '../core/turn-runner.service';
 import { AskBoxComponent } from '../shared/answer/ask-box.component';
@@ -18,6 +19,8 @@ export class AskComponent implements OnInit {
   readonly session = inject(SessionService);
   /** The turns, the scope and the list. The chat screen shows the same in another layout. */
   readonly talk = new Conversation();
+  /** The earlier conversations show 10 a page, the newest first. */
+  readonly conversationPages = new Pages(10);
 
   @ViewChild(AskBoxComponent, { static: true }) box!: AskBoxComponent;
   @ViewChild(SourcesComponent) sourcesPanel?: SourcesComponent;

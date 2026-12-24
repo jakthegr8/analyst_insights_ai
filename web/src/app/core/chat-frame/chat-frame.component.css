@@ -262,18 +262,13 @@ ul {
 }
 
 .date,
-.role,
-.credit {
+.role {
   color: var(--aia-muted);
 }
 
 .date {
   display: block;
   font-size: 13px;
-}
-
-.credit {
-  font-size: 12px;
 }
 
 p {

@@ -55,13 +55,28 @@ a restricted company.
 |---|---|
 | `company` | The company key is in the `company_keys` of the report |
 | `research_area` | The value equals that of the report |
-| `doc_kind`, `sector`, `region` | The value equals that of the report, with letter case ignored |
+| `doc_kind`, `report_reason`, `sector`, `region` | The value equals that of the report, with letter case ignored |
+| `industry` | The value equals the industry of the report, with letter case ignored |
 | `analyst` | The analyst key is in the `author_ids` of the report |
+| `name` | The words are in the title or in the `document_id`, which is the file name with no ending |
 | `published_from` | `published_at` is at or after 00:00:00 UTC of that date |
 | `published_to` | `published_at` is before 00:00:00 UTC of the day after that date |
 
 A day is a UTC day in every filter, and the screens show dates in UTC as well
 ([09-web-ui.md](09-web-ui.md)).
+
+The industry of a report is the `industry` of its catalogue row. A row with none takes the
+industry that the coverage list gives for the first company of the report. So a report that was
+loaded with no publishing record, or before the field existed, has an industry with no new load.
+A report with no company and no stated industry has none. The reason of a report comes from the
+publishing record only: `report_reason` is null without one.
+
+`name` is compared with letter case ignored, with the ending `.pdf` dropped, and with an
+underscore, a hyphen and a run of spaces each read as one space. `Q3_Results.pdf` finds the
+title "Q3 results". A `name` of more than 100 characters is an invalid request.
+
+A filter that the request does not hold costs no work for a report: the list is read several
+times in one turn, mostly with one filter or none.
 
 The order is `published_at`, newest first, then `document_id` from A to Z. `page` counts from 1.
 `page_size` is 25 when the request has none, and 100 at most. `total` is the count of all
@@ -71,6 +86,25 @@ reports that pass.
 
 - **WHEN** the request has a company and a report type
 - **THEN** only reports that pass both are listed
+
+#### Scenario: A reason and an industry
+
+- **WHEN** the request has `report_reason` or `industry`
+- **THEN** only the reports with that reason, or of that industry, are listed
+- **AND** each item gives its `report_reason` and its `industry`
+
+#### Scenario: An industry from the coverage list
+
+- **WHEN** the catalogue row of a report has no `industry`
+- **THEN** the report has the industry of the coverage list for its first company
+- **AND** a row that states an industry keeps the stated one
+
+#### Scenario: A part of the title or of the file name
+
+- **WHEN** the request has `name` with words of a title, or with a file name such as
+  `rpt000125.PDF`
+- **THEN** the reports that hold the words in the title or in the `document_id` are listed
+- **AND** a `name` of signs and spaces only is no filter
 
 #### Scenario: A value that no report has
 
@@ -89,8 +123,9 @@ reports that pass.
 
 ### Requirement: The filter values come from the reports that can be listed
 
-`getReportFacets` SHALL return the research areas, report types, sectors, regions and analysts of
-the reports that `listReports` can list, each once, from A to Z. An analyst is given with the key
+`getReportFacets` SHALL return the research areas, report types, report reasons, sectors,
+industries, regions and analysts of the reports that `listReports` can list, each once, from A
+to Z. A store in which no report has a reason gives an empty list of reasons. An analyst is given with the key
 and the display name, in the order of the display names.
 
 #### Scenario: A sector with restricted reports only
@@ -109,11 +144,24 @@ the fields of the catalogue row and these three parts.
 | `key_facts` | The typed values of the report box of the live version, in the order rating, price target, previous price target, price, horizon, each with the page of the box. A field that the box does not have is left out. Code writes each `value`: the rating as its name in the rating scale, money with its currency. The previous price target is the price target of the report box before this one on the same company. A report box is a fact on its own company: the box of a report that names another, restricted company stays in the history and in the previous values, and only the box of a restricted company is left out |
 | `summary` | The passage that `summary_passage_id` names: its `answer_text` and its pages, which are null for a generated summary. The source is `analyst` when `has_analyst_summary` is true, else `generated`. Null without a stored summary. `has_summary` is true when `summary` is not null |
 | `newer_report` | The newest report that `listReports` can list, on the first company of this report, with a later `published_at`. Null when there is none |
+| `mentioned_companies` | The companies of `named_company_keys` that are not in `company_keys`: the other companies that the report names. A report that names a restricted company is a restricted report, so this list never holds one |
+
+The reply gives `report_reason` and `industry` by the rules of `listReports`.
 
 #### Scenario: A report with a generated summary
 
 - **WHEN** the catalogue row has a `summary_passage_id` and `has_analyst_summary` is false
 - **THEN** `summary.source` is `generated`, and the fake models record no call
+
+#### Scenario: A report that names other companies
+
+- **WHEN** a report on one company names a second company in its text
+- **THEN** `mentioned_companies` holds the second company, and not the first
+
+#### Scenario: A row that was written before the two fields existed
+
+- **WHEN** a catalogue row has no `report_reason` and no `industry`
+- **THEN** `getReport` and `listReports` answer as before, with `report_reason` null
 
 #### Scenario: A report with no first-page box
 

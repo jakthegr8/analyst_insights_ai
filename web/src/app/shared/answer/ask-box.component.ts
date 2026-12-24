@@ -50,6 +50,11 @@ export class AskBoxComponent implements OnInit, OnDestroy {
   companies: CompanyOption[] = [];
   /** The place of the company that Enter takes. -1: none, and Enter asks. */
   chosen = -1;
+  /** The microphone listens: the box says so, and shows a sound wave. */
+  listening = false;
+  // shortcut: the bars are a fixed animation and do not follow the voice, read the level of the
+  // microphone stream with an AnalyserNode when a real level is wanted.
+  readonly bars = Array.from({ length: 64 });
 
   private readonly api = inject(ApiService);
   private readonly word = new Subject<string>();
@@ -122,6 +127,12 @@ export class AskBoxComponent implements OnInit, OnDestroy {
     this.text = text;
     box.value = text;
     box.setSelectionRange(start + name.length, start + name.length);
+  }
+
+  /** Spoken words join what the box holds. The user reads them, then sends them. */
+  heard(words: string): void {
+    this.text = [this.text.trim(), words].filter(Boolean).join(' ').slice(0, this.max);
+    this.box.nativeElement.focus();
   }
 
   send(): void {

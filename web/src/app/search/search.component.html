@@ -27,6 +27,17 @@
           }
         </mat-autocomplete>
       </div>
+      <div class="field wide">
+        <label for="filter-name">Title or file name</label>
+        <input
+          id="filter-name"
+          type="text"
+          name="name"
+          maxlength="100"
+          data-testid="filter-name"
+          [(ngModel)]="filters.name"
+        />
+      </div>
       <div class="field">
         <label for="filter-type">Report type</label>
         <select
@@ -41,6 +52,23 @@
           }
         </select>
       </div>
+      <!-- Only a publishing record states a reason: a store with none shows no empty list. -->
+      @if (facets?.report_reasons?.length) {
+        <div class="field">
+          <label for="filter-reason">Report reason</label>
+          <select
+            id="filter-reason"
+            name="report_reason"
+            data-testid="filter-reason"
+            [(ngModel)]="filters.report_reason"
+          >
+            <option [ngValue]="undefined">All reasons</option>
+            @for (value of facets?.report_reasons; track value) {
+              <option [ngValue]="value">{{ value }}</option>
+            }
+          </select>
+        </div>
+      }
       <div class="field">
         <label for="filter-area">Research area</label>
         <select
@@ -69,6 +97,22 @@
           }
         </select>
       </div>
+      @if (facets?.industries?.length) {
+        <div class="field">
+          <label for="filter-industry">Industry</label>
+          <select
+            id="filter-industry"
+            name="industry"
+            data-testid="filter-industry"
+            [(ngModel)]="filters.industry"
+          >
+            <option [ngValue]="undefined">All industries</option>
+            @for (value of facets?.industries; track value) {
+              <option [ngValue]="value">{{ value }}</option>
+            }
+          </select>
+        </div>
+      }
       <div class="field">
         <label for="filter-region">Region</label>
         <select
@@ -165,29 +209,13 @@
           </table>
         </div>
       }
-      @if (pages > 1) {
-        <nav class="fields paging" aria-label="Pages of the report list">
-          <button
-            type="button"
-            class="button"
-            data-testid="previous-page"
-            [disabled]="busy || list.page <= 1"
-            (click)="show(list.page - 1)"
-          >
-            Previous
-          </button>
-          <span data-testid="page">Page {{ list.page }} of {{ pages }}</span>
-          <button
-            type="button"
-            class="button"
-            data-testid="next-page"
-            [disabled]="busy || list.page >= pages"
-            (click)="show(list.page + 1)"
-          >
-            Next
-          </button>
-        </nav>
-      }
+      <aia-pager
+        label="Pages of the report list"
+        [page]="list.page"
+        [pages]="pages"
+        [busy]="busy"
+        (pageChange)="show($event)"
+      ></aia-pager>
     } @else {
       <p class="aia-wait" role="status">Loading…</p>
     }
@@ -207,9 +235,17 @@
           name="topic"
           maxlength="2000"
           data-testid="topic"
+          [matAutocomplete]="pastTopics"
           [(ngModel)]="topic"
         />
+        <!-- The topics that this user searched in this browser, the newest first. -->
+        <mat-autocomplete #pastTopics="matAutocomplete" (optionSelected)="searchTopic()">
+          @for (past of matchingRecent; track past) {
+            <mat-option [value]="past">{{ past }}</mat-option>
+          }
+        </mat-autocomplete>
       </div>
+      <aia-mic label="Speak the topic" (heard)="topic = $event"></aia-mic>
       <button
         type="submit"
         class="button main"
@@ -219,6 +255,11 @@
       >
         Search
       </button>
+      @if (recent.length) {
+        <button type="button" class="button" data-testid="clear-recent" (click)="clearRecent()">
+          Clear recent searches
+        </button>
+      }
     </form>
 
     <div aria-live="polite">
@@ -244,7 +285,7 @@
 
     @if (hits.length) {
       <ul class="hits">
-        @for (hit of hits; track $index) {
+        @for (hit of hitPages.of(hits); track $index) {
           <li class="hit aia-rise" data-testid="report-hit">
             <div class="hit-text">
               <div class="note">
@@ -275,6 +316,12 @@
           </li>
         }
       </ul>
+      <aia-pager
+        label="Pages of the topic results"
+        [page]="hitPages.page(hits)"
+        [pages]="hitPages.count(hits)"
+        (pageChange)="hitPages.go($event)"
+      ></aia-pager>
       <p class="note">Passages that score below 2.0 of 4 are not shown.</p>
     }
   </section>

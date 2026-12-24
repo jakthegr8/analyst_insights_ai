@@ -434,6 +434,17 @@ report to the model once for each of them.
 The loader SHALL write one passage file per document version, with every passage and its vector,
 and one catalogue row per version. The index can be built again from the passage files alone.
 
+The catalogue row holds two tags that only the publishing record states: `report_reason`, why
+the report was published, and `industry`. Both are null without a publishing record, and
+neither is read from the PDF. No passage holds them, so the index and the retrieval do not
+change, and a report that is loaded already needs no new load.
+
+#### Scenario: A reason and an industry in the publishing record
+
+- **WHEN** the publishing record of a report states a reason and an industry
+- **THEN** the catalogue row holds both, and no passage of the report holds either
+- **AND** the row of a report with no publishing record holds null for both
+
 #### Scenario: The index is rebuilt
 
 - **WHEN** an engineer runs `python -m app.cli.load --rebuild-index`

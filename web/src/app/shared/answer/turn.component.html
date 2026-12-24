@@ -68,7 +68,19 @@
           @if (block.view && block.view !== 'firm') {
             <!-- The firm view is the rule, and one line of the answer says so. A tag marks the
                  other views. It is text: the number before it leads to the source. -->
-            <span class="tag" data-testid="view">{{ views[block.view] }}</span>
+            <span class="tag" data-testid="view" [attr.aria-describedby]="hintId(block)">{{
+              views[block.view]
+            }}</span>
+            <!-- What the tag means. It shows while the pointer is on the tag, and by itself for
+                 a few seconds under the first tag of an answer. -->
+            <span
+              class="hint"
+              role="tooltip"
+              data-testid="view-hint"
+              [id]="hintId(block)"
+              [class.intro]="block.seq === introSeq"
+              >{{ viewHints[block.view] }}</span
+            >
           }
           @for (label of block.labels; track label) {
             <span class="tag strong" data-testid="block-label">{{ labels[label] }}</span>
@@ -150,6 +162,7 @@
         <button type="button" class="plain" data-testid="copy" (click)="copyAnswer()">
           Copy answer
         </button>
+        <aia-read-aloud [text]="spoken"></aia-read-aloud>
       }
       <button
         type="button"

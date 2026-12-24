@@ -5,6 +5,7 @@ import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { Subject, Subscription } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
+import { Pages } from '../core/pager.component';
 import {
   CompanyOption,
   CoverageList,
@@ -32,6 +33,8 @@ export class CoverageComponent implements OnInit, OnDestroy {
 
   filters: CoverageQuery = {};
   list: CoverageList | null = null;
+  /** The table shows 25 rows a page. The count line and the rating mix are of the whole list. */
+  readonly pages = new Pages(25);
   busy = false;
   failed = false;
 
@@ -82,6 +85,7 @@ export class CoverageComponent implements OnInit, OnDestroy {
     this.loading = this.api.getCoverage(query).subscribe({
       next: (list) => {
         this.list = list;
+        this.pages.go(1);
         this.finish();
       },
       error: () => {

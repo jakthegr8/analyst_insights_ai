@@ -86,7 +86,8 @@ inside the wait.
 When it is false, the server SHALL make no suggester call, no embedding call for suggestions
 and no rule-made candidate. The turn then ends right after its last block: `done` holds an
 empty `suggestions` list, and so does the turn record. The screen keeps the choice of the user
-and sends the field ([09-web-ui.md](09-web-ui.md)).
+and sends the field ([09-web-ui.md](09-web-ui.md)). The screen starts with the follow-ups off,
+so a turn of the screen holds `suggestions: false` until the user turns them on.
 
 #### Scenario: The suggestions are off
 
@@ -291,14 +292,23 @@ company of the open report. No model is called.
 | `always` | Always |
 | `new_report_last_7_days` | A live report on one of the user's companies has a `published_at` in the last 7 days |
 | `rating_change_last_7_days` | The newest report box of the last 7 days on one of them states another rating code than the box before it |
+| `company_has_report` | A live report on the company exists that the user may read |
+| `my_list_has_upside` | The coverage list holds a price and a target for a company of the list of the user, and the company is not restricted. For a text with no slot |
 
-The reports of this release are loaded once. Seven days after the load, only the templates with
-the trigger `always` are used.
+A starter SHALL be shown only when the lists hold what it asks for, as a rule-made follow-up is:
+a click on it then does not end in "no evidence". So a question on the reports of a company has
+the trigger `company_has_report`, and a question on the highest upside of the list of the user
+has `my_list_has_upside`. A template with the trigger `always` is for a question that has an
+answer with no further condition, such as the key points of the open report.
 
-A template with the trigger `always` SHALL ask a question that the reports can answer on any day:
-it names a company of the user, and no day, week or month. The ask screen has three such
-templates, one for each kind of task: the rating and the price target, the risks, and the newest
-report. A user with no company gets no starter for the ask screen.
+The reports of this release are loaded once. Seven days after the load, the two triggers of the
+last 7 days give no starter.
+
+A starter of the ask screen SHALL ask a question that the lists can answer on any day: it names a
+company of the user, and no day, week or month. The ask screen has three such templates, one for
+each kind of task: the rating and the price target (`always`: the coverage list answers it), the
+risks and the newest report (both `company_has_report`). A user with no company gets no starter
+for the ask screen.
 
 #### Scenario: A user with a list
 
@@ -323,5 +333,16 @@ report. A user with no company gets no starter for the ask screen.
 #### Scenario: A starter on a fixed set of reports
 
 - **WHEN** no report was published and no rating changed in the last 7 days
-- **THEN** every starter comes from a template with the trigger `always`
+- **THEN** no starter comes from a template with a trigger of the last 7 days
 - **AND** the ask screen shows three starters on a company of the user, one for each kind of task
+
+#### Scenario: A company with no report
+
+- **WHEN** no live report on a company of the user exists that the user may read
+- **THEN** no starter asks about the reports of that company
+- **AND** the starter on its rating and its price target still shows
+
+#### Scenario: A list with no price and target
+
+- **WHEN** the list of the user is empty, or the coverage list holds no price and target for it
+- **THEN** the starter on the highest upside of the list is not shown

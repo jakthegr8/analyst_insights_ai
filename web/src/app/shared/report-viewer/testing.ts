@@ -56,12 +56,27 @@ export class StubSuggestionsComponent {
   @Output() readonly pick = new EventEmitter<Suggestion>();
 }
 
+@Component({ selector: 'aia-mic', standalone: false, template: '' })
+export class StubMicComponent {
+  @Input() label = '';
+  @Input() quiet = false;
+  @Output() readonly heard = new EventEmitter<string>();
+  @Output() readonly listens = new EventEmitter<boolean>();
+}
+
+@Component({ selector: 'aia-read-aloud', standalone: false, template: '' })
+export class StubReadAloudComponent {
+  @Input() text = '';
+}
+
 export const ANSWER_STUBS = [
   StubAskBoxComponent,
   StubTurnComponent,
   StubSourcesComponent,
   StubChecksComponent,
   StubSuggestionsComponent,
+  StubMicComponent,
+  StubReadAloudComponent,
   UtcPipe,
 ];
 

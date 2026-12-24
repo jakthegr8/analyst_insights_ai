@@ -86,6 +86,9 @@ class Tags:
     currency: str | None
     shared: dict[str, Any]  # the fields that the catalogue row and every passage share
     box: ReportBox | None
+    # Only the publishing record gives these two, and only the catalogue row holds them.
+    report_reason: str | None = None
+    industry: str | None = None
 
 
 def _sha256(data: bytes) -> str:
@@ -378,6 +381,8 @@ class Loader:
         named.update(dict.fromkeys(_named_companies([tags.title, *whole])))
         row = CatalogDocument(
             **tags.shared,
+            report_reason=tags.report_reason,
+            industry=tags.industry,
             tickers=_tickers(tags.ticker, []),
             **hashes,
             status="loading",
@@ -541,6 +546,8 @@ class Loader:
                 "report_date": report_date,
             },
             box=report_box,
+            report_reason=record.report_reason if record else None,
+            industry=record.industry if record else None,
         )
 
     def _company(self, ticker: str | None, exchange: str | None) -> Company | None:

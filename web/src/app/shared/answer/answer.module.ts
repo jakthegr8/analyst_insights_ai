@@ -2,12 +2,14 @@ import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
+import { PagerModule } from '../../core/pager.component';
 import { AskBoxComponent } from './ask-box.component';
 import { ChecksComponent } from './checks.component';
 import { SourcesComponent } from './sources.component';
 import { SuggestionsComponent } from './suggestions.component';
 import { TurnComponent } from './turn.component';
 import { UtcPipe } from './utc.pipe';
+import { MicComponent, ReadAloudComponent } from './voice.components';
 
 const PARTS = [
   AskBoxComponent,
@@ -15,6 +17,8 @@ const PARTS = [
   SourcesComponent,
   ChecksComponent,
   SuggestionsComponent,
+  MicComponent,
+  ReadAloudComponent,
   UtcPipe,
 ];
 
@@ -26,6 +30,7 @@ const PARTS = [
 @NgModule({
   declarations: PARTS,
   imports: [CommonModule, FormsModule],
-  exports: PARTS,
+  // The page buttons of a list: every screen with a list has them.
+  exports: [...PARTS, PagerModule],
 })
 export class AnswerModule {}

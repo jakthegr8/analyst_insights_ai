@@ -476,7 +476,11 @@ async def _starters(user: User, screen: str, document_id: str | None) -> list[Su
             continue
         needs_company = "{company}" in template.text or "{ticker}" in template.text
         questions: list[Suggestion] = []
-        if template.trigger == "always" and not needs_company:
+        if template.trigger in _HOLDS:
+            # A starter that would end in "no evidence" is not shown.
+            if not needs_company and await _HOLDS[template.trigger](user, snapshot):
+                questions.append(_suggestion("starter", template.text, template.template_id))
+        elif template.trigger == "always" and not needs_company:
             questions.append(_suggestion("starter", template.text, template.template_id))
         else:
             for company in companies:
@@ -493,16 +497,29 @@ async def _starters(user: User, screen: str, document_id: str | None) -> list[Su
     return mixed[: settings.suggestions_shown]
 
 
+async def _list_has_upside(user: User, snapshot: Snapshot) -> bool:
+    """The coverage list holds a price and a target for a company of the list of the user."""
+    answer = await lookups.highest_upside(snapshot, user.role, user, list_owner="me")
+    return bool(answer.facts)
+
+
+# The trigger of a text with no slot: the lists hold what the question asks for.
+_HOLDS = {"my_list_has_upside": _list_has_upside}
+
+
 async def _triggered(
     template: StarterTemplate, company: CompanyOption, user: User, snapshot: Snapshot
 ) -> bool:
     if template.trigger == "always":
         return True
     since = clock.now() - _RECENT
-    if template.trigger == "new_report_last_7_days":
+    if template.trigger in ("new_report_last_7_days", "company_has_report"):
         newest = await lookups.report_list(
             snapshot, user.role, company=company.company_key, page_size=1
         )
+        if template.trigger == "company_has_report":
+            # A question on the reports of a company with no report would end in "no evidence".
+            return newest.total > 0
         return any(clock.from_text(item.published_at) >= since for item in newest.items)
     history = await lookups.rating_history(snapshot, user.role, company.company_key)
     # shortcut: a fact holds the date of its report and no time, so the first day counts whole.

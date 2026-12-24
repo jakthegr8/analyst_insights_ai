@@ -19,9 +19,12 @@ export class SuggestionsComponent {
   readonly choice = inject(SuggestionsService);
   /** The user turned the suggestions on here: the row stays, and the focus with it. */
   turnedOn = false;
+  /** The note on speed shows: from the moment the user turns the suggestions on to its fade. */
+  note = false;
 
   set(on: boolean): void {
     this.choice.set(on);
     this.turnedOn = on;
+    this.note = on;
   }
 }

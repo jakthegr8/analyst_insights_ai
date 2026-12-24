@@ -91,24 +91,36 @@ p {
   margin-left: 6px;
 }
 
-/* A circle for one or two digits. */
+/* The number and the tag are small and pale beside the sentence: the sentence is what the user
+   reads. Each stays 24 pixels high, the least for a control, and fits in the line of the text. */
+.citation,
+.tag {
+  vertical-align: 2px;
+}
+
 .citation {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--aia-brand);
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--aia-line);
   border-radius: 50%;
   background: var(--aia-paper);
   color: var(--aia-brand);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 500;
+  line-height: 1;
+}
+
+.citation:hover {
+  border-color: var(--aia-brand);
 }
 
 .tag {
-  padding: 2px 8px;
-  border: 1px solid var(--aia-line);
-  font-size: 12px;
-  letter-spacing: 1px;
+  padding: 0 6px;
+  border: 1px solid var(--aia-card);
+  font-size: 10.5px;
+  line-height: 22px;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--aia-muted);
@@ -124,12 +136,79 @@ p {
 /* A tag that leads to its source. */
 button.tag {
   background: var(--aia-paper);
-  line-height: inherit;
 }
 
 button.tag:hover {
   border-color: var(--aia-brand);
   color: var(--aia-brand);
+}
+
+/* The hint of a view tag: a small note under the line of the tag, over what follows, so the
+   text keeps its place. It shows while the pointer or the focus is on the tag. */
+.block {
+  position: relative;
+}
+
+.hint {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 0;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--aia-line-strong);
+  background: var(--aia-paper);
+  box-shadow: 0 3px 5px -1px rgb(0 0 0 / 20%);
+  color: var(--aia-ink);
+  font-size: 13px;
+  line-height: 18px;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease-out,
+    visibility 0.15s;
+}
+
+.tag:hover + .hint,
+.tag:focus-visible + .hint {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* Under the first tag of an answer the hint shows by itself, and then dissolves. */
+@keyframes hint-intro {
+  0%,
+  80% {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  100% {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
+.hint.intro {
+  animation: hint-intro 5s ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint {
+    transition: none;
+  }
+
+  /* No fade: the hint goes away in one step. */
+  .hint.intro {
+    animation-timing-function: step-end;
+  }
+}
+
+@media print {
+  .hint {
+    display: none;
+  }
 }
 
 /* The sentences of the chosen source, and its number. The text keeps its place. */
@@ -288,9 +367,14 @@ a.plain {
   padding: 8px 12px;
   border: 1px solid var(--aia-line-strong);
   border-radius: 0;
-  background: var(--aia-paper);
+  background-color: var(--aia-paper);
   color: var(--aia-ink-strong);
   font: inherit;
+}
+
+/* Room for the arrow that the page draws in a list of choices (styles.css). */
+.reasons select {
+  padding-right: 36px;
 }
 
 .reasons label {

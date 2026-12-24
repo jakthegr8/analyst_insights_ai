@@ -7,6 +7,8 @@ import { RouterModule } from '@angular/router';
 import { NgxUiLoaderModule } from 'ngx-ui-loader';
 
 import { ChatFrameComponent } from './chat-frame/chat-frame.component';
+import { CreditComponent } from './credit.component';
+import { PagerModule } from './pager.component';
 import { SessionInterceptor } from './session.interceptor';
 import { ShellComponent } from './shell/shell.component';
 import { ViewSwitchComponent } from './view-switch.component';
@@ -16,10 +18,11 @@ import { ViewSwitchComponent } from './view-switch.component';
  * once (interceptors, loader). The root module imports it; no feature module does.
  */
 @NgModule({
-  declarations: [ShellComponent, ChatFrameComponent, ViewSwitchComponent],
+  declarations: [ShellComponent, ChatFrameComponent, ViewSwitchComponent, CreditComponent],
   imports: [
     CommonModule,
     RouterModule,
+    PagerModule,
     // The side bar of the chat view, and the account menu of its rail.
     MatSidenavModule,
     MatMenuModule,

@@ -2,6 +2,14 @@
   <label class="visually-hidden" [for]="id">Your question</label>
   <div class="ask-row">
     <div class="field">
+      @if (listening) {
+        <!-- A sound wave under the text, while the microphone listens. Decoration only. -->
+        <div class="wave" aria-hidden="true" data-testid="listening" [class.pale]="text">
+          @for (bar of bars; track $index) {
+            <i></i>
+          }
+        </div>
+      }
       <textarea
         #box
         [id]="id"
@@ -14,7 +22,7 @@
         [attr.aria-activedescendant]="chosen >= 0 ? id + '-' + chosen : null"
         [attr.aria-describedby]="id + '-count'"
         [maxlength]="max"
-        [placeholder]="placeholder"
+        [placeholder]="listening ? 'Listening…' : placeholder"
         [(ngModel)]="text"
         (input)="typed()"
         (keydown)="key($event)"
@@ -39,15 +47,18 @@
     </div>
     <!-- The chat view puts its scope control here: inside the box, before the Ask button. -->
     <div class="slot"><ng-content></ng-content></div>
-    <button
-      type="submit"
-      class="ask"
-      data-testid="ask"
-      [attr.aria-disabled]="busy || held || !text.trim()"
-      [attr.aria-busy]="busy"
-    >
-      Ask
-    </button>
+    <div class="actions">
+      <aia-mic [quiet]="true" (heard)="heard($event)" (listens)="listening = $event"></aia-mic>
+      <button
+        type="submit"
+        class="ask"
+        data-testid="ask"
+        [attr.aria-disabled]="busy || held || !text.trim()"
+        [attr.aria-busy]="busy"
+      >
+        Ask
+      </button>
+    </div>
   </div>
   <!-- Far from the limit, the box of the chat view does not show the counter. -->
   <div class="count" data-testid="counter" [class.far]="text.length < max * 0.8" [id]="id + '-count'">
@@ -64,7 +75,19 @@
     @for (starter of starters; track starter.suggestion_id) {
       <li>
         <button type="button" [attr.aria-disabled]="busy" (click)="start(starter)">
-          {{ starter.text }}
+          <svg
+            class="spark"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="currentColor"
+          >
+            <!-- Two sparkles: a large one and a small one. -->
+            <path d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z" />
+            <path d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z" />
+          </svg>
+          <span>{{ starter.text }}</span>
         </button>
       </li>
     }

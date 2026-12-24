@@ -14,20 +14,25 @@
   align-items: center;
 }
 
+/* The field holds the white ground, and the text area lies on it with no ground of its own: the
+   sound wave is between the two, so the typed text is drawn over it. */
 .field {
   position: relative;
   flex: 1 1 300px;
   min-width: 0;
+  background: var(--aia-paper);
 }
 
 textarea {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   box-sizing: border-box;
   padding: 10px 14px;
   border: 1px solid var(--aia-line-strong);
   border-radius: 0;
-  background: var(--aia-paper);
+  background: transparent;
   color: var(--aia-ink-strong);
   font: inherit;
   font-size: 17px;
@@ -42,6 +47,92 @@ textarea {
 textarea::placeholder {
   color: var(--aia-muted);
   opacity: 1;
+}
+
+/* The microphone listens: thin bars on the second line of the field, under the word
+   "Listening…". They take no room, so the row keeps its height and the buttons their place. */
+.wave {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  left: 14px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  height: 22px;
+  overflow: hidden;
+  color: var(--aia-brand);
+  pointer-events: none;
+}
+
+/* The box holds text: the bars step back, and the text over them stays easy to read. */
+.wave.pale {
+  opacity: 0.25;
+}
+
+.wave i {
+  flex: none;
+  width: 3px;
+  height: 100%;
+  background: currentColor;
+  transform: scaleY(var(--peak, 0.9));
+  animation: wave 1.1s ease-in-out infinite;
+}
+
+/* Bars of different heights that do not move together: it reads as a sound wave. */
+.wave i:nth-child(2n) {
+  --peak: 0.5;
+  animation-delay: -0.45s;
+}
+
+.wave i:nth-child(3n) {
+  --peak: 0.75;
+  animation-duration: 0.9s;
+  animation-delay: -0.2s;
+}
+
+.wave i:nth-child(5n) {
+  --peak: 0.3;
+  animation-duration: 1.3s;
+  animation-delay: -0.8s;
+}
+
+.wave i:nth-child(7n) {
+  --peak: 1;
+  animation-delay: -0.65s;
+}
+
+@keyframes wave {
+  0%,
+  100% {
+    transform: scaleY(0.12);
+  }
+
+  50% {
+    transform: scaleY(var(--peak, 0.9));
+  }
+}
+
+/* The bars stand still, each at its height. */
+@media (prefers-reduced-motion: reduce) {
+  .wave i {
+    animation: none;
+  }
+}
+
+/* A forced palette paints no background: the bars take the colour of the text. */
+@media (forced-colors: active) {
+  .wave i {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+/* The microphone, when the browser has one, and the Ask button. */
+.actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
 }
 
 .ask {
@@ -141,7 +232,7 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
-:host(.composer) .ask {
+:host(.composer) .actions {
   grid-area: ask;
 }
 
@@ -150,7 +241,13 @@ textarea::placeholder {
   max-height: 8lh;
   padding: 0;
   border: 0;
-  background: transparent;
+}
+
+/* The text area has no padding here: the bars reach the edges of the field. */
+:host(.composer) .wave {
+  right: 0;
+  bottom: 2px;
+  left: 0;
 }
 
 /* The button is under the field in this box: the list opens above the field. */
@@ -242,7 +339,16 @@ textarea::placeholder {
   list-style: none;
 }
 
+/* Sparkles before the text of a starter. They are decoration: they have no name. */
+.spark {
+  flex: none;
+  color: var(--aia-brand);
+}
+
 .starters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 48px;
   padding: 4px 16px;
   border: 1px solid var(--aia-line-strong);

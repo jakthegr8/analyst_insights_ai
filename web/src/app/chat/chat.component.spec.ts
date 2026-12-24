@@ -72,6 +72,8 @@ describe('ChatComponent', () => {
     http.match(({ url }) => url === '/api/companies'); // the type-ahead has its own tests
     http.verify();
     localStorage.clear();
+    // A source that a test opened leaves its place in the history: the next test starts clean.
+    history.replaceState(null, '');
     fixture?.destroy(); // the title of the tab goes back
   });
 

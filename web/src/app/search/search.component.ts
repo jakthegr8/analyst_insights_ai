@@ -11,11 +11,17 @@ import {
   ReportsQuery,
   ResearchArea,
 } from '../core/api.types';
+import { keep, kept } from '../core/kept';
+import { Pages } from '../core/pager.component';
+import { SessionService } from '../core/session.service';
 import { companyName, companyOptions } from '../shared/report-viewer/company-options';
 import { TurnPlace } from '../shared/report-viewer/turn-place';
 
 type Filters = Omit<ReportsQuery, 'company' | 'page' | 'page_size'>;
 type Applied = Omit<ReportsQuery, 'page' | 'page_size'>;
+
+/** The number of topics that the browser keeps for a user. */
+const RECENT = 8;
 
 /** The report search: by attributes from the catalogue, by topic with a turn. */
 @Component({
@@ -27,6 +33,8 @@ type Applied = Omit<ReportsQuery, 'page' | 'page_size'>;
 export class SearchComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly loader = inject(NgxUiLoaderService);
+  // A browser that two people use keeps a list for each of them.
+  private readonly recentKey = `recent-topics.${inject(SessionService).state?.user.user_key ?? ''}`;
 
   readonly areaNames: Record<ResearchArea, string> = {
     equity: 'Equity',
@@ -48,6 +56,8 @@ export class SearchComponent implements OnInit, OnDestroy {
 
   topic = '';
   readonly found = new TurnPlace();
+  /** The topics that this user searched in this browser, the newest first. */
+  recent: string[] = this.readRecent();
 
   /** The filters of the list that is shown: the page buttons keep to them. */
   private applied: Applied = {};
@@ -68,12 +78,29 @@ export class SearchComponent implements OnInit, OnDestroy {
   }
 
   /** The reports that the topic search found, each with its snippet. */
+  /** The topic results show 10 a page. */
+  readonly hitPages = new Pages(10);
+
   get hits(): NonNullable<Block['report_hit']>[] {
     return (this.found.turn?.blocks ?? []).flatMap((block) => block.report_hit ?? []);
   }
 
   get notices(): Block[] {
     return (this.found.turn?.blocks ?? []).filter((block) => block.kind === 'notice');
+  }
+
+  /** The recent topics that hold the typed text. The topic of the field itself is not offered. */
+  get matchingRecent(): string[] {
+    const typed = this.topic.trim().toLowerCase();
+    return this.recent.filter((past) => {
+      const text = past.toLowerCase();
+      return text.includes(typed) && text !== typed;
+    });
+  }
+
+  clearRecent(): void {
+    this.recent = [];
+    keep(this.recentKey, '[]');
   }
 
   search(companyField: HTMLInputElement): void {
@@ -116,7 +143,21 @@ export class SearchComponent implements OnInit, OnDestroy {
 
   searchTopic(): void {
     const question = this.topic.trim();
-    if (question) this.found.start({ origin: 'search', action: 'topic_search', question });
+    if (!question) return;
+    const others = this.recent.filter((past) => past.toLowerCase() !== question.toLowerCase());
+    this.recent = [question, ...others].slice(0, RECENT);
+    keep(this.recentKey, JSON.stringify(this.recent));
+    this.hitPages.go(1);
+    this.found.start({ origin: 'search', action: 'topic_search', question });
+  }
+
+  private readRecent(): string[] {
+    try {
+      const list: unknown = JSON.parse(kept(this.recentKey) ?? '[]');
+      return Array.isArray(list) ? list.filter((item) => typeof item === 'string') : [];
+    } catch {
+      return [];
+    }
   }
 
   private finish(): void {

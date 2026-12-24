@@ -122,6 +122,8 @@ class ReportListItem(Model):
     tickers: list[str]
     sector: str | None
     region: str | None
+    report_reason: str | None
+    industry: str | None
     page_count: int = Field(ge=1)
     has_summary: bool
 
@@ -141,7 +143,9 @@ class AnalystOption(Model):
 class ReportFacets(Model):
     research_areas: list[ResearchArea]
     doc_kinds: list[str]
+    report_reasons: list[str]
     sectors: list[str]
+    industries: list[str]
     regions: list[str]
     analysts: list[AnalystOption]
 
@@ -173,8 +177,11 @@ class ReportDetail(Model):
     published_at: str
     report_date: str
     company: CompanyOption | None
+    mentioned_companies: list[CompanyOption]
     sector: str | None
     region: str | None
+    report_reason: str | None
+    industry: str | None
     analysts: list[AnalystOption]
     page_count: int = Field(ge=1)
     has_summary: bool

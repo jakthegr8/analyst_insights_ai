@@ -42,6 +42,7 @@ test('A coverage question: the answer shows above the table, and its source open
       question: 'What is the price target on ZZRL?',
       conversation_id: null,
       suggestion_id: null,
+      suggestions: false, // the start value of the switch is off
     },
   ]);
   const source = place.locator('[data-testid=source][aria-current=true]');

@@ -42,6 +42,8 @@ describe('AskComponent', () => {
   const text = (id: string) => parts(id)[0]?.textContent?.replace(/\s+/g, ' ').trim();
 
   beforeEach(() => {
+    // The user turned the follow-ups on: a question then holds no `suggestions` field.
+    localStorage.setItem('aia.suggestions', 'on');
     query = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       declarations: [AskComponent],
@@ -60,6 +62,9 @@ describe('AskComponent', () => {
   });
 
   afterEach(() => {
+    localStorage.removeItem('aia.suggestions');
+    // A source that a test opened leaves its place in the history: the next test starts clean.
+    history.replaceState(null, '');
     http.match(({ url }) => url === '/api/companies'); // the type-ahead has its own tests
     http.verify();
   });
@@ -227,6 +232,25 @@ describe('AskComponent', () => {
       fixture.componentInstance.talk.held = false; // the time has passed
       fixture.detectChanges();
     }
+  });
+
+  it('Many earlier conversations: 10 a page, the newest first', async () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      ...conversation,
+      conversation_id: `00000000-0000-4000-8000-0000000000${10 + index}`,
+      title: `Question ${index + 1}`,
+    }));
+    await show(many);
+    const titles = () =>
+      [...parts('conversations')[0].querySelectorAll('button')].map((item) =>
+        item.firstChild?.textContent?.trim(),
+      );
+    expect(titles().length).toBe(10);
+    expect(titles()[0]).toBe('Question 1');
+    expect(text('page')).toBe('Page 1 of 2');
+    parts('next-page')[0].click();
+    await settle();
+    expect(titles()).toEqual(['Question 11', 'Question 12']);
   });
 
   it('An earlier conversation is opened: its turns show and no model runs', async () => {

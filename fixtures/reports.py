@@ -117,6 +117,7 @@ def freight_outlook() -> tuple[P, ...]:
 REPORTS = [
     Report(
         document_id="RPT000123",
+        report_reason="Earnings update",
         title="ZZRL: Volume recovery supports a higher multiple",
         doc_kind="Company report",
         research_area="equity",
@@ -199,6 +200,7 @@ REPORTS = [
     ),
     Report(
         document_id="RPT000124",
+        report_reason="Target change",
         title="ZZRL: Target raised after the September traffic data",
         doc_kind="Company report",
         research_area="equity",
@@ -249,6 +251,7 @@ REPORTS = [
     ),
     Report(
         document_id="RPT000125",
+        report_reason="Company update",
         title="ZZRL: Notes from the investor day",
         doc_kind="Company report",
         research_area="equity",
@@ -297,6 +300,7 @@ REPORTS = [
     ),
     Report(
         document_id="RPT000201",
+        report_reason="Earnings update",
         title="ZZPL: A steady year for throughput",
         doc_kind="Company report",
         research_area="equity",
@@ -335,6 +339,7 @@ REPORTS = [
     ),
     Report(
         document_id="RPT000202",
+        report_reason="Company update",
         title="ZZPL: New pipeline opens in the west",
         doc_kind="Company report",
         research_area="equity",
@@ -372,6 +377,7 @@ REPORTS = [
     ),
     Report(
         document_id="RPT000301",
+        report_reason="Earnings update",
         title="ZZBK: Loan growth slows",
         doc_kind="Company report",
         research_area="equity",
@@ -443,6 +449,8 @@ REPORTS = [
     ),
     Report(
         document_id="RPT000501",
+        report_reason="Industry update",
+        industry="Freight",
         title="Region A and Region B: what higher rates mean for freight and for banks",
         doc_kind="Sector note",
         research_area="equity",

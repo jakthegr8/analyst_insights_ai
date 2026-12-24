@@ -17,6 +17,10 @@ describe('aia-suggestions: the switch', () => {
   const part = (id: string) => page.querySelector<HTMLElement>(`[data-testid="${id}"]`);
   const box = () => part('suggestions-switch') as HTMLInputElement;
   const state = () => part('suggestions-state')?.textContent?.replace(/\s+/g, ' ').trim();
+  const note = () => part('suggestions-note')?.textContent?.replace(/\s+/g, ' ').trim();
+  const NOTE = 'Suggestions are on. An answer can take a little longer to finish.';
+  /** The browser keeps the choice "on": the user turned the suggestions on at an earlier visit. */
+  const keepOn = () => localStorage.setItem('aia.suggestions', 'on');
   const chips = () =>
     [...page.querySelectorAll('.chips button')].map((chip) => chip.textContent?.trim());
 
@@ -47,6 +51,12 @@ describe('aia-suggestions: the switch', () => {
     fixture.detectChanges();
   }
 
+  /** The fade of the note ends. */
+  function fade(): void {
+    part('suggestions-note')?.dispatchEvent(new Event('animationend'));
+    fixture.detectChanges();
+  }
+
   /** The body of the request that a question sends. */
   function asked(): unknown {
     TestBed.inject(TurnRunnerService).run({ origin: 'ask', question: QUESTION }).subscribe();
@@ -55,10 +65,55 @@ describe('aia-suggestions: the switch', () => {
 
   afterEach(() => localStorage.clear());
 
-  it('starts on: the chips show under a heading row with the switch', () => {
+  it('A suggestion shows sparkles before its text', () => {
+    keepOn();
+    show();
+    const chip = page.querySelector('.chips button')!;
+    const spark = chip.querySelector('svg.spark')!;
+    expect(chip.firstElementChild).toBe(spark);
+    // The picture is decoration: the name of the chip is its text alone.
+    expect(spark.getAttribute('aria-hidden')).toBe('true');
+    expect(chips()).toEqual([suggestion.text]);
+  });
+
+  it('A first visit has the suggestions off', () => {
+    show();
+    expect(TestBed.inject(SuggestionsService).on).toBeFalse();
+    expect(box().checked).toBeFalse();
+    expect(chips()).toEqual([]);
+    expect(state()).toBe('Suggestions are off.');
+    expect(note()).toBeUndefined();
+    // The browser keeps nothing until the user makes a choice.
+    expect(localStorage.getItem('aia.suggestions')).toBeNull();
+    expect(asked()).toEqual({ origin: 'ask', question: QUESTION, suggestions: false });
+  });
+
+  it('The user turns the suggestions on and sees a note on speed', () => {
+    show();
+    flip();
+    expect(box().checked).toBeTrue();
+    expect(localStorage.getItem('aia.suggestions')).toBe('on');
+    expect(note()).toBe(NOTE);
+    expect(part('suggestions-note')?.getAttribute('role')).toBe('status');
+    expect(chips()).toEqual([suggestion.text]);
+    expect(asked()).toEqual({ origin: 'ask', question: QUESTION });
+    fade(); // The note dissolves, and the page holds it no more.
+    expect(note()).toBeUndefined();
+    expect(chips()).toEqual([suggestion.text]);
+    flip(); // Off takes the note away at once, and on shows it again.
+    flip();
+    expect(note()).toBe(NOTE);
+    flip();
+    expect(note()).toBeUndefined();
+    expect(state()).toBe('Suggestions are off.');
+  });
+
+  it('The choice "on" is kept: the chips show under a heading row with the switch', () => {
+    keepOn();
     show();
     expect(chips()).toEqual([suggestion.text]);
     expect(state()).toBeUndefined();
+    expect(note()).withContext('the note is for the moment of the change').toBeUndefined();
     expect(box().type).toBe('checkbox');
     expect(box().getAttribute('role')).toBe('switch');
     expect(box().checked).toBeTrue();
@@ -68,6 +123,7 @@ describe('aia-suggestions: the switch', () => {
   });
 
   it('The user turns the suggestions off', () => {
+    keepOn();
     show();
     flip();
     expect(chips()).toEqual([]);
@@ -81,6 +137,7 @@ describe('aia-suggestions: the switch', () => {
   });
 
   it('A question with the suggestions off', () => {
+    keepOn();
     show();
     flip();
     expect(asked()).toEqual({ origin: 'ask', question: QUESTION, suggestions: false });
@@ -106,6 +163,7 @@ describe('aia-suggestions: the switch', () => {
   });
 
   it('A turn with no suggestion while the switch is on: shows nothing', () => {
+    keepOn();
     show({ items: [] });
     expect(part('suggestions')).toBeNull();
   });
@@ -115,7 +173,14 @@ describe('aia-suggestions: the switch', () => {
     show({ items: [] });
     flip();
     expect(box().checked).toBeTrue();
-    expect(state()).toBe('Suggestions are on. The next answer shows them.');
     expect(localStorage.getItem('aia.suggestions')).toBe('on');
+    // The turn holds no suggestion. The row stays: first the note, then the line in its place.
+    // The two begin with the same sentence, so they never show together.
+    expect(note()).toBe(NOTE);
+    expect(state()).toBeUndefined();
+    fade();
+    expect(note()).toBeUndefined();
+    expect(state()).toBe('Suggestions are on. The next answer shows them.');
+    expect(box().checked).toBeTrue();
   });
 });

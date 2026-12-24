@@ -1,11 +1,13 @@
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterModule } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { ReportList, ReportListItem } from '../core/api.types';
+import { PagerModule } from '../core/pager.component';
 import {
   FACETS,
   HIT,
@@ -14,7 +16,12 @@ import {
   RATES_ITEM,
   TURN,
 } from '../shared/report-viewer/sample-replies';
-import { ANSWER_STUBS, page, serviceDoubles } from '../shared/report-viewer/testing';
+import {
+  ANSWER_STUBS,
+  page,
+  serviceDoubles,
+  StubMicComponent,
+} from '../shared/report-viewer/testing';
 import { SearchComponent } from './search.component';
 
 describe('SearchComponent', () => {
@@ -63,12 +70,19 @@ describe('SearchComponent', () => {
   }
 
   beforeEach(() => {
+    localStorage.clear();
     doubles = serviceDoubles();
     doubles.api.getReportFacets.and.returnValue(of(FACETS));
     doubles.api.listReports.and.returnValue(of(listOf([RAIL_ITEM, RATES_ITEM])));
     TestBed.configureTestingModule({
       declarations: [SearchComponent, ...ANSWER_STUBS],
-      imports: [FormsModule, MatAutocompleteModule, NoopAnimationsModule, RouterModule.forRoot([])],
+      imports: [
+        FormsModule,
+        MatAutocompleteModule,
+        NoopAnimationsModule,
+        PagerModule,
+        RouterModule.forRoot([]),
+      ],
       providers: doubles.providers,
     });
   });
@@ -163,10 +177,115 @@ describe('SearchComponent', () => {
     expect(page(fixture).cells(rows[0])[2]).toBe('');
   }));
 
+  it('By attributes: a part of the title or of the file name', fakeAsync(() => {
+    open();
+    type(page(fixture).all('filter-name')[0] as HTMLInputElement, 'RPT000124.pdf');
+    choose('filter-reason', 'Target change');
+    choose('filter-industry', 'Railways');
+    page(fixture).click('search');
+    settle();
+    expect(lastQuery()).toEqual({
+      name: 'RPT000124.pdf',
+      report_reason: 'Target change',
+      industry: 'Railways',
+      page: 1,
+      page_size: 20,
+    });
+    expect(options('filter-reason')).toEqual(['All reasons', 'Earnings update', 'Target change']);
+  }));
+
+  it('A store with no report reason: no empty list', fakeAsync(() => {
+    doubles.api.getReportFacets.and.returnValue(
+      of({ ...FACETS, report_reasons: [], industries: [] }),
+    );
+    open();
+    expect(page(fixture).has('filter-reason')).toBeFalse();
+    expect(page(fixture).has('filter-industry')).toBeFalse();
+    expect(page(fixture).has('filter-name')).toBeTrue();
+  }));
+
+  it('Recent topics: kept, offered and cleared', fakeAsync(() => {
+    doubles.runner.run.and.returnValue(of({ ...TURN, origin: 'search', blocks: [] }));
+    open();
+    expect(page(fixture).has('clear-recent')).toBeFalse();
+    findTopic('grain volume risk');
+    findTopic('wage talks');
+    findTopic('Grain volume risk');
+    // The newest first, and a topic once, however it is written.
+    expect(fixture.componentInstance.recent).toEqual(['Grain volume risk', 'wage talks']);
+
+    // Another visit of the same user: the browser kept the list.
+    open();
+    const topic = page(fixture).all('topic')[0] as HTMLInputElement;
+    topic.dispatchEvent(new Event('focusin'));
+    type(topic, 'wage');
+    const offered = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('mat-option')).map((option) =>
+        option.textContent!.trim(),
+      );
+    expect(offered()).toEqual(['wage talks']);
+    doubles.runner.run.calls.reset();
+    document.querySelector<HTMLElement>('mat-option')!.click();
+    settle();
+    // A recent topic that the user takes is searched at once.
+    expect(doubles.runner.run).toHaveBeenCalledOnceWith({
+      origin: 'search',
+      action: 'topic_search',
+      question: 'wage talks',
+    });
+
+    page(fixture).click('clear-recent');
+    settle();
+    expect(fixture.componentInstance.recent).toEqual([]);
+    open();
+    expect(page(fixture).has('clear-recent')).toBeFalse();
+  }));
+
+  it('Recent topics: the browser keeps eight', fakeAsync(() => {
+    doubles.runner.run.and.returnValue(of({ ...TURN, origin: 'search', blocks: [] }));
+    open();
+    for (let number = 1; number <= 10; number += 1) findTopic(`topic ${number}`);
+    expect(fixture.componentInstance.recent.length).toBe(8);
+    expect(fixture.componentInstance.recent[0]).toBe('topic 10');
+  }));
+
+  it('The microphone: the spoken topic fills the field and is not searched', fakeAsync(() => {
+    open();
+    const mic = fixture.debugElement.query(By.directive(StubMicComponent));
+    (mic.componentInstance as StubMicComponent).heard.emit('grain volume risk');
+    settle();
+    expect((page(fixture).all('topic')[0] as HTMLInputElement).value).toBe('grain volume risk');
+    expect(doubles.runner.run).not.toHaveBeenCalled();
+  }));
+
   it('A user with one research area: the filter offers it only', fakeAsync(() => {
     doubles.api.getReportFacets.and.returnValue(of({ ...FACETS, research_areas: ['equity'] }));
     open();
     expect(options('filter-area')).toEqual(['All areas', 'Equity']);
+  }));
+
+  it('Many topic results: 10 a page, and a new search starts at the first page', fakeAsync(() => {
+    const hits = Array.from({ length: 12 }, (_, index) => ({
+      ...HIT,
+      seq: index + 1,
+      report_hit: { ...HIT.report_hit!, title: `Report ${index + 1}` },
+    }));
+    doubles.runner.run.and.returnValue(of({ ...TURN, origin: 'search', blocks: hits }));
+    open();
+    findTopic('grain volume risk');
+    settle();
+    const topic = () => page(fixture).all('by-topic')[0];
+    const titles = () => [...topic().querySelectorAll('.hit-title')].map((a) => a.textContent);
+    const pager = (id: string) => topic().querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+    expect(titles().length).toBe(10);
+    expect(pager('page').textContent).toBe('Page 1 of 2');
+    pager('next-page').click();
+    settle();
+    expect(titles()).toEqual(['Report 11', 'Report 12']);
+    findTopic('wage talks');
+    settle();
+    expect(pager('page').textContent).toBe('Page 1 of 2');
+    expect(titles()[0]).toBe('Report 1');
   }));
 
   it('By topic: each hit is a result with its snippet, its mark and its relevance', fakeAsync(() => {

@@ -98,7 +98,7 @@
       </button>
       @if (talk.conversations?.length) {
         <ul class="conversations" data-testid="conversations">
-          @for (item of talk.conversations; track item.conversation_id) {
+          @for (item of conversationPages.of(talk.conversations); track item.conversation_id) {
             <li>
               <button
                 type="button"
@@ -111,6 +111,13 @@
             </li>
           }
         </ul>
+        <aia-pager
+          class="small"
+          label="Pages of the earlier conversations"
+          [page]="conversationPages.page(talk.conversations)"
+          [pages]="conversationPages.count(talk.conversations)"
+          (pageChange)="conversationPages.go($event)"
+        ></aia-pager>
       } @else if (talk.conversations) {
         <p data-testid="no-conversations">No earlier conversations.</p>
       }

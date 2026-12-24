@@ -377,6 +377,8 @@ export interface components {
             tickers: string[];
             sector: string | null;
             region: string | null;
+            report_reason: string | null;
+            industry: string | null;
             page_count: number;
             has_summary: boolean;
         };
@@ -389,7 +391,9 @@ export interface components {
         ReportFacets: {
             research_areas: components["schemas"]["research_area"][];
             doc_kinds: string[];
+            report_reasons: string[];
             sectors: string[];
+            industries: string[];
             regions: string[];
             analysts: components["schemas"]["AnalystOption"][];
         };
@@ -410,8 +414,11 @@ export interface components {
             published_at: string;
             report_date: string;
             company: null | components["schemas"]["CompanyOption"];
+            mentioned_companies: components["schemas"]["CompanyOption"][];
             sector: string | null;
             region: string | null;
+            report_reason: string | null;
+            industry: string | null;
             analysts: components["schemas"]["AnalystOption"][];
             page_count: number;
             has_summary: boolean;
@@ -1046,9 +1053,12 @@ export interface operations {
                 company?: string;
                 research_area?: components["schemas"]["research_area"];
                 doc_kind?: string;
+                report_reason?: string;
                 sector?: string;
+                industry?: string;
                 region?: string;
                 analyst?: string;
+                name?: string;
                 published_from?: string;
                 published_to?: string;
                 page?: number;

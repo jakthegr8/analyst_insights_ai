@@ -36,6 +36,22 @@ async def test_a_report_with_all_three_inputs(world: World) -> None:
     assert box["pdf_reading"] == box["html_reading"] == box["box"]
 
 
+async def test_a_reason_and_an_industry_in_the_publishing_record(world: World) -> None:
+    await world.run()
+    (row,) = await world.catalogue("RPT000501")
+    check("loading", "catalog_document", row)
+    assert (row["report_reason"], row["industry"]) == ("Industry update", "Freight")
+    # The record of this report states a reason and no industry.
+    (row,) = await world.catalogue("RPT000123")
+    assert (row["report_reason"], row["industry"]) == ("Earnings update", None)
+    # No publishing record: neither is read from the PDF.
+    (row,) = await world.catalogue("RPT000401")
+    assert (row["report_reason"], row["industry"]) == (None, None)
+    # Neither reaches a passage: the index is the same as before.
+    passages = await world.passages("RPT000501")
+    assert passages and not any({"report_reason", "industry"} & set(p) for p in passages)
+
+
 async def test_a_report_with_a_pdf_only(world: World) -> None:
     outcome = (await world.run())["RPT000401"]
     assert outcome.outcome == "loaded"

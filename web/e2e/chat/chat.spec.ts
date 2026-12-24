@@ -23,6 +23,12 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
   page,
 }) => {
   const sent = sentTurns(page);
+  // The user turned the suggestions on at an earlier visit: the browser kept the choice.
+  await page.addInitScript(() => {
+    if (localStorage.getItem('aia.suggestions') === null) {
+      localStorage.setItem('aia.suggestions', 'on');
+    }
+  });
   await openChat(page, 'p01');
   await expect(page.getByTestId('empty')).toContainText('Ask the research');
   await expect(page.getByTestId('thread')).toHaveCount(0);
@@ -108,17 +114,13 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
   });
 });
 
-test('A question with the suggestions off: the request says so, and the switch turns them on', async ({
+test('A first visit has the suggestions off: the request says so, and the switch turns them on', async ({
   page,
 }) => {
   const sent = sentTurns(page);
-  // The page is opened again with the suggestions off: the browser kept the choice.
-  await page.addInitScript(() => {
-    if (localStorage.getItem('aia.suggestions') === null) {
-      localStorage.setItem('aia.suggestions', 'off');
-    }
-  });
+  // The browser keeps no choice: the start value is off.
   await openChat(page, 'p01');
+  expect(await page.evaluate(() => localStorage.getItem('aia.suggestions'))).toBeNull();
   const turn = await askInChat(page, ANSWERED);
   expect(sent).toEqual([expect.objectContaining({ suggestions: false })]);
   const part = turn.getByTestId('suggestions');
@@ -128,14 +130,24 @@ test('A question with the suggestions off: the request says so, and the switch t
   await expect(part.getByTestId('suggestions-state')).toHaveText('Suggestions are off.');
   await expect(part.locator('.chips button')).toHaveCount(0);
 
-  // The turn holds no suggestion: the row stays, so that the focus does not go away.
+  // The turn holds no suggestion: the row stays, so that the focus does not go away. It shows
+  // the note on speed first, which dissolves after 6 seconds, and then the line in its place.
   await control.click();
   await expect(control).toBeChecked();
   await expect(control).toBeFocused();
+  const note = part.getByTestId('suggestions-note');
+  await expect(note).toHaveText(
+    'Suggestions are on. An answer can take a little longer to finish.',
+  );
+  await expect(note).toHaveRole('status');
+  await expect(part.getByTestId('suggestions-state')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('aia.suggestions'))).toBe('on');
   await expect(part.getByTestId('suggestions-state')).toHaveText(
     'Suggestions are on. The next answer shows them.',
+    { timeout: 10_000 },
   );
-  expect(await page.evaluate(() => localStorage.getItem('aia.suggestions'))).toBe('on');
+  await expect(note).toHaveCount(0);
+  await expect(control).toBeFocused();
 });
 
 test('A decline in the chat view: the text, and the checks in the panel', async ({ page }) => {
@@ -205,7 +217,9 @@ test('The side bar closes to a rail: icons with names, and the browser keeps the
   await expect(toggle).toHaveAccessibleName('Hide the side bar');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(toggle).toHaveAttribute('aria-controls', 'aia-side');
-  await expect(side.getByTestId('credit')).toBeVisible();
+  // The credit line is a tab at the edge of the window, not a line of the side bar.
+  await expect(side.getByTestId('credit')).toHaveCount(0);
+  await expect(page.getByTestId('credit')).toHaveText(/^POC by \S+( \S+)*$/);
   const open = (await side.boundingBox())!.width;
 
   await toggle.click();

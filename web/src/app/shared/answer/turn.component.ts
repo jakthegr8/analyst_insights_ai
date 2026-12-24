@@ -67,6 +67,11 @@ export class TurnComponent implements OnChanges, OnDestroy {
     management: 'Management view',
     third_party: 'Third-party view',
   };
+  /** What a view tag means: the text of its hint. One line of the answer names the firm view. */
+  readonly viewHints = {
+    management: 'Management view: what the management of the company said.',
+    third_party: 'Third-party view: a view from outside the firm and the company.',
+  };
   readonly labels = {
     stale_number: 'Newer value on the coverage list',
     calculated: 'Calculated',
@@ -107,6 +112,15 @@ export class TurnComponent implements OnChanges, OnDestroy {
     clearTimeout(this.copiedTimer);
   }
 
+  /** The first sentence with a view tag: its hint shows by itself when the answer arrives. */
+  get introSeq(): number | undefined {
+    return this.turn.blocks.find(({ view }) => view && view !== 'firm')?.seq;
+  }
+
+  hintId(block: Block): string {
+    return `view-hint-${this.turn.turn_id}-${block.seq}`;
+  }
+
   get stepText(): string {
     return this.turn.step ? STEPS[this.turn.step] : 'Sending the question…';
   }
@@ -145,6 +159,13 @@ export class TurnComponent implements OnChanges, OnDestroy {
     if (!block.labels.includes('stale_number')) return null;
     const cited = this.turn.sources.find(({ no, current }) => current && block.citations.includes(no));
     return cited?.current ?? null;
+  }
+
+  /** What the reader says: the label, then the released sentences with no citation numbers. */
+  get spoken(): string {
+    return [this.turn.label, ...this.sentences.map((block) => block.text)]
+      .filter(Boolean)
+      .join('\n');
   }
 
   /** A second choice of the chosen number takes the choice away. */

@@ -7,12 +7,13 @@ import { ActivatedRoute, convertToParamMap, Router, RouterModule } from '@angula
 import { BehaviorSubject, of, throwError } from 'rxjs';
 
 import { ApiErrorCode, ReportDetail } from '../core/api.types';
-import { REPORT, SOURCE, TURN } from '../shared/report-viewer/sample-replies';
+import { PIPELINES, REPORT, SOURCE, TURN } from '../shared/report-viewer/sample-replies';
 import {
   ANSWER_STUBS,
   page,
   serviceDoubles,
   StubAskBoxComponent,
+  StubReadAloudComponent,
   StubSourcesComponent,
   StubTurnComponent,
 } from '../shared/report-viewer/testing';
@@ -74,6 +75,31 @@ describe('ReportComponent', () => {
     expect(header).toContain('5 pages');
     expect(header).toContain('Analyst A');
     expect(page(fixture).has('newer-report')).toBeFalse();
+  });
+
+  it('The tags of a report: its reason, its industry and the other companies that it names', () => {
+    open({ mentioned_companies: [PIPELINES] });
+    expect(page(fixture).text('report-reason')).toBe('Earnings update');
+    expect(page(fixture).text('report-industry')).toBe('Railways');
+    const mentions = page(fixture).all('report-mentions')[0];
+    expect(page(fixture).cells(mentions)).toEqual(['Also names', 'Sample Pipelines Co. (ZZPL)']);
+  });
+
+  it('A report with no reason: the header shows none, and no empty line of companies', () => {
+    open({ report_reason: null, industry: null });
+    for (const id of ['report-reason', 'report-industry', 'report-mentions']) {
+      expect(page(fixture).has(id)).toBeFalse();
+    }
+  });
+
+  it('Read aloud: the stored summary is read with its kind first', () => {
+    const spoken = () => part(StubReadAloudComponent).text;
+    open();
+    expect(spoken()).toBe(
+      'Analyst summary.\nVolumes at Sample Rail Co. rose more than we forecast.',
+    );
+    open({ summary: { ...REPORT.summary!, source: 'generated' } });
+    expect(spoken()).toContain('AI-generated summary, not a research report.');
   });
 
   it('The summary: the text, the pages and who wrote it, and no turn is sent', () => {

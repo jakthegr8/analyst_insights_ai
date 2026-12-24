@@ -113,6 +113,17 @@ export class ReportComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** What the reader says of the stored summary: its kind first, as the screen shows it first. */
+  get spokenSummary(): string {
+    const summary = this.report?.summary;
+    if (!summary) return '';
+    const kind =
+      summary.source === 'analyst'
+        ? 'Analyst summary.'
+        : 'AI-generated summary, not a research report. Verify against the source.';
+    return `${kind}\n${summary.text}`;
+  }
+
   showLength(length: 'short' | 'long'): void {
     this.length = length;
     const place = this.summaries.long;

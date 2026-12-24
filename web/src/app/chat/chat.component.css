@@ -586,3 +586,10 @@ aia-checks:focus-visible {
     transition-duration: 1ms !important;
   }
 }
+
+/* Sparkles before the text of a starter. They are decoration: they have no name. */
+.spark {
+  margin-right: 6px;
+  color: var(--aia-brand);
+  vertical-align: -4px;
+}

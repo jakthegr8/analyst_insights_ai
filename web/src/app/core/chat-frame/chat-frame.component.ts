@@ -15,7 +15,7 @@ import { filter } from 'rxjs';
 
 import { User } from '../api.types';
 import { ConversationListService } from '../conversation-list.service';
-import { CREDIT } from '../credit';
+import { Pages } from '../pager.component';
 import { SessionService } from '../session.service';
 import { TurnRunnerService } from '../turn-runner.service';
 import { ChatFrameService } from './chat-frame.service';
@@ -56,12 +56,13 @@ export class ChatFrameComponent implements OnChanges {
 
   readonly session = inject(SessionService);
   readonly list = inject(ConversationListService);
+  /** The side bar shows 20 conversations a page, the newest first. */
+  readonly conversationPages = new Pages(20);
   readonly runner = inject(TurnRunnerService);
   readonly frame = inject(ChatFrameService);
 
   readonly mark = MARK;
   readonly icons = ICONS;
-  readonly credit = CREDIT;
   readonly links = [
     { route: '/chat', text: 'Ask', icon: ICONS.chat },
     { route: '/reports', text: 'Reports', icon: ICONS.search },

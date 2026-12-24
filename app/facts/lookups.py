@@ -8,6 +8,7 @@ the facts of path F: docs/specs/06-answering.md.
 
 import contextlib
 import json
+import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
@@ -503,6 +504,22 @@ def _same(wanted: str | None, value: str | None) -> bool:
     return wanted is None or (value is not None and wanted.casefold() == value.casefold())
 
 
+def _plain(text: str) -> str:
+    """A title or a file name as the name filter compares it: `Q3_Results.pdf` is `q3 results`."""
+    words = re.split(r"[\s_\-]+", text.casefold().removesuffix(".pdf"))
+    return " ".join(word for word in words if word)
+
+
+def _industries() -> dict[str, str]:
+    """Company key to the industry that the coverage list gives it."""
+    return {key: row.industry for key, row in _current_rows(current_lists().coverage).items()}
+
+
+def _industry(row: CatalogDocument, industries: dict[str, str]) -> str | None:
+    """That of the publishing record, else that of the coverage list for the first company."""
+    return row.industry or next((industries.get(key) for key in row.company_keys[:1]), None)
+
+
 async def report_list(
     snapshot: Snapshot,
     role: Role,
@@ -510,27 +527,42 @@ async def report_list(
     company: str | None = None,
     research_area: ResearchArea | None = None,
     doc_kind: str | None = None,
+    report_reason: str | None = None,
     sector: str | None = None,
+    industry: str | None = None,
     region: str | None = None,
     analyst: str | None = None,
+    name: str | None = None,
     published_from: date | None = None,
     published_to: date | None = None,
     page: int = 1,
     page_size: int = 25,
 ) -> ReportList:
     """The live reports that the role may read and that pass every filter, newest first."""
+    industries = _industries()
+    wanted_name = _plain(name) if name else ""
 
     def passes(row: CatalogDocument) -> bool:
-        day = clock.from_text(row.published_at).date()
+        # The list is read several times in a turn, mostly with one filter or none: a filter
+        # that the request does not hold costs no work for a row.
+        if published_from or published_to:
+            day = clock.from_text(row.published_at).date()
+            if (published_from and day < published_from) or (published_to and day > published_to):
+                return False
         return (
             (company is None or company in row.company_keys)
             and (research_area is None or research_area == row.research_area)
             and _same(doc_kind, row.doc_kind)
+            and (report_reason is None or _same(report_reason, row.report_reason))
             and _same(sector, row.sector)
+            and (industry is None or _same(industry, _industry(row, industries)))
             and _same(region, row.region)
             and (analyst is None or analyst in row.author_ids)
-            and (published_from is None or day >= published_from)
-            and (published_to is None or day <= published_to)
+            and (
+                not wanted_name
+                or wanted_name in _plain(row.title)
+                or wanted_name in _plain(row.document_id)
+            )
         )
 
     found = [row for row in _listed(snapshot, role) if passes(row)]
@@ -547,6 +579,8 @@ async def report_list(
                 tickers=[one.ticker for one in companies],
                 sector=row.sector,
                 region=row.region,
+                report_reason=row.report_reason,
+                industry=_industry(row, industries),
                 page_count=row.page_count,
                 has_summary=row.summary_passage_id is not None,
             )
@@ -558,10 +592,13 @@ async def report_facets(snapshot: Snapshot, role: Role) -> ReportFacets:
     """The filter values of the reports that `report_list` can list."""
     rows = _listed(snapshot, role)
     areas = {row.research_area for row in rows}
+    industries = _industries()
     return ReportFacets(
         research_areas=[area for area in sorted(get_args(ResearchArea)) if area in areas],
         doc_kinds=_a_to_z(row.doc_kind for row in rows),
+        report_reasons=_a_to_z(row.report_reason for row in rows),
         sectors=_a_to_z(row.sector for row in rows),
+        industries=_a_to_z(_industry(row, industries) for row in rows),
         regions=_a_to_z(row.region for row in rows),
         analysts=_by_name(_analyst_options({key for row in rows for key in row.author_ids})),
     )
@@ -593,8 +630,14 @@ async def report_detail(snapshot: Snapshot, role: Role, document_id: str) -> Rep
         published_at=row.published_at,
         report_date=row.report_date,
         company=companies[0] if companies else None,
+        # A report that names a restricted company is not readable, so none is in this list.
+        mentioned_companies=company_options(
+            key for key in row.named_company_keys if key not in row.company_keys
+        ),
         sector=row.sector,
         region=row.region,
+        report_reason=row.report_reason,
+        industry=_industry(row, _industries()),
         analysts=_analyst_options(row.author_ids),
         page_count=row.page_count,
         has_summary=summary is not None,

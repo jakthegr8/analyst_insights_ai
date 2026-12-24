@@ -8,6 +8,7 @@ import { Router, RouterModule } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { MyList } from '../core/api.types';
+import { PagerModule } from '../core/pager.component';
 import {
   COVERAGE,
   MY_LIST,
@@ -53,7 +54,13 @@ describe('CoverageComponent', () => {
     doubles.runner.run.and.returnValue(of({ ...TURN, origin: 'coverage', scope: null }));
     TestBed.configureTestingModule({
       declarations: [CoverageComponent, ...ANSWER_STUBS],
-      imports: [FormsModule, MatAutocompleteModule, NoopAnimationsModule, RouterModule.forRoot([])],
+      imports: [
+        FormsModule,
+        MatAutocompleteModule,
+        NoopAnimationsModule,
+        PagerModule,
+        RouterModule.forRoot([]),
+      ],
       providers: doubles.providers,
     });
   });
@@ -83,6 +90,28 @@ describe('CoverageComponent', () => {
     ]);
     expect(page(fixture).texts('rating-count')).toEqual(['Rating A 1', 'Rating B 0']);
     expect(page(fixture).text('restricted-count')).toBe('Restricted, not counted: 1');
+  }));
+
+  it('A long coverage list: 25 rows a page, and the count of the whole list', fakeAsync(() => {
+    const rows = Array.from({ length: 30 }, (_, index) => ({
+      ...COVERAGE.rows[1],
+      company_name: `Sample Company ${index + 1}`,
+    }));
+    doubles.api.getCoverage.and.returnValue(of({ ...COVERAGE, rows }));
+    open();
+    const names = () =>
+      page(fixture)
+        .all('coverage-row')
+        .map((row) => page(fixture).cells(row)[0]);
+    expect(names().length).toBe(25);
+    expect(names()[0]).toBe('Sample Company 1');
+    expect(page(fixture).text('page')).toBe('Page 1 of 2');
+    expect(page(fixture).everything()).toContain('30 rows');
+    page(fixture).click('next-page');
+    expect(names()).toEqual([26, 27, 28, 29, 30].map((n) => `Sample Company ${n}`));
+    expect(page(fixture).text('page')).toBe('Page 2 of 2');
+    page(fixture).click('previous-page');
+    expect(names().length).toBe(25);
   }));
 
   it('sends the filters that are chosen', fakeAsync(() => {

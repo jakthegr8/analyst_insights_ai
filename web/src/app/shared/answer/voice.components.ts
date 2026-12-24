@@ -1,0 +1,142 @@
+import { Component, EventEmitter, inject, Input, OnDestroy, Output } from '@angular/core';
+import { Subscription } from 'rxjs';
+
+import { ListenProblem, SpeechService } from '../../core/speech.service';
+
+const PROBLEMS: Record<ListenProblem, string> = {
+  blocked: 'The microphone is blocked for this site.',
+  no_language: 'This browser cannot recognise speech on this device.',
+  no_service: 'Speech recognition does not work in this browser.',
+  failed: 'The microphone heard nothing that it could write.',
+};
+
+/**
+ * The microphone button: the words of one spoken phrase. The screen puts them in its field,
+ * and the user sends them. A browser with no speech recognition shows no button. While it
+ * listens, the button shows a square and stops the microphone.
+ */
+@Component({
+  selector: 'aia-mic',
+  standalone: false,
+  template: `
+    @if (speech.canListen) {
+      <button
+        type="button"
+        class="voice icon"
+        data-testid="mic"
+        [attr.aria-label]="listening ? 'Stop listening' : label"
+        [attr.aria-pressed]="listening"
+        [title]="listening ? 'Stop listening' : label"
+        (click)="toggle()"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          @if (listening) {
+            <rect x="6" y="6" width="12" height="12" />
+          } @else {
+            <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" />
+            <path d="M5 12a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2a5 5 0 0 1-10 0z" />
+          }
+        </svg>
+      </button>
+      <span
+        class="said"
+        role="status"
+        data-testid="mic-status"
+        [class.unseen]="quiet && listening"
+        >{{
+        listening ? 'Listening…' : problem
+      }}</span>
+    }
+  `,
+  styleUrl: './voice.components.css',
+})
+export class MicComponent implements OnDestroy {
+  /** What the button is for: its name for a screen reader. */
+  @Input() label = 'Speak your question';
+  /**
+   * True: the screen itself shows that the microphone listens. The note "Listening…" is then
+   * for a screen reader only. A problem shows in the note as before.
+   */
+  @Input() quiet = false;
+  /** The words of a phrase that the microphone heard. */
+  @Output() readonly heard = new EventEmitter<string>();
+  /** The microphone starts to listen (true), and stops (false). */
+  @Output() readonly listens = new EventEmitter<boolean>();
+
+  readonly speech = inject(SpeechService);
+  listening = false;
+  problem = '';
+
+  private hearing = Subscription.EMPTY;
+
+  ngOnDestroy(): void {
+    this.hearing.unsubscribe();
+  }
+
+  toggle(): void {
+    this.hearing.unsubscribe();
+    this.problem = '';
+    if (this.listening) {
+      this.show(false);
+      return;
+    }
+    this.show(true);
+    this.hearing = this.speech.listen().subscribe({
+      next: (words) => this.heard.emit(words),
+      error: (problem: ListenProblem) => {
+        this.show(false);
+        this.problem = PROBLEMS[problem];
+      },
+      complete: () => this.show(false),
+    });
+  }
+
+  private show(listening: boolean): void {
+    this.listening = listening;
+    this.listens.emit(listening);
+  }
+}
+
+/** The button that reads a text aloud, and stops the reading. */
+@Component({
+  selector: 'aia-read-aloud',
+  standalone: false,
+  template: `
+    @if (speech.canRead && text.trim()) {
+      <button
+        type="button"
+        class="voice"
+        data-testid="read-aloud"
+        [attr.aria-pressed]="reading"
+        (click)="toggle()"
+      >
+        {{ reading ? 'Stop reading' : 'Read aloud' }}
+      </button>
+      @if (noVoice) {
+        <span class="said" role="status" data-testid="read-aloud-status">
+          This device has no voice to read with.
+        </span>
+      }
+    }
+  `,
+  styleUrl: './voice.components.css',
+})
+export class ReadAloudComponent implements OnDestroy {
+  @Input() text = '';
+
+  readonly speech = inject(SpeechService);
+  noVoice = false;
+  reading = false;
+
+  private readonly watch = this.speech.reading$.subscribe((by) => (this.reading = by === this));
+
+  ngOnDestroy(): void {
+    if (this.reading) this.speech.stop();
+    this.watch.unsubscribe();
+  }
+
+  toggle(): void {
+    if (this.reading) this.speech.stop();
+    else this.noVoice = !this.speech.read(this.text, this);
+  }
+}

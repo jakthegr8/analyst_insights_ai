@@ -118,6 +118,8 @@ class Report:
     web: str | None = "html"  # "html", "mhtml" or None
     web_price_target: str | None = None  # a web page that states another target than the PDF
     publishing_record: bool = True
+    report_reason: str | None = None  # only the publishing record states these two
+    industry: str | None = None
 
     @property
     def report_date(self) -> str:
@@ -537,6 +539,8 @@ def publishing_row(report: Report) -> dict[str, Any]:
         "title": report.title,
         "region": report.region,
         "language": "en",
+        "report_reason": report.report_reason,
+        "industry": report.industry,
         "withdrawn": False,
     }
 

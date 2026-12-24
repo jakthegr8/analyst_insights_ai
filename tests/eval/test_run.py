@@ -292,6 +292,18 @@ def test_the_sample_cases_on_the_fakes(base_url: str, runner: Runner) -> None:
     }
 
 
+def test_a_spoken_question() -> None:
+    """Scenario: A spoken question. `test_the_sample_cases_on_the_fakes` runs these cases."""
+    spoken = [row for row in run.read_cases(SAMPLE_CASES) if "-spoken-" in row["id"]]
+    # As a speech recogniser writes: no capitals and no question mark.
+    assert len(spoken) >= 3
+    assert all(row["question"] == row["question"].lower() for row in spoken)
+    assert not [row["id"] for row in spoken if "?" in row["question"]]
+    # A restricted company by its name and by its ticker, and one question with an answer.
+    declined = [row for row in spoken if row["expected"].get("answer") == "restricted"]
+    assert len(declined) == 2 and len(spoken) > len(declined)
+
+
 def test_a_persona_without_access(base_url: str, runner: Runner) -> None:
     only = ("--only", "smp-16-no-access")
     scoped = runner(base_url, SAMPLE_CASES, *only)

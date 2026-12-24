@@ -649,6 +649,7 @@ async def load(
     await snapshot.refresh()
 
 
+UPSIDE = "Which company on my list has the highest upside?"
 NEW_REPORT = "Summarise the new report on {}."
 # The three templates of the ask screen with the trigger `always`: one for each kind of task.
 # They name a company and no day, so a fixed set of reports can answer them on any day.
@@ -681,8 +682,8 @@ def test_a_starter_that_is_clicked(web: Any, loaded: Any, run_as: Any) -> None:
 def test_a_user_with_no_list(web: Any) -> None:
     """Scenario: A user with no list."""
     assert starters(web, user=P02) == []
-    upside = "Which company on my list has the highest upside?"
-    assert starters(web, "coverage", user=P02) == [upside]
+    # No company on the list: the question on the highest upside would have no answer.
+    assert starters(web, "coverage", user=P02) == []
 
 
 async def test_a_restricted_company_on_the_list(web: Any, loaded: Any, clock: Any) -> None:
@@ -727,7 +728,28 @@ async def test_a_starter_on_a_fixed_set_of_reports(web: Any, loaded: Any, clock:
     await load(loaded, *REPORTS)
     # One for each kind of task, on a company of the user, and none that names a day.
     assert starters(web) == [rating, risks, ASK_NEWEST.format(name)]
-    assert starters(web, "coverage") == ["Which company on my list has the highest upside?"]
+    assert starters(web, "coverage") == [UPSIDE]
+
+
+async def test_a_company_with_no_report(web: Any, loaded: Any) -> None:
+    """Scenario: A company with no report. A click would end in "no evidence"."""
+    assert ASK_RISKS.format("Sample Rail Co.") in starters(web)
+    await load(loaded)  # no report is live
+    shown = starters(web)
+    # The rating and the price target come from the coverage list, with no report.
+    assert shown and all(
+        text.startswith("What are the rating and the price target") for text in shown
+    )
+
+
+async def test_a_list_with_no_price_and_target(web: Any, loaded: Any) -> None:
+    """Scenario: A list with no price and target. The question on the upside has no answer."""
+    assert starters(web, "coverage") == [UPSIDE]
+    # A user who keeps no list: no company, so no upside.
+    assert starters(web, "coverage", user=P02) == []
+    path = f"user_lists/{P02.user_key}.json"
+    await loaded.put("facts", path, json.dumps({"company_keys": ["ZZRL:XZZA"]}).encode())
+    assert UPSIDE in starters(web, "coverage", user=P02)
 
 
 async def test_a_change_of_rating(web: Any, loaded: Any) -> None:

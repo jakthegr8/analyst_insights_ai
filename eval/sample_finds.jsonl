@@ -1,0 +1,16 @@
+{"id": "find-01-title-words", "persona": "P01", "query": {"name": "investor day"}, "document_ids": ["RPT000125"]}
+{"id": "find-02-file-name", "persona": "P01", "query": {"name": "RPT000124.pdf"}, "document_ids": ["RPT000124"]}
+{"id": "find-03-file-name-in-small-letters", "persona": "P01", "query": {"name": "rpt000602"}, "document_ids": ["RPT000602"]}
+{"id": "find-04-hyphen-for-space", "persona": "P01", "query": {"name": "Volume-recovery"}, "document_ids": ["RPT000123"]}
+{"id": "find-05-underscore-for-space", "persona": "P01", "query": {"name": "first_look"}, "document_ids": ["RPT000401"]}
+{"id": "find-06-ticker-in-the-title", "persona": "P01", "query": {"name": "zzrl"}, "document_ids": ["RPT000124", "RPT000123", "RPT000125"]}
+{"id": "find-07-words-and-a-type", "persona": "P01", "query": {"name": "target", "doc_kind": "Company report"}, "document_ids": ["RPT000124"]}
+{"id": "find-08-no-such-words", "persona": "P01", "query": {"name": "dividend cut"}, "document_ids": []}
+{"id": "find-09-reason", "persona": "P01", "query": {"report_reason": "earnings update"}, "document_ids": ["RPT000123", "RPT000201"]}
+{"id": "find-10-reason-newest-first", "persona": "P01", "query": {"report_reason": "Company update"}, "document_ids": ["RPT000202", "RPT000125"]}
+{"id": "find-11-reason-of-a-restricted-report-only", "persona": "P01", "query": {"report_reason": "Industry update"}, "document_ids": []}
+{"id": "find-12-industry-of-the-coverage-list", "persona": "P01", "query": {"industry": "Railways"}, "document_ids": ["RPT000124", "RPT000123", "RPT000125"]}
+{"id": "find-13-industry-with-no-publishing-record", "persona": "P01", "query": {"industry": "metals and mining"}, "document_ids": ["RPT000401"]}
+{"id": "find-14-industry-of-a-restricted-company", "persona": "P01", "query": {"industry": "Banks"}, "document_ids": []}
+{"id": "find-15-reason-and-industry", "persona": "P01", "query": {"report_reason": "Earnings update", "industry": "Railways"}, "document_ids": ["RPT000123"]}
+{"id": "find-16-reason-and-dates", "persona": "P01", "query": {"report_reason": "Earnings update", "published_from": "2025-01-01"}, "document_ids": ["RPT000123"]}

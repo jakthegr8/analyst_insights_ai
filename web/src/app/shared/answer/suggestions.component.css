@@ -12,6 +12,47 @@
   margin: 0;
 }
 
-.state {
+.state,
+.note {
   color: var(--aia-muted);
+}
+
+/* The note on speed, after the user turns the suggestions on. It shows for 6 seconds, the last
+   of them as a fade. The end of the animation takes it out of the page, so it always runs. */
+.note {
+  animation: note-fade 6s ease-in forwards;
+}
+
+.chips + .note {
+  margin: 12px 0 0;
+}
+
+@keyframes note-fade {
+  0%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Sparkles before the text of a suggestion. They are decoration: they have no name. */
+.chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spark {
+  flex: none;
+  color: var(--aia-brand);
+}
+
+/* No fade: the note stays whole for the 6 seconds, and then it goes. */
+@media (prefers-reduced-motion: reduce) {
+  .note {
+    animation-timing-function: step-end;
+  }
 }

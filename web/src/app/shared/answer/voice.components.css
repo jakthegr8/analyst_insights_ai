@@ -1,0 +1,77 @@
+:host {
+  position: relative;
+  display: inline-flex;
+}
+
+/* No button: the part takes no room and no gap of its row. */
+:host(:empty) {
+  display: none;
+}
+
+.voice {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--aia-brand);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-paper);
+  color: var(--aia-brand);
+  font-weight: 500;
+}
+
+.voice[aria-pressed='true'] {
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+}
+
+.icon {
+  width: 48px;
+  padding: 0;
+}
+
+.icon svg {
+  display: block;
+  margin: auto;
+  fill: currentColor;
+}
+
+/* A small note under the button, over what follows: the row keeps its height. It has a ground
+   of its own, so it reads on the dark band and on white. */
+.said {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: min(320px, 80vw);
+  padding: 4px 10px;
+  border: 1px solid var(--aia-line-strong);
+  background: var(--aia-paper);
+  box-shadow: 0 3px 5px -1px rgb(0 0 0 / 20%);
+  color: var(--aia-ink);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  text-align: left;
+}
+
+/* The question box of the chat view stands at the lower end of the window: the note goes up. */
+:host-context(.composer) .said {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.said:empty {
+  display: none;
+}
+
+/* The screen shows that the microphone listens: the note is for a screen reader only. */
+.said.unseen {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  box-shadow: none;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

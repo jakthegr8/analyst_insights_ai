@@ -156,7 +156,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (row of list.rows; track $index) {
+              @for (row of pages.of(list.rows); track $index) {
                 <tr data-testid="coverage-row" [class.restricted]="row.restricted">
                   <th scope="row">{{ row.company_name }}</th>
                   <td>{{ row.ticker }}</td>
@@ -189,6 +189,13 @@
             </tbody>
           </table>
         </div>
+        <aia-pager
+          label="Pages of the coverage list"
+          [page]="pages.page(list.rows)"
+          [pages]="pages.count(list.rows)"
+          [busy]="busy"
+          (pageChange)="pages.go($event)"
+        ></aia-pager>
       }
       <p class="note" data-testid="coverage-footer">
         Source: the coverage list of {{ list.as_of | aiaUtc }}.

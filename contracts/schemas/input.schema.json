@@ -195,6 +195,8 @@
         "title": { "type": ["string", "null"] },
         "region": { "type": ["string", "null"] },
         "language": { "type": ["string", "null"] },
+        "report_reason": { "description": "Why the report was published, as the publishing system names it: an earnings update or a rating change, for example. Null or absent when the system gives none.", "type": ["string", "null"] },
+        "industry": { "description": "The industry of the report, which is narrower than the sector. Null or absent when the system gives none.", "type": ["string", "null"] },
         "withdrawn": { "description": "True takes the report out of every answer within 60 seconds.", "type": "boolean" }
       },
       "examples": [
@@ -210,6 +212,8 @@
           "title": "ZZRL: Volume recovery supports a higher multiple",
           "region": "Region A",
           "language": "en",
+          "report_reason": "Earnings update",
+          "industry": "Railways",
           "withdrawn": false
         },
         {
@@ -235,7 +239,7 @@
       "properties": {
         "template_id": { "type": "string", "pattern": "^[a-z0-9_]{1,40}$" },
         "screen": { "enum": ["ask", "report", "coverage"] },
-        "trigger": { "description": "What must be true for the template to be used. new_report_last_7_days: a live report on the company was published in the 7 days before now. rating_change_last_7_days: the newest report box of the company is of the 7 days before now and states another rating code than the box before it. Both read the clock, so on a corpus that does not change they stop after 7 days and only `always` templates remain.", "enum": ["always", "new_report_last_7_days", "rating_change_last_7_days"] },
+        "trigger": { "description": "What must be true for the template to be used, so that a click on the starter gives an answer. new_report_last_7_days: a live report on the company was published in the 7 days before now. rating_change_last_7_days: the newest report box of the company is of the 7 days before now and states another rating code than the box before it. company_has_report: a live report on the company exists that the user may read. my_list_has_upside: the coverage list holds a price and a target for a company of the list of the user; for a text with no slot. The two triggers of the last 7 days read the clock, so on a corpus that does not change they stop.", "enum": ["always", "new_report_last_7_days", "rating_change_last_7_days", "company_has_report", "my_list_has_upside"] },
         "text": { "description": "May hold the slots {company} and {ticker}.", "type": "string", "maxLength": 200 }
       },
       "examples": [{ "template_id": "new_report_summary", "screen": "ask", "trigger": "new_report_last_7_days", "text": "Summarise the new report on {company}." }]

@@ -109,7 +109,7 @@
             <h2 id="aia-side-conversations" tabindex="-1">Your conversations</h2>
             @if (list.items?.length) {
               <ul data-testid="conversations">
-                @for (item of list.items; track item.conversation_id) {
+                @for (item of conversationPages.of(list.items); track item.conversation_id) {
                   <li>
                     <!-- The address names the open conversation. The time tells two
                          conversations with one first question apart. -->
@@ -129,6 +129,13 @@
                   </li>
                 }
               </ul>
+              <aia-pager
+                class="small"
+                label="Pages of your conversations"
+                [page]="conversationPages.page(list.items)"
+                [pages]="conversationPages.count(list.items)"
+                (pageChange)="conversationPages.go($event)"
+              ></aia-pager>
             } @else if (list.items) {
               <p data-testid="no-conversations">No earlier conversations.</p>
             } @else if (list.busy) {
@@ -176,7 +183,6 @@
                 {{ signingOut ? 'Signing out…' : 'Sign out' }}
               </button>
             </div>
-            <p class="credit" data-testid="credit">{{ credit }}</p>
           </div>
         }
         @if (signOutFailed) {

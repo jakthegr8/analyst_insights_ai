@@ -119,6 +119,27 @@ describe('The frame of the chat view', () => {
     expect(item?.getAttribute('href')).toBe(`#/chat?conversation=${CONVERSATION_ID}`);
   });
 
+  it('Many earlier conversations in the chat view: 20 a page in the side bar', async () => {
+    const many = Array.from({ length: 23 }, (_, index) => ({
+      ...conversation,
+      conversation_id: `00000000-0000-4000-8000-0000000000${10 + index}`,
+      title: `Question ${index + 1}`,
+    }));
+    await open('/chat', many);
+    const links = () => [...(part('conversations')?.querySelectorAll('a') ?? [])];
+    expect(links().length).toBe(20);
+    expect(words(part('page'))).toBe('Page 1 of 2');
+    // The small form of the page buttons, for the side bar.
+    expect(page.querySelector('aia-pager')?.classList).toContain('small');
+    (part('next-page') as HTMLElement).click();
+    await settle();
+    expect(links().map((link) => words(link.querySelector('.title')))).toEqual([
+      'Question 21',
+      'Question 22',
+      'Question 23',
+    ]);
+  });
+
   it('marks the conversation of the address, and says when there is none', async () => {
     await open(`/chat?conversation=${CONVERSATION_ID}`);
     expect(part('conversations')?.querySelector('a')?.getAttribute('aria-current')).toBe('true');
@@ -301,16 +322,33 @@ describe('The frame of the chat view', () => {
     floats('classic');
   });
 
-  it('The credit line: the footer shows it, and the open side bar of the chat view', async () => {
+  it('The credit line: a tab in the top right corner shows it, once, in both views', async () => {
+    const floats = (place: string) => {
+      const tabs = page.querySelectorAll<HTMLElement>('[data-testid="credit"]');
+      expect(tabs.length).withContext(place).toBe(1);
+      expect(words(tabs[0])).withContext(place).toBe(CREDIT);
+      const host = getComputedStyle(tabs[0].parentElement!);
+      expect([host.position, host.top, host.right]).withContext(place).toEqual([
+        'fixed',
+        '12px',
+        '0px',
+      ]);
+      // It is no control: a click goes to what lies under it.
+      expect(host.pointerEvents).withContext(place).toBe('none');
+      expect(getComputedStyle(tabs[0]).writingMode).withContext(place).toBe('vertical-rl');
+      for (const frame of [page.querySelector('footer'), page.querySelector('header'), side()]) {
+        expect(frame?.contains(tabs[0]) ?? false).withContext(place).toBeFalse();
+      }
+    };
+    expect(CREDIT).toMatch(/^POC by \S+( \S+)*$/);
     await router.navigateByUrl('/sign-in');
     await settle();
-    expect(words(page.querySelector('footer'))).toContain(CREDIT);
+    floats('the sign-in screen');
     await open('/reports');
-    expect(side()?.contains(part('credit'))).toBeTrue();
-    expect(words(part('credit'))).toBe(CREDIT);
+    floats('the chat view');
     TestBed.inject(ChatFrameService).sideOpen = false;
     fixture.detectChanges();
-    expect(part('credit')).withContext('the rail has icons only').toBeNull();
+    floats('the chat view with the rail');
   });
 
   it('signs out from the side bar, and the sign-in screen has the header and the footer', async () => {

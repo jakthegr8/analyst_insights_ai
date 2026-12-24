@@ -23,13 +23,27 @@
         }
         <span data-testid="report-date">{{ report.published_at | aiaUtc }}</span>
         <span>{{ report.page_count }} {{ report.page_count === 1 ? 'page' : 'pages' }}</span>
+        @if (report.industry) {
+          <span data-testid="report-industry">{{ report.industry }}</span>
+        }
         @if (report.region) {
           <span>{{ report.region }}</span>
+        }
+        @if (report.report_reason) {
+          <span data-testid="report-reason">{{ report.report_reason }}</span>
         }
         @for (analyst of report.analysts; track analyst.analyst_key) {
           <span>{{ analyst.name }}</span>
         }
       </p>
+      @if (report.mentioned_companies.length) {
+        <p class="facts" data-testid="report-mentions">
+          <span>Also names</span>
+          @for (company of report.mentioned_companies; track company.company_key) {
+            <span>{{ company.name }} ({{ company.ticker }})</span>
+          }
+        </p>
+      }
       @if (report.newer_report; as newer) {
         <p class="newer">
           A newer report exists:
@@ -76,6 +90,7 @@
               </p>
             }
             <p class="summary-text" data-testid="summary-text">{{ summary.text }}</p>
+            <aia-read-aloud [text]="spokenSummary"></aia-read-aloud>
             @if (summary.page_from; as first) {
               <p>
                 <button

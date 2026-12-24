@@ -20,6 +20,7 @@ from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import __version__, clock, prompts, texts
@@ -54,7 +55,11 @@ from contracts.ports import FileStore, Models, Parser, Search
 _ROOT = Path(__file__).resolve().parents[1]
 # The build puts the hash of the content of a file in its name: `main-VHOQJW5Q.js`. It does so
 # for its own files, which are in the root and in `media/`, and not for the copies in `assets/`.
-_HASH_IN_NAME = re.compile(r"^/(media/)?[^/]+-[A-Z0-9]{8}\.\w+$")
+# The report viewer puts its version in the names of its code: `assets/viewer-6.5.1538.min.mjs`.
+# A name of the two kinds is never used again for other content.
+_HASH_IN_NAME = re.compile(
+    r"^/((media/)?[^/]+-[A-Z0-9]{8}\.\w+|assets/[^/]+-\d+\.\d+\.\d+[^/]*\.m?js)$"
+)
 
 
 def _azure_setting(name: str) -> str:
@@ -210,6 +215,53 @@ def _replay(body: bytes, receive: Receive) -> Receive:
         return await receive()
 
     return replayed
+
+
+class CompressedOnce:
+    """Around the files of the front end: a file that never changes is compressed once.
+
+    The same files go to every first visit. To compress them again took the server 26 ms for the
+    first screen and 107 ms more for a report, on a fast processor. The reply to the first request
+    is kept as it went out, and it goes out again to each browser that takes `gzip`.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self.kept: dict[str, list[Message]] = {}
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        asked = Headers(scope=scope) if scope["type"] == "http" else None
+        if (
+            asked is None
+            or scope["method"] != "GET"
+            or not _HASH_IN_NAME.search(scope["path"])
+            or "gzip" not in asked.get("accept-encoding", "")
+            # A part of a file, and "did it change?": the files answer these themselves.
+            or any(name in asked for name in ("range", "if-none-match", "if-modified-since"))
+        ):
+            await self.app(scope, receive, send)
+            return
+        if scope["path"] not in self.kept:
+            sent: list[Message] = []
+
+            async def keep(message: Message) -> None:
+                sent.append(message)
+
+            await self.app(scope, receive, keep)
+            start, parts = sent[0], sent[1:]
+            if start["status"] != 200 or any(p["type"] != "http.response.body" for p in parts):
+                for message in sent:
+                    await send(message)
+                return
+            body = b"".join(part.get("body", b"") for part in parts)
+            headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
+            headers.append((b"content-length", str(len(body)).encode()))
+            self.kept[scope["path"]] = [
+                {**start, "headers": headers},
+                {"type": "http.response.body", "body": body},
+            ]
+        for message in self.kept[scope["path"]]:
+            await send(message)
 
 
 class RequestEnvelope:
@@ -388,9 +440,10 @@ def create_app() -> FastAPI:
         mimetypes.add_type("font/woff", ".woff")
         mimetypes.add_type("font/woff2", ".woff2")
         # Only these files are compressed. An API reply, and so the stream of a turn, is not.
-        # shortcut: each reply is compressed again (20 ms for the files of the first load),
-        # write `.gz` files at the build when that time shows in the load of the server.
-        files = GZipMiddleware(StaticFiles(directory=settings.web_dist, html=True))
+        # shortcut: a file with no hash and no version in its name is compressed at each request
+        # (the page, and the texts of the report viewer: under 1 ms each), write `.gz` files at
+        # the build when that time shows in the load of the server.
+        files = CompressedOnce(GZipMiddleware(StaticFiles(directory=settings.web_dist, html=True)))
         app.mount("/", files, name="web")
     return app
 

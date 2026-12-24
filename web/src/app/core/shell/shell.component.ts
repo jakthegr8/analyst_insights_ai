@@ -10,7 +10,6 @@ import {
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { finalize } from 'rxjs';
 
-import { CREDIT } from '../credit';
 import { SessionService } from '../session.service';
 import { ViewService } from '../view.service';
 
@@ -36,7 +35,6 @@ export class ShellComponent {
     { route: '/coverage', text: 'Coverage and ratings' },
   ];
   readonly sides = { buy: 'Buy side', sell: 'Sell side', none: '' };
-  readonly credit = CREDIT;
   signingOut = false;
   signOutFailed = false;
 

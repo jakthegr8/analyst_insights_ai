@@ -22,13 +22,35 @@
       <ul class="chips">
         @for (item of items; track item.suggestion_id) {
           <li>
-            <button type="button" (click)="pick.emit(item)">{{ item.text }}</button>
+            <button type="button" (click)="pick.emit(item)">
+              <svg
+                class="spark"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="currentColor"
+              >
+                <!-- Two sparkles: a large one and a small one. -->
+                <path d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z" />
+                <path d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z" />
+              </svg>
+              <span>{{ item.text }}</span>
+            </button>
           </li>
         }
       </ul>
-    } @else if (choice.on) {
+    } @else if (choice.on && !note) {
+      <!-- After the note, which says the same first sentence: the two never show together. -->
       <p class="state" data-testid="suggestions-state">
         Suggestions are on. The next answer shows them.
+      </p>
+    }
+    <!-- Under the chips: no chip moves when the note goes. -->
+    @if (note) {
+      <!-- The end of the fade takes the note away. -->
+      <p class="note" role="status" data-testid="suggestions-note" (animationend)="note = false">
+        Suggestions are on. An answer can take a little longer to finish.
       </p>
     }
   </section>

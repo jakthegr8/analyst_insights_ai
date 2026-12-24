@@ -271,6 +271,21 @@ repository; the runner does not read them.
 - **WHEN** the load check stops the run
 - **THEN** no `bar` is written, and the exit code is 2
 
+### Requirement: The sample finds pin the report list
+
+`eval/sample_finds.jsonl` SHALL hold invented queries of `listReports` on the fixture reports,
+each with the persona that asks and the `document_ids` of the reply, in order. Together they
+SHALL use the filters `name`, `report_reason` and `industry`, alone and together, and hold a
+query whose only match is a report that names a restricted company. The list comes from code, so
+each case passes or fails with no model and no person.
+
+#### Scenario: The report list gives the reports of each sample query, in order
+
+- **WHEN** the test run starts the application on the fakes, with the store that the loader
+  wrote, and asks each sample query
+- **THEN** each reply holds exactly the `document_ids` of its case, in order
+- **AND** the filter lists offer no reason and no industry of a restricted report
+
 ### Requirement: The invented sample cases cover the twelve rules
 
 `eval/sample_cases/` SHALL hold invented cases on the fixture reports and the fixture coverage
@@ -284,6 +299,13 @@ and every category of the category table.
 - **WHEN** the test run starts the application on the fakes and runs the sample cases
 - **THEN** every `exact` and `numeric` sample case passes and is grounded
 - **AND** the run uses the rating scale file of the fixtures
+
+#### Scenario: A spoken question
+
+- **WHEN** a sample case asks as a speech recogniser writes: no capitals, no question mark, a
+  company by its name or by its ticker in small letters
+- **THEN** the case passes as its typed form does, and a restricted name is declined as
+  `restricted`
 
 #### Scenario: A persona without access
 
