@@ -15,6 +15,7 @@ import { PagerModule, Pages } from './pager.component';
       label="Pages of the list"
       [page]="pages.page(rows)"
       [pages]="pages.count(rows)"
+      [busy]="busy"
       (pageChange)="pages.go($event)"
     ></aia-pager>
   `,
@@ -22,6 +23,7 @@ import { PagerModule, Pages } from './pager.component';
 class HostComponent {
   rows = Array.from({ length: 23 }, (_, index) => index + 1);
   readonly pages = new Pages(10);
+  busy = false;
 }
 
 describe('aia-pager', () => {
@@ -31,6 +33,7 @@ describe('aia-pager', () => {
 
   const part = (id: string) => page.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
   const shown = () => [...page.querySelectorAll('li')].map((item) => Number(item.textContent));
+  const inactive = (id: string) => part(id)?.getAttribute('aria-disabled') === 'true';
   const click = (id: string) => {
     part(id)?.click();
     detect();
@@ -49,14 +52,26 @@ describe('aia-pager', () => {
     expect(shown()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(part('page')?.textContent).toBe('Page 1 of 3');
     expect(page.querySelector('nav')?.getAttribute('aria-label')).toBe('Pages of the list');
-    expect(part('previous-page')?.disabled).toBeTrue();
+    expect(inactive('previous-page')).toBeTrue();
+    // A button that is not active does nothing. It is not `disabled`, so it keeps the focus.
+    click('previous-page');
+    expect(part('page')?.textContent).toBe('Page 1 of 3');
+    expect(part('previous-page')?.disabled).toBeFalse();
     click('next-page');
     click('next-page');
     expect(shown()).toEqual([21, 22, 23]);
     expect(part('page')?.textContent).toBe('Page 3 of 3');
-    expect(part('next-page')?.disabled).toBeTrue();
+    expect(inactive('next-page')).toBeTrue();
+    click('next-page');
+    expect(part('page')?.textContent).toBe('Page 3 of 3');
     click('previous-page');
     expect(shown()[0]).toBe(11);
+    // While the list loads, no button is active.
+    host.busy = true;
+    detect();
+    expect(inactive('previous-page') && inactive('next-page')).toBeTrue();
+    click('next-page');
+    expect(part('page')?.textContent).toBe('Page 2 of 3');
     // A screen reader hears the new page.
     expect(part('page')?.getAttribute('aria-live')).toBe('polite');
   });

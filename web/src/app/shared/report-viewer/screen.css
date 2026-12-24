@@ -46,10 +46,16 @@
   color: var(--aia-paper);
 }
 
-.button:disabled {
+/* A button that can lose its use while it has the focus is `aria-disabled`: it keeps the focus. */
+.button:disabled,
+.button[aria-disabled='true'] {
   border-color: var(--aia-line);
   background: var(--aia-band);
   color: var(--aia-muted);
+}
+
+.button[aria-disabled='true'] {
+  cursor: not-allowed;
 }
 
 .page-button {

@@ -158,7 +158,7 @@ button.tag:hover {
   padding: 4px 10px;
   border: 1px solid var(--aia-line-strong);
   background: var(--aia-paper);
-  box-shadow: 0 3px 5px -1px rgb(0 0 0 / 20%);
+  box-shadow: var(--aia-float-shadow);
   color: var(--aia-ink);
   font-size: 13px;
   line-height: 18px;

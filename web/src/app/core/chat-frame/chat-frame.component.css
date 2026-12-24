@@ -417,3 +417,15 @@ p {
     transition-duration: 1ms !important;
   }
 }
+
+/* A forced palette gives every row a border, so the border of the open screen says nothing
+   there: the colours of the system for a chosen item mark it. */
+@media (forced-colors: active) {
+  .screens a.active,
+  .screens a.active:hover {
+    forced-color-adjust: none;
+    border-color: SelectedItem;
+    background: SelectedItem;
+    color: SelectedItemText;
+  }
+}

@@ -88,7 +88,7 @@ h1 {
 }
 
 .kicker,
-h3 {
+aside h2 {
   margin: 0;
   font-size: 14px;
   font-weight: 500;
@@ -121,9 +121,11 @@ aside {
   min-width: 0;
 }
 
-h3 {
+aside h2 {
   margin-bottom: 12px;
   font-size: 16px;
+  line-height: 1.2;
+  overflow-wrap: normal;
 }
 
 .plain {
@@ -158,7 +160,7 @@ h3 {
 }
 
 .conversations button[aria-current] {
-  background: #f6ecef;
+  background: var(--aia-brand-tint);
   font-weight: 500;
 }
 

@@ -40,7 +40,7 @@
         type="button"
         class="button"
         data-testid="viewer-previous"
-        [disabled]="!pageCount || page <= 1"
+        [attr.aria-disabled]="!pageCount || page <= 1"
         (click)="show(page - 1)"
       >
         Previous page
@@ -49,7 +49,7 @@
         type="button"
         class="button"
         data-testid="viewer-next"
-        [disabled]="page >= pageCount"
+        [attr.aria-disabled]="page >= pageCount"
         (click)="show(page + 1)"
       >
         Next page

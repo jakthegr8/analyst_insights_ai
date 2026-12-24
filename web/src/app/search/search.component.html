@@ -250,7 +250,7 @@
         type="submit"
         class="button main"
         data-testid="search-topic"
-        [disabled]="found.busy || !topic.trim()"
+        [attr.aria-disabled]="found.busy || !topic.trim()"
         [attr.aria-busy]="found.busy"
       >
         Search

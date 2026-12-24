@@ -18,6 +18,10 @@
   --aia-band: #f5f5f5;
   --aia-card: #e4e4e4;
   --aia-paper: #ffffff;
+  /* The result of a check that passed. */
+  --aia-good: #1e6b45;
+  /* The one shadow: under a part that floats over the page. */
+  --aia-float-shadow: 0 3px 5px -1px rgb(0 0 0 / 20%), 0 6px 10px rgb(0 0 0 / 14%);
 
   /* Type */
   --aia-font: 'Source Sans 3', 'Segoe UI', sans-serif;
@@ -75,6 +79,38 @@ select {
 @media (forced-colors: active) {
   select {
     appearance: auto;
+  }
+}
+
+/* Text for a screen reader only. The rule is the one of Bootstrap: the page loads the base rules
+   of that library (`bootstrap-reboot`), not its whole sheet, and this is the one class it used. */
+.visually-hidden {
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.visually-hidden:not(caption) {
+  position: absolute !important;
+}
+
+.visually-hidden * {
+  overflow: hidden !important;
+}
+
+/* A forced palette takes away the fill that shows a chosen button: the colours of the system for
+   a chosen item show it there. */
+@media (forced-colors: active) {
+  button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    border-color: SelectedItem !important;
+    background: SelectedItem !important;
+    color: SelectedItemText !important;
   }
 }
 

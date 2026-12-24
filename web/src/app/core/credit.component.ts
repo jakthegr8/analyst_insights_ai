@@ -29,9 +29,7 @@ import { CREDIT } from './credit';
       border-right: 0;
       border-radius: var(--aia-radius-button) 0 0 var(--aia-radius-button);
       background: var(--aia-paper);
-      box-shadow:
-        0 3px 5px -1px rgb(0 0 0 / 20%),
-        0 6px 10px rgb(0 0 0 / 14%);
+      box-shadow: var(--aia-float-shadow);
       color: var(--aia-brand);
       font-size: 11px;
       font-weight: 500;

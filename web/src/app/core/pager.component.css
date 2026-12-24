@@ -25,10 +25,11 @@ button {
   font-weight: 500;
 }
 
-button:disabled {
+button[aria-disabled='true'] {
   border-color: var(--aia-line);
   background: var(--aia-band);
   color: var(--aia-muted);
+  cursor: not-allowed;
 }
 
 /* The small form, for the list of a side bar. */

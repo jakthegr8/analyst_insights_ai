@@ -74,7 +74,8 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
 
   show(page: number | undefined): void {
     // Before the pages are loaded the library reports page 1, whatever page was asked for.
-    if (this.pageCount && page && page !== this.page) this.pageChange.emit(page);
+    // A page button at the end of the report is `aria-disabled`: its press asks for no page.
+    if (page && page <= this.pageCount && page !== this.page) this.pageChange.emit(page);
   }
 
   /** The library reports the matches outside the zone of Angular: the note shows at once. */

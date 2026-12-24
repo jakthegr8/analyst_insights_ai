@@ -41,8 +41,8 @@ export class Pages {
         <button
           type="button"
           data-testid="previous-page"
-          [disabled]="busy || page <= 1"
-          (click)="pageChange.emit(page - 1)"
+          [attr.aria-disabled]="busy || page <= 1"
+          (click)="go(page - 1)"
         >
           Previous
         </button>
@@ -50,8 +50,8 @@ export class Pages {
         <button
           type="button"
           data-testid="next-page"
-          [disabled]="busy || page >= pages"
-          (click)="pageChange.emit(page + 1)"
+          [attr.aria-disabled]="busy || page >= pages"
+          (click)="go(page + 1)"
         >
           Next
         </button>
@@ -68,6 +68,14 @@ export class PagerComponent {
   /** The list loads: the buttons wait. */
   @Input() busy = false;
   @Output() readonly pageChange = new EventEmitter<number>();
+
+  /**
+   * A button that is not active is `aria-disabled`, not `disabled`: it keeps the focus when the
+   * list loads or ends, so a keyboard user can press it again. Its press does nothing meanwhile.
+   */
+  go(page: number): void {
+    if (!this.busy && page >= 1 && page <= this.pages) this.pageChange.emit(page);
+  }
 }
 
 @NgModule({ declarations: [PagerComponent], imports: [CommonModule], exports: [PagerComponent] })

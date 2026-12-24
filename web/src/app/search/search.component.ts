@@ -143,7 +143,7 @@ export class SearchComponent implements OnInit, OnDestroy {
 
   searchTopic(): void {
     const question = this.topic.trim();
-    if (!question) return;
+    if (!question || this.found.busy) return;
     const others = this.recent.filter((past) => past.toLowerCase() !== question.toLowerCase());
     this.recent = [question, ...others].slice(0, RECENT);
     keep(this.recentKey, JSON.stringify(this.recent));

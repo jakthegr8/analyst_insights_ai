@@ -28,9 +28,9 @@ import { ViewSwitchComponent } from './view-switch.component';
     MatMenuModule,
     // A screen starts it with `NgxUiLoaderService.start('<screen>')` for its first data.
     NgxUiLoaderModule.forRoot({
-      fgsColor: '#8b1d41',
+      fgsColor: 'var(--aia-brand)',
       fgsSize: 48,
-      overlayColor: 'rgba(255, 255, 255, 0.7)',
+      overlayColor: 'color-mix(in srgb, var(--aia-paper) 70%, transparent)',
       hasProgressBar: false,
     }),
   ],

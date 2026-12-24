@@ -372,7 +372,7 @@ The front end is a single-page application. The release pipeline builds it to st
 | Lists with search | `@ng-select/ng-select` 15.0.0 | The filter lists |
 | Load indicator | `ngx-ui-loader` 19.0.0 | Page loads and data loads. The progress row of an answer is the application's own component |
 | Report view | `ngx-extended-pdf-viewer` 32.1.5 | Shows the report in the page. Its text search finds and highlights the cited passage (question Q38) |
-| Bootstrap widgets | `@ng-bootstrap/ng-bootstrap` 18.0.0, with the Bootstrap style sheet | Only where a screen needs a widget that Material does not have |
+| Bootstrap widgets | `@ng-bootstrap/ng-bootstrap` 18.0.0, with the Bootstrap style sheet. No screen has such a widget yet, so the page loads only the base rules of the sheet (`bootstrap-reboot`, 10 kB in place of 232 kB). The first such widget brings the whole sheet back in `web/angular.json` | Only where a screen needs a widget that Material does not have |
 | Style | Global CSS variables carry the colours and sizes of the screen mockup over Material and Bootstrap. Motion uses CSS keyframes | One open-licence font, served by the application. No script, font or style comes from another site |
 | Calls to the application | `HttpClient`, on the same origin | The session cookie of section 1a.4 needs no cross-origin rule |
 | Request forgery | `HttpClient` copies the token of the `XSRF-TOKEN` cookie into the `X-XSRF-TOKEN` header of each changing request. The application checks it | The application sets the cookie at sign-in |

@@ -36,9 +36,7 @@ import { View, ViewService } from './view.service';
     div {
       display: flex;
       writing-mode: vertical-rl;
-      box-shadow:
-        0 3px 5px -1px rgb(0 0 0 / 20%),
-        0 6px 10px rgb(0 0 0 / 14%);
+      box-shadow: var(--aia-float-shadow);
     }
 
     button {

@@ -45,7 +45,7 @@ dd {
 }
 
 dd.good {
-  color: #1e6b45;
+  color: var(--aia-good);
 }
 
 /* What the check does, in one line under its name. */
