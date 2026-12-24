@@ -75,12 +75,20 @@ describe('ReportComponent', () => {
     expect(header).toContain('5 pages');
     expect(header).toContain('Analyst A');
     expect(page(fixture).has('newer-report')).toBeFalse();
+    expect(document.title)
+      .withContext('the tab of the browser')
+      .toBe('ZZRL: Volume recovery supports a higher multiple · Analyst Insights AI');
   });
 
   it('The tags of a report: its reason, its industry and the other companies that it names', () => {
     open({ mentioned_companies: [PIPELINES] });
     expect(page(fixture).text('report-reason')).toBe('Earnings update');
     expect(page(fixture).text('report-industry')).toBe('Railways');
+    // A screen reader hears what each tag is.
+    const header = page(fixture).text('report-header');
+    for (const name of ['Industry: Railways', 'Report reason: Earnings update', 'Analyst: Analyst A']) {
+      expect(header.replace(/\s+/g, ' ')).toContain(name);
+    }
     const mentions = page(fixture).all('report-mentions')[0];
     expect(page(fixture).cells(mentions)).toEqual(['Also names', 'Sample Pipelines Co. (ZZPL)']);
   });

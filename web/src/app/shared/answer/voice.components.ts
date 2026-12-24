@@ -13,7 +13,9 @@ const PROBLEMS: Record<ListenProblem, string> = {
 /**
  * The microphone button: the words of one spoken phrase. The screen puts them in its field,
  * and the user sends them. A browser with no speech recognition shows no button. While it
- * listens, the button shows a square and stops the microphone.
+ * listens, the button shows a square and stops the microphone. Its name tells the state ("Stop
+ * listening"), so it has no pressed state beside it: a screen reader would hear "Stop listening,
+ * pressed". The button "Read aloud" follows the same rule.
  */
 @Component({
   selector: 'aia-mic',
@@ -24,8 +26,8 @@ const PROBLEMS: Record<ListenProblem, string> = {
         type="button"
         class="voice icon"
         data-testid="mic"
+        [class.on]="listening"
         [attr.aria-label]="listening ? 'Stop listening' : label"
-        [attr.aria-pressed]="listening"
         [title]="listening ? 'Stop listening' : label"
         (click)="toggle()"
       >
@@ -107,7 +109,7 @@ export class MicComponent implements OnDestroy {
         type="button"
         class="voice"
         data-testid="read-aloud"
-        [attr.aria-pressed]="reading"
+        [class.on]="reading"
         (click)="toggle()"
       >
         {{ reading ? 'Stop reading' : 'Read aloud' }}

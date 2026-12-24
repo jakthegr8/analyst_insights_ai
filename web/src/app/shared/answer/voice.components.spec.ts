@@ -76,24 +76,26 @@ describe('The voice buttons', () => {
     const { fixture, root, words, click } = mic();
     const button = part(root, 'mic')!;
     expect(button.getAttribute('aria-label')).toBe('Speak your question');
-    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.classList).not.toContain('on');
 
     click();
-    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.classList).toContain('on');
     expect(button.getAttribute('aria-label')).toBe('Stop listening');
+    // The name tells the state. A pressed state beside it would read "Stop listening, pressed".
+    expect(button.hasAttribute('aria-pressed')).toBeFalse();
     expect(text(root, 'mic-status')).toBe('Listening…');
     heard.next('rating on ZZRL');
     expect(words).toEqual(['rating on ZZRL']);
     // The browser stops after one phrase.
     heard.complete();
     fixture.detectChanges();
-    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.classList).not.toContain('on');
 
     click();
     const second = heard;
     click();
     expect(second.observed).toBeFalse();
-    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.classList).not.toContain('on');
     expect(text(root, 'mic-status')).toBe('');
   });
 
@@ -178,7 +180,7 @@ describe('The voice buttons', () => {
     heard.error('blocked');
     fixture.detectChanges();
     expect(text(root, 'mic-status')).toBe('The microphone is blocked for this site.');
-    expect(part(root, 'mic')!.getAttribute('aria-pressed')).toBe('false');
+    expect(part(root, 'mic')!.classList).not.toContain('on');
     // The note has a ground of its own: it reads on the dark band and on white.
     const note = getComputedStyle(part(root, 'mic-status')!);
     expect([note.backgroundColor, note.borderRadius]).toEqual(['rgb(255, 255, 255)', '0px']);
@@ -201,7 +203,8 @@ describe('The voice buttons', () => {
       fixture.componentInstance,
     );
     expect(text(root, 'read-aloud')).toBe('Stop reading');
-    expect(part(root, 'read-aloud')!.getAttribute('aria-pressed')).toBe('true');
+    expect(part(root, 'read-aloud')!.classList).toContain('on');
+    expect(part(root, 'read-aloud')!.hasAttribute('aria-pressed')).toBeFalse();
     click();
     expect(speech.stop).toHaveBeenCalledTimes(1);
     expect(text(root, 'read-aloud')).toBe('Read aloud');

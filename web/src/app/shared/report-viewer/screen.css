@@ -112,6 +112,11 @@
   margin-bottom: 12px;
 }
 
+.table-frame:focus-visible {
+  outline: 2px solid var(--aia-brand);
+  outline-offset: 2px;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;

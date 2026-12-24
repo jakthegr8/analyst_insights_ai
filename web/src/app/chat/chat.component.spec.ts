@@ -334,6 +334,7 @@ describe('ChatComponent', () => {
     expect(parts('empty').length).toBe(1);
     expect(panelOpen()).toBeFalse();
     expect(document.activeElement).toBe(parts('question')[0]);
+    expect(document.title).withContext('the tab of the browser').toBe('Ask · Analyst Insights AI');
     await ask(QUESTION);
     expect((await accept(TURN_ID)).conversation_id).toBeNull();
     stream.complete();

@@ -55,9 +55,9 @@ test('The policy does not break a screen: every screen opens, with a report in t
   });
 
   await page.goto('/');
-  await expect(page).toHaveTitle('Analyst Insights AI');
   await expect(page.locator('aia-shell')).toBeVisible();
   // With no session, the guard sends every screen to the sign-in screen.
+  await expect(page).toHaveTitle('Sign in · Analyst Insights AI');
   await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'sign-in');
 
   await page.goto(`/dev/login?as=p01&next=${encodeURIComponent('/#/ask')}`);

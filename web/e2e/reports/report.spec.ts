@@ -20,6 +20,19 @@ test('The tags of a report: the header shows the reason and the industry', async
   await expect(page.getByTestId('report-industry')).toHaveText('Railways');
 });
 
+test('The title of the browser tab: each screen names itself', async ({ page }) => {
+  await open(page, '/reports');
+  await expect(page).toHaveTitle('Find reports · Analyst Insights AI');
+  await page.goto('/#/coverage');
+  await expect(page).toHaveTitle('Coverage and ratings · Analyst Insights AI');
+  await page.goto('/#/ask');
+  await expect(page).toHaveTitle('Ask · Analyst Insights AI');
+  await page.goto('/#/reports/RPT000124');
+  await expect(page).toHaveTitle(
+    'ZZRL: Target raised after the September traffic data · Analyst Insights AI',
+  );
+});
+
 test('Read aloud: the stored summary is read with its kind first', async ({ page }) => {
   // A device with one voice of its own. The test keeps what the voice is asked to say.
   await page.addInitScript(() => {

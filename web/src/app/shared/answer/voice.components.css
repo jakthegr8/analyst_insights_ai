@@ -18,7 +18,7 @@
   font-weight: 500;
 }
 
-.voice[aria-pressed='true'] {
+.voice.on {
   background: var(--aia-brand);
   color: var(--aia-paper);
 }

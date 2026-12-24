@@ -574,6 +574,31 @@ aia-checks:focus-visible {
   }
 }
 
+/* The credit tab floats over the upper right corner of the window, 25 pixels wide, and the view
+   switch at the middle of the right edge. They take no room, so the screen keeps clear of them:
+   the control of the panel, in the thread and in the panel, and the text of a narrow window. A
+   window of 640 pixels or less in height shows no credit tab. */
+@media (min-height: 641px) {
+  .centre .icon {
+    right: 28px;
+  }
+
+  .bar .column {
+    padding-right: 52px;
+  }
+
+  .panel .bar {
+    padding-right: 28px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .thread,
+  .hello {
+    padding-right: 28px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* The mark does not blink, so there is nothing to turn off. */
   .motion {

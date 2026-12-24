@@ -112,9 +112,11 @@ The application SHALL show one credit line, in small letters: "POC by" and the n
 developer. The text is in one file, `core/credit.ts`. A tab shows it, with the look of the view
 switch: it floats at the right edge of the window, in the top corner, with the text running down
 the edge. It is on every screen of both views and on the sign-in screen, at one place. It takes
-no room of a screen, and it is no control: a click goes to what lies under it. The footer and
-the side bar do not show the line. A window of 640 pixels or less in height has no room for the
-tab above the view switch, and shows none.
+no room of a screen, and it is no control: a click goes to what lies under it. No control and no
+text of a screen stands under it or under the view switch: the chat view keeps the upper right
+corner of its bars free, and the right edge of its text in a window that is not wide. The footer
+and the side bar do not show the line. A window of 640 pixels or less in height has no room for
+the tab above the view switch, and shows none.
 
 #### Scenario: The credit line
 
@@ -395,10 +397,12 @@ text of an answer does not leave the device.
 A problem of the microphone shows as a small note at the control, with a ground of its own.
 
 While the microphone listens, the control is a stop button: a filled square, with the name "Stop
-listening". The question box then shows that it listens: its placeholder reads "Listening…", and
-a row of thin bars moves in the box. The bars are decoration with no name; a screen reader hears
-the status "Listening…" instead. They stand still with reduced motion. The topic field of the
-search screen shows the note "Listening…" at the control.
+listening". The name alone tells the state, here and on "Read aloud", which reads "Stop reading"
+meanwhile: neither control has a pressed state beside its name. The question box then shows that
+it listens: its placeholder reads "Listening…", and a row of thin bars moves in the box. The bars
+are decoration with no name; a screen reader hears the status "Listening…" instead. They stand
+still with reduced motion. The topic field of the search screen shows the note "Listening…" at
+the control.
 
 `shortcut: the bars are a fixed animation and do not follow the level of the voice. Read the
 level from the microphone when a real meter is wanted.`
@@ -496,7 +500,8 @@ A question with a report scope is sent with `scope.document_id`.
 ### Requirement: The report screen shows one report
 
 The screen SHALL load `getReport` and show the header, the summary panel, the "Ask about this
-report" panel, the key facts table and the report viewer.
+report" panel, the key facts table and the report viewer. A tag of the header that does not say
+what it is has a name for a screen reader: "Industry", "Region", "Report reason" and "Analyst".
 
 #### Scenario: The summary
 
@@ -838,6 +843,23 @@ of the browser shows.
 Every control SHALL be reachable and usable with the keyboard, have a visible focus mark and an
 accessible name. Text and controls SHALL meet a contrast of 4.5 to 1. Motion SHALL stop when the
 user asks for reduced motion.
+
+Each screen SHALL name itself in the title of the browser tab, before the name of the
+application, as "Find reports · Analyst Insights AI": tabs, the history and a screen reader tell
+the screens apart by it. The report screen names its report there, and the chat screen its
+conversation.
+
+A table that a narrow window scrolls sideways SHALL take the focus, with a name, so that the
+keyboard can scroll it. A control that can lose its use while it has the focus, as "Next" on the
+last page of a list, SHALL keep the focus: it is marked as not active, and its press does nothing.
+
+#### Scenario: The title of the browser tab
+
+- **WHEN** the user opens the sign-in screen, the ask screen, the search screen, the coverage
+  screen and a report
+- **THEN** the tab reads "Sign in", "Ask", "Find reports", "Coverage and ratings" and the title
+  of the report, each before " · Analyst Insights AI"
+- **AND** the chat screen with no conversation reads "Ask · Analyst Insights AI"
 
 #### Scenario: Keyboard only
 

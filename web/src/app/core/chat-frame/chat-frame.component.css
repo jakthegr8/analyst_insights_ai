@@ -418,6 +418,14 @@ p {
   }
 }
 
+/* The credit tab floats over the upper right corner of the window: the bar of a narrow window
+   keeps that corner free. A window of 640 pixels or less in height shows no tab. */
+@media (min-height: 641px) {
+  .top {
+    padding-right: 28px;
+  }
+}
+
 /* A forced palette gives every row a border, so the border of the open screen says nothing
    there: the colours of the system for a chosen item mark it. */
 @media (forced-colors: active) {

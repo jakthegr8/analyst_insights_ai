@@ -141,7 +141,8 @@
         }
       </p>
       @if (list.rows.length) {
-        <div class="table-frame">
+        <!-- A narrow window scrolls the table sideways: the keyboard can do it too. -->
+        <div class="table-frame" role="region" aria-label="Coverage table" tabindex="0">
           <table data-testid="coverage">
             <thead>
               <tr>

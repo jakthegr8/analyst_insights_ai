@@ -1,6 +1,7 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { Subscription } from 'rxjs';
@@ -26,6 +27,7 @@ export class ReportComponent implements OnInit, OnDestroy {
   private readonly location = inject(Location);
   private readonly loader = inject(NgxUiLoaderService);
   private readonly view = inject(ViewService);
+  private readonly tab = inject(Title);
 
   readonly factNames: Record<KeyFact['name'], string> = {
     rating: 'Rating',
@@ -98,10 +100,13 @@ export class ReportComponent implements OnInit, OnDestroy {
     this.activeSource = null;
     for (const place of [this.summaries.short, this.summaries.long, this.asked]) place.clear();
 
+    // The tab has the word "Report" until the report is here, and when it cannot be shown.
+    this.tab.setTitle('Report · Analyst Insights AI');
     this.loader.start('report');
     this.loading = this.api.getReport(this.documentId).subscribe({
       next: (report) => {
         this.report = report;
+        this.tab.setTitle(`${report.title} · Analyst Insights AI`);
         this.loader.stop('report');
         this.loadStarters();
       },

@@ -23,17 +23,24 @@
         }
         <span data-testid="report-date">{{ report.published_at | aiaUtc }}</span>
         <span>{{ report.page_count }} {{ report.page_count === 1 ? 'page' : 'pages' }}</span>
+        <!-- A value that does not say what it is has a name for a screen reader. -->
         @if (report.industry) {
-          <span data-testid="report-industry">{{ report.industry }}</span>
+          <span>
+            <span class="visually-hidden">Industry: </span>
+            <span data-testid="report-industry">{{ report.industry }}</span>
+          </span>
         }
         @if (report.region) {
-          <span>{{ report.region }}</span>
+          <span><span class="visually-hidden">Region: </span>{{ report.region }}</span>
         }
         @if (report.report_reason) {
-          <span data-testid="report-reason">{{ report.report_reason }}</span>
+          <span>
+            <span class="visually-hidden">Report reason: </span>
+            <span data-testid="report-reason">{{ report.report_reason }}</span>
+          </span>
         }
         @for (analyst of report.analysts; track analyst.analyst_key) {
-          <span>{{ analyst.name }}</span>
+          <span><span class="visually-hidden">Analyst: </span>{{ analyst.name }}</span>
         }
       </p>
       @if (report.mentioned_companies.length) {

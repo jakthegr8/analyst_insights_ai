@@ -7,14 +7,24 @@ import { ViewService } from './core/view.service';
 /** The start route opens the ask screen of the view that the browser keeps. */
 const start = () => inject(ViewService).askRoute;
 
-/** The routes of docs/contracts.md, section 8. Each screen is loaded when it is first opened. */
+/** The title of the browser tab: the screen first, so that tabs and the history tell them apart. */
+const titled = (screen: string) => `${screen} · Analyst Insights AI`;
+
+/**
+ * The routes of docs/contracts.md, section 8. Each screen is loaded when it is first opened.
+ * The chat screen and the report screen have no title here: each names the tab itself, after
+ * its conversation or its report. A title of the route would come back at every change of the
+ * address, as when the user turns a page of the report.
+ */
 export const routes: Routes = [
   {
     path: 'sign-in',
+    title: titled('Sign in'),
     loadChildren: () => import('./sign-in/sign-in.module').then((m) => m.SignInModule),
   },
   {
     path: 'ask',
+    title: titled('Ask'),
     canActivate: [sessionGuard],
     loadChildren: () => import('./ask/ask.module').then((m) => m.AskModule),
   },
@@ -25,11 +35,13 @@ export const routes: Routes = [
   },
   {
     path: 'reports',
+    title: titled('Find reports'),
     canActivate: [sessionGuard],
     loadChildren: () => import('./search/search.module').then((m) => m.SearchModule),
   },
   {
     path: 'coverage',
+    title: titled('Coverage and ratings'),
     canActivate: [sessionGuard],
     loadChildren: () => import('./coverage/coverage.module').then((m) => m.CoverageModule),
   },

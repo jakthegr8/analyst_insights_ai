@@ -65,7 +65,8 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   private opener: HTMLElement | null = null;
   private order: { from: ShownTurn[]; turns: ShownTurn[] } = { from: [], turns: [] };
   private newest?: string;
-  private tabTitle = '';
+  /** The title that the tab shows. `null`: the tab still has the title of the screen before. */
+  private tabTitle: string | null = null;
 
   constructor() {
     inject(BreakpointObserver)
@@ -99,7 +100,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     const title = this.title;
     if (title !== this.tabTitle) {
       this.tabTitle = title;
-      this.tab.setTitle(title ? `${title} · ${APPLICATION}` : APPLICATION);
+      this.tab.setTitle(`${title || 'Ask'} · ${APPLICATION}`);
     }
     const newest = this.talk.turns[0]?.turn_id;
     if (newest === this.newest) return;
