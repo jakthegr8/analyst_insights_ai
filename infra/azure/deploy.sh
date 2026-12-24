@@ -30,7 +30,8 @@ fi
 
 export ARM_SUBSCRIPTION_ID="${ARM_SUBSCRIPTION_ID:-$(az account show --query id --output tsv)}"
 tf() { terraform -chdir="$ROOT/infra/azure/terraform" "$@"; }
-(umask 077 && tf init -input=false -backend-config="path=$ENV_DIR/terraform.tfstate" >/dev/null)
+# -reconfigure: the checkout may hold the state path of another environment. Nothing is moved.
+(umask 077 && tf init -input=false -reconfigure -backend-config="path=$ENV_DIR/terraform.tfstate" >/dev/null)
 
 if [ "$PLAN" = 1 ]; then
   tf plan -var-file="$SETTINGS"
@@ -49,8 +50,14 @@ trap 'rm -rf "$WORK"' EXIT
 (umask 077 && tf apply -var-file="$SETTINGS") # shows the plan and asks before it changes anything
 
 echo "Deploy: the platform installs the libraries, then starts the application (some minutes)"
-az webapp deploy --resource-group "$(tf output -raw resource_group)" --name "$(tf output -raw app_name)" \
+GROUP="$(tf output -raw resource_group)"
+APP="$(tf output -raw app_name)"
+az webapp deploy --resource-group "$GROUP" --name "$APP" \
   --src-path "$WORK/app.zip" --type zip --track-status false --only-show-errors --output none
+# The process of an earlier package can answer while the platform starts the new one. Stop it:
+# then only the code of this package answers the check below.
+az webapp stop --resource-group "$GROUP" --name "$APP" --only-show-errors --output none
+az webapp start --resource-group "$GROUP" --name "$APP" --only-show-errors --output none
 
 # A start reads every list and every record of a turn from the storage: it grows with use.
 URL="$(tf output -raw app_url)"

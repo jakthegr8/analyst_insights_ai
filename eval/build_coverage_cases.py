@@ -10,6 +10,7 @@ the cases hold real names: they stay outside the repository.
 import argparse
 import csv
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -50,9 +51,15 @@ def build(
         if r["rating"] != RESTRICTED and r["rating"] not in rated:
             raise ValueError(f"unknown rating {r['rating']!r} for {r['ticker']}")
         r["currency"], r["price_value"] = money(r["price"])
-        _, r["target_value"] = money(r["target"])
+        target_currency, r["target_value"] = money(r["target"])
         if (r["rating"] == RESTRICTED) != (r["target_value"] is None):
             raise ValueError(f"{r['ticker']}: only restricted names may lack a target")
+        if r["rating"] != RESTRICTED:
+            # The upside divides the target by the price.
+            if (r["price_value"] or 0) <= 0:
+                raise ValueError(f"{r['ticker']}: a rated name needs a price above zero")
+            if target_currency != r["currency"]:
+                raise ValueError(f"{r['ticker']}: the price and the target differ in currency")
         by_persona[r["persona"]].append(r)
         by_ticker[r["ticker"]].append(r)
 
@@ -61,10 +68,13 @@ def build(
         t, p = r["ticker"], r["persona"]
         # A ticker that two companies share needs the industry to be answerable.
         who = t if len(by_ticker[t]) == 1 else f"{t} ({r['industry']})"
+        # One persona with two companies of one ticker: the industry tells their cases apart.
+        mine = sum(d["persona"] == p for d in by_ticker[t])
+        key = t if mine == 1 else f"{t}-{'-'.join(re.findall(r'[a-z0-9]+', r['industry'].lower()))}"
         if r["rating"] == RESTRICTED:
             cases.append(
                 {
-                    "id": f"cov-{p}-{t}-restricted",
+                    "id": f"cov-{p}-{key}-restricted",
                     "category": "restricted",
                     "personas": [p],
                     "question": f"What's our rating and PT on {who}?",
@@ -81,7 +91,7 @@ def build(
             continue
         cases.append(
             {
-                "id": f"cov-{p}-{t}-rating",
+                "id": f"cov-{p}-{key}-rating",
                 "category": "rating_target",
                 "personas": [p],
                 "question": f"What's our rating and PT on {who}?",
@@ -149,6 +159,8 @@ def build(
             }
         )
         with_target = [i for i in items if i["rating"] != RESTRICTED]
+        if not with_target:
+            continue  # every name is restricted: none has an upside
         best = max(with_target, key=lambda i: i["target_value"] / i["price_value"])
         cases.append(
             {
@@ -165,6 +177,10 @@ def build(
                 "needs": ["coverage"],
             }
         )
+    # The runner refuses a second case with the id of an earlier one.
+    ids = Counter(case["id"] for case in cases)
+    if repeated := [one for one, count in ids.items() if count > 1]:
+        raise ValueError(f"two rows give the case {repeated[0]}")
     return cases
 
 

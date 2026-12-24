@@ -81,7 +81,7 @@ takes the first row that fits.
 | `invalid_name` | The name without its ending does not match the `document_id` pattern |
 | `malware_flagged` | The item has the `malware` property |
 | `too_large` | The `size` of the item is over 50 MB |
-| `duplicate_name` | A file earlier in the order of the folder paths, from A to Z, gives the same stored name |
+| `duplicate_name` | A file earlier in the order of the folder paths, from A to Z, gives the same stored name, with letter case ignored |
 
 The name of a file comes from outside. The pattern allows letters, digits, `_` and `-` only, so
 a name cannot hold a path.

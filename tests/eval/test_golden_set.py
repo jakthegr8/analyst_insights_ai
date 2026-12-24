@@ -99,12 +99,34 @@ def test_a_ticker_of_two_companies_is_asked_with_the_industry() -> None:
         ({"rating": "STRONG"}, "unknown rating"),
         ({"rating": "NR"}, "unknown rating"),
         ({"target": "--"}, "only restricted names may lack a target"),
+        ({"price": "--"}, "AAA: a rated name needs a price above zero"),
+        ({"price": "US$0.00"}, "AAA: a rated name needs a price above zero"),
+        ({"target": "C$15.00"}, "AAA: the price and the target differ in currency"),
     ],
 )
 def test_a_wrong_row_stops_the_builder(change: dict[str, str], message: str) -> None:
     rows = [{**snapshot()[0], "industry": "Railways", **change}]
     with pytest.raises(ValueError, match=message):
         build(rows, SCALE)
+
+
+def test_one_persona_with_two_companies_of_one_ticker_gets_a_case_for_each() -> None:
+    first, _, _, second = snapshot()
+    rows = [{**first, "industry": "Railways"}, {**second, "persona": "P01", "industry": "Banks"}]
+    built = {case["id"]: case for case in build(rows, SCALE)}
+    assert {"cov-P01-AAA-railways-rating", "cov-P01-AAA-banks-rating"} <= set(built)
+    for case in built.values():
+        check("acceptance", "acceptance_case", case)
+    # The same company twice: the runner would refuse the second case.
+    with pytest.raises(ValueError, match="two rows give the case cov-P01-AAA-railways-rating"):
+        build([{**first, "industry": "Railways"}, {**first, "industry": "Railways"}], SCALE)
+
+
+def test_a_persona_with_restricted_names_only_gets_no_upside_case() -> None:
+    rows = [{**snapshot()[1], "industry": "Railways"}]
+    built = {case["id"]: case for case in build(rows, SCALE)}
+    assert set(built) == {"cov-P01-BBB-restricted", "cov-P01-distribution"}
+    assert built["cov-P01-distribution"]["expected"]["total_rated"] == 0
 
 
 def test_counts_that_differ_from_the_published_counts_stop_the_builder() -> None:

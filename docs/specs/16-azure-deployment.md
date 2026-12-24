@@ -93,14 +93,20 @@ no option it:
 1. builds the package: the front end, the list of the libraries from `uv.lock` with their
    hashes, `app/` and `contracts/`. A build that fails changes nothing in Azure;
 2. shows the changes of the Azure resources, and makes them after the engineer says yes;
-3. sends the package with the Azure sign-in of the engineer. The platform installs the libraries
-   and starts the application;
+3. sends the package with the Azure sign-in of the engineer. The platform installs the libraries.
+   The script then stops the web application and starts it again: no process of an earlier
+   package is left to answer the check of step 4;
 4. waits until `/healthz` answers, for at most 20 minutes, and ends with an error when it does
    not. A start reads every list and every record of a turn from the storage
    ([08-turns-and-records.md](08-turns-and-records.md)), so it grows with use: the platform
    waits 30 minutes for it.
 
 An option that it does not know stops it before any call. So does a missing settings file.
+
+#### Scenario: A second deployment
+
+- **WHEN** the script has sent the package to a web application that runs an earlier package
+- **THEN** it stops the web application and starts it again before it asks `/healthz`
 
 #### Scenario: A mistyped option of the deploy script
 
@@ -116,6 +122,7 @@ An option that it does not know stops it before any call. So does a missing sett
 
 - One instance and one process. A second instance or a second worker process would each hold its
   own sessions and its own limits. A restart, and so every deployment, signs everyone out.
+  A deployment also stops the application for the time of one start.
 - The front end of App Service sends every request from one address. The limit of sign-in tries
   for one address ([03-accounts-and-sessions.md](03-accounts-and-sessions.md)) then counts all
   users together.

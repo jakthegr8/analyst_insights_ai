@@ -132,7 +132,7 @@ The builder reads a snapshot of a coverage list: a tab-separated file with the c
 | --- | --- |
 | `persona` | The test account that covers the company, such as `P03` |
 | `rating` | A code of the rating scale, or `R` for a restricted name |
-| `price`, `target` | An amount with its currency, such as `US$30.40`. A restricted name has no target |
+| `price`, `target` | An amount with its currency, such as `US$30.40`, both in one currency. A restricted name has no target |
 | `industry` | The industry of the company. It tells two companies apart when they share a ticker |
 
 ```bash

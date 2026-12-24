@@ -127,8 +127,9 @@ async def _one(
     path, reason = _target(item)
     if path is None:
         return "skipped", reason
-    duplicate = path in taken
-    taken.add(path)
+    # A file store may ignore letter case: two such names are one file there.
+    duplicate = path.casefold() in taken
+    taken.add(path.casefold())
     if item.malware:
         return "skipped", "malware_flagged"
     if item.size is not None and item.size > settings.upload_max_bytes:

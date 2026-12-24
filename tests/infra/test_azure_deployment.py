@@ -50,9 +50,17 @@ def test_an_address_that_is_not_named() -> None:
     assert "length(var.allowed_ips) > 0" in allowed
 
 
-def _deploy(*options: str, folder: Path) -> subprocess.CompletedProcess[bytes]:
+def test_a_second_environment_starts_from_the_same_checkout() -> None:
+    """The checkout keeps the state path of the environment that ran last. Without
+    `-reconfigure` the start of Terraform refuses another path, or offers to move the state."""
+    (start,) = re.findall(r"^.*\btf init\b.*$", (AZURE / "deploy.sh").read_text(), re.M)
+    assert "-reconfigure" in start and "-migrate-state" not in start
+    assert '-backend-config="path=$ENV_DIR/terraform.tfstate"' in start
+
+
+def _deploy(*options: str, folder: Path, **more: str) -> subprocess.CompletedProcess[bytes]:
     # This path holds no `az`, `terraform` or `npm`: a call would end with status 127.
-    shell = {"PATH": "/usr/bin:/bin", "HOME": str(folder), "AIA_ENV_DIR": str(folder)}
+    shell = {"PATH": "/usr/bin:/bin", "HOME": str(folder), "AIA_ENV_DIR": str(folder), **more}
     return subprocess.run(  # noqa: S603, S607 - a script of the repository, fixed options
         ["bash", str(AZURE / "deploy.sh"), *options], env=shell, capture_output=True
     )
@@ -66,3 +74,24 @@ def test_a_mistyped_option_of_the_deploy_script(tmp_path: Path) -> None:
 def test_no_settings_file(tmp_path: Path) -> None:
     done = _deploy(folder=tmp_path)
     assert done.returncode == 1 and b"terraform.tfvars" in done.stderr
+
+
+def test_a_second_deployment(tmp_path: Path) -> None:
+    """Scenario: A second deployment. Each tool is a stand-in that records its call."""
+    tools, calls = tmp_path / "tools", tmp_path / "calls"
+    tools.mkdir()
+    for name in ("az", "terraform", "npm", "uv", "zip", "curl"):
+        (tools / name).write_text('#!/bin/sh\necho "$(basename "$0") $*" >> "$CALLS"\n')
+        (tools / name).chmod(0o755)
+    (tmp_path / "terraform.tfvars").write_text("")
+    done = _deploy(folder=tmp_path, PATH=f"{tools}:/usr/bin:/bin", CALLS=str(calls))
+    assert done.returncode == 0, done.stderr
+    assert b"The application answers" in done.stdout
+    steps = [" ".join(call.split()[:3]) for call in calls.read_text().splitlines()]
+    after_the_plan = steps[steps.index("terraform -chdir=" + str(AZURE / "terraform") + " apply") :]
+    assert [step for step in after_the_plan if step.startswith(("az", "curl"))] == [
+        "az webapp deploy",
+        "az webapp stop",
+        "az webapp start",
+        "curl --fail --silent",
+    ]

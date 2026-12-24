@@ -284,6 +284,19 @@ def test_the_same_name_in_two_folders(tool: Tool) -> None:
     assert len(tool.drive.sent("/content")) == 1
 
 
+def test_two_names_that_differ_only_in_letter_case_are_one_stored_name(tool: Tool) -> None:
+    """A file store may ignore letter case: the second file would replace the first there."""
+    tool.drive.put("Reports/2025/RPT000123.pdf", b"%PDF-1.7 of the first folder")
+    tool.drive.put("Reports/2026/rpt000123.pdf", b"%PDF-1.7 of the second folder")
+    assert tool.run() == 0
+    assert tool.outcomes() == [
+        ("RPT000123.pdf", "copied", None),
+        ("rpt000123.pdf", "skipped", "duplicate_name"),
+    ]
+    assert tool.raw() == {"reports/RPT000123.pdf", fetch.STATE}
+    assert len(tool.drive.sent("/content")) == 1
+
+
 def test_the_set_folder_comes_before_a_folder_below_it(tool: Tool) -> None:
     """And two endings that differ only in letter case give one stored name."""
     tool.drive.put("Reports/0-first/RPT000123.pdf", b"%PDF-1.7 of a folder below")

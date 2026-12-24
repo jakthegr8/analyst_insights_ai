@@ -80,7 +80,8 @@ The script:
 
 1. builds the package: the front end, the list of the Python libraries and the code;
 2. shows the changes of the Azure resources and asks. Type `yes` to make them;
-3. sends the package. Azure installs the libraries and starts the application;
+3. sends the package. Azure installs the libraries. The script then stops the application and
+   starts it again, so that only the new code can answer;
 4. waits until the application answers, and prints its address.
 
 A first run creates the search service and the model deployments, which are slow: allow 15
@@ -93,7 +94,8 @@ the records of the first tests, and it grows with use: Azure waits 30 minutes fo
 
 Run the same command again to deploy a new version of the code, or after a change of a setting.
 A run that finds nothing to change in Azure only deploys the code. A deployment restarts the
-application, and a restart signs everyone out.
+application, and a restart signs everyone out. The application is stopped for the time of
+one start.
 
 ## 4. After the first deployment
 
@@ -166,6 +168,7 @@ az webapp log tail --resource-group rg-aia-poc --name "$(terraform -chdir=infra/
 | The package is refused with `403` | The same: the deployment site has the same rule | The same |
 | A start that fails with a `RuntimeError` on a price | A deployment has no price | Give it in `model_prices_usd_per_token` |
 | `401` or `403` from a data service in the log | A role is new | Wait some minutes, then restart the web application |
+| `403` and "This web app is stopped" | A run of the script ended between its stop and its start | Run the script again |
 | Starts that fail with `No module named uvicorn`, at a first run | The web application exists some minutes before its code | None. The start after the package succeeds |
 
 ## 7. The state
@@ -182,7 +185,7 @@ export ARM_SUBSCRIPTION_ID="$(az account show --query id --output tsv)"
 ```
 
 ```bash
-terraform -chdir=infra/azure/terraform init -backend-config="path=$HOME/.aia/azure/terraform.tfstate"
+terraform -chdir=infra/azure/terraform init -reconfigure -backend-config="path=$HOME/.aia/azure/terraform.tfstate"
 ```
 
 ## 8. Remove
