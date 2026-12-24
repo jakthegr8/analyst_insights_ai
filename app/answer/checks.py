@@ -63,6 +63,35 @@ def _slot_value(a: Answer, fact: Fact) -> str:
     return fact.label
 
 
+def _with_slots(text: str, facts: Sequence[Fact], *, ignore_case: bool) -> str:
+    """The text with a slot where the writer wrote the value of a cited fact itself.
+
+    The value is that of the fact either way. With the slot, the sentence shows the value as the
+    facts card has it, and an upside shows its price.
+    """
+    for fact in facts:
+        slot = f"[[fact:{fact.fact_id}]]"
+        if slot in text:
+            continue
+        masked = SLOT.sub(lambda found: " " * len(found[0]), text)
+        wanted = find_numbers(fact.label)
+        span = None
+        if len(wanted) == 1 and wanted[0].text == fact.label.strip():
+            span = next(
+                (
+                    (number.start, number.end)
+                    for number in find_numbers(masked)
+                    if number.equals(wanted[0], fact.currency)
+                ),
+                None,
+            )
+        elif found := phrase(fact.label, ignore_case=ignore_case).search(masked):
+            span = found.span()
+        if span:
+            text = text[: span[0]] + slot + text[span[1] :]
+    return text
+
+
 def _rating_words(text: str, *, ignore_case: bool) -> list[str]:
     """The names and aliases of a rating that stand in the text."""
     return [
@@ -79,15 +108,17 @@ def _citation_fault(text: str, unknown: Sequence[str], v: Verdict) -> str | None
     if not v.passages and not v.facts:
         return "no citation"
     for quoted in _QUOTED.finditer(text):
-        if not any(quoted[1] in passage["answer_text"] for passage in v.passages):
+        if not any(quoted[1] in passage["answer_text"] for passage in v.passages) and not any(
+            quoted[1].strip() == fact.label for fact in v.facts
+        ):
             return "quotation"
     return None
 
 
-def _value_fault(claim: Claim, text: str, v: Verdict) -> str | None:
+def _value_fault(text: str, v: Verdict) -> str | None:
     """Check 2. A rating is a value too: the writer gives it as a slot or from a passage."""
     cited = {passage["passage_id"]: passage for passage in v.passages}
-    if fault := number_fault(text, claim.numbers, cited, v.facts):
+    if fault := number_fault(text, cited, v.facts):
         return fault
     bare = SLOT.sub("", text)
     for word in _rating_words(bare, ignore_case=not v.passages):
@@ -129,6 +160,14 @@ async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
     )
 
 
+def _report_line(passage: Passage) -> str:
+    """What the writer knows of the report of a passage, as the first line of the evidence."""
+    currency = passage["report_currency"]
+    return f'[Report "{passage["title"]}" of {templates.day(passage["report_date"])}' + (
+        f", report currency {currency}]" if currency else "]"
+    )
+
+
 async def _check_support(claim: Claim, v: Verdict) -> None:
     """Check 4. Raises `Unavailable` when the support model cannot answer."""
     views = {passage["view"] for passage in v.passages}
@@ -140,9 +179,11 @@ async def _check_support(claim: Claim, v: Verdict) -> None:
         return
     if "mixed" in views:
         v.labels.append("mixed_attribution")
-    # The values that code put in are evidence as well: a passage does not have them.
+    # The values that code put in are evidence as well: a passage does not have them. Nor does
+    # it have the title, the date and the currency of its report, which the writer was given.
     facts = [f"{fact.type}: {fact.label}, as of {templates.day(fact.as_of)}" for fact in v.facts]
-    score = await ports().models.support(v.text, [*(p["answer_text"] for p in v.passages), *facts])
+    passages = [f"{_report_line(passage)}\n{passage['answer_text']}" for passage in v.passages]
+    score = await ports().models.support(v.text, [*passages, *facts])
     v.note("support", score, failed=score < settings.support_pass)
 
 
@@ -176,10 +217,16 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     Check 10 comes first, so that the other checks read the text that would be shown. Checks 6
     and 7 run also when an earlier one failed: they stop the answer, a dropped sentence does not.
     """
-    text = plain(claim.text)
+    written = plain(claim.text)
     card = {fact.fact_id: fact for fact in a.shown.facts}
-    fact_ids = list(dict.fromkeys([*SLOT.findall(text), *claim.fact_ids]))
     passage_ids = list(dict.fromkeys(claim.passage_ids))
+    fact_ids = list(dict.fromkeys([*SLOT.findall(written), *claim.fact_ids]))
+    # A calculation rests on its inputs: the sentence cites them as well, as path F does.
+    inputs = [key for one in fact_ids if one in card for key in card[one].source.input_fact_ids]
+    fact_ids = list(dict.fromkeys([*fact_ids, *(key for key in inputs if key in card)]))
+    text = _with_slots(
+        written, [card[key] for key in fact_ids if key in card], ignore_case=not passage_ids
+    )
     v = Verdict(
         text=SLOT.sub(
             lambda slot: _slot_value(a, card[slot[1]]) if slot[1] in card else slot[0], text
@@ -192,9 +239,9 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     unknown += [key for key in fact_ids if key not in card]
     fault = _citation_fault(v.text, unknown, v)
     v.note("citation", fault, failed=fault is not None)
-    fault = _value_fault(claim, text, v)
+    fault = _value_fault(text, v)
     v.note("number", fault, failed=fault is not None)
-    await _find_stale(a, text, v)
+    await _find_stale(a, written, v)  # as written: a value that became a slot counts too
 
     entity = _entity_fault(a, v)
     about_restricted = a.names_restricted(v.text) or any(

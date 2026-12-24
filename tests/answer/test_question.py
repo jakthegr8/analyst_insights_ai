@@ -111,6 +111,27 @@ async def test_a_mention_matches_two_companies(desk: Desk) -> None:
     assert not desk.search.calls
 
 
+async def test_words_in_brackets_name_the_company(desk: Desk) -> None:
+    await desk.change(
+        "coverage.jsonl",
+        lambda rows: [
+            row | ({"industry": "Leasing"} if row["company_key"] == HOLDINGS else {})
+            for row in rows
+        ],
+    )
+    desk.route("coverage_fact", lookup="current_rating", time_intent="current")
+    result = await desk.ask("What is our rating on Sample Rail (Leasing)?")
+    assert result.shown.status == "answered"
+    assert "ZZRH" in result.text and "ZZRL" not in result.text
+    result = await desk.ask("What is our rating on Sample Rail (railways)?")
+    assert result.shown.status == "answered"
+    assert "ZZRL" in result.text and "ZZRH" not in result.text
+    # Words that fit both companies, or neither, leave the mention unclear.
+    for words in ("Transportation", "Shipping", "Sample"):
+        result = await desk.ask(f"What is our rating on Sample Rail ({words})?")
+        assert result.decline == ("needs_clarification", texts.text("decline.which_company"))
+
+
 async def test_the_user_chooses_an_option(desk: Desk) -> None:
     result = await desk.ask("Weekly carloads of Sample Rail Co.", company_key=RAIL)
     assert result.shown.status == "answered"

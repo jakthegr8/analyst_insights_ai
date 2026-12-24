@@ -100,6 +100,13 @@ def gap(first_day: str, second_day: str) -> str:
     )
 
 
+def gap_to_now(report_day: str, list_day: str) -> str:
+    return (
+        f"The values of the coverage list of {day(list_day)} differ from those of the report of "
+        f"{day(report_day)}. The dates of the changes are not in the loaded reports."
+    )
+
+
 def row(company: str, rating: str, target: str | None) -> str:
     return f"{company}: {rating}" + (f", price target {target}." if target else ".")
 

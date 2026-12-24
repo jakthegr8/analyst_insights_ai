@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 
-from app.models.answer import ClaimNumber, Fact
+from app.models.answer import Fact
 
 SLOT = re.compile(r"\[\[fact:(f[0-9]{1,3})\]\]")
 _BLANK = "\ufffc"  # stands where a slot, a period or a date was
@@ -64,6 +64,20 @@ _NUMBER = re.compile(
 )
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_MONTH_NAMES = (
+    "January|Jan",
+    "February|Feb",
+    "March|Mar",
+    "April|Apr",
+    "May",
+    "June|Jun",
+    "July|Jul",
+    "August|Aug",
+    "September|Sept|Sep",
+    "October|Oct",
+    "November|Nov",
+    "December|Dec",
+)
 _MONTH = rf"(?:{'|'.join(_MONTHS)})[a-z]*\.?"
 _YEAR = r"(?:19|20)\d\d"
 _PERIOD = re.compile(
@@ -79,6 +93,7 @@ _PERIOD = re.compile(
     re.X,
 )
 _RANGE = re.compile(r"\s?(?:-|–|—|to)\s?")
+_WORD_AFTER = re.compile(r"[ \u00a0]([A-Za-z]+)(?!\w)")
 
 Period = tuple[str | int, ...]
 
@@ -94,6 +109,8 @@ class Number:
     start: int = 0
     end: int = 0
     unit_after: bool = False
+    # The word after a number with no unit, one space on: `265 MW` is the `265MW` of a passage.
+    word_after: str | None = None
 
     @property
     def value(self) -> Decimal:
@@ -103,7 +120,12 @@ class Number:
         def unit(number: Number) -> str | None:
             return report_currency or "$" if number.unit == "$" else number.unit
 
-        return self.value == other.value and unit(self) == unit(other)
+        if self.value != other.value:
+            return False
+        spaced = (self.unit is None and self.word_after == other.unit) or (
+            other.unit is None and other.word_after == self.unit
+        )
+        return unit(self) == unit(other) or (spaced and (self.unit or other.unit) is not None)
 
 
 # --- Periods and dates ------------------------------------------------------------
@@ -169,6 +191,7 @@ def find_numbers(text: str, *, with_periods: bool = True) -> list[Number]:
             currency = found["code"] or (found["currency"] or "").strip()
             unit = _SYMBOLS.get(currency, currency) or None
         digits = Decimal(re.sub(r"[^\d.]", "", found["digits"]))
+        word = None if unit or found["scale"] else _WORD_AFTER.match(text, found.end())
         numbers.append(
             Number(
                 text=found[0].strip(),
@@ -178,6 +201,7 @@ def find_numbers(text: str, *, with_periods: bool = True) -> list[Number]:
                 start=found.start(),
                 end=found.end(),
                 unit_after=unit_after,
+                word_after=word[1] if word else None,
             )
         )
     # In a range, what stands only after the second number is also said of the first.
@@ -296,29 +320,44 @@ def passage_numbers(answer_text: str) -> list[Number]:
 # --- Check 2 --------------------------------------------------------------------------
 
 
+def _month_of_the_report_year(period: Period, passages: Mapping[str, Mapping[str, Any]]) -> bool:
+    """True for a month with the year of a report whose passage names the month alone.
+
+    "The August close" in a report of September 2025 is August 2025, and a writer says so. The
+    month must not be after the report date: a later month can be that of another year. Only
+    the name of the month counts, with its capital: "Market" is not March and "may" is not May.
+    """
+    if period[0] != "month":
+        return False
+    _, year, month = period
+    name = re.compile(rf"\b(?:{_MONTH_NAMES[int(month) - 1]})\b")
+    return any(
+        (year, month) <= tuple(map(int, str(passage["report_date"]).split("-")[:2]))
+        and str(passage["report_date"]).startswith(f"{year}-")
+        and name.search(passage["answer_text"]) is not None
+        for passage in passages.values()
+    )
+
+
 def number_fault(
     text: str,
-    listed: Sequence[ClaimNumber],
     passages: Mapping[str, Mapping[str, Any]],
     facts: Sequence[Fact],
 ) -> str | None:
-    """What fails check 2, or None. `text` still has its fact slots; `passages` are the cited."""
+    """What fails check 2, or None. `text` still has its fact slots; `passages` are the cited.
+
+    The list `numbers` of a claim does not decide the check: a number that the writer did not
+    list is as right as one that it listed, when a cited passage states it.
+    """
     text = SLOT.sub(_BLANK, text)
+    stated = [
+        (number, passage["report_currency"])
+        for passage in passages.values()
+        if passage["number_source"]
+        for number in passage_numbers(passage["answer_text"])
+    ]
     for number in find_numbers(text):
-        named = {
-            entry.passage_id
-            for entry in listed
-            if any(n.digits == number.digits for n in find_numbers(entry.as_written))
-        }
-        if not any(
-            key in named
-            and passage["number_source"]
-            and any(
-                number.equals(stated, passage["report_currency"])
-                for stated in passage_numbers(passage["answer_text"])
-            )
-            for key, passage in passages.items()
-        ):
+        if not any(number.equals(other, currency) for other, currency in stated):
             return number.text
 
     stated_periods: set[Period] = set()
@@ -329,7 +368,8 @@ def number_fault(
         for period in periods(source):
             stated_periods |= _with_wider(period)
     for found in _PERIOD.finditer(text):
-        if _period(found) not in stated_periods:
+        period = _period(found)
+        if period not in stated_periods and not _month_of_the_report_year(period, passages):
             return found[0]
 
     for code in re.findall(rf"\b(?:{_CODES})\b", text):

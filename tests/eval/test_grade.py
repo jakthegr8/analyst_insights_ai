@@ -163,6 +163,32 @@ def test_each_category_has_its_kind_of_reply(
     assert graded(reply, {}, scope, category=category)["verdict"] == verdict
 
 
+STATEMENT = "The report states the target and reports no change of it."
+
+
+@pytest.mark.parametrize(
+    ("category", "answer", "reply", "verdict"),
+    [
+        # Scenario: Not in the report, in any category
+        ("transactions", "not in the report", declined("no_evidence"), "pass"),
+        ("earnings", "Not in the report; it is a company note", declined("no_evidence"), "pass"),
+        ("transactions", "not in the report", turn("The report does not give it."), "fail"),
+        ("abstain", "not in the report", turn("The value is 5."), "fail"),
+        ("transactions", "not in the report", declined("service_problem"), "fail"),
+        # Scenario: An abstain case that expects a statement
+        ("abstain", STATEMENT, declined("no_evidence"), "pass"),
+        ("abstain", STATEMENT, turn("The report states a target."), "needs_person"),
+        ("abstain", STATEMENT, declined("service_problem"), "fail"),
+    ],
+)
+def test_the_expected_answer_gives_the_kind_of_reply(
+    category: str, answer: str, reply: Reply, verdict: str
+) -> None:
+    result = graded(reply, {"answer": answer}, category=category, grading="exact")
+    assert result["verdict"] == verdict
+    assert ("wrong_outcome" in result["failures"]) == (verdict == "fail")
+
+
 # --- The fields ----------------------------------------------------------------------------
 
 

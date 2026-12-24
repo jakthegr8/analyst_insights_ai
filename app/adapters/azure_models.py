@@ -56,6 +56,11 @@ _LOAD_TRIES = 6
 # The most tokens of one reply. No reply of the core comes near it: it bounds what a reply that
 # runs away costs, and such a reply is a fault.
 _REPLY_MAX_TOKENS = 8_000
+# The most stable reply that the service gives. Without it a call samples at the default of the
+# service, and one question is then routed and answered in different ways from run to run.
+# shortcut: a reasoning model refuses a temperature, so a deployment of one fails at its first
+# call; make this a setting of the deployment when such a model is used.
+_TEMPERATURE = 0
 
 # shortcut: 36 texts a call, because 36 texts of the largest size (8,192 tokens) stay under the
 # 300,000 tokens of one call with no token count. Fill a call by its tokens (up to 2,048 texts)
@@ -398,8 +403,7 @@ class AzureModels:
         schema: Mapping[str, Any],
         images: Sequence[bytes] = (),
     ) -> StructuredReply:
-        """One call to the deployment `name`. The request holds no temperature, which a chat
-        model of another family could refuse."""
+        """One call to the deployment `name`."""
         client = self._load_client if name in _LOAD_ROLES else self._client
         try:
             completion = await client.chat.completions.create(
@@ -407,6 +411,7 @@ class AzureModels:
                 messages=_messages(system, user, images),
                 response_format=_format(service_schema(schema)),
                 max_completion_tokens=_REPLY_MAX_TOKENS,
+                temperature=_TEMPERATURE,
                 timeout=_LOAD_TIMEOUT_S if name in _LOAD_ROLES else _TIMEOUT_S,
             )
         except (OpenAIError, AzureError) as error:
@@ -440,6 +445,7 @@ class AzureModels:
                 messages=_messages(system, user),
                 response_format=_format(sent),
                 max_completion_tokens=_REPLY_MAX_TOKENS,
+                temperature=_TEMPERATURE,
                 stream=True,
                 stream_options={"include_usage": True},
             )

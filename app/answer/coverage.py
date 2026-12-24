@@ -190,7 +190,8 @@ def _premise(
     A rating counts as written in the rating scale or in capitals. In small letters it may be a
     plain verb, and the answer then says neither "Yes" nor "No".
     """
-    question = a.question
+    # In the words of the user as well: the router may leave the premise out of its wording.
+    question = f"{a.request.question or ''}\n{a.question}"
     codes = {
         one.code
         for one in policy.current_lists().ratings
@@ -228,11 +229,13 @@ async def _stated_where(a: Answer, key: str, wrong: Sequence[tuple[str, str | fl
 
 
 async def _history(a: Answer, key: str, facts: Sequence[Fact]) -> None:
-    """One sentence for each report, and one for each change whose date no report gives."""
+    """One sentence for each report, and one for each change whose date no report gives. Then
+    the values in force now, when the newest report does not state them."""
     reports: dict[str | None, list[Fact]] = {}
     for fact in sorted(facts, key=lambda fact: fact.as_of):
         reports.setdefault(fact.source.document_id, []).append(fact)
     before: Fact | None = None
+    by_type: dict[str, Fact] = {}
     for stated in reports.values():
         by_type = _by_type(stated)
         rating, target = by_type.get("rating"), by_type.get("price_target")
@@ -248,6 +251,34 @@ async def _history(a: Answer, key: str, facts: Sequence[Fact]) -> None:
         if before and rating and before.value != rating.value:
             await a.code_sentence(templates.gap(before.as_of, rating.as_of), [before, rating])
         before = rating or before
+    if not reports:
+        return
+    now = await _in_force(a, key)
+    newest = [by_type[name] for name in now if name in by_type]
+    if [fact.value for fact in newest] != [fact.value for fact in now.values()]:
+        await _say_in_force(a, a.company_name(key), now)
+        if newest:
+            sentence = templates.gap_to_now(newest[0].as_of, next(iter(now.values())).as_of)
+            await a.code_sentence(sentence, [*newest, *now.values()])
+
+
+async def _in_force(a: Answer, key: str) -> dict[str, Fact]:
+    """The rating and the price target of the coverage list, on the facts card."""
+    found = await lookups.current_rating(a.snapshot, a.user.role, key)
+    facts = _by_type(a.add_facts([f for f in found.facts if f.type in ("rating", "price_target")]))
+    return {name: facts[name] for name in ("rating", "price_target") if name in facts}
+
+
+async def _say_in_force(a: Answer, company: str, now: dict[str, Fact]) -> None:
+    rating, target = now.get("rating"), now.get("price_target")
+    if now:
+        sentence = templates.current(
+            company,
+            rating.label if rating else None,
+            target.label if target else None,
+            next(iter(now.values())).as_of,
+        )
+        await a.code_sentence(sentence, list(now.values()))
 
 
 async def _counts(a: Answer, facts: Sequence[Fact], left_out: Sequence[str], listed: str) -> None:
@@ -319,10 +350,14 @@ async def _rows(a: Answer, facts: Sequence[Fact], left_out: Sequence[str], liste
     await _left_out(a, left_out, first, counted=False)
 
 
-async def answer_in_report(a: Answer, row: CatalogDocument) -> bool:
+async def answer_in_report(a: Answer, row: CatalogDocument, *, with_current: bool) -> bool:
     """A question on the rating or the target inside one report: what the report states, with its
-    horizon and upside, and the values in force when they differ. False when the report states
-    neither."""
+    horizon and upside. False when the report states neither.
+
+    `with_current`: the question asks for the view in force now, so a further sentence gives the
+    values of the coverage list when they differ. A question on what the report stated gets the
+    label `stale_number` alone: the answer does not put a newer value beside the one asked for.
+    """
     by_type = _by_type(a.box_facts(row))
     rating, target = by_type.get("rating"), by_type.get("price_target")
     stated = [fact for fact in (rating, target) if fact]
@@ -348,21 +383,8 @@ async def answer_in_report(a: Answer, row: CatalogDocument) -> bool:
     )
     stale_target = now is not None and target is not None and target.value != now.price_target
     await _horizon_and_upside(a, by_type, stale_target=stale_target)
-    if differs and key:
-        found = await lookups.current_rating(a.snapshot, a.user.role, key)
-        facts = _by_type(
-            a.add_facts([f for f in found.facts if f.type in ("rating", "price_target")])
-        )
-        in_force = [fact for name in ("rating", "price_target") if (fact := facts.get(name))]
-        await a.code_sentence(
-            templates.current(
-                company,
-                facts["rating"].label if "rating" in facts else None,
-                facts["price_target"].label if "price_target" in facts else None,
-                in_force[0].as_of,
-            ),
-            in_force,
-        )
+    if differs and key and with_current:
+        await _say_in_force(a, company, await _in_force(a, key))
     return bool(a.released)
 
 

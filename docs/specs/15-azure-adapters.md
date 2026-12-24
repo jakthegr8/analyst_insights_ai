@@ -207,7 +207,11 @@ model name and version that the service reports for the call, so a record holds 
 The adapter calls the version 1 interface of the resource (`/openai/v1/`), which has no dated
 interface version in its address, with a token of the sign-in in place of a key. A chat call
 asks for at most 8,000 tokens of reply: no reply of the core comes near it, and a reply that is
-cut there is a fault.
+cut there is a fault. A chat call asks for the temperature 0, the most stable reply that the
+service gives: with the default of the service, one question is routed and answered in different
+ways from run to run. `shortcut: a reasoning model refuses a temperature, so a deployment of one
+fails at its first call. Make the temperature a setting of the deployment when such a model is
+used.`
 
 #### Scenario: An embedding
 

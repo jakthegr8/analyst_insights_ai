@@ -63,6 +63,11 @@ async def test_a_wrong_premise(desk: Desk) -> None:
     assert result.text.startswith("Yes.")
     result = await desk.ask("is the target of ZZRL $34?")
     assert result.text.startswith("No.") and "7 Aug 2025" in result.sentences[1].text
+    # The premise is read in the words of the user, also when the router leaves it out.
+    wording = "What is the current rating on ZZRL?"
+    desk.route("coverage_fact", RAIL, lookup="current_rating", standalone_question=wording)
+    result = await desk.ask(f"we are at {rating(2)} on ZZRL, right?")
+    assert result.text.startswith("No.")
 
 
 async def test_a_gap_in_the_history(desk: Desk) -> None:
@@ -70,6 +75,26 @@ async def test_a_gap_in_the_history(desk: Desk) -> None:
     result = await desk.ask("How did our rating on ZZRL develop?")
     assert "The date of the change is not in the loaded reports." in result.text
     assert rating(1) in result.text and rating(2) in result.text
+    # The newest report states the values in force: no sentence on the coverage list follows.
+    assert "coverage list" not in result.text
+
+
+async def test_the_history_up_to_now(desk: Desk) -> None:
+    await desk.change(
+        "coverage.jsonl",
+        lambda rows: [
+            row | ({"price_target": 40.0} if row["company_key"] == RAIL else {}) for row in rows
+        ],
+    )
+    desk.route("coverage_fact", RAIL, lookup="rating_history")
+    result = await desk.ask("How did our view on ZZRL change since August?")
+    stated, now, gap = result.sentences[-3:]
+    assert "$38.00" in stated.text  # what the newest report states
+    assert rating(1) in now.text and "$40.00" in now.text and "26 Sep 2025" in now.text
+    assert gap.text == templates.gap_to_now("2025-09-26", "2025-09-26")
+    assert "The dates of the changes are not in the loaded reports." in gap.text
+    kinds = {str(result.shown.sources[no - 1].label).split(",")[0] for no in gap.citations}
+    assert kinds == {"Coverage list", "First page of the report of 26 Sep 2025"}
 
 
 async def test_a_count_on_my_names(desk: Desk) -> None:
@@ -149,7 +174,7 @@ async def test_a_role_without_equity_gets_no_coverage_fact(desk: Desk) -> None:
 
 
 async def test_a_rating_question_inside_a_report(desk: Desk) -> None:
-    desk.route("coverage_fact", lookup="current_rating")
+    desk.route("coverage_fact", lookup="current_rating", time_intent="current")
     result = await desk.ask("What is the current rating?", report="RPT000125")
     assert result.shown.path == "I"
     stated, horizon, upside, now = result.sentences
@@ -171,6 +196,16 @@ async def test_a_rating_question_inside_a_report(desk: Desk) -> None:
     result = await desk.ask("What is the current rating?", report="RPT000124")
     assert len(result.sentences) == 3  # nothing differs
     assert result.sentences[2].labels == ["calculated"]
+
+
+async def test_a_question_on_what_a_report_stated(desk: Desk) -> None:
+    desk.route("coverage_fact", lookup="current_rating", time_intent="history")
+    result = await desk.ask("What was the rating in this report?", report="RPT000125")
+    stated, horizon, upside = result.sentences  # no sentence on the values in force now
+    assert rating(2) in stated.text and "$34.00" in stated.text and "7 Aug 2025" in stated.text
+    assert stated.labels == ["stale_number"]
+    assert upside.labels == ["calculated", "stale_number"]
+    assert rating(1) not in result.text and "$38.00" not in result.text
 
 
 @pytest.mark.parametrize(("missing", "kept"), [("price", "The horizon"), ("horizon", "The upside")])

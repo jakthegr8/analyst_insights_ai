@@ -188,6 +188,14 @@ not ask which company is meant.
 - **AND** the offer `clarify` holds one option per company, each with a label and its
   `company_key`
 
+#### Scenario: Words in brackets name the company
+
+- **WHEN** a name in the question matches two company keys, and the words in brackets after the
+  name are the industry of the coverage list, or the sector, the exchange or the region of the
+  company list, of one of the two only: "ZZRL (Railways)"
+- **THEN** the turn runs on that company, and no clarification is asked
+- **AND** words in brackets that fit both companies, or neither, leave the mention unclear
+
 #### Scenario: The user chooses an option
 
 - **WHEN** the same question arrives again with the `company_key` of one option
@@ -225,6 +233,15 @@ report, or one that the user may not read, never reaches `run_turn`: `createTurn
   `calculated`, when the report box holds them: as path F does for the coverage list
 - **AND** it gives the current rating from the coverage list as a further sentence when the two
   differ
+
+#### Scenario: A question on what a report stated
+
+- **WHEN** a turn on one report asks what the rating or the target was in that report, so that
+  the router gives the `time_intent` `history`
+- **THEN** the answer gives the values that the report states, with the report date, and the
+  horizon and the upside as above
+- **AND** it gives no sentence on the values in force now: when they differ, the blocks carry the
+  label `stale_number`
 
 ### Requirement: The evidence gate decides whether a search may be answered
 
@@ -281,11 +298,27 @@ lookups and the report boxes, puts it into the writer prompt and stores it in `t
 - **THEN** its text holds the slot `[[fact:f1]]` and no digit of that value
 - **AND** code puts the value of fact `f1` in the slot
 
+#### Scenario: The writer writes the value of a cited fact
+
+- **WHEN** a claim lists fact `f2` in `fact_ids`, and its text holds the value of that fact and
+  not the slot: the same number in the same currency, or the same rating name
+- **THEN** code puts the slot in its place, and the sentence shows the value as the facts card
+  has it
+- **AND** a value that no cited fact and no cited passage has is dropped by check 2
+
 #### Scenario: The writer returns no claim
 
 - **WHEN** the writer returns no claim
 - **THEN** the turn declines with `no_evidence`
 - **AND** on path I the decline offers `ask_all_reports`
+
+#### Scenario: A claim that names no evidence
+
+- **WHEN** the writer returns a claim with no passage, no fact and no slot, such as a sentence
+  that says that the report does not cover the question
+- **THEN** the turn record holds the claim with its failed citation check
+- **AND** it counts as no claim: no notice takes its place, and a turn with no other claim
+  declines with `no_evidence`, as if the writer had returned none
 
 #### Scenario: A calculation
 
@@ -293,6 +326,7 @@ lookups and the report boxes, puts it into the writer prompt and stores it in `t
 - **THEN** code adds a fact of the type `upside`: (target ÷ price − 1) × 100, to one decimal place
 - **AND** a sentence that states it shows the price with its date and carries the label
   `calculated`
+- **AND** the sentence cites the price target and the price that the calculation rests on
 - **AND** the writer cannot ask for any other calculation
 
 ### Requirement: Every sentence passes the checks before the user sees it
@@ -302,10 +336,10 @@ pass.
 
 | # | Check | Rule | On failure |
 |---|---|---|---|
-| 1 | Citation | The claim cites at least one passage or fact that was sent to the writer in this turn. Text inside quotation marks is in a cited passage, character for character | Drop |
+| 1 | Citation | The claim cites at least one passage or fact that was sent to the writer in this turn. Text inside quotation marks is in a cited passage, character for character, or is the label of a cited fact | Drop |
 | 2 | Number | Code finds every number in the sentence. Each is the value of a cited fact, or is in the `answer_text` of a cited passage with `number_source` true, with the same value and unit, as the requirement on numbers below gives it. A currency code in the sentence is the passage's report currency or is in the passage | Drop |
 | 3 | Stale number | A rating or price target from a report differs from the current value of the coverage list | The label `stale_number`; code sets `current` on the source: the value of the coverage list and its date |
-| 4 | Support | `Models.support` gives 0.8 or more for the sentence against its cited passages. The claim's `view` equals the `view` of each cited passage. A passage with the view `mixed` accepts every view, and the block then gets the label `mixed_attribution`. A claim that cites facts only has the view null | Drop |
+| 4 | Support | `Models.support` gives 0.8 or more for the sentence against its cited passages. Each passage is sent with the title, the date and the currency of its report, which the writer was given too. The claim's `view` equals the `view` of each cited passage. A passage with the view `mixed` accepts every view, and the block then gets the label `mixed_attribution`. A claim that cites facts only has the view null | Drop |
 | 5 | Entity | Each company that the matching rule finds in the sentence is in the question or in a cited passage or fact | Drop |
 | 6 | Restricted | The matching rule finds no restricted company in the sentence | Stop the answer; review item `restricted_in_answer` |
 | 7 | Own view | No wording of the list `OWN_VIEW_PATTERNS` ([contracts.md](../contracts.md), section 7), unless a cited passage holds the same wording | Stop the answer; review item `own_view_in_answer` |
@@ -384,8 +418,10 @@ block or the hit is not sent, the suggestion is dropped. The record lists the hi
 For check 2, code SHALL read each number of the sentence and of the cited passage into a value,
 a scale and a unit with the table below, and SHALL compare them exactly. It reads the passage
 from `answer_text`, never from `text`: the search text holds a header with dates and a page
-number that code wrote. Every number that code finds in the sentence SHALL be in the claim's
-`numbers` with the passage that states it, or be the label of a fact slot.
+number that code wrote. Every number that code finds in the sentence SHALL be stated by a cited
+passage, or be the value of a cited fact. A rating name is checked in the same way. The claim's
+list `numbers` is kept in the turn record. It does not decide the check: a number that the writer
+did not list passes when a cited passage states it.
 
 | Written | Read as |
 |---|---|
@@ -396,10 +432,10 @@ number that code wrote. Every number that code finds in the sentence SHALL be in
 | `150 bps`, `150bp`, `150 basis points`, `150 basis-point` | 150, basis points. Code does not convert between these three units |
 | `3.50 - 3.75%`, `3.50–3.75%`, `3.50% to 3.75%` | Two numbers, 3.50 and 3.75, percent. In a range, a unit that stands only after the second number is also the unit of the first |
 | `11.5x` | 11.5, multiple |
-| `1.2 million`, `1.2m`, `1.2M`, `1.2MM`, `1.2mn`, `1.2 billion`, `1.2bn`, `1.2B`, `400K` | The value times the scale: 1,200,000, 1,200,000,000 and 400,000. A scale letter stands on the number with no space. Other letters on a number are a unit that code does not convert: `265MW` |
+| `1.2 million`, `1.2m`, `1.2M`, `1.2MM`, `1.2mn`, `1.2 billion`, `1.2bn`, `1.2B`, `400K` | The value times the scale: 1,200,000, 1,200,000,000 and 400,000. A scale letter stands on the number with no space. Other letters on a number are a unit that code does not convert: `265MW`. The same letters one space after the number are the same unit: `265 MW` |
 | `(12.3)` in a table cell | −12.3 |
 | A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit |
-| `2026`, `FY26`, `2026E`, `Q3 2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact |
+| `2026`, `FY26`, `2026E`, `Q3 2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025 |
 | "one" to "ten" in words, and the number of a list item | Not checked |
 
 Two numbers are equal when their units are equal and their values, with the scale applied, are
@@ -460,7 +496,21 @@ equal. The writer may change the scale. It may not round.
 #### Scenario: A year
 
 - **WHEN** the sentence says "the 2026 estimate" and the cited passage says "our 2026E EBITDA"
-- **THEN** the year needs no entry in `numbers`, and the check passes
+- **THEN** the year is not checked as a number, and the check passes
+
+#### Scenario: A month with the year of the report
+
+- **WHEN** a passage of a report of 25 Sep 2025 says "the August close", and the sentence says
+  "closed in August 2025"
+- **THEN** the number check passes
+- **AND** "August 2024" is dropped, and so is "December 2025" from a passage that says "December"
+
+#### Scenario: A number that the writer did not list
+
+- **WHEN** a sentence says "it rose 6.2%", a cited passage says so, and the claim's `numbers` is
+  empty
+- **THEN** the number check passes
+- **AND** the same sentence is dropped when only a passage that the claim does not cite says so
 
 ### Requirement: Coverage facts are answered by code
 
@@ -471,7 +521,7 @@ research gets no coverage fact: [13-users-and-entitlements.md](13-users-and-enti
 | Lookup | Answer |
 |---|---|
 | `current_rating`, `price_target` | Both the rating and the price target of the coverage list, with the date of the list. The horizon: that of the coverage row, else that of the rating in the rating scale. The upside when the row holds a price: (target ÷ price − 1) × 100 to one decimal place, with the price, its date and the label `calculated`. And what the value replaced, from the report boxes |
-| `rating_history` | Each rating or target that a loaded report states, with the report date |
+| `rating_history` | Each rating or target that a loaded report states, with the report date. Then the rating and the target of the coverage list, with the date of the list, when the newest of these reports does not state them |
 | `coverage_list` | The rows of the list of the user, a named analyst or the firm |
 | `count_by_rating` | The count per rating on a list: one fact of the type `count` per rating, with its `rating_code`, and one fact `total_rated`. A rating with `rated` false is not in "total rated" |
 | `highest_upside` | The row with the highest upside, by the same formula, with the price and its date. A row with no price or no target is left out |
@@ -502,6 +552,14 @@ starts with "No". A question that states neither gets neither word.
 - **WHEN** the loaded reports show Buy in March and Hold in September, and none between
 - **THEN** the answer says that the date of the change is not in the loaded reports
 - **AND** it names no change date
+
+#### Scenario: The history up to now
+
+- **WHEN** a user asks how the view on a company changed, the newest loaded report states a
+  target of 38, and the coverage list holds a target of 40
+- **THEN** the answer gives what each report states, with the report date, and then the rating
+  and the target of the coverage list, with the date of the list
+- **AND** a last sentence says that the dates of the changes are not in the loaded reports
 
 #### Scenario: A count on "my names"
 

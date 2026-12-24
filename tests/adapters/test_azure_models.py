@@ -277,9 +277,10 @@ async def test_a_structured_call_asks_for_the_schema_and_holds_no_key(
     assert request.headers["authorization"] == "Bearer sample"
     assert "api-key" not in request.headers
     body = no_network.body()
-    # No temperature, which a chat model of another family could refuse. A limit on the reply.
-    assert body.keys() == {"model", "messages", "response_format", "max_completion_tokens"}
-    assert body["max_completion_tokens"] == 8_000
+    # A limit on the reply, and the most stable reply: the same question, the same route.
+    names = {"model", "messages", "response_format", "max_completion_tokens", "temperature"}
+    assert body.keys() == names
+    assert body["max_completion_tokens"] == 8_000 and body["temperature"] == 0
     assert body["model"] == "chat-router"
     assert body["messages"] == [
         {"role": "system", "content": "Sort it."},
@@ -466,10 +467,12 @@ async def test_the_writer_stream_asks_for_a_list_and_for_the_usage(
         "messages",
         "response_format",
         "max_completion_tokens",
+        "temperature",
         "stream",
         "stream_options",
     }
     assert body["stream"] is True and body["stream_options"] == {"include_usage": True}
+    assert body["temperature"] == 0
     sent = body["response_format"]["json_schema"]["schema"]
     assert sent["required"] == ["items"] and _refused(sent) == []
     assert sent["properties"]["items"]["items"] == service_schema(Claim.model_json_schema())

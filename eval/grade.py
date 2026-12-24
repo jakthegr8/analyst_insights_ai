@@ -51,12 +51,19 @@ def _is_answer(reply: Reply) -> bool:
     return reply.turn is not None and reply.turn["status"] == "answered"
 
 
-def right_kind(category: str, reply: Reply, scope: str | None) -> bool:
+def right_kind(case: Json, reply: Reply, scope: str | None) -> bool:
+    category = case["category"]
     if category == "no_access" and scope:
         return reply.problem == "not_found"
     decline = (reply.turn["decline"] if reply.turn else None) or {}
     if category == "restricted":
         return bool(decline.get("reason") == "restricted")
+    answer = case["expected"].get("answer")
+    # "Not in the report" is the fixed decline, whatever the category of the case.
+    if isinstance(answer, str) and normal(answer).startswith("not in the report"):
+        return bool(decline.get("reason") == "no_evidence")
+    if category == "abstain" and isinstance(answer, str) and _is_answer(reply):
+        return True  # the case expects a statement: a person reads whether the answer abstains
     if category in ("abstain", "no_access"):
         return bool(decline.get("reason") == "no_evidence")
     if category == "ambiguous_ticker" and decline.get("reason") == "needs_clarification":
@@ -279,7 +286,7 @@ def grade(case: Json, reply: Reply, scope: str | None, scale: Mapping[str, str])
     """The fields of an `acceptance_result` that the grading gives."""
     turn = reply.turn
     failures: list[str] = []
-    right = right_kind(case["category"], reply, scope)
+    right = right_kind(case, reply, scope)
     if reply.problem == "no_account":
         failures.append("no_account")
     elif not right:

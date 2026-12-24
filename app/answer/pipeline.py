@@ -9,6 +9,7 @@ in `app/turns/`.
 
 import asyncio
 import json
+import re
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -326,6 +327,31 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
     return router
 
 
+_IN_BRACKETS = re.compile(r"\s*\(([^()]{2,60})\)")
+
+
+def _named_in_brackets(text: str, end: int, keys: tuple[str, ...]) -> tuple[str, ...]:
+    """The companies of one mention that the words in brackets after it pick out.
+
+    "ZZRL (Railways)": the industry of the coverage list, or the sector, the exchange or the
+    region of the company list. The words count when they fit one of the companies only.
+    """
+    found = _IN_BRACKETS.match(text, end)
+    if not found:
+        return keys
+    said = " ".join(found[1].split()).casefold()
+    lists = policy.current_lists()
+    words: dict[str, set[str]] = {key: set() for key in keys}
+    for company in lists.companies:
+        if company.company_key in words:
+            words[company.company_key] |= {company.sector, company.exchange, company.region}
+    for row in lists.coverage:
+        if row.company_key in words:
+            words[row.company_key].add(row.industry)
+    named = tuple(key for key in keys if said in {word.casefold() for word in words[key]})
+    return named if len(named) == 1 else keys
+
+
 def _find_companies(a: Answer, router: RouterOutput | None) -> list[tuple[str, ...]]:
     """Set the companies of the turn. Declines on a restricted one, before any other step.
 
@@ -344,6 +370,8 @@ def _find_companies(a: Answer, router: RouterOutput | None) -> list[tuple[str, .
                 keys = tuple(key for key in keys if key in listed)
             if chosen in keys:
                 keys = (str(chosen),)
+            if len(keys) > 1:
+                keys = _named_in_brackets(text, mention.end, keys)
             for key in keys:
                 if key not in restricted and a.any_restricted([key]):
                     restricted.append(key)
@@ -709,7 +737,8 @@ async def _path_i(a: Answer, router: RouterOutput | None, row: CatalogDocument) 
     if router and router.type == "coverage_fact":
         if router.lookup in ("current_rating", "price_target"):
             await a.status("lookup")
-            if await coverage.answer_in_report(a, row):
+            with_current = router.time_intent == "current"
+            if await coverage.answer_in_report(a, row, with_current=with_current):
                 return
     file, entries = await _load(a, row)
     try:

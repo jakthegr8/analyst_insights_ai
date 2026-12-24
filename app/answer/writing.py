@@ -6,6 +6,7 @@ from typing import Literal
 
 from app import texts
 from app.answer.checks import check_claim
+from app.answer.numbers import SLOT
 from app.answer.state import Answer, Declined, Finished, Labels, Passage
 from app.models.answer import Claim, Offer
 from app.models.records import ClaimResult
@@ -97,13 +98,18 @@ async def write(
 async def _release_claims(
     a: Answer, stream: AsyncIterator[StreamItem], sent: dict[str, Passage], labels: Labels
 ) -> int:
-    """The number of claims. Raises `Unavailable` for the writer and for the support check."""
-    claims = removed = 0
+    """The number of claims. Raises `Unavailable` for the writer and for the support check.
+
+    A claim that names no passage and no fact is not counted: it states nothing that could be
+    shown, most often that the research does not cover the question. It is in the record, and
+    the turn goes on as if the writer had not written it.
+    """
+    claims = removed = empty = 0
     while True:
         try:
             item = await anext(stream)
         except StopAsyncIteration:
-            return claims
+            return claims - empty
         except Unavailable:
             a.degrade("writer_unavailable")
             raise
@@ -139,6 +145,10 @@ async def _release_claims(
             a.count(released=True)
             continue
 
+        named = claim.passage_ids or claim.fact_ids or SLOT.search(claim.text)
+        if not named and not verdict.failed("restricted", "own_view"):
+            empty += 1
+            continue
         a.count(released=False)
         removed += 1
         if verdict.failed("restricted"):
@@ -152,4 +162,4 @@ async def _release_claims(
         await a.notice("answer_stopped")
         if a.released:
             raise Finished
-        return claims
+        return claims - empty

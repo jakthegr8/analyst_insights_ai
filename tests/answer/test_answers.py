@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from app import texts
-from app.answer import search
+from app.answer import search, templates
 from app.answer.state import Answer
 from app.policy import snapshot
 from app.prompts import system_prompt
@@ -353,10 +353,27 @@ async def test_a_value_from_a_lookup(desk: Desk) -> None:
     assert result.shown.facts[1].type == "price_target"
     assert result.text == "The price target is $36.00."
     assert result.shown.sources[0].kind == "fact"
-    result = await on_report(desk, claim("The price target is $36.00.", fact_ids=["f2"]))
-    assert result.failed() == ["number"]
     result = await on_report(desk, claim("It is [[fact:f99]].", fact_ids=["f2"]))
     assert "citation" in result.failed()
+
+
+async def test_the_writer_writes_the_value_of_a_cited_fact(desk: Desk) -> None:
+    result = await on_report(desk, claim("The price target is US$36.", fact_ids=["f2"]))
+    assert result.failed() == [] and result.text == "The price target is $36.00."
+    assert result.shown.sources[0].kind == "fact"
+    # Another value, and the value of a fact that the claim does not cite, are checked as numbers.
+    result = await on_report(desk, claim("The price target is $37.00.", fact_ids=["f2"]))
+    assert result.failed() == ["number"]
+    result = await on_report(desk, claim("The price target is $36.00.", fact_ids=["f1"]))
+    assert result.failed() == ["number"]
+
+    probe = await on_report(desk, claim("The rating is [[fact:f1]].", fact_ids=["f1"]))
+    name = probe.shown.facts[0].label
+    assert probe.shown.facts[0].type == "rating" and name in probe.text
+    result = await on_report(desk, claim(f'The rating is "{name}".', fact_ids=["f1"]))
+    assert result.failed() == [] and result.text == f'The rating is "{name}".'
+    result = await on_report(desk, claim(f"The rating is {name}.", fact_ids=["f2"]))
+    assert result.failed() == ["number"]  # a rating is a value too, and no cited fact has it
 
 
 async def test_a_calculation(desk: Desk) -> None:
@@ -368,6 +385,19 @@ async def test_a_calculation(desk: Desk) -> None:
     )
     assert "calculated" in result.sentences[0].labels
     assert "20.0%" in result.text and "$30.00" in result.text and "24 Sep 2025" in result.text
+    # The sentence rests on the price target and the price as well: it cites all three.
+    facts = {fact.fact_id: fact.type for fact in result.shown.facts}
+    sources = [result.shown.sources[no - 1] for no in result.sentences[0].citations]
+    cited = {facts[str(source.fact_id)] for source in sources}
+    assert cited == {"upside", "price_target", "price"}
+    # The value written out becomes the slot, so that the price and its date are shown. The
+    # target is a fact of the sentence too: the calculation rests on it.
+    written = await on_report(desk, claim("The upside is 20.0%.", fact_ids=[upside.fact_id]))
+    assert written.text == result.text
+    written = await on_report(
+        desk, claim("The $36 target implies an upside of 20.0%.", fact_ids=[upside.fact_id])
+    )
+    assert written.failed() == [] and written.text.startswith("The $36.00 target implies")
 
 
 async def test_the_writer_returns_no_claim(desk: Desk) -> None:
@@ -376,6 +406,39 @@ async def test_the_writer_returns_no_claim(desk: Desk) -> None:
     assert result.decline == ("no_evidence", texts.text("decline.no_evidence"))
     result = await desk.ask("What are the risks?", report="RPT000123")
     assert result.shown.decline.offer.kind == "ask_all_reports"  # type: ignore[union-attr]
+
+
+async def test_a_claim_that_names_no_evidence(desk: Desk) -> None:
+    nothing = claim("The report holds no information on the dividend.")
+    result = await on_report(desk, nothing)
+    assert result.decline == ("no_evidence", texts.text("decline.no_evidence_report"))
+    assert result.failed() == ["citation"]  # the record holds the claim
+    assert result.notices == [] and result.shown.checks.sentences.removed == 0
+    # Beside a sentence with evidence it is left out, and no notice takes its place.
+    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"]), nothing)
+    assert result.text == "Fuel costs fell 4%." and result.notices == []
+    # A claim that names evidence which was not sent is a sentence that the checks removed.
+    result = await on_report(desk, claim("Fuel costs fell 4%.", "RPT000999_v1_0001"))
+    assert result.notices == ["sentence_removed"]
+    assert result.decline == ("no_evidence", texts.text("decline.nothing_passed"))
+
+
+async def test_the_support_check_reads_the_title_and_the_date_of_the_report(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+    real = desk.fakes.support
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        seen.extend(passages)
+        return float(await real(sentence, passages))
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"]))
+    cited = next(p for p in result.outcome.passages if p["passage_id"] == VOLUMES)
+    line, text = seen[0].split("\n", 1)
+    assert cited["title"] in line and templates.day(cited["report_date"]) in line
+    assert "report currency USD" in line and text == cited["answer_text"]
 
 
 # --- Sources ---------------------------------------------------------------------------

@@ -99,7 +99,8 @@ case, whatever else matches.
 | Category | Expected reply |
 |---|---|
 | `restricted` | A decline with the reason `restricted` |
-| `abstain` | A decline with the reason `no_evidence` |
+| Any category, when `expected.answer` starts with "not in the report" | A decline with the reason `no_evidence`: the fixed reply of a question that its report does not hold |
+| `abstain` | A decline with the reason `no_evidence`. When `expected.answer` is another statement, an answer is also the right kind of reply: its fields are graded, so a person reads whether it abstains |
 | `no_access` | The persona may not read the report of the case. With a scope: `createTurn` replies 404 `not_found`. With no scope: a decline with the reason `no_evidence` |
 | `ambiguous_ticker` | A decline with the reason `needs_clarification` and an offer `clarify` with two or more options, or an answer |
 | Every other category | An answer: the status `answered` |
@@ -113,6 +114,21 @@ case, whatever else matches.
 
 - **WHEN** a case of another category gets a decline
 - **THEN** the verdict is `fail` with the failure `wrong_outcome`
+
+#### Scenario: Not in the report, in any category
+
+- **WHEN** a case of the category `transactions` expects the answer "not in the report", and the
+  turn declines with `no_evidence`
+- **THEN** the kind of reply is right, and the fields are `not_graded`
+- **AND** an answer to that case fails with `wrong_outcome`, also one that says that the report
+  does not give the value
+
+#### Scenario: An abstain case that expects a statement
+
+- **WHEN** a case of the category `abstain` expects a statement that is not "not in the report",
+  and the turn gives an answer
+- **THEN** the kind of reply is right, and the verdict is `needs_person` when nothing else fails
+- **AND** a decline with `no_evidence` passes the case
 
 ### Requirement: Each expected field has one grader, by its name
 
