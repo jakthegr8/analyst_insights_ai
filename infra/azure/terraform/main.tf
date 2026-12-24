@@ -216,7 +216,7 @@ resource "azurerm_linux_web_app" "app" {
 
   app_settings = merge(local.settings, {
     SCM_DO_BUILD_DURING_DEPLOYMENT      = "true" # the platform installs requirements.txt
-    WEBSITES_CONTAINER_START_TIME_LIMIT = "1800" # a start reads every list from the storage: minutes
+    WEBSITES_CONTAINER_START_TIME_LIMIT = "1800" # seconds. A start reads every record of a turn
   }, var.app_settings)
 
   # The lines that the application prints: `az webapp log tail`.

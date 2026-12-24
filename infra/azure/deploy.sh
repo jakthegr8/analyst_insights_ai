@@ -52,7 +52,7 @@ echo "Deploy: the platform installs the libraries, then starts the application (
 az webapp deploy --resource-group "$(tf output -raw resource_group)" --name "$(tf output -raw app_name)" \
   --src-path "$WORK/app.zip" --type zip --track-status false --only-show-errors --output none
 
-# A start reads every list from the storage: it took 145 seconds on a fast machine.
+# A start reads every list and every record of a turn from the storage: it grows with use.
 URL="$(tf output -raw app_url)"
 for _ in $(seq 120); do
   if curl --fail --silent --max-time 10 --output /dev/null "$URL/healthz"; then

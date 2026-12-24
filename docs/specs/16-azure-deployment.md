@@ -96,7 +96,9 @@ no option it:
 3. sends the package with the Azure sign-in of the engineer. The platform installs the libraries
    and starts the application;
 4. waits until `/healthz` answers, for at most 20 minutes, and ends with an error when it does
-   not. A start reads every list from the storage, and the platform waits 30 minutes for it.
+   not. A start reads every list and every record of a turn from the storage
+   ([08-turns-and-records.md](08-turns-and-records.md)), so it grows with use: the platform
+   waits 30 minutes for it.
 
 An option that it does not know stops it before any call. So does a missing settings file.
 
@@ -117,6 +119,8 @@ An option that it does not know stops it before any call. So does a missing sett
 - The front end of App Service sends every request from one address. The limit of sign-in tries
   for one address ([03-accounts-and-sessions.md](03-accounts-and-sessions.md)) then counts all
   users together.
+- At a first run the web application exists some minutes before its code. Its log then shows
+  starts that fail with `No module named uvicorn`. The start after the package succeeds.
 - The development sign-in route is closed on the web application: the platform sets
   `WEBSITE_SITE_NAME`. A person signs in with an account that the account tool made.
 - The state is one file on one machine. A second engineer needs that file, or a Terraform

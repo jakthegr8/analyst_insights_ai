@@ -84,7 +84,12 @@ The script:
 4. waits until the application answers, and prints its address.
 
 A first run creates the search service and the model deployments, which are slow: allow 15
-minutes or more. A role can take some minutes to work after it is given.
+minutes or more. A run that created only the web application took 7 minutes: 3 for the package
+and the Azure resources, 4 for the build of the libraries and the start. A role can take some
+minutes to work after it is given.
+
+A start reads every list and every record of a turn from the storage. It took 30 seconds with
+the records of the first tests, and it grows with use: Azure waits 30 minutes for a start.
 
 Run the same command again to deploy a new version of the code, or after a change of a setting.
 A run that finds nothing to change in Azure only deploys the code. A deployment restarts the
@@ -161,6 +166,7 @@ az webapp log tail --resource-group rg-aia-poc --name "$(terraform -chdir=infra/
 | The package is refused with `403` | The same: the deployment site has the same rule | The same |
 | A start that fails with a `RuntimeError` on a price | A deployment has no price | Give it in `model_prices_usd_per_token` |
 | `401` or `403` from a data service in the log | A role is new | Wait some minutes, then restart the web application |
+| Starts that fail with `No module named uvicorn`, at a first run | The web application exists some minutes before its code | None. The start after the package succeeds |
 
 ## 7. The state
 
@@ -202,12 +208,14 @@ container image on Azure Container Apps: that step needs an image, not a chart.
 
 ## 10. Not verified
 
-- A first run on a subscription that holds none of the resources. The files were checked with
-  `terraform validate`, and with `terraform plan` on a subscription that already held the three
-  data services.
+- A first run on a subscription that holds none of the resources. The one run so far was on a
+  subscription that already held the three data services: it created the web application, and
+  a plan after it showed no change.
 - A Terraform version before 1.15, and an operating system other than macOS for the script.
-- The package on App Service. It was started on a macOS machine against the Azure services of
-  version C: the start took 145 seconds, the front end and the API answered. The platform build
-  of the libraries and the start on the B1 plan were not run.
-- Load time and memory of the application on one B1 instance
+- A question on the deployed application. Nobody was signed in there. Checked from outside:
+  the health route, the front end, the reply `401` with no session, the closed development
+  sign-in, the redirect to HTTPS, and a start that read the lists with the managed identity.
+  The same package was started on a macOS machine with the sign-in of an engineer: the
+  signed-in screens opened. No question was asked with the package.
+- The memory of the application on one B1 instance, and the time of a load
   ([azure-stack.md](azure-stack.md), section 8.6).
