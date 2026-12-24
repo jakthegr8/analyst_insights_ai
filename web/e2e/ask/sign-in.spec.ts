@@ -121,8 +121,8 @@ test('Keyboard only: sign in, ask, open a source and open the report', async ({ 
   await reach('citation');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('source').first()).toBeFocused();
-  const opens = page.getByTestId('source').filter({ hasText: 'Target raised' }).first();
-  await reach('open-report', opens.getByTestId('open-report'));
+  const opens = page.getByTestId('source-report').filter({ hasText: 'Target raised' }).first();
+  await reach('open-report', opens.getByTestId('open-report').first());
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/reports\/RPT000124\?page=\d+$/);
   await expect(page.getByTestId('report-title')).toContainText('Target raised');

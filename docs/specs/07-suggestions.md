@@ -295,6 +295,11 @@ company of the open report. No model is called.
 The reports of this release are loaded once. Seven days after the load, only the templates with
 the trigger `always` are used.
 
+A template with the trigger `always` SHALL ask a question that the reports can answer on any day:
+it names a company of the user, and no day, week or month. The ask screen has three such
+templates, one for each kind of task: the rating and the price target, the risks, and the newest
+report. A user with no company gets no starter for the ask screen.
+
 #### Scenario: A user with a list
 
 - **WHEN** a user with 12 companies opens the ask screen
@@ -303,7 +308,7 @@ the trigger `always` are used.
 #### Scenario: A user with no list
 
 - **WHEN** a user has no linked analyst and an empty list
-- **THEN** only templates that need no company are returned
+- **THEN** only templates that need no company are returned: none for the ask screen
 
 #### Scenario: A restricted company on the list
 
@@ -319,3 +324,4 @@ the trigger `always` are used.
 
 - **WHEN** no report was published and no rating changed in the last 7 days
 - **THEN** every starter comes from a template with the trigger `always`
+- **AND** the ask screen shows three starters on a company of the user, one for each kind of task

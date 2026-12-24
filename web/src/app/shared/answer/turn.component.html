@@ -1,14 +1,25 @@
 <article [class.running]="turn.status === 'running'" data-testid="turn">
   <!-- The answer is a live region: a screen reader reads each part when it arrives. -->
   <div aria-live="polite" data-testid="answer">
-    @if (turn.status === 'running') {
-      <p class="step" data-testid="status"><span aria-hidden="true"></span>{{ stepText }}</p>
+    @if (turn.status === 'running' && !turn.stopped) {
+      <div class="step-row">
+        <p class="step" data-testid="status"><span aria-hidden="true"></span>{{ stepText }}</p>
+        @if (stop.observed) {
+          <button type="button" class="plain" data-testid="stop" (click)="stop.emit()">Stop</button>
+        }
+      </div>
     }
     @if (turn.blocks.length) {
       <p class="label" data-testid="label">{{ turn.label }}</p>
     }
     @if (turn.source_line) {
       <p class="source-line" data-testid="source-line">{{ turn.source_line }}</p>
+    }
+    @if (firmView) {
+      <!-- Whose words these are: a report says "we", and the assistant does not. -->
+      <p class="source-line" data-testid="view-line">
+        Each sentence gives the firm view, as the cited report states it. A tag marks another view.
+      </p>
     }
     @for (block of turn.blocks; track block.seq) {
       @if (block.kind === 'notice') {
@@ -20,6 +31,7 @@
           [class.cited]="active !== null && block.citations.includes(active)"
           data-testid="block"
         >
+          @let row = pair(block.text);
           @if (block.report_hit; as hit) {
             <a [href]="hitLink(hit.document_id, hit.page)">{{ hit.title }}</a>
             <span class="meta">
@@ -31,47 +43,62 @@
             @if (hit.snippet; as snippet) {
               <p>{{ snippet.pre }}<mark>{{ snippet.hit }}</mark>{{ snippet.post }}</p>
             }
+          } @else if (row) {
+            <!-- One row of a table of the report: its name and its value. -->
+            <span data-testid="text"
+              ><span class="key">{{ row.key }}:</span> {{ row.value }}</span
+            >
           } @else {
-            <span data-testid="text">{{ block.text }}</span>
+            <span data-testid="text">{{ cells(block.text) }}</span>
           }
           @for (no of block.citations; track no) {
-            <button
-              type="button"
-              class="citation"
-              data-testid="citation"
-              [class.on]="no === active"
-              [attr.aria-label]="'Show source ' + no"
-              (click)="cite(no)"
-            >
-              {{ no }}
-            </button>
-          }
-          @if (block.view; as view) {
-            <!-- The tag leads to the source that states the view: the first one of the sentence. -->
-            @if (block.citations.length) {
-              <button
+            <!-- The word joiner keeps the number on the line of the last word. -->
+            <span class="cite">&#8288;<button
                 type="button"
-                class="tag"
-                data-testid="view"
-                [attr.aria-label]="views[view] + ': show source ' + block.citations[0]"
-                (click)="cite(block.citations[0])"
+                class="citation"
+                data-testid="citation"
+                [class.on]="no === active"
+                [attr.aria-label]="'Show source ' + no"
+                [attr.aria-pressed]="no === active"
+                (click)="cite(no)"
               >
-                {{ views[view] }}
-              </button>
-            } @else {
-              <span class="tag" data-testid="view">{{ views[view] }}</span>
-            }
+                {{ no }}
+              </button></span>
+          }
+          @if (block.view && block.view !== 'firm') {
+            <!-- The firm view is the rule, and one line of the answer says so. A tag marks the
+                 other views. It is text: the number before it leads to the source. -->
+            <span class="tag" data-testid="view">{{ views[block.view] }}</span>
           }
           @for (label of block.labels; track label) {
             <span class="tag strong" data-testid="block-label">{{ labels[label] }}</span>
           }
+          @if (currentOf(block); as now) {
+            <!-- The value of the sentence is old: the value in force stands under it. -->
+            <p class="now" data-testid="current-value">
+              On the coverage list now:
+              @if (now.rating_name) {
+                {{ now.rating_name }},
+              }
+              @if (now.price_target !== null) {
+                target {{ now.currency }} {{ now.price_target | number: '1.2-2' }},
+              }
+              as of {{ now.as_of | aiaUtc }}
+            </p>
+          }
         </div>
       }
+    }
+    @if (turn.stopped) {
+      <p class="notice" data-testid="stopped">Stopped. This answer is not complete.</p>
     }
     @if (turn.decline; as decline) {
       <div class="decline" data-testid="decline">
         <p class="heading">No answer shown</p>
         <p class="reason">{{ decline.text }}</p>
+        @if (searched; as text) {
+          <p class="searched" data-testid="searched">{{ text }}</p>
+        }
         @if (decline.offer?.kind === 'ask_all_reports') {
           <button
             type="button"
@@ -96,10 +123,24 @@
             }
           </div>
         }
+        @if (!decline.offer && (decline.reason === 'no_evidence' || decline.reason === 'out_of_scope')) {
+          <!-- No offer of the server: the two screens that answer without a question. -->
+          <div class="options" data-testid="next-steps">
+            <a class="plain" href="#/reports">Find a report</a>
+            <a class="plain" href="#/coverage">Coverage and ratings</a>
+          </div>
+        }
       </div>
     }
     @if (turn.status === 'failed') {
-      <p class="notice" data-testid="failed">The assistant cannot answer at the moment.</p>
+      <div class="notice">
+        <p data-testid="failed">The assistant cannot answer at the moment.</p>
+        @if (turn.question) {
+          <button type="button" class="plain" data-testid="ask-again" (click)="again.emit()">
+            Ask again
+          </button>
+        }
+      </div>
     }
   </div>
 
@@ -122,12 +163,14 @@
           <path d="M2 10h4v11H2zM8 21h10l4-9V9h-8l1-6-2-1-5 8z" />
         </svg>
       </button>
+      <!-- While the form is open the control says so, and not what was sent before. -->
       <button
         type="button"
         class="plain thumb"
         data-testid="thumbs-down"
         aria-label="Poor answer"
-        [attr.aria-pressed]="rated === 'down'"
+        [class.open]="asking"
+        [attr.aria-pressed]="asking ? null : rated === 'down'"
         [attr.aria-expanded]="asking"
         (click)="asking = !asking"
       >
@@ -137,12 +180,14 @@
       </button>
       <!-- A control of the screen for this turn. -->
       <ng-content></ng-content>
-      <span role="status">{{ copied ? 'Copied' : '' }}</span>
+      <span role="status" data-testid="turn-status">{{ copied ? 'Copied' : sent ? 'Feedback sent' : '' }}</span>
       @if (turn.record_saved_at) {
         <span class="saved" data-testid="saved"
           >Saved to the record · {{ turn.record_saved_at | aiaUtc: 'time' }}</span
         >
       }
+      <!-- A copy or a feedback of this turn that the server did not take. -->
+      <p class="problem" role="alert" data-testid="turn-problem">{{ problem }}</p>
     </div>
     @if (asking) {
       <form class="reasons" data-testid="feedback-form" (ngSubmit)="down()">
@@ -167,7 +212,12 @@
           [id]="'comment-' + turn.turn_id"
           [(ngModel)]="comment"
         ></textarea>
-        <button type="submit" class="plain" data-testid="send-feedback">Send</button>
+        <div class="options">
+          <button type="submit" class="plain" data-testid="send-feedback">Send</button>
+          <button type="button" class="plain" data-testid="cancel-feedback" (click)="asking = false">
+            Cancel
+          </button>
+        </div>
       </form>
     }
   }

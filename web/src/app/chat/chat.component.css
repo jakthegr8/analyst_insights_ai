@@ -44,8 +44,30 @@ mat-sidenav-container {
   border-bottom: 1px solid var(--aia-card);
 }
 
+/* The title starts at the left edge of the thread. The control of the panel has the same place
+   in both states: the upper right corner. */
+.centre .bar {
+  position: relative;
+}
+
+.bar .column {
+  min-width: 0;
+  padding-right: 28px;
+}
+
+/* The scroll box of the panel. Its head stays in view, with the control that hides the panel. */
+.panel {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+}
+
 .panel .bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   padding: 8px 8px 8px 20px;
+  background: var(--aia-paper);
 }
 
 h1,
@@ -55,20 +77,18 @@ ul {
   margin: 0;
 }
 
+/* One step of the scale for each level: 20, 17, 16 and 14 pixels. */
 .bar h1 {
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .bar h2,
 .hello h2,
-.go,
 .scope span {
   font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
@@ -76,9 +96,30 @@ ul {
 }
 
 .bar h2 {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.4;
   color: var(--aia-brand);
+}
+
+/* A text control of the panel head. */
+.text {
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--aia-radius-button);
+  background: none;
+  color: var(--aia-brand);
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.text:hover {
+  background: var(--aia-band);
+}
+
+.panel .icon {
+  margin-left: 0;
 }
 
 .note,
@@ -107,9 +148,10 @@ ul {
   background: var(--aia-band);
 }
 
-/* The control of the panel has the same place in both states: the upper right corner. */
 .centre .icon {
-  margin-right: -24px;
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }
 
 .line {
@@ -124,23 +166,28 @@ ul {
 
 .thread {
   flex: 1;
-  display: flex;
-  flex-direction: column-reverse;
   min-height: 0;
   padding: 0 32px;
   overflow-y: auto;
+  /* The unit `cqh` below: the height of this box. */
+  container-type: size;
 }
 
-.thread:focus-visible {
+.thread:focus-visible,
+.panel:focus-visible {
   outline: 2px solid var(--aia-brand);
   outline-offset: -2px;
 }
 
-/* A short thread starts at the upper end. */
 .thread .column {
   gap: 30px;
-  margin-bottom: auto;
   padding: 28px 0 20px;
+}
+
+/* The newest turn is as high as the thread, less the room above and under the column: its
+   question can stand at the upper end while the answer grows under it. */
+.turn:last-child {
+  min-height: calc(100cqh - 48px);
 }
 
 .turn {
@@ -200,7 +247,7 @@ aia-suggestions {
 }
 
 .plain {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 20px;
   border: 1px solid var(--aia-brand);
   border-radius: var(--aia-radius-button);
@@ -209,9 +256,17 @@ aia-suggestions {
   font-weight: 500;
 }
 
+.plain:hover {
+  background: var(--aia-band);
+}
+
 .plain[aria-expanded='true'] {
   background: var(--aia-brand);
   color: var(--aia-paper);
+}
+
+.plain[aria-expanded='true']:hover {
+  background: var(--aia-brand-dark);
 }
 
 .hello {
@@ -223,11 +278,13 @@ aia-suggestions {
   overflow-y: auto;
 }
 
-/* In the middle when there is room. A long screen starts at its upper end. */
+/* In the middle when there is room. A long screen starts at its upper end. It comes in one
+   short step: a screen that the user opens many times does not make them wait. */
 .hello .column {
   position: relative;
   gap: 16px;
   margin: auto;
+  animation-duration: 0.2s;
 }
 
 .large {
@@ -236,17 +293,11 @@ aia-suggestions {
   fill: var(--aia-brand);
 }
 
+/* The switch of the blink, beside the mark. */
 .motion {
   position: absolute;
-  top: -2px;
+  top: 8px;
   right: 0;
-  animation-delay: 0.9s;
-  --mat-switch-label-text-font: var(--aia-font);
-  --mat-switch-label-text-size: 14px;
-  --mat-switch-label-text-line-height: 20px;
-  --mat-switch-label-text-tracking: normal;
-  --mat-switch-label-text-weight: 400;
-  --mat-switch-label-text-color: var(--aia-ink);
 }
 
 .hello h1 {
@@ -255,7 +306,6 @@ aia-suggestions {
   letter-spacing: 1px;
   line-height: 1.15;
   text-transform: uppercase;
-  animation-delay: 0.35s;
 }
 
 .hello p {
@@ -263,7 +313,6 @@ aia-suggestions {
   font-size: 20px;
   line-height: 1.5;
   color: var(--aia-muted);
-  animation-delay: 0.45s;
 }
 
 .hello h2 {
@@ -271,42 +320,34 @@ aia-suggestions {
   font-size: 14px;
   line-height: 1.4;
   color: var(--aia-brand);
-  animation-delay: 0.6s;
 }
 
+/* A starter has the look of a follow-up chip. */
 .hello ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-  gap: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   padding: 0;
   list-style: none;
 }
 
+.hello li {
+  max-width: 320px;
+}
+
 .hello li button {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  min-height: 116px;
-  padding: 16px 18px;
-  border: 1px solid var(--aia-line);
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-ink);
-  font-size: 17px;
-  line-height: 1.45;
+  line-height: 1.4;
   text-align: left;
 }
 
 .hello li button:hover {
   border-color: var(--aia-brand);
-}
-
-.go {
-  font-size: 13px;
-  color: var(--aia-brand);
 }
 
 [aria-disabled='true'] {
@@ -316,6 +357,11 @@ aia-suggestions {
 .dock {
   flex: none;
   padding: 8px 32px 14px;
+}
+
+/* The thread ends at a rule, not at a cut. */
+.thread + .dock {
+  border-top: 1px solid var(--aia-card);
 }
 
 .dock .column {
@@ -344,6 +390,10 @@ aia-suggestions {
   font-size: 14px;
 }
 
+p.scope {
+  color: var(--aia-muted);
+}
+
 .scope span {
   margin-right: 4px;
   font-size: 12px;
@@ -351,30 +401,93 @@ aia-suggestions {
 }
 
 .scope button {
-  min-height: 32px;
+  max-width: 320px;
+  min-height: 48px;
   padding: 0 12px;
-  border: 1px solid var(--aia-line);
+  overflow: hidden;
+  border: 1px solid var(--aia-line-strong);
   border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+.scope button:hover {
+  border-color: var(--aia-brand);
+}
+
+/* A pressed control has the fill, here as in the head of a turn. */
 .scope button[aria-pressed='true'] {
   border-color: var(--aia-brand);
-  background: var(--aia-brand-tint);
-  color: var(--aia-brand);
+  background: var(--aia-brand);
+  color: var(--aia-paper);
   font-weight: 500;
+}
+
+.scope button[aria-pressed='true']:hover {
+  background: var(--aia-brand-dark);
 }
 
 .note {
   text-align: center;
 }
 
+/* The room at the right keeps the text clear of the view switch at the edge of the window. */
 .details {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 16px 20px 28px;
+  padding: 16px 32px 28px 20px;
+}
+
+.help {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--aia-band);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.help[hidden] {
+  display: none;
+}
+
+/* The emphasis of the application is medium. */
+.help strong {
+  font-weight: 500;
+}
+
+/* The result of the checks in one line. It leads to the checks, which stand under the sources. */
+.summary {
+  align-self: flex-start;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-paper);
+  color: var(--aia-ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.summary:hover {
+  background: var(--aia-band);
+}
+
+aia-checks {
+  display: block;
+  /* Under the head of the panel, which stays in view. */
+  scroll-margin-top: 72px;
+}
+
+aia-checks:focus-visible {
+  outline: 2px solid var(--aia-brand);
+  outline-offset: 4px;
 }
 
 .for {
@@ -391,16 +504,48 @@ aia-suggestions {
   line-height: 1.5;
 }
 
+/* The panel stands beside the thread down to 901 pixels: the thread gives up room at its sides. */
+@media (max-width: 1200px) {
+  .centre .bar,
+  .thread,
+  .dock {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
+/* A low window, as at a zoom of 200%: the thread keeps most of the height. */
+@media (max-height: 600px) {
+  .bar {
+    min-height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .centre .icon {
+    top: 0;
+  }
+
+  .dock {
+    padding-top: 6px;
+    padding-bottom: 8px;
+  }
+
+  .note {
+    display: none;
+  }
+}
+
 /* A narrow window: less room at the sides, and no mark beside an answer. */
 @media (max-width: 900px) {
-  .bar,
+  .centre .bar,
   .thread {
     padding-left: 16px;
     padding-right: 16px;
   }
 
   .centre .icon {
-    margin-right: -8px;
+    right: 4px;
   }
 
   .avatar {
@@ -424,7 +569,8 @@ aia-suggestions {
   }
 
   .dock {
-    padding: 8px 12px 12px;
+    padding-left: 12px;
+    padding-right: 12px;
   }
 }
 

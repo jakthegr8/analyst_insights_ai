@@ -1,6 +1,8 @@
 [
   {"template_id": "ask_new_report", "screen": "ask", "trigger": "new_report_last_7_days", "text": "Summarise the new report on {company}."},
-  {"template_id": "ask_reports_this_month", "screen": "ask", "trigger": "always", "text": "Which reports were published this month?"},
+  {"template_id": "ask_rating_target", "screen": "ask", "trigger": "always", "text": "What are the rating and the price target on {ticker}?"},
+  {"template_id": "ask_risks", "screen": "ask", "trigger": "always", "text": "Which risks do the reports list for {company}?"},
+  {"template_id": "ask_newest_report", "screen": "ask", "trigger": "always", "text": "What are the key points of the newest report on {company}?"},
   {"template_id": "report_key_points", "screen": "report", "trigger": "always", "text": "What are the key points of this report?"},
   {"template_id": "report_target_basis", "screen": "report", "trigger": "always", "text": "What is the price target on {ticker} based on?"},
   {"template_id": "coverage_rating_change", "screen": "coverage", "trigger": "rating_change_last_7_days", "text": "What do the reports say about the change of rating on {company}?"},

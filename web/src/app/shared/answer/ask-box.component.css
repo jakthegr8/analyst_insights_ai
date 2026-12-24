@@ -31,7 +31,12 @@ textarea {
   color: var(--aia-ink-strong);
   font: inherit;
   font-size: 17px;
+  line-height: 26px;
   resize: none;
+  /* The field grows with the text, up to 8 lines. A browser that cannot do this keeps 2 rows. */
+  field-sizing: content;
+  min-height: calc(2lh + 22px);
+  max-height: calc(8lh + 22px);
 }
 
 textarea::placeholder {
@@ -40,6 +45,7 @@ textarea::placeholder {
 }
 
 .ask {
+  position: relative;
   height: 48px;
   padding: 0 30px;
   border: 1px solid var(--aia-brand);
@@ -51,8 +57,34 @@ textarea::placeholder {
   text-transform: uppercase;
 }
 
+.ask:hover {
+  border-color: var(--aia-brand-dark);
+  background: var(--aia-brand-dark);
+}
+
 [aria-disabled='true'] {
   cursor: not-allowed;
+}
+
+/* Nothing to send, or the server asked to wait. */
+.ask[aria-disabled='true'] {
+  border-color: var(--aia-line-strong);
+  background: var(--aia-card);
+  color: var(--aia-muted);
+}
+
+/* Busy: the ring takes the place of the word, so the button keeps its width. */
+.ask[aria-busy='true'] {
+  color: transparent;
+}
+
+.ask[aria-busy='true']::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -0.5em 0 0 -0.5em;
+  border-color: var(--aia-muted);
+  border-right-color: transparent;
 }
 
 .count {
@@ -99,14 +131,39 @@ textarea::placeholder {
   color: var(--aia-muted);
 }
 
+/* Still there for a screen reader, which reads it with the field. */
+:host(.composer) .count.far {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 :host(.composer) .ask {
   grid-area: ask;
 }
 
 :host(.composer) textarea {
+  min-height: 2lh;
+  max-height: 8lh;
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+/* The button is under the field in this box: the list opens above the field. */
+:host(.composer) .field ul {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+/* A low window: one line, so that the thread keeps its room. */
+@media (max-height: 600px) {
+  :host(.composer) textarea {
+    min-height: 1lh;
+  }
 }
 
 /* The ring of the text area is the ring of the box. A browser with no `:has` keeps the ring of
@@ -186,13 +243,17 @@ textarea::placeholder {
 }
 
 .starters button {
-  min-height: 40px;
+  min-height: 48px;
   padding: 4px 16px;
   border: 1px solid var(--aia-line-strong);
   border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-ink);
   text-align: left;
+}
+
+.starters button:hover {
+  border-color: var(--aia-brand);
 }
 
 /* A white ring around the brand colour: visible on the dark band and on white. */

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-24T13:51:46+00:00",
+  "generatedAt": "2026-12-24T15:08:28+00:00",
   "title": "Design System: Analyst Insights AI",
   "extensions": {
     "colorMeta": {
@@ -196,7 +196,7 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": "the title of a source or of a report in a list (18px in a search hit)."
+        "purpose": "the title of a source or of a report in a list (18px in a search hit). The title of a chat thread is the same weight at 20px."
       },
       "answer": {
         "displayName": "Answer",
@@ -208,7 +208,7 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "navigation tabs, buttons, small headings. A panel heading is the same style at 16px, in Claret."
+        "purpose": "navigation tabs, buttons, small headings. A panel heading is the same style in Claret: 16px for the head of the chat panel, 14px for a section of it."
       },
       "meta": {
         "displayName": "Meta",
@@ -413,6 +413,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "488673addb835cffa9712931e1ba429ef0d1b48c64873f52e28d192683a35479"
+    "digest": "56bd6744dc20cc68d49fd27b0affffaf3316d725baa096a4b0248943d2c08ee2"
   }
 }

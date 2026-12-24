@@ -14,10 +14,19 @@ p {
   margin: 0 0 14px;
 }
 
+.step-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+
 .step {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
   font-size: 15px;
 }
 
@@ -49,11 +58,21 @@ p {
   color: var(--aia-muted);
 }
 
+/* About 74 characters in a line: a longer line is hard to read. */
 .block {
+  max-width: 31em;
   margin-bottom: 14px;
   font-size: 18px;
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+.key {
+  font-weight: 500;
+}
+
+.cite {
+  white-space: nowrap;
 }
 
 .block p {
@@ -72,10 +91,11 @@ p {
   margin-left: 6px;
 }
 
+/* A circle for one or two digits. */
 .citation {
-  min-width: 30px;
+  width: 30px;
   height: 30px;
-  padding: 0 8px;
+  padding: 0;
   border: 1px solid var(--aia-brand);
   border-radius: 50%;
   background: var(--aia-paper);
@@ -94,9 +114,11 @@ p {
   color: var(--aia-muted);
 }
 
+/* A label is not a control, so it has the ink and not the colour of a control. */
 .tag.strong {
-  border-color: var(--aia-brand);
-  color: var(--aia-brand);
+  border-color: var(--aia-ink);
+  color: var(--aia-ink);
+  font-weight: 500;
 }
 
 /* A tag that leads to its source. */
@@ -118,15 +140,42 @@ button.tag:hover {
   background: var(--aia-brand-tint);
 }
 
+.citation:hover {
+  background: var(--aia-band);
+}
+
 .citation.on {
   background: var(--aia-brand);
   color: var(--aia-paper);
+}
+
+.citation.on:hover {
+  background: var(--aia-brand-dark);
+}
+
+/* The value in force, under a sentence with an older value. */
+.block .now {
+  margin-top: 8px;
+  padding: 8px 14px;
+  border-left: 3px solid var(--aia-ink);
+  background: var(--aia-band);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
 .notice {
   padding: 10px 16px;
   border-left: 3px solid var(--aia-ink);
   background: var(--aia-band);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice .plain {
+  margin-top: 10px;
 }
 
 .decline {
@@ -147,6 +196,11 @@ button.tag:hover {
   line-height: 1.5;
 }
 
+.searched {
+  font-size: 15px;
+  color: var(--aia-muted);
+}
+
 .options {
   display: flex;
   flex-wrap: wrap;
@@ -163,6 +217,17 @@ button.tag:hover {
   font-weight: 500;
 }
 
+/* A link with the look of a button. */
+a.plain {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.plain:hover {
+  background: var(--aia-band);
+}
+
 .thumb {
   padding: 0 12px;
 }
@@ -177,6 +242,15 @@ button.tag:hover {
   color: var(--aia-paper);
 }
 
+.thumb[aria-pressed='true']:hover {
+  background: var(--aia-brand-dark);
+}
+
+/* The form of this control is open. */
+.thumb.open {
+  background: var(--aia-band);
+}
+
 .foot {
   display: flex;
   flex-wrap: wrap;
@@ -189,6 +263,17 @@ button.tag:hover {
 
 .saved {
   margin-left: auto;
+}
+
+.problem {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 500;
+  color: var(--aia-brand);
+}
+
+.problem:empty {
+  display: none;
 }
 
 .reasons {
@@ -208,7 +293,11 @@ button.tag:hover {
   font: inherit;
 }
 
-.reasons button {
-  justify-self: start;
+.reasons label {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.reasons .options {
   margin-top: 6px;
 }

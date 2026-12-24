@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { RouterModule } from '@angular/router';
 
 import { AnswerModule } from '../shared/answer/answer.module';
@@ -15,7 +14,6 @@ import { ChatComponent } from './chat.component';
     CommonModule,
     FormsModule,
     MatSidenavModule,
-    MatSlideToggleModule,
     AnswerModule,
     RouterModule.forChild([{ path: '', component: ChatComponent }]),
   ],

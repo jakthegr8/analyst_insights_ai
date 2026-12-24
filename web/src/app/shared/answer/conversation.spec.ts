@@ -15,6 +15,7 @@ import { AnswerModule } from './answer.module';
 import { AskBoxComponent } from './ask-box.component';
 import { Conversation } from './conversation';
 import {
+  block,
   conversation,
   CONVERSATION_ID,
   eventsOf,
@@ -184,6 +185,113 @@ describe('Conversation', () => {
     expect(talk.message).toBe('Too many questions. Try again in 45 seconds.');
     expect(fixture.componentInstance.box.text).toBe(QUESTION);
     expect(talk.busy).toBeFalse();
+  });
+
+  it('Too many questions: no question goes out before the time of the server has passed', () => {
+    jasmine.clock().install();
+    try {
+      show();
+      load();
+      talk.ask({ text: QUESTION });
+      http
+        .expectOne('/api/turns')
+        .flush(null, { status: 429, statusText: 'Too Many', headers: { 'Retry-After': '45' } });
+      expect(talk.held).toBeTrue();
+      talk.ask({ text: QUESTION });
+      http.expectNone('/api/turns');
+      jasmine.clock().tick(44_000);
+      expect(talk.held).toBeTrue();
+      jasmine.clock().tick(1_000);
+      expect(talk.held).toBeFalse();
+      talk.ask({ text: QUESTION });
+      accept();
+      stream.complete();
+      http.expectOne('/api/conversations').flush({ items: [] });
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('says that the connection is lost when a question cannot be sent', () => {
+    show();
+    load();
+    talk.ask({ text: QUESTION });
+    http.expectOne('/api/turns').error(new ProgressEvent('error'));
+    expect(talk.message).toBe('No connection to the server. Check the network, then ask again.');
+    expect(fixture.componentInstance.box.text).toBe(QUESTION);
+    expect(talk.held).toBeFalse();
+  });
+
+  it('A running turn is stopped: what came stays, and the stream is read no more', () => {
+    show();
+    load();
+    talk.ask({ text: QUESTION });
+    accept();
+    stream.next({ event: 'block', data: block() });
+    talk.stopRun();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+    expect(talk.busy).toBeFalse();
+    expect(stream.observed).toBeFalse();
+    expect(talk.turns.map((shown) => [shown.stopped, shown.blocks.length])).toEqual([[true, 1]]);
+    // A stop before the server took the question gives the question back to the box.
+    talk.ask({ text: 'A second question' });
+    talk.stopRun();
+    expect(http.expectOne('/api/turns').cancelled).toBeTrue();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+    expect(fixture.componentInstance.box.text).toBe('A second question');
+  });
+
+  it('asks the question of a failed turn again, with its scope', () => {
+    show();
+    load();
+    const scope = { document_id: 'RPT000123' };
+    talk.askAgain(turn({ status: 'failed', scope }));
+    expect(accept()).toEqual(jasmine.objectContaining({ question: QUESTION, scope }));
+    stream.complete();
+    http.expectOne('/api/conversations').flush({ items: [] });
+  });
+
+  it('moves the focus to the question box when a starter or a follow-up is chosen', () => {
+    show();
+    load();
+    talk.ask({ text: starter.text, suggestion_id: starter.suggestion_id });
+    expect(document.activeElement).toBe(fixture.componentInstance.box.box.nativeElement);
+    accept();
+    stream.complete();
+    http.expectOne('/api/conversations').flush({ items: [] });
+  });
+
+  it('says in its turn that a feedback or a copy was not saved', () => {
+    show();
+    load();
+    talk.sendFeedback(turn(), { rating: 'up' });
+    http.expectOne(`/api/turns/${TURN_ID}/feedback`).flush(null, { status: 500, statusText: 'Error' });
+    expect(talk.problemOf(turn())).toBe('The feedback was not saved. Try again.');
+    expect(talk.problemOf(turn({ turn_id: SECOND_ID }))).toBe('');
+    expect(talk.message).toBe('');
+    talk.recordCopy(turn());
+    expect(talk.problemOf(turn())).toBe('');
+    http.expectOne(`/api/turns/${TURN_ID}/copy`).flush(null, { status: 500, statusText: 'Error' });
+    expect(talk.problemOf(turn())).toBe('The copy was not saved to the record. Copy the answer again.');
+  });
+
+  it('Back from a report: the turn and the source that the user left show as chosen', () => {
+    query.next(convertToParamMap({ conversation: CONVERSATION_ID }));
+    show();
+    load();
+    const later = turn({ turn_id: SECOND_ID });
+    http.expectOne(`/api/conversations/${CONVERSATION_ID}`).flush({ turns: [turn(), later] });
+    talk.select(turn(), source());
+    talk.openReport(source());
+    expect(history.state.place).toEqual({ turn: TURN_ID, source: 1 });
+    expect(went.calls.mostRecent().args[0]).toEqual(['/reports', 'RPT000123']);
+    // Back: the screen opens again, and the address of that entry still holds the place.
+    fixture.destroy();
+    show();
+    load();
+    http.expectOne(`/api/conversations/${CONVERSATION_ID}`).flush({ turns: [turn(), later] });
+    expect([talk.selectedId, talk.activeSource]).toEqual([TURN_ID, 1]);
+    history.replaceState(null, '');
   });
 
   it('stops with its screen: a reply that comes later changes nothing', () => {

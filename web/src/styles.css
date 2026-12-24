@@ -104,6 +104,49 @@ button[aria-busy='true']::before,
   animation: aia-turn 0.8s linear infinite;
 }
 
+/* A switch: a label with a native checkbox of the role `switch`. The label text comes first. The
+   track has the corner of a button, and the knob is square, as every box of the application. */
+.aia-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--aia-muted);
+  cursor: pointer;
+}
+
+.aia-switch input {
+  appearance: none;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-paper) linear-gradient(var(--aia-line-strong), var(--aia-line-strong)) 3px
+    50% / 16px 16px no-repeat;
+  cursor: pointer;
+  transition: background-position 0.12s ease-out;
+}
+
+.aia-switch input:checked {
+  border-color: var(--aia-brand);
+  background-color: var(--aia-brand);
+  background-image: linear-gradient(var(--aia-paper), var(--aia-paper));
+  background-position: calc(100% - 3px) 50%;
+}
+
+/* A forced palette paints no background: the plain checkbox shows the state there. */
+@media (forced-colors: active) {
+  .aia-switch input {
+    appearance: auto;
+    width: 20px;
+    height: 20px;
+  }
+}
+
 /* The line of index.html, which shows until the application has started. */
 .aia-boot {
   margin: 0;
@@ -115,5 +158,9 @@ button[aria-busy='true']::before,
   button[aria-busy='true']::before,
   .aia-wait::before {
     animation: none;
+  }
+
+  .aia-switch input {
+    transition: none;
   }
 }

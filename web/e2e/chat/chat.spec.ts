@@ -3,7 +3,7 @@ import { expect, test } from '../support/app';
 import { askInChat, conversationLink, motion, openChat, watchSideScroll } from './chat';
 
 // The chat view (docs/specs/09-web-ui.md, "The two views"). The server takes 10 questions a
-// minute for each user: p01 has 5 here, p02 has 3, and p04 has 1. `views.spec.ts` has 1 as p02.
+// minute for each user: p01 has 5 here, p02 has 3, and p04 has 3. `views.spec.ts` has 1 as p02.
 
 const ANSWERED = 'What drives grain carloads at ZZRL?';
 const DECLINED = 'What is our view on ZZBK?';
@@ -41,6 +41,15 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
   await expect(panel.getByTestId('panel-for')).toContainText(ANSWERED);
   await expect(panel.getByTestId('source').first()).toBeVisible();
   await expect(panel.getByTestId('checks')).toContainText('Evidence gate');
+  // The sources of one report stand in one box, and one line gives the result of the checks.
+  await expect(panel.getByTestId('source-report').first().locator('.title')).toBeVisible();
+  await expect(panel.getByTestId('checks-summary')).toContainText('sentences passed');
+  await expect(turn.getByTestId('view-line')).toContainText('firm view');
+  // The question stands at the upper end of the thread: the user reads the answer from its start.
+  await expect(turn.getByTestId('asked')).toBeInViewport({ ratio: 1 });
+  expect(await page.getByTestId('thread').evaluate((thread) => thread.scrollTop)).toBe(0);
+  await expect(page).toHaveTitle(`${ANSWERED} · Analyst Insights AI`);
+  await expect(page.getByTestId('question')).toBeFocused();
   await expect(turn.getByTestId('turn-panel')).toHaveText('Sources and checks');
   await expect(turn.getByTestId('turn-panel')).toHaveAttribute('aria-expanded', 'true');
 
@@ -77,6 +86,13 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
     await expect(page.getByTestId('side-bar')).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId('asked')).toHaveText([ANSWERED]);
+    // Back from a report: the source that the user left shows as chosen, with its sentences.
+    await expect(panel.locator('.source.active')).toHaveCount(1);
+    await expect(page.locator('.turn .block.cited').first()).toBeVisible();
+    // Escape on the source leads back to its number in the thread.
+    await panel.locator('.source.active').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.turn .citation.on').first()).toBeFocused();
   });
 
   await test.step('The user turns the suggestions off', async () => {
@@ -268,6 +284,66 @@ test('The chat view on a narrow window: the side bar and the panel open over the
   await expect(turn.getByTestId('turn-panel')).toBeFocused();
   // Nothing is wider than the window.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('The chat view on a window of middle width: the panel stands beside the thread', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await openChat(page, 'p04');
+  const frame = page.locator('aia-chat-frame > mat-sidenav-container');
+  const panel = page.locator('#aia-panel');
+  // The empty screen has no panel, and keeps its side bar.
+  await expect(frame).not.toHaveClass(/rail/);
+  await askInChat(page, ANSWERED);
+  // The panel is beside the thread and not over it, and the side bar is a rail.
+  await expect(panel).toHaveClass(/mat-drawer-side/);
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await expect(frame).toHaveClass(/rail/);
+  const thread = await page.getByTestId('thread').boundingBox();
+  const beside = await panel.boundingBox();
+  expect(thread!.x + thread!.width).toBeLessThanOrEqual(beside!.x + 1);
+  // "Show the side bar": the two do not fit beside the thread, so the panel closes.
+  await page.getByTestId('side-toggle').click();
+  await expect(frame).not.toHaveClass(/rail/);
+  await expect(page.getByTestId('panel')).toBeHidden();
+  // The rail comes back with the panel, and has a way to the conversations.
+  await page.getByTestId('turn-panel').click();
+  await expect(frame).toHaveClass(/rail/);
+  await page.getByTestId('conversations-toggle').click();
+  await expect(page.locator('#aia-side-conversations')).toBeFocused();
+
+  await test.step('A thread in the chat view: the newest question stands at the upper end', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const second = await askInChat(page, 'Which risks do the reports list for Sample Rail Co.?');
+    const offset = () =>
+      second.evaluate((turn) => {
+        const thread = turn.closest('[data-testid="thread"]')!;
+        return Math.round(turn.getBoundingClientRect().top - thread.getBoundingClientRect().top);
+      });
+    // 28 pixels of room above the turn, give or take the rounding of a part of a pixel.
+    const atTheTop = async () => Math.abs((await offset()) - 28) <= 2;
+    expect(await atTheTop()).toBe(true);
+    // The same holds when the conversation opens again.
+    await page.reload();
+    await expect(second.getByTestId('saved')).toBeVisible();
+    await expect.poll(atTheTop).toBe(true);
+  });
+});
+
+test('The control Skip: the first stop of the Tab key leads to the question box', async ({ page }) => {
+  await openChat(page, 'p02');
+  const skip = page.getByTestId('skip');
+  await expect(page.getByTestId('question')).toBeFocused();
+  // The stop before the first control of the side bar.
+  await page.getByTestId('side-toggle').focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveText('Skip to the question box');
+  await expect(skip).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('question')).toBeFocused();
+  await expect(skip).not.toBeInViewport();
 });
 
 test('Keyboard only in the chat view: ask, open a source, close both sides, open a screen', async ({

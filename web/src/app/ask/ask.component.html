@@ -6,6 +6,7 @@
       placeholder="Ask about a company, a report or a topic"
       [starters]="talk.turns.length ? [] : talk.starters"
       [busy]="talk.busy"
+      [held]="talk.held"
       (ask)="talk.ask($event)"
     ></aia-ask-box>
     <div class="scope" role="group" aria-label="Scope of the next question" data-testid="scope">
@@ -27,7 +28,7 @@
   <p class="message" role="alert" data-testid="message">{{ talk.message }}</p>
   @if (talk.retry; as again) {
     <div class="load-failed" role="alert" data-testid="load-failed">
-      <p>This could not be loaded.</p>
+      <p>{{ talk.retryText }}</p>
       <button type="button" class="plain" (click)="again()">Try again</button>
     </div>
   }
@@ -51,7 +52,12 @@
           <aia-turn
             [turn]="turn"
             [active]="talk.selectedId === turn.turn_id ? talk.activeSource : null"
+            [reportCount]="session.reportCount"
+            [problem]="talk.problemOf(turn)"
             (openSource)="openSource(turn, $event)"
+            (clearSource)="talk.select(turn)"
+            (stop)="talk.stopRun()"
+            (again)="talk.askAgain(turn)"
             (askAllReports)="talk.askAll(turn)"
             (chooseOption)="talk.chooseCompany(turn, $event)"
             (feedback)="talk.sendFeedback(turn, $event)"
@@ -77,6 +83,7 @@
         [sources]="talk.selected?.sources ?? []"
         [active]="talk.activeSource"
         (openReport)="talk.openReport($event)"
+        (choose)="talk.selected && talk.select(talk.selected, $event)"
       ></aia-sources>
       <aia-checks [checks]="talk.selected?.checks ?? null"></aia-checks>
 

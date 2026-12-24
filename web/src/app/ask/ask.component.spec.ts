@@ -220,6 +220,12 @@ describe('AskComponent', () => {
       await settle();
       expect(text('message')).toBe(`Too many questions. Try again ${wait}.`);
       expect((parts('question')[0] as HTMLTextAreaElement).value).toBe(QUESTION);
+      // No question goes out before the time has passed, and the button shows it.
+      expect(parts('ask')[0].getAttribute('aria-disabled')).toBe('true');
+      parts('ask')[0].click();
+      http.expectNone('/api/turns');
+      fixture.componentInstance.talk.held = false; // the time has passed
+      fixture.detectChanges();
     }
   });
 
@@ -319,7 +325,9 @@ describe('AskComponent', () => {
     expect(call.request.body).toEqual({ rating: 'down', reason: 'wrong_source' });
     call.flush(null, { status: 500, statusText: 'Error' });
     await settle();
-    expect(text('message')).toBe('The feedback was not saved. Try again.');
+    // In the foot of its turn, and not far from it.
+    expect(text('turn-problem')).toBe('The feedback was not saved. Try again.');
+    expect(text('message')).toBe('');
     fixture.componentInstance.talk.recordCopy(turn());
     http.expectOne(`/api/turns/${TURN_ID}/copy`).flush(null);
   });
@@ -367,7 +375,9 @@ describe('AskComponent', () => {
       .expectOne('/api/starters?screen=ask')
       .flush(failed, { status: 500, statusText: 'Internal Server Error' });
     await settle();
-    expect(text('load-failed')).toBe('This could not be loaded.Try again');
+    expect(text('load-failed')).toBe(
+      'The starter questions and your conversations could not be loaded.Try again',
+    );
     expect(page.textContent).not.toContain('A server text');
     parts('load-failed')[0].querySelector('button')?.click();
     http.match('/api/starters?screen=ask').at(-1)?.flush({ items: [] });

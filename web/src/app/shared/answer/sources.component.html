@@ -1,67 +1,84 @@
 @if (sources.length) {
   <section data-testid="sources">
     <h3>Sources</h3>
-    <ol>
-      @for (source of sources; track source.no) {
-        <li
-          class="source"
-          data-testid="source"
-          tabindex="-1"
-          [class.active]="source.no === active"
-          [attr.aria-current]="source.no === active ? 'true' : null"
-        >
-          <p class="meta">
-            {{ source.no }}
-            @if (source.doc_kind) {
-              · {{ source.doc_kind }}
-            }
-            @if (source.published_at) {
-              · {{ source.published_at | aiaUtc }}
-            }
-            @if (pagesOf(source); as text) {
-              · {{ text }}
-            }
-            @if (source.analyst_name) {
-              · {{ source.analyst_name }}
-            }
-          </p>
-          <p class="title">{{ source.title ?? source.label }}</p>
-          @if (source.quote) {
-            <p data-testid="quote">{{ source.quote }}</p>
+    <!-- One box for each report, with its passages under one title. -->
+    <ol class="reports">
+      @for (report of reports; track report.key) {
+        <li class="report" data-testid="source-report">
+          <p class="title">{{ report.title }}</p>
+          @if (report.meta) {
+            <p class="meta">{{ report.meta }}</p>
           }
-          @if (source.title && source.label) {
-            <p>{{ source.label }}</p>
-          }
-          @if (source.stated; as stated) {
+          <ol>
+            @for (source of report.sources; track source.no) {
+              <!-- Escape leads back to the sentence that cites the source. -->
+              <li
+                class="source"
+                data-testid="source"
+                tabindex="-1"
+                [class.active]="source.no === active"
+                [attr.aria-current]="source.no === active ? 'true' : null"
+                (keydown.escape)="leave.emit(source)"
+              >
+                <!-- The number looks as it looks in the answer, and marks its sentences. -->
+                <button
+                  type="button"
+                  class="no"
+                  data-testid="source-no"
+                  [attr.aria-label]="'Source ' + source.no + ': mark its sentences'"
+                  [attr.aria-pressed]="source.no === active"
+                  (click)="choose.emit(source.no === active ? null : source)"
+                >
+                  {{ source.no }}
+                </button>
+                <div class="text">
+                  @if (pagesOf(source); as text) {
+                    <p class="meta">{{ text }}</p>
+                  }
+                  @if (source.quote) {
+                    <p data-testid="quote">{{ quoteOf(source) }}</p>
+                  }
+                  @if (source.title && source.label) {
+                    <p>{{ source.label }}</p>
+                  }
+                  @if (source.current; as current) {
+                    <p class="values" data-testid="current">
+                      <strong>On the coverage list now:</strong>
+                      <ng-container *ngTemplateOutlet="values; context: { $implicit: current }" />
+                    </p>
+                  }
+                  @if (source.can_open !== false && source.document_id) {
+                    <!-- A link: it opens in a new tab too. A plain click keeps the marked passage. -->
+                    <a
+                      class="open"
+                      data-testid="open-report"
+                      [href]="reportLink(source.document_id, source.page_from)"
+                      [attr.aria-label]="'Open the report of source ' + source.no"
+                      (click)="open($event, source)"
+                      >Open the report</a
+                    >
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+          @if (report.stated; as stated) {
             <p class="values" data-testid="stated">
               Stated in the report:
               <ng-container *ngTemplateOutlet="values; context: { $implicit: stated }" />
             </p>
           }
-          @if (source.current; as current) {
-            <p class="values" data-testid="current">
-              <strong>On the coverage list now:</strong>
-              <ng-container *ngTemplateOutlet="values; context: { $implicit: current }" />
+          @if (report.closed) {
+            <p class="values closed" data-testid="report-closed">
+              This report cannot be opened. The passages above are the parts that the answer
+              used.
             </p>
           }
-          @if (source.newer_report; as newer) {
+          @if (report.newer; as newer) {
             <p class="values" data-testid="newer-report">
-              <a [href]="reportLink(newer.document_id)"
-                >A newer report was published on {{ newer.published_at | aiaUtc }}</a
-              >
+              A newer report was published on {{ newer.published_at | aiaUtc }}.
+              <a [href]="reportLink(newer.document_id)">Open the newer report</a>
             </p>
-          }
-          @if (source.can_open === false) {
-            <p data-testid="report-closed">This report is not available.</p>
-          } @else if (source.document_id) {
-            <button
-              type="button"
-              data-testid="open-report"
-              [attr.aria-label]="'Open the report of source ' + source.no"
-              (click)="openReport.emit(source)"
-            >
-              Open the report
-            </button>
           }
         </li>
       }

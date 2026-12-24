@@ -34,13 +34,13 @@ S7 builds these. S8 uses them and changes none.
 | `ApiService` | | | One method per operation of the API description, named as its `operationId` |
 | `TurnStreamService` | `turn_id` | An observable of stream events | Opens an `EventSource`, parses each event, completes on the event `done` or `failed`. The `error` of the event source itself means a lost connection: the service reconnects with the last event identifier |
 | `SessionService` | | The session state | Loads the session at start; signs in and out; holds `report_count` |
-| `aia-ask-box` | `placeholder`, `starters`, `busy` | `ask` with the text and an optional `suggestion_id` | A text area of up to 2,000 characters with a counter, the company type-ahead and the starter chips |
-| `aia-turn` | `turn` (a turn, running or ended). Content of the screen: one control for this turn | `openSource`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps, the label, the source line, blocks with citation numbers, view tags and labels, notices, a decline with its offer, the saved time. With the class `free` it has no frame |
-| `aia-sources` | `sources`, `active` | `openReport` | The source list with quote, pages, date, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
-| `aia-checks` | `checks` | | The five lines of "Checks on this turn" |
-| `aia-suggestions` | `items`, `ended` (false while the turn runs) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions" |
+| `aia-ask-box` | `placeholder`, `starters`, `busy`, `held` (the server asked to wait) | `ask` with the text and an optional `suggestion_id` | A text area of up to 2,000 characters that grows with the text up to 8 lines, with a counter, the company type-ahead and the starter chips |
+| `aia-turn` | `turn` (a turn, running or ended), `active`, `reportCount`, `problem` (a copy or a feedback of this turn that the server did not take). Content of the screen: one control for this turn | `openSource`, `clearSource`, `stop`, `again`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps with the control "Stop", the label, the source line, the view line, blocks with citation numbers, view tags and labels, notices, a decline with its offer and its next steps, the saved time. With the class `free` it has no frame |
+| `aia-sources` | `sources`, `active` | `openReport`, `choose` (the number of a source), `leave` (Escape on a source) | The source list, one box for each report: its title, kind, date and analyst, a row for each passage with number, pages and quote, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
+| `aia-checks` | `checks` | | The five lines of "Checks on this turn", each with one line that says what the check does. `checkSummary` gives the result in one line |
+| `aia-suggestions` | `items`, `ended` (false while the turn runs) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions". The look of the switch is the class `aia-switch` of `styles.css` |
 | `aia-report-viewer` (S8) | `document_id`, `page`, `highlight` | `pageChange` | The PDF from `getReportFile`, opened at a page |
-| `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, and the conversation in the address. `#/ask` and `#/chat` use it |
+| `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, stop, ask again, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, the wait after too many questions, and the conversation in the address. `#/ask` and `#/chat` use it |
 | `ConversationListService` | | The conversations of the user | Reads `listConversations` once for all readers, and forgets the list at sign-out |
 
 ## Requirements
@@ -129,11 +129,21 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **WHEN** a turn is running
 - **THEN** the status step of the latest `status` event is shown, and the ask box is busy
 
+#### Scenario: A running turn is stopped
+
+- **WHEN** the user chooses "Stop" beside the status step
+- **THEN** the screen reads the stream no more, and the ask box is free again
+- **AND** the blocks that came stay, with the line "Stopped. This answer is not complete."
+- **AND** the server ends the turn and saves its record as for every turn
+
 #### Scenario: Blocks arrive
 
 - **WHEN** a `block` event of the kind `sentence` arrives
-- **THEN** the sentence is added to the answer with its citation numbers and its view tag
+- **THEN** the sentence is added to the answer with its citation numbers, and with its view tag
+  when its view is not the firm view
 - **AND** a screen reader hears it: the answer is a live region
+- **AND** a sentence that is one row of a table, as "Rating | Buy", shows as a name and its
+  value: "Rating: Buy"
 
 #### Scenario: A labelled sentence
 
@@ -141,20 +151,42 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **THEN** the sentence shows the text of the label: "Newer value on the coverage list" for
   `stale_number`, "Calculated" for `calculated`, "Older source" for `older_evidence`, "Partial"
   for `partial`, "More than one speaker in the source" for `mixed_attribution`
-- **AND** for `stale_number` the source shows the current value and its date
+- **AND** for `stale_number` the current value and its date show under the sentence, and at its
+  source
 
 #### Scenario: A citation is chosen
 
 - **WHEN** the user chooses a citation number
-- **THEN** the sources panel shows that source with its quote, and "Open the report" leads to the
-  report screen at the cited page
+- **THEN** the sources panel shows that source with its quote, and the link "Open the report"
+  leads to the report screen at the cited page
 - **AND** each sentence that cites this source is marked, and its number shows as chosen
+- **AND** a second choice of the chosen number takes the mark away
 
-#### Scenario: A view tag is chosen
+#### Scenario: The view of a sentence
 
-- **WHEN** the user chooses the view tag of a sentence that has a citation
-- **THEN** the screen shows the first source of that sentence, as for its citation number
-- **AND** a sentence with no citation shows its view tag as text, with no control
+- **WHEN** an answer has a sentence with the firm view
+- **THEN** one line above the sentences says "Each sentence gives the firm view, as the cited
+  report states it. A tag marks another view.", and no sentence of the firm view has a tag
+- **AND** a sentence with another view shows its view tag as text, with no control: the citation
+  number leads to the source
+
+#### Scenario: The sources of one report
+
+- **WHEN** an answer cites two passages of one report
+- **THEN** the sources panel shows one box for the report with its title, kind, date and analyst,
+  and in it a row for each passage with its number, its pages and its quote
+- **AND** the number of a row has the look of a citation number. It marks the sentences that cite
+  the source, and a second choice takes the mark away
+- **AND** the Escape key on a source gives the event `leave`, with which a screen leads the focus
+  back to the sentence
+- **AND** a quote of a table keeps its rows, and a quote that was cut ends with "…"
+
+#### Scenario: A report that cannot be opened
+
+- **WHEN** a source has `can_open` `false`
+- **THEN** its report shows no link "Open the report", and once the line "This report cannot be
+  opened. The passages above are the parts that the answer used."
+- **AND** no reason shows
 
 #### Scenario: Back from a report
 
@@ -162,6 +194,7 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **THEN** the ask screen shows the same conversation with its answers and sources
 - **AND** the next question continues that conversation
 - **AND** the same holds after a reload of the ask screen
+- **AND** the turn and the source that the user left for the report show as chosen
 - **AND** the address of the ask screen holds the conversation: `#/ask?conversation=<id>`. An
   address of a conversation that does not exist, or that belongs to another user, shows an empty
   screen with "This conversation is not available."
@@ -172,6 +205,8 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **THEN** the question is "what about Sample Rail Co. (ZZRL)": the option replaces every typed
   word that matched it
 - **AND** at every width the open list leaves the Ask button free
+- **AND** a mark at the end of the typed word, as in "ZZRL?", is not part of the name that is
+  looked up, and stays after the chosen name
 
 #### Scenario: A notice
 
@@ -182,6 +217,9 @@ SHALL show each block when its event arrives, and nothing that the server did no
 
 - **WHEN** a `decline` event arrives
 - **THEN** the screen shows "No answer shown", the reason text, and the offer when there is one
+- **AND** a decline for lack of evidence after a search says where the search looked: "Searched:
+  the 208 reports that you can read. Too little evidence for an answer."
+- **AND** such a decline with no offer has two links: "Find a report" and "Coverage and ratings"
 
 #### Scenario: A clarification
 
@@ -201,12 +239,16 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **WHEN** the stream ends with the event `failed`, or cannot be opened after 3 tries
 - **THEN** the screen shows "The assistant cannot answer at the moment." and the ask box is free
   again
+- **AND** the turn has a control "Ask again", which sends the same question with the same scope
+- **AND** a question that could not be sent for lack of a connection shows "No connection to the
+  server. Check the network, then ask again."
 
 #### Scenario: Too many questions
 
 - **WHEN** `createTurn` replies 429
 - **THEN** the screen shows how long to wait, from `Retry-After`: in seconds under 2 minutes, in
   minutes under 2 hours, and in hours above that
+- **AND** the Ask button cannot be used, and looks so, until that time has passed
 
 ### Requirement: The ask screen keeps the conversations of the user
 
@@ -234,8 +276,8 @@ conversation" control.
 ### Requirement: The user can turn the suggestions off
 
 The part `aia-suggestions` SHALL show a heading row: the heading "Suggested follow-ups" and, at
-its right end, a switch with the label "Suggestions". The switch is a native checkbox with the
-role `switch`. The browser keeps the choice under the name `aia.suggestions`, and the start
+its right end, the label "Suggestions" with its switch after it. The switch is a native checkbox
+with the role `switch`. The browser keeps the choice under the name `aia.suggestions`, and the start
 value is on. One choice holds for every screen with a question box.
 
 While the switch is off:
@@ -244,8 +286,9 @@ While the switch is off:
 - Every turn that a screen sends holds `suggestions: false`
   ([07-suggestions.md](07-suggestions.md)). The server then makes no call for suggestions, and
   the turn ends sooner.
-- Under a turn that has ended, the part shows the heading row and the line "Suggestions are
-  off.", so that the user can turn them on again. It shows nothing while the turn runs.
+- Under a turn that has ended, the part shows one row: the line "Suggestions are off." in the
+  place of the heading, and the switch, so that the user can turn them on again. It shows nothing
+  while the turn runs.
 
 While the switch is on, the part shows the chips of a turn that has some, and nothing for a
 turn with none. One case is different: the user turns the switch on under a turn with no
@@ -283,11 +326,14 @@ citation numbers, and the source list. It SHALL then call `recordCopy`.
 - **WHEN** the user copies an answer
 - **THEN** the first line of the copied text is the label
 - **AND** one copy event is recorded
+- **AND** the turn shows "Copied" for 3 seconds
 
 ### Requirement: Feedback is one click and an optional reason
 
 Each ended turn SHALL have a thumbs-up and a thumbs-down control. Thumbs-down opens a reason
-list and a comment field of up to 1,000 characters.
+list and a comment field of up to 1,000 characters, with the buttons "Send" and "Cancel". After a
+feedback the turn shows "Feedback sent". A feedback or a copy that the server did not take shows
+its text in the foot of that turn.
 
 #### Scenario: Thumbs-down
 
@@ -448,6 +494,8 @@ A wait SHALL show where it starts. The sign of a wait is a ring that turns. One 
 
 - **WHEN** a read call returns 500
 - **THEN** the screen shows "This could not be loaded." and a "Try again" button
+- **AND** the ask screen and the chat screen name what could not be loaded: "The conversation
+  could not be loaded.", or "The starter questions and your conversations could not be loaded."
 - **AND** no error code or server text is shown
 
 #### Scenario: A button waits
@@ -613,13 +661,17 @@ The sign-in screen has the header and the footer in both views.
 
 In the chat view the shell SHALL NOT draw the header, the tabs and the footer. It SHALL draw a
 side bar on the left with: the mark and the name of the product, "New conversation", links to the
-three screens, the conversations of the user with title and date, newest first, the display name
-with the role and the side, sign-out, and the credit line.
+three screens, the conversations of the user with title, date and time, newest first, the
+display name with the role and the side, sign-out, and the credit line. The line of the open
+conversation is the current one: the address names it.
 The report search, the report screen and the coverage screen open in this frame, and their content
 does not change.
 
 The side bar, and the panel of the chat screen, are side navs of Angular Material. Each has a
 toggle with `aria-expanded` and `aria-controls`, and the browser keeps each state.
+
+The first stop of the Tab key in the frame is a control that shows only while it has the focus:
+"Skip to the question box" on the chat screen, and "Skip to the screen" on the other screens.
 
 #### Scenario: The side bar closes to a rail
 
@@ -627,7 +679,8 @@ toggle with `aria-expanded` and `aria-controls`, and the browser keeps each stat
 - **THEN** the side bar shows icons only, each with a name, and the account is a menu with
   sign-out
 - **AND** the toggle is named "Show the side bar", has `aria-expanded` `false`, and keeps the focus
-- **AND** the label "Proof of concept · sample data" shows at the upper end of the chat screen
+- **AND** the rail has a control "Your conversations". It opens the side bar, and the focus is on
+  the heading of the list
 - **AND** the side bar is still a rail after the page loads again
 
 #### Scenario: A screen in the chat frame
@@ -644,23 +697,53 @@ toggle with `aria-expanded` and `aria-controls`, and the browser keeps each stat
 - **AND** the side bar and the panel open over the thread
 - **AND** the Escape key, a click beside it, and a link of the side bar close it
 
-The panel lies over the thread from 1,200 pixels down, because the thread needs the room.
+#### Scenario: The chat view on a window of middle width
+
+- **WHEN** the window is from 901 to 1,200 pixels wide, and the panel of the chat screen is open
+- **THEN** the panel stands beside the thread, and the side bar is a rail
+- **AND** "Show the side bar" opens the side bar and closes the panel: the two do not fit beside
+  the thread
+
+#### Scenario: The control Skip
+
+- **WHEN** the user presses the Tab key once on the chat screen, and chooses "Skip to the question
+  box"
+- **THEN** the focus is in the question box
+- **AND** on another screen of the frame the control is "Skip to the screen", and the focus goes
+  to the screen
 
 ### Requirement: The chat screen shows a conversation as a thread
 
 `#/chat` SHALL show the turns of the conversation with the oldest first, the question box under
 the thread, and a panel on the right with the sources and the checks of one turn. The question box
-is one box. It holds the text, the scope control, the counter and the Ask button, in this order.
+is one box. It holds the text, the scope, the counter and the Ask button, in this order. The
+counter shows from 1,600 characters. With no report to choose, the scope is the line "Scope: all
+208 reports that you can read". With a report it is two buttons, and the report shows by its
+title.
 It SHALL use the
 shared parts and the conversation logic of `#/ask`, and keep the conversation in the address as
 `#/ask` does. Each ended turn SHALL have a control that opens the panel for this turn: "Sources and
 checks", or "Checks on this turn" when the turn has no source. The empty screen shows the large
-mark, the title and the starter questions.
+mark, the title and the starter questions, each with the look of a follow-up chip.
+
+The first question names the conversation: the title above the thread, in the column of the
+thread, and the title of the browser tab. A question on one report has the title of the report
+before it.
+
+The head of the panel stays in view while the panel scrolls. It holds the control "Help", which
+shows a short text on what to ask, the citation numbers, the views and the checks. Under the
+head, one line gives the result of the checks, as "Checks: 10 of 10 sentences passed and are
+shown.", and leads to the checks, which stand under the sources. The keyboard can scroll the
+panel as it can scroll the thread.
 
 #### Scenario: A thread in the chat view
 
 - **WHEN** the user asks a question on `#/chat`
 - **THEN** the question shows at the end of the thread, and the answer under it, block by block
+- **AND** the question stands at the upper end of the thread, and stays there while the answer
+  grows: the user reads the answer from its start
+- **AND** the same holds when an earlier conversation opens: its newest question stands at the
+  upper end
 - **AND** the panel shows the sources and the checks of this turn
 - **AND** the address holds the conversation
 
@@ -668,7 +751,10 @@ mark, the title and the starter questions.
 
 - **WHEN** a turn is declined
 - **THEN** the thread shows the decline, and the turn has the control "Checks on this turn"
-- **AND** the panel shows "No report was read for this question." and the checks
+- **AND** the panel says "For the question" and not "For the answer to"
+- **AND** the panel shows the checks, and why it lists no source: "The reports were searched. Too
+  little evidence was found, so no source is listed." after a search, and else "No report was read
+  for this question."
 
 #### Scenario: A citation in the chat view
 
@@ -676,6 +762,8 @@ mark, the title and the starter questions.
 - **THEN** the panel opens with the sources of that turn, and the source is marked and has the
   focus
 - **AND** each sentence of the thread that cites this source is marked
+- **AND** the Escape key on the source leads the focus back to the citation number
+- **AND** when the panel closes, no sentence stays marked
 
 #### Scenario: The question box of the chat view
 
@@ -704,11 +792,14 @@ mark, the title and the starter questions.
 - **WHEN** the user chooses "New conversation"
 - **THEN** the empty screen shows, and the focus is in the question box
 - **AND** the next question is sent with no `conversation_id`
+- **AND** no line of the conversations is the current one
+- **AND** the focus is in the question box too when `#/chat` opens with no conversation
 
 #### Scenario: A starter question in the chat view
 
 - **WHEN** the user chooses a starter question of the empty screen
 - **THEN** it is asked with its `suggestion_id`
+- **AND** the focus is in the question box, as after the choice of a follow-up chip
 
 #### Scenario: Keyboard only in the chat view
 
@@ -726,9 +817,11 @@ mark, the title and the starter questions.
 
 The mark of the side bar SHALL wake once when the application opens. The mark of the side bar and
 the mark beside an answer SHALL turn while a request runs. The large mark of the empty screen
-SHALL blink, and a slide toggle "Motion" beside it stops the blink; the browser keeps this choice.
-All of it is CSS keyframes. When the system asks for reduced motion, no mark moves, the toggle
-"Motion" does not show, and the side bar and the panel open with no slide.
+SHALL blink, and a switch "Motion" beside it stops the blink; the browser keeps this choice. The
+switch is a native checkbox with the role `switch` and the look of the switch "Suggestions".
+All of it is CSS keyframes. When the system asks for reduced motion, no mark moves, the switch
+"Motion" does not show, and the side bar and the panel open with no slide. The empty screen
+comes in one step of 0.2 seconds.
 
 #### Scenario: The mark turns while a request runs
 
@@ -745,7 +838,7 @@ All of it is CSS keyframes. When the system asks for reduced motion, no mark mov
 #### Scenario: Reduced motion in the chat view
 
 - **WHEN** the system asks for reduced motion
-- **THEN** no mark moves, and the toggle "Motion" does not show
+- **THEN** no mark moves, and the switch "Motion" does not show
 
 ### Requirement: Each view can be removed
 
@@ -786,8 +879,8 @@ To remove the classic view:
   view imports a file of the classic view
 - **AND** only the files of the row "Both views exist" import the view setting
 
-The parts of the chat view have these `data-testid` values: `side-bar`,
-`side-toggle`, `menu-toggle`, `new-conversation`, `new-conversation-top`, `navigation`,
-`conversations`, `no-conversations`, `account`, `user`, `role`, `sign-out`, `thread`, `title`,
-`asked`, `turn-panel`, `panel`, `panel-toggle`, `panel-for`, `no-sources`, `empty`, `starters`,
-`message` and `scope`.
+The parts of the chat view have these `data-testid` values: `skip`, `side-bar`,
+`side-toggle`, `menu-toggle`, `conversations-toggle`, `new-conversation`, `new-conversation-top`,
+`navigation`, `conversations`, `no-conversations`, `account`, `user`, `role`, `sign-out`,
+`thread`, `title`, `asked`, `turn-panel`, `panel`, `panel-toggle`, `panel-for`, `help-toggle`,
+`help`, `checks-summary`, `no-sources`, `empty`, `motion`, `starters`, `message` and `scope`.

@@ -48,7 +48,7 @@ import { View, ViewService } from './view.service';
       background: var(--aia-paper);
       color: var(--aia-brand);
       font: inherit;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 500;
       line-height: 16px;
       letter-spacing: var(--aia-caps-spacing);

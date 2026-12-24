@@ -21,6 +21,8 @@ export interface AskEvent {
 }
 
 let boxes = 0;
+/** The marks that end a sentence or a part of it, at the end of a word. */
+const END_MARKS = /[?!.,;:]+$/;
 
 /**
  * The question box: a text area of up to 2,000 characters with a counter, the company
@@ -36,6 +38,8 @@ export class AskBoxComponent implements OnInit, OnDestroy {
   @Input() placeholder = '';
   @Input() starters: Suggestion[] = [];
   @Input() busy = false;
+  /** The server asked to wait: no question can be sent now. */
+  @Input() held = false;
   @Output() readonly ask = new EventEmitter<AskEvent>();
 
   @ViewChild('box', { static: true }) box!: ElementRef<HTMLTextAreaElement>;
@@ -76,7 +80,8 @@ export class AskBoxComponent implements OnInit, OnDestroy {
   }
 
   typed(): void {
-    this.word.next(this.lastWord());
+    // "upside on ZZRL?": the mark at the end is not part of the name.
+    this.word.next(this.lastWord().replace(END_MARKS, ''));
   }
 
   close(): void {
@@ -107,8 +112,10 @@ export class AskBoxComponent implements OnInit, OnDestroy {
   take(company: CompanyOption): void {
     const box = this.box.nativeElement;
     const end = box.selectionStart;
-    const start = this.startOf(company, end - this.lastWord().length);
-    const name = `${company.name} (${company.ticker}) `;
+    const typed = this.lastWord();
+    const start = this.startOf(company, end - typed.length);
+    // A mark at the end of the typed word stays after the name.
+    const name = `${company.name} (${company.ticker})${END_MARKS.exec(typed)?.[0] ?? ''} `;
     const text = this.text.slice(0, start) + name + this.text.slice(end).trimStart();
     this.close();
     if (text.length > this.max) return;
@@ -119,14 +126,15 @@ export class AskBoxComponent implements OnInit, OnDestroy {
 
   send(): void {
     const text = this.text.trim();
-    if (!text || this.busy) return;
+    if (!text || this.busy || this.held) return;
     this.text = '';
     this.close();
     this.ask.emit({ text });
   }
 
   start(starter: Suggestion): void {
-    if (!this.busy) this.ask.emit({ text: starter.text, suggestion_id: starter.suggestion_id });
+    if (this.busy || this.held) return;
+    this.ask.emit({ text: starter.text, suggestion_id: starter.suggestion_id });
   }
 
   /** Where the typed words that belong to the company start. `start` is the start of the last one. */

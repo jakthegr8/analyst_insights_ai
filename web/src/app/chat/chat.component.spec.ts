@@ -5,7 +5,6 @@ import { ANIMATION_MODULE_TYPE } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
 
@@ -15,11 +14,13 @@ import { TurnStreamService } from '../core/turn-stream.service';
 import { AnswerModule } from '../shared/answer/answer.module';
 import {
   askAllReports,
+  checks,
   conversation,
   CONVERSATION_ID,
   eventsOf,
   QUESTION,
   session,
+  source,
   starter,
   turn,
   TURN_ID,
@@ -51,7 +52,7 @@ describe('ChatComponent', () => {
     narrow = new BehaviorSubject<{ matches: boolean }>({ matches: false });
     TestBed.configureTestingModule({
       declarations: [ChatComponent],
-      imports: [FormsModule, MatSidenavModule, MatSlideToggleModule, AnswerModule],
+      imports: [FormsModule, MatSidenavModule, AnswerModule],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -71,6 +72,7 @@ describe('ChatComponent', () => {
     http.match(({ url }) => url === '/api/companies'); // the type-ahead has its own tests
     http.verify();
     localStorage.clear();
+    fixture?.destroy(); // the title of the tab goes back
   });
 
   /** After the timers of the screen and of the library: the focus is where it goes. */
@@ -135,6 +137,7 @@ describe('ChatComponent', () => {
 
     expect(parts('empty')).toEqual([]);
     expect(text('title')).toBe(QUESTION);
+    expect(document.title).withContext('the tab of the browser').toBe(`${QUESTION} · Analyst Insights AI`);
     expect(parts('asked').map((asked) => asked.textContent?.trim())).toEqual([
       QUESTION,
       SECOND_QUESTION,
@@ -151,13 +154,14 @@ describe('ChatComponent', () => {
     expect(parts('suggestions').length).withContext('under the newest turn only').toBe(1);
   });
 
-  it('A decline in the chat view: the panel says that no report was read', async () => {
+  it('A decline in the chat view: the panel says why it lists no source', async () => {
     const declined = second({
       status: 'declined',
       blocks: [],
       sources: [],
       source_line: null,
       decline: askAllReports,
+      checks: { ...checks, evidence_gate: null },
     });
     await show([turn(), declined]);
     expect(parts('decline').length).toBe(1);
@@ -165,9 +169,21 @@ describe('ChatComponent', () => {
       'Sources and checks',
       'Checks on this turn',
     ]);
+    expect(text('panel-for')).toBe(`For the question “${SECOND_QUESTION}”`);
     expect(text('no-sources')).toBe('No report was read for this question.');
     expect(parts('source')).toEqual([]);
     expect(parts('checks').length).toBe(1);
+    // After a search that found too little, the panel does not say that nothing was read.
+    const gate = { passed: false, top_score: 1.3, kept: 0, dropped: 46 };
+    fixture.componentInstance.talk.turns = [
+      { ...declined, checks: { ...checks, evidence_gate: gate } },
+      turn(),
+    ];
+    await settle();
+    expect(text('no-sources')).toBe(
+      'The reports were searched. Too little evidence was found, so no source is listed.',
+    );
+    expect(text('checks-summary')).toBe('Checks: evidence gate, not passed.');
   });
 
   it('A citation in the chat view: the panel opens for its turn, and the source has the focus', async () => {
@@ -183,6 +199,13 @@ describe('ChatComponent', () => {
     expect(document.activeElement).toBe(active);
     // The first turn cites the source, the second turn has no source.
     expect(page.querySelectorAll('.block.cited').length).toBe(1);
+    // Escape leads back to the number in the thread, and a closed panel leaves no mark.
+    active?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.activeElement).toBe(parts('citation')[0]);
+    parts('panel-toggle')[0].click();
+    await settle();
+    expect(panelOpen()).toBeFalse();
+    expect(page.querySelectorAll('.block.cited').length).toBe(0);
   });
 
   it('The question box of the chat view: the scope control and the Ask button are in the box', async () => {
@@ -194,6 +217,45 @@ describe('ChatComponent', () => {
     expect(box?.contains(button)).toBeTrue();
     expect(scope.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(parts('question')[0].closest('aia-ask-box')?.classList).toContain('composer');
+    // One scope and no other to choose: a line, not a control.
+    expect(text('scope')).toBe('Scope: all 208 reports that you can read');
+    expect(scope.querySelector('button')).toBeNull();
+    // An empty screen: the user can type at once.
+    expect(document.activeElement).toBe(parts('question')[0]);
+  });
+
+  it('A question on one report: the scope and the title name the report by its title', async () => {
+    const scope = { document_id: 'RPT000123' };
+    await show([turn({ scope }), second({ scope, question: null, action: 'summary_short' })]);
+    const name = source().title;
+    expect(text('title')).toBe(`${name}: ${QUESTION}`);
+    expect(parts('asked').map((asked) => asked.textContent?.trim())).toEqual([
+      QUESTION,
+      `Summary of the report ${name}`,
+    ]);
+    const buttons = [...parts('scope')[0].querySelectorAll('button')];
+    expect(buttons.map((button) => button.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'All reports · 208',
+      `This report · ${name}`,
+    ]);
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    expect(buttons[1].getAttribute('title')).toBe('RPT000123');
+  });
+
+  it('The panel of the chat view: one line gives the result of the checks, and Help explains', async () => {
+    await show([turn()]);
+    expect(parts('panel')[0].tabIndex).withContext('the keyboard can scroll it').toBe(0);
+    expect(text('checks-summary')).toBe('Checks: 4 of 5 sentences passed and are shown.');
+    parts('checks-summary')[0].click();
+    expect(document.activeElement).toBe(page.querySelector('aia-checks'));
+    const help = parts('help-toggle')[0];
+    expect(help.getAttribute('aria-expanded')).toBe('false');
+    expect(parts('help')[0].hidden).toBeTrue();
+    help.click();
+    await settle();
+    expect(help.getAttribute('aria-expanded')).toBe('true');
+    expect(help.getAttribute('aria-controls')).toBe(parts('help')[0].id);
+    expect(text('help')).toContain('The number after a sentence is its source.');
   });
 
   it('The panel closes and opens: the toggle keeps its names, and the browser keeps the state', async () => {
@@ -281,8 +343,11 @@ describe('ChatComponent', () => {
     expect(page.querySelector('h1')?.textContent).toBe('Ask the research');
     const card = parts('starters')[0].querySelector('button')!;
     expect(card.textContent).toContain(starter.text);
+    card.focus();
     card.click();
     await settle();
+    // The button of the starter leaves the screen: the focus does not fall on the page body.
+    expect(document.activeElement).toBe(parts('question')[0]);
     const sent = await accept(TURN_ID);
     expect(sent).toEqual(
       jasmine.objectContaining({ question: starter.text, suggestion_id: starter.suggestion_id }),
@@ -301,16 +366,35 @@ describe('ChatComponent', () => {
     expect(mark().classList).not.toContain('mark-work');
   });
 
+  it('A running turn is stopped: the mark rests, and the next question can go out', async () => {
+    await show();
+    await ask(QUESTION);
+    await accept(TURN_ID);
+    stream.next({ event: 'status', data: { step: 'searching' } });
+    await settle();
+    parts('stop')[0].click();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+    await settle();
+    expect(text('stopped')).toBe('Stopped. This answer is not complete.');
+    expect(page.querySelector('.avatar svg')!.classList).not.toContain('mark-work');
+    expect(parts('ask')[0].getAttribute('aria-busy')).toBe('false');
+    expect(stream.observed).withContext('the stream is read no more').toBeFalse();
+  });
+
   it('The Motion switch: stops the blink of the large mark, and the browser keeps the choice', async () => {
     await show();
     const mark = page.querySelector('.large')!;
-    const motion = page.querySelector<HTMLElement>('mat-slide-toggle [role="switch"]')!;
+    // A native checkbox with the look of the switch "Suggestions": a square knob, not a pill.
+    const motion = parts('motion')[0] as HTMLInputElement;
+    expect([motion.type, motion.getAttribute('role')]).toEqual(['checkbox', 'switch']);
+    expect(motion.closest('label')?.textContent?.trim()).toBe('Motion');
+    expect(motion.closest('label')?.classList).toContain('aia-switch');
     expect(mark.classList).toContain('mark-blink');
-    expect(motion.getAttribute('aria-checked')).toBe('true');
+    expect(motion.checked).toBeTrue();
     motion.click();
     await settle();
     expect(mark.classList).not.toContain('mark-blink');
-    expect(motion.getAttribute('aria-checked')).toBe('false');
+    expect(motion.checked).toBeFalse();
     expect(kept('motion')).toBe('off');
   });
 

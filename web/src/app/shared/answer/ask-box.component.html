@@ -43,13 +43,14 @@
       type="submit"
       class="ask"
       data-testid="ask"
-      [attr.aria-disabled]="busy || !text.trim()"
+      [attr.aria-disabled]="busy || held || !text.trim()"
       [attr.aria-busy]="busy"
     >
       Ask
     </button>
   </div>
-  <div class="count" data-testid="counter" [id]="id + '-count'">
+  <!-- Far from the limit, the box of the chat view does not show the counter. -->
+  <div class="count" data-testid="counter" [class.far]="text.length < max * 0.8" [id]="id + '-count'">
     {{ text.length | number }} of {{ max | number }} characters
   </div>
   <div class="visually-hidden" role="status">

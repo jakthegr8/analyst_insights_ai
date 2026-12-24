@@ -1,7 +1,8 @@
 /* The panels beside an answer: sources, checks and follow-ups. */
+/* The size of a label: one step under the head of a panel. */
 h3 {
   margin: 0 0 12px;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
@@ -26,8 +27,9 @@ p {
 
 dl div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--aia-card);
   font-size: 15px;
@@ -46,7 +48,30 @@ dd.good {
   color: #1e6b45;
 }
 
-.source {
+/* What the check does, in one line under its name. */
+dd.about {
+  flex-basis: 100%;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--aia-muted);
+}
+
+/* A check that did not run is quiet. A check that stopped something is strong: by weight and
+   by ink, with no further colour. */
+.idle dd {
+  font-weight: 400;
+  color: var(--aia-muted);
+}
+
+.bad dt,
+.bad dd:not(.about) {
+  font-weight: 500;
+  color: var(--aia-ink-strong);
+}
+
+/* One box for a report. Its passages are rows of the box, not boxes of their own. */
+.report {
   margin-bottom: 12px;
   padding: 14px 18px;
   border: 1px solid var(--aia-card);
@@ -54,9 +79,64 @@ dd.good {
   line-height: 1.5;
 }
 
+.report > .title {
+  margin: 0 0 2px;
+}
+
+.report > .meta {
+  margin-bottom: 8px;
+}
+
+.source {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 -10px;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-top-color: var(--aia-card);
+}
+
 .source.active {
   border-color: var(--aia-brand);
   background: var(--aia-brand-tint);
+}
+
+/* The number of the source: the circle of the answer. */
+.no {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--aia-brand);
+  border-radius: 50%;
+  background: var(--aia-paper);
+  color: var(--aia-brand);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.no:hover {
+  background: var(--aia-band);
+}
+
+.no[aria-pressed='true'] {
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+}
+
+.no[aria-pressed='true']:hover {
+  background: var(--aia-brand-dark);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A quote of a table keeps its rows. */
+.text p {
+  white-space: pre-line;
 }
 
 .source:focus-visible {
@@ -80,14 +160,30 @@ dd.good {
   margin-top: 8px;
 }
 
-.source button {
-  margin-top: 8px;
-  padding: 4px 0;
-  border: 0;
-  background: none;
+/* The emphasis of the application is medium. */
+.values strong {
+  font-weight: 500;
+}
+
+.closed {
+  color: var(--aia-muted);
+}
+
+.open,
+.values a {
   font-weight: 500;
   color: var(--aia-brand);
-  text-decoration: underline;
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.open:hover,
+.values a:hover {
+  color: var(--aia-brand-dark);
 }
 
 .chips {
@@ -97,11 +193,15 @@ dd.good {
 }
 
 .chips button {
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 16px;
   border: 1px solid var(--aia-line-strong);
   border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-ink);
   text-align: left;
+}
+
+.chips button:hover {
+  border-color: var(--aia-brand);
 }

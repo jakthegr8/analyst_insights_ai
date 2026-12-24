@@ -53,18 +53,24 @@ test('The turn ends: the answer, its source, the checks, the copy and the feedba
   });
 });
 
-test('A source whose report cannot be opened: a fixed text and no button', async ({ page }) => {
+test('A report that cannot be opened: a fixed text and no link', async ({ page }) => {
   await openAs(page, 'p03');
   await ask(page, 'What is our target on ZZRL and what drives it?');
-  // RPT000123 names a restricted company in another passage.
-  const source = page.getByTestId('source').first();
-  await expect(source).toContainText('Volume recovery supports a higher multiple');
+  // RPT000123 names a restricted company in another passage. The sources of one report: one
+  // box with its title, and a row for each passage.
+  const report = page.getByTestId('source-report').first();
+  await expect(report.locator('.title')).toHaveText(
+    'ZZRL: Volume recovery supports a higher multiple',
+  );
+  const source = report.getByTestId('source').first();
   await page.getByTestId('citation').first().click();
   await expect(source).toBeFocused();
   await expect(page).toHaveURL(/#\/ask\?conversation=/);
-  await expect(source.getByTestId('report-closed')).toHaveText('This report is not available.');
-  await expect(source.getByTestId('open-report')).toHaveCount(0);
-  await expect(source.getByTestId('newer-report')).toBeVisible();
+  await expect(report.getByTestId('report-closed')).toHaveText(
+    'This report cannot be opened. The passages above are the parts that the answer used.',
+  );
+  await expect(report.getByTestId('open-report')).toHaveCount(0);
+  await expect(report.getByTestId('newer-report')).toBeVisible();
 });
 
 test('A narrow screen: the open list leaves the Ask button free', async ({ page }) => {

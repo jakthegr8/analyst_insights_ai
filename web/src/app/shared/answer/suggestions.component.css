@@ -12,54 +12,6 @@
   margin: 0;
 }
 
-.switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--aia-muted);
-  cursor: pointer;
-}
-
-/* A track with a knob, which is at the right end when on. The track has the corner of a button,
-   and the knob is square, as every box of the application. */
-.switch input {
-  appearance: none;
-  flex: none;
-  width: 40px;
-  height: 24px;
-  margin: 0;
-  border: 1px solid var(--aia-line-strong);
-  border-radius: var(--aia-radius-button);
-  background: var(--aia-paper) linear-gradient(var(--aia-line-strong), var(--aia-line-strong)) 3px
-    50% / 16px 16px no-repeat;
-  cursor: pointer;
-  transition: background-position 0.12s ease-out;
-}
-
-.switch input:checked {
-  border-color: var(--aia-brand);
-  background-color: var(--aia-brand);
-  background-image: linear-gradient(var(--aia-paper), var(--aia-paper));
-  background-position: calc(100% - 3px) 50%;
-}
-
 .state {
   color: var(--aia-muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .switch input {
-    transition: none;
-  }
-}
-
-/* A forced palette paints no background: the plain checkbox shows the state there. */
-@media (forced-colors: active) {
-  .switch input {
-    appearance: auto;
-    width: 20px;
-    height: 20px;
-  }
 }

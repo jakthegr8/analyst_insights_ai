@@ -1,8 +1,16 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { AfterViewChecked, Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
+import {
+  AfterViewChecked,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
-import { skip } from 'rxjs';
 
 import { Source } from '../core/api.types';
 import { ChatFrameService } from '../core/chat-frame/chat-frame.service';
@@ -10,8 +18,12 @@ import { ICONS, MARK } from '../core/chat-frame/icons';
 import { SessionService } from '../core/session.service';
 import { ShownTurn } from '../core/turn-runner.service';
 import { AskBoxComponent } from '../shared/answer/ask-box.component';
+import { checkSummary } from '../shared/answer/checks.component';
 import { Conversation } from '../shared/answer/conversation';
 import { SourcesComponent } from '../shared/answer/sources.component';
+
+/** The title of a tab with no conversation, as `index.html` has it. */
+const APPLICATION = 'Analyst Insights AI';
 
 /**
  * The ask screen of the chat view (docs/specs/09-web-ui.md, "The chat screen shows a
@@ -32,9 +44,12 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
   readonly mark = MARK;
   readonly icons = ICONS;
+  readonly summary = checkSummary;
 
   /** The window is too narrow for the panel beside the thread: the panel lies over the thread. */
   over = false;
+  /** The explainer of the panel shows. */
+  help = false;
   /** The panel that lies over the thread is open. It is closed at the start. */
   private overOpen = false;
 
@@ -44,33 +59,52 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly route = inject(ActivatedRoute);
+  private readonly tab = inject(Title);
+  private readonly destroyed = inject(DestroyRef);
   /** The control that opened the panel. The focus goes back to it when the panel closes. */
   private opener: HTMLElement | null = null;
   private order: { from: ShownTurn[]; turns: ShownTurn[] } = { from: [], turns: [] };
   private newest?: string;
+  private tabTitle = '';
 
   constructor() {
     inject(BreakpointObserver)
-      .observe('(max-width: 1200px)')
+      .observe('(max-width: 900px)')
       .pipe(takeUntilDestroyed())
-      .subscribe(({ matches }) => (this.over = matches));
-    // "New conversation" of the side bar takes the conversation out of the address.
-    this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed()).subscribe((query) => {
-      if (!query.get('conversation')) this.box.box.nativeElement.focus();
+      .subscribe(({ matches }) => {
+        this.over = matches;
+        // The panel of a narrow window starts closed: no sentence stays marked for it.
+        if (matches && !this.overOpen) this.talk.activeSource = null;
+      });
+    // The frame keeps room for the panel, and its "Skip" control leads to the question box.
+    this.frame.panelBeside = () => this.panelOpen && !this.over;
+    this.frame.skipTo = () => this.box.box.nativeElement.focus();
+    this.destroyed.onDestroy(() => {
+      this.frame.panelBeside = null;
+      this.frame.skipTo = null;
+      this.tab.setTitle(APPLICATION);
     });
   }
 
   ngOnInit(): void {
     this.talk.start(this.box);
+    // An address with no conversation, at the start or after "New conversation" of the side
+    // bar: the empty screen shows, and the user can type at once.
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyed)).subscribe((query) => {
+      if (!query.get('conversation')) this.box.box.nativeElement.focus();
+    });
   }
 
-  /** A new turn, or another conversation: the thread shows its end. */
   ngAfterViewChecked(): void {
+    const title = this.title;
+    if (title !== this.tabTitle) {
+      this.tabTitle = title;
+      this.tab.setTitle(title ? `${title} · ${APPLICATION}` : APPLICATION);
+    }
     const newest = this.talk.turns[0]?.turn_id;
     if (newest === this.newest) return;
     this.newest = newest;
-    // The thread is laid from its lower end, so 0 is the end.
-    if (this.scroller) this.scroller.nativeElement.scrollTop = 0;
+    this.showStart();
   }
 
   /** The turns with the oldest first. */
@@ -81,9 +115,13 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     return this.order.turns;
   }
 
-  /** The first question names the conversation. */
+  /** The first question names the conversation, as in the list of the side bar. */
   get title(): string {
-    return this.asked(this.talk.turns.at(-1));
+    const turns = this.thread;
+    const first = turns.find(({ question }) => question) ?? turns[0];
+    if (!first) return '';
+    const report = first.question && first.scope ? this.reportName(first.scope.document_id) : '';
+    return report ? `${report}: ${first.question}` : this.asked(first);
   }
 
   get panelOpen(): boolean {
@@ -91,7 +129,24 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   }
 
   asked(turn: ShownTurn | undefined): string {
-    return turn?.question ?? `Summary of the report ${turn?.scope?.document_id ?? ''}`;
+    const report = turn?.scope ? this.reportName(turn.scope.document_id) : '';
+    return turn?.question ?? `Summary of the report ${report}`;
+  }
+
+  /** The title of a report, from a source of the conversation that cites it. Else its number. */
+  reportName(documentId: string): string {
+    for (const turn of this.talk.turns) {
+      const source = turn.sources.find((item) => item.document_id === documentId && item.title);
+      if (source?.title) return source.title;
+    }
+    return documentId;
+  }
+
+  /** Why the panel lists no source: a search that found too little, or no search at all. */
+  noSources(turn: ShownTurn): string {
+    return turn.checks?.evidence_gate
+      ? 'The reports were searched. Too little evidence was found, so no source is listed.'
+      : 'No report was read for this question.';
   }
 
   /** A citation: the panel shows the sources of its turn, and the focus goes to the source. */
@@ -99,6 +154,20 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     this.talk.select(turn, source);
     this.setPanel(true, undefined, false);
     this.sources?.focusActive();
+  }
+
+  /** Escape on a source: the focus goes back to the first sentence that cites it. */
+  backToSentence(turn: ShownTurn, source: Source): void {
+    const numbers = `[data-turn="${CSS.escape(turn.turn_id)}"] .citation`;
+    const all = this.host.nativeElement.querySelectorAll<HTMLElement>(numbers);
+    [...all].find((number) => number.textContent?.trim() === String(source.no))?.focus();
+  }
+
+  /** The line with the result of the checks leads to the checks. */
+  toChecks(): void {
+    const checks = this.host.nativeElement.querySelector<HTMLElement>('aia-checks');
+    checks?.scrollIntoView({ block: 'start' });
+    checks?.focus({ preventScroll: true });
   }
 
   /** The control "Sources and checks" of a turn opens the panel for it, and closes it again. */
@@ -117,6 +186,8 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     if (open === this.panelOpen) return;
     if (this.over) this.overOpen = open;
     else this.frame.panelOpen = open;
+    // A chosen source shows in the panel: with no panel, no sentence stays marked.
+    if (!open) this.talk.activeSource = null;
     if (!focus) return;
     // After the change is on the screen: each state has its own control.
     setTimeout(() => {
@@ -126,5 +197,22 @@ export class ChatComponent implements OnInit, AfterViewChecked {
       const toggle = '[data-testid="panel-toggle"]';
       (back ?? this.host.nativeElement.querySelector<HTMLElement>(toggle))?.focus();
     });
+  }
+
+  /**
+   * A new turn, or another conversation: the question stands at the upper end of the thread,
+   * and its answer grows under it. After Back from a report, the turn that the user left shows.
+   */
+  private showStart(): void {
+    const scroller = this.scroller?.nativeElement;
+    if (!scroller) return;
+    const back = this.talk.activeSource !== null;
+    const id = (back ? this.talk.selectedId : this.newest) ?? '';
+    const turn = scroller.querySelector<HTMLElement>(`[data-turn="${CSS.escape(id)}"]`);
+    if (!turn) return;
+    const top = turn.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    // 28 pixels: the room above the first turn of the thread.
+    scroller.scrollTop += top - 28;
+    if (back) this.sources?.focusActive();
   }
 }

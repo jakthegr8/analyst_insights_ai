@@ -10,9 +10,20 @@
       [autoFocus]="false"
       (closedStart)="setPanel(false)"
     >
-      <section class="panel" aria-label="Sources and checks" data-testid="panel">
+      <!-- The scroll box of the panel. The keyboard can scroll it, as it can scroll the thread. -->
+      <section class="panel" aria-label="Sources and checks" tabindex="0" data-testid="panel">
         <div class="bar">
           <h2>Sources and checks</h2>
+          <button
+            type="button"
+            class="text"
+            data-testid="help-toggle"
+            aria-controls="aia-help"
+            [attr.aria-expanded]="help"
+            (click)="help = !help"
+          >
+            Help
+          </button>
           @if (panelOpen) {
             <button
               type="button"
@@ -32,16 +43,51 @@
         </div>
         @if (talk.selected; as turn) {
           <div class="details">
-            <p class="for" data-testid="panel-for">For the answer to “{{ asked(turn) }}”</p>
+            <div id="aia-help" class="help" data-testid="help" [hidden]="!help">
+              <p>
+                <strong>What to ask.</strong> A company, a report, a rating, a price target or a
+                topic of the research. The assistant answers only from published reports that you
+                can read.
+              </p>
+              <p>
+                <strong>The number after a sentence</strong> is its source. Choose it to see the
+                passage of the report. Escape leads back to the sentence.
+              </p>
+              <p>
+                <strong>The view.</strong> A sentence gives the firm view, unless a tag says
+                “Management view” (what the company said) or “Third-party view” (what another
+                party said).
+              </p>
+              <p>
+                <strong>The checks</strong> run on every question before an answer shows. A
+                sentence with no support in its source is removed.
+              </p>
+            </div>
+            <p class="for" data-testid="panel-for">
+              For the {{ turn.decline ? 'question' : 'answer to' }} “{{ asked(turn) }}”
+            </p>
+            @if (turn.checks; as checks) {
+              <!-- The checks stand under the sources: this line says their result at once. -->
+              <button
+                type="button"
+                class="summary"
+                data-testid="checks-summary"
+                (click)="toChecks()"
+              >
+                {{ summary(checks) }}
+              </button>
+            }
             <aia-sources
               [sources]="turn.sources"
               [active]="talk.activeSource"
               (openReport)="talk.openReport($event)"
+              (choose)="talk.select(turn, $event)"
+              (leave)="backToSentence(turn, $event)"
             ></aia-sources>
             @if (!turn.sources.length && turn.status !== 'running') {
-              <p class="none" data-testid="no-sources">No report was read for this question.</p>
+              <p class="none" data-testid="no-sources">{{ noSources(turn) }}</p>
             }
-            <aia-checks [checks]="turn.checks"></aia-checks>
+            <aia-checks tabindex="-1" [checks]="turn.checks"></aia-checks>
           </div>
         }
       </section>
@@ -51,7 +97,9 @@
       <div class="centre">
         @if (talk.turns.length) {
           <div class="bar">
-            <h1 data-testid="title">{{ title }}</h1>
+            <div class="column">
+              <h1 data-testid="title" [attr.title]="title">{{ title }}</h1>
+            </div>
             @if (!panelOpen) {
               <button
                 type="button"
@@ -72,7 +120,7 @@
         }
 
         @if (talk.turns.length) {
-          <!-- It is laid from its lower end: it stays at the end while an answer grows. -->
+          <!-- A new question stands at the upper end, and the answer grows under it. -->
           <div
             #scroller
             class="thread"
@@ -83,14 +131,19 @@
           >
             <div class="column">
               @for (turn of thread; track turn.turn_id) {
-                <article class="turn">
-                  @if (turn.scope) {
-                    <p class="about">On the report {{ turn.scope.document_id }}</p>
+                <article class="turn" [attr.data-turn]="turn.turn_id">
+                  @if (turn.scope; as scope) {
+                    <p class="about" [attr.title]="scope.document_id">
+                      On the report {{ reportName(scope.document_id) }}
+                    </p>
                   }
                   <h2 data-testid="asked">{{ asked(turn) }}</h2>
                   <div class="reply">
                     <div class="avatar" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" [class.mark-work]="turn.status === 'running'">
+                      <svg
+                        viewBox="0 0 24 24"
+                        [class.mark-work]="turn.status === 'running' && !turn.stopped"
+                      >
                         <path [attr.d]="mark" />
                       </svg>
                     </div>
@@ -98,7 +151,12 @@
                       class="free"
                       [turn]="turn"
                       [active]="talk.selectedId === turn.turn_id ? talk.activeSource : null"
+                      [reportCount]="session.reportCount"
+                      [problem]="talk.problemOf(turn)"
                       (openSource)="openSource(turn, $event)"
+                      (clearSource)="talk.select(turn)"
+                      (stop)="talk.stopRun()"
+                      (again)="talk.askAgain(turn)"
                       (askAllReports)="talk.askAll(turn)"
                       (chooseOption)="talk.chooseCompany(turn, $event)"
                       (feedback)="talk.sendFeedback(turn, $event)"
@@ -130,7 +188,7 @@
           </div>
         } @else if (!talk.loading) {
           <div class="hello" data-testid="empty">
-            <div class="column">
+            <div class="column aia-rise">
               <svg
                 class="large"
                 viewBox="0 0 24 24"
@@ -139,29 +197,30 @@
               >
                 <path [attr.d]="mark" />
               </svg>
-              <mat-slide-toggle class="motion aia-rise" [(ngModel)]="frame.motion">
+              <label class="aia-switch motion">
                 Motion
-              </mat-slide-toggle>
-              <h1 class="aia-rise">Ask the research</h1>
-              <p class="aia-rise">
-                Answers come only from published reports. Every fact carries its source.
-              </p>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  data-testid="motion"
+                  [(ngModel)]="frame.motion"
+                />
+              </label>
+              <h1>Ask the research</h1>
+              <p>Answers come only from published reports. Every fact carries its source.</p>
               @if (talk.starters.length) {
-                <h2 class="aia-rise">Starter questions</h2>
+                <h2>Starter questions</h2>
                 <ul data-testid="starters">
-                  @for (starter of talk.starters; track starter.suggestion_id; let i = $index) {
+                  @for (starter of talk.starters; track starter.suggestion_id) {
                     <li>
                       <button
                         type="button"
-                        class="aia-rise"
-                        [style.animation-delay.s]="0.7 + 0.08 * i"
-                        [attr.aria-disabled]="talk.busy"
+                        [attr.aria-disabled]="talk.busy || talk.held"
                         (click)="
                           talk.ask({ text: starter.text, suggestion_id: starter.suggestion_id })
                         "
                       >
-                        <span>{{ starter.text }}</span>
-                        <span class="go" aria-hidden="true">Ask ›</span>
+                        {{ starter.text }}
                       </button>
                     </li>
                   }
@@ -181,7 +240,7 @@
             <p class="message" role="alert" data-testid="message">{{ talk.message }}</p>
             @if (talk.retry; as again) {
               <div class="load-failed" role="alert" data-testid="load-failed">
-                <p>This could not be loaded.</p>
+                <p>{{ talk.retryText }}</p>
                 <button type="button" class="plain" (click)="again()">Try again</button>
               </div>
             }
@@ -189,35 +248,46 @@
               class="composer"
               placeholder="Ask about a company, a report or a topic"
               [busy]="talk.busy"
+              [held]="talk.held"
               (ask)="talk.ask($event)"
             >
-              <div
-                class="scope"
-                role="group"
-                aria-label="Scope of the next question"
-                data-testid="scope"
-              >
-                <span aria-hidden="true">Scope</span>
-                <button
-                  type="button"
-                  [attr.aria-pressed]="!talk.oneReport"
-                  (click)="talk.oneReport = false"
+              @if (talk.reportId; as id) {
+                <div
+                  class="scope"
+                  role="group"
+                  aria-label="Scope of the next question"
+                  data-testid="scope"
                 >
-                  All reports
-                  @if (session.reportCount !== null) {
-                    · {{ session.reportCount | number }}
-                  }
-                </button>
-                @if (talk.reportId) {
+                  <span aria-hidden="true">Scope</span>
+                  <button
+                    type="button"
+                    [attr.aria-pressed]="!talk.oneReport"
+                    (click)="talk.oneReport = false"
+                  >
+                    All reports
+                    @if (session.reportCount !== null) {
+                      · {{ session.reportCount | number }}
+                    }
+                  </button>
                   <button
                     type="button"
                     [attr.aria-pressed]="talk.oneReport"
+                    [attr.title]="id"
                     (click)="talk.oneReport = true"
                   >
-                    This report · {{ talk.reportId }}
+                    This report · {{ reportName(id) }}
                   </button>
-                }
-              </div>
+                </div>
+              } @else {
+                <!-- One scope and no other to choose: a line, not a control. -->
+                <p class="scope" data-testid="scope">
+                  Scope: all
+                  @if (session.reportCount !== null) {
+                    {{ session.reportCount | number }}
+                  }
+                  reports that you can read
+                </p>
+              }
             </aia-ask-box>
             <p class="note">
               The assistant reports what was published. It gives no advice beyond the research.

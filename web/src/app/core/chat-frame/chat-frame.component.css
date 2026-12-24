@@ -82,7 +82,7 @@ mat-sidenav-container:not(.on) > mat-sidenav-content {
 .name {
   font-size: 16px;
   font-weight: 500;
-  letter-spacing: 1.2px;
+  letter-spacing: var(--aia-caps-spacing);
   line-height: 1.2;
   text-transform: uppercase;
   color: var(--aia-brand);
@@ -90,12 +90,6 @@ mat-sidenav-container:not(.on) > mat-sidenav-content {
 
 .name span {
   font-weight: 400;
-}
-
-.tagline {
-  font-size: 14px;
-  letter-spacing: 0.6px;
-  line-height: 1.3;
 }
 
 .icon {
@@ -190,6 +184,23 @@ mat-sidenav-container:not(.on) > mat-sidenav-content {
   font-weight: 500;
 }
 
+/* The open conversation: a rule in the colour of the firm at its left edge. */
+.conversations a.active {
+  padding-left: 6px;
+  border-color: var(--aia-line-strong);
+  border-left: 3px solid var(--aia-brand);
+}
+
+.screens a:hover,
+.conversations a:hover {
+  background: var(--aia-card);
+}
+
+.screens a.active:hover,
+.conversations a.active:hover {
+  background: var(--aia-paper);
+}
+
 .rail .new,
 .rail .screens a {
   justify-content: center;
@@ -262,8 +273,7 @@ ul {
 }
 
 .credit {
-  font-size: 11px;
-  letter-spacing: 0.3px;
+  font-size: 12px;
 }
 
 p {
@@ -307,7 +317,7 @@ p {
 }
 
 .who button {
-  min-height: 36px;
+  min-height: 44px;
   margin-left: auto;
   padding: 0 14px;
   border-radius: var(--aia-radius-button);
@@ -329,18 +339,50 @@ p {
 ::ng-deep .aia-account-menu {
   --mat-menu-container-shape: 0;
   --mat-menu-container-color: var(--aia-paper);
+  --mat-menu-container-elevation-shadow: none;
   --mat-menu-item-label-text-font: var(--aia-font);
   --mat-menu-item-label-text-size: 15px;
   --mat-menu-item-label-text-line-height: 20px;
   --mat-menu-item-label-text-tracking: normal;
-  --mat-menu-item-label-text-weight: 600;
+  --mat-menu-item-label-text-weight: 500;
   --mat-menu-item-label-text-color: var(--aia-ink);
+}
+
+/* Flat, with a rule: the only shadow of the application is under the view switch. */
+::ng-deep .aia-account-menu.mat-mdc-menu-panel {
+  border: 1px solid var(--aia-line-strong);
+  box-shadow: none;
 }
 
 .failed {
   font-size: 14px;
   font-weight: 500;
   color: var(--aia-brand);
+}
+
+/* The control "Skip": out of view until the Tab key reaches it. */
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--aia-brand);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+  font-weight: 500;
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+/* The screen takes the focus from that control, and shows no ring for it. */
+.on > mat-sidenav-content:focus {
+  outline: none;
 }
 
 /* A narrow window: the button of the side bar, the mark, the name and "New conversation". */

@@ -649,8 +649,12 @@ async def load(
     await snapshot.refresh()
 
 
-NO_COMPANY = "Which reports were published this month?"
 NEW_REPORT = "Summarise the new report on {}."
+# The three templates of the ask screen with the trigger `always`: one for each kind of task.
+# They name a company and no day, so a fixed set of reports can answer them on any day.
+ASK_RATING = "What are the rating and the price target on {}?"
+ASK_RISKS = "Which risks do the reports list for {}?"
+ASK_NEWEST = "What are the key points of the newest report on {}?"
 COMPANIES = ("Sample Rail Co.", "Sample Rail Holdings Co.", "Sample Pipelines Co.")
 
 
@@ -676,7 +680,9 @@ def test_a_starter_that_is_clicked(web: Any, loaded: Any, run_as: Any) -> None:
 
 def test_a_user_with_no_list(web: Any) -> None:
     """Scenario: A user with no list."""
-    assert starters(web, user=P02) == [NO_COMPANY]
+    assert starters(web, user=P02) == []
+    upside = "Which company on my list has the highest upside?"
+    assert starters(web, "coverage", user=P02) == [upside]
 
 
 async def test_a_restricted_company_on_the_list(web: Any, loaded: Any, clock: Any) -> None:
@@ -686,7 +692,8 @@ async def test_a_restricted_company_on_the_list(web: Any, loaded: Any, clock: An
     await loaded.put("facts", path, json.dumps({"company_keys": keys}).encode())
     published = "2025-09-25T08:00:00Z"
     await load(loaded, *(report(f"RPT{n}", published, key) for n, key in enumerate(keys)))
-    assert starters(web, user=P02) == [NEW_REPORT.format("Sample Rail Co."), NO_COMPANY]
+    rail = [NEW_REPORT.format("Sample Rail Co."), ASK_RATING.format("ZZRL")]
+    assert starters(web, user=P02) == [*rail, ASK_RISKS.format("Sample Rail Co.")]
 
 
 def test_a_report_screen(web: Any) -> None:
@@ -713,10 +720,13 @@ async def test_an_economics_report_is_open(web: Any, loaded: Any) -> None:
 
 async def test_a_starter_on_a_fixed_set_of_reports(web: Any, loaded: Any, clock: Any) -> None:
     """Scenario: A starter on a fixed set of reports."""
-    assert starters(web) == [NEW_REPORT.format("Sample Rail Co."), NO_COMPANY]
+    name = "Sample Rail Co."
+    rating, risks = ASK_RATING.format("ZZRL"), ASK_RISKS.format(name)
+    assert starters(web) == [NEW_REPORT.format(name), rating, risks]
     clock.advance(days=8)
     await load(loaded, *REPORTS)
-    assert starters(web) == [NO_COMPANY]
+    # One for each kind of task, on a company of the user, and none that names a day.
+    assert starters(web) == [rating, risks, ASK_NEWEST.format(name)]
     assert starters(web, "coverage") == ["Which company on my list has the highest upside?"]
 
 

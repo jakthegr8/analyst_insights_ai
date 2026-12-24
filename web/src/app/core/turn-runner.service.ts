@@ -9,7 +9,8 @@ import { TurnStreamService } from './turn-stream.service';
 export type TurnStep = Extract<StreamEvent, { event: 'status' }>['data']['step'];
 
 /** A turn as a screen shows it. While it runs, `step` is the step of the latest `status` event. */
-export type ShownTurn = Turn & { step?: TurnStep };
+/** `stopped`: the user stopped the turn on this screen. Its last blocks are not shown. */
+export type ShownTurn = Turn & { step?: TurnStep; stopped?: boolean };
 
 /**
  * Sends a turn and folds the events of its stream into the turn. Every screen with a question

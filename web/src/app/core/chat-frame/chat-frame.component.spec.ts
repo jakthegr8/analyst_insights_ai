@@ -37,6 +37,8 @@ describe('The frame of the chat view', () => {
   let fixture: ComponentFixture<ShellComponent>;
   let page: HTMLElement;
   let narrow: BehaviorSubject<{ matches: boolean }>;
+  /** The window is 1,200 pixels wide or less. */
+  let middle: BehaviorSubject<{ matches: boolean }>;
 
   const part = (id: string) => page.querySelector<HTMLElement>(`[data-testid="${id}"]`);
   const words = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
@@ -51,13 +53,17 @@ describe('The frame of the chat view', () => {
   beforeEach(() => {
     localStorage.setItem('aia.view', 'chat');
     narrow = new BehaviorSubject<{ matches: boolean }>({ matches: false });
+    middle = new BehaviorSubject<{ matches: boolean }>({ matches: false });
     TestBed.configureTestingModule({
       imports: [CoreModule, RoutesModule],
       providers: [
         provideHttpClient(withInterceptorsFromDi()),
         provideHttpClientTesting(),
         { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
-        { provide: BreakpointObserver, useValue: { observe: () => narrow } },
+        {
+          provide: BreakpointObserver,
+          useValue: { observe: (width: string) => (width.includes('900') ? narrow : middle) },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -107,7 +113,9 @@ describe('The frame of the chat view', () => {
     );
     expect(part('new-conversation')?.getAttribute('href')).toBe('#/chat');
     const item = part('conversations')?.querySelector('a');
-    expect(words(item ?? null)).toBe(`${conversation.title} 26 Sep 2025`);
+    // The time tells two conversations with one first question apart.
+    expect(words(item ?? null)).toBe(`${conversation.title} 26 Sep 2025, 09:14 UTC`);
+    expect(item?.getAttribute('title')).toBe(conversation.title);
     expect(item?.getAttribute('href')).toBe(`#/chat?conversation=${CONVERSATION_ID}`);
   });
 
@@ -115,6 +123,10 @@ describe('The frame of the chat view', () => {
     await open(`/chat?conversation=${CONVERSATION_ID}`);
     expect(part('conversations')?.querySelector('a')?.getAttribute('aria-current')).toBe('true');
     expect(words(page.querySelector('[aria-current="page"]'))).toBe('Ask');
+    // "New conversation": the address names no conversation, and no line is the current one.
+    await router.navigateByUrl('/chat');
+    await settle();
+    expect(part('conversations')?.querySelector('[aria-current], .active')).toBeNull();
     TestBed.inject(TurnRunnerService).ended.next();
     http.expectOne('/api/conversations').flush({ items: [] });
     await settle();
@@ -147,6 +159,16 @@ describe('The frame of the chat view', () => {
     expect(words(part('new-conversation'))).toBe('New conversation');
     expect(part('conversations')).toBeNull();
     expect(part('user')).toBeNull();
+    // The rail has a way to the conversations: the side bar opens, at the head of the list.
+    const history = part('conversations-toggle')!;
+    expect(history.getAttribute('aria-label')).toBe('Your conversations');
+    history.click();
+    fixture.detectChanges(); // the list is on the screen before the focus goes to it
+    await settle();
+    expect(part('conversations')).not.toBeNull();
+    expect(document.activeElement).toBe(page.querySelector('#aia-side-conversations'));
+    toggle.click();
+    await settle();
     expect(part('account')?.getAttribute('aria-label')).toBe(
       'Account: Analyst A, Analyst · Sell side',
     );
@@ -195,6 +217,49 @@ describe('The frame of the chat view', () => {
     await settle();
     expect(side()!.classList).not.toContain('mat-drawer-opened');
     expect(menu.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('The chat view on a window of middle width: the panel keeps its place, and the side bar is a rail', async () => {
+    const frame = TestBed.inject(ChatFrameService);
+    const rail = () => page.querySelector('mat-sidenav-container')!.classList.contains('rail');
+    middle.next({ matches: true });
+    await open('/reports');
+    expect(rail()).withContext('a screen with no panel').toBeFalse();
+    frame.panelBeside = () => frame.panelOpen; // the chat screen shows a conversation
+    fixture.detectChanges();
+    expect(rail()).toBeTrue();
+    // "Show the side bar": the two do not fit beside the thread, so the panel closes.
+    part('side-toggle')!.click();
+    await settle();
+    expect([rail(), frame.sideOpen, frame.panelOpen]).toEqual([false, true, false]);
+    frame.panelOpen = true;
+    fixture.detectChanges();
+    expect(rail()).toBeTrue();
+    middle.next({ matches: false });
+    fixture.detectChanges();
+    expect(rail()).withContext('a wide window has room for both').toBeFalse();
+    frame.panelBeside = null;
+  });
+
+  it('The control Skip: the first stop of the Tab key leads past the side bar', async () => {
+    await open('/reports');
+    const skip = part('skip')!;
+    const stops = [...page.querySelectorAll<HTMLElement>('button, a[href], [tabindex="0"]')];
+    expect(stops[0]).toBe(skip);
+    expect(words(skip)).toBe('Skip to the screen');
+    skip.click();
+    const screen = page.querySelector('mat-sidenav-content')!;
+    expect(document.activeElement).toBe(screen);
+    expect(screen.contains(part('screen'))).toBeTrue();
+    // The chat screen names its question box.
+    const frame = TestBed.inject(ChatFrameService);
+    const there = jasmine.createSpy('question box');
+    frame.skipTo = there;
+    fixture.detectChanges();
+    expect(words(skip)).toBe('Skip to the question box');
+    skip.click();
+    expect(there).toHaveBeenCalledTimes(1);
+    frame.skipTo = null;
   });
 
   it('The mark turns while a request runs: the mark of the side bar', async () => {

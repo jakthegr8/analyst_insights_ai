@@ -112,6 +112,13 @@ components:
     padding: "14px 18px"
   source-card-active:
     backgroundColor: "{colors.claret-wash}"
+  switch:
+    backgroundColor: "{colors.paper}"
+    rounded: "{rounded.button}"
+    width: "40px"
+    height: "24px"
+  switch-on:
+    backgroundColor: "{colors.claret}"
   nav-tab:
     backgroundColor: "{colors.claret}"
     textColor: "{colors.paper}"
@@ -120,10 +127,6 @@ components:
 ---
 
 # Design System: Analyst Insights AI
-
-<!-- Recorded on 24 December 2026 from the approved look. Five values are not on `main` yet; the
-     section "Provisional values" at the end lists them. Run `/impeccable document` again when that
-     work has landed. -->
 
 ## Overview
 
@@ -176,10 +179,10 @@ One deep red on white paper, held in place by greys.
 ### Hierarchy
 - **Display** (400, 40px, line height 1.15, 1px spacing, uppercase): the page title on the dark band. One per screen.
 - **Headline** (400, 20px, line height 1.5): the lead sentence under a title, and the reason of a decline.
-- **Title** (500, 17px, line height 1.35): the title of a source or of a report in a list (18px in a search hit).
+- **Title** (500, 17px, line height 1.35): the title of a source or of a report in a list (18px in a search hit). The title of a chat thread is the same weight at 20px.
 - **Answer** (400, 18px, line height 1.6): the sentences of an answer. Larger than body, because the answer is what the person came for.
 - **Body** (400, 16px on 26px): everything else that is read.
-- **Label** (500, 14px, 1px spacing, uppercase): navigation tabs, buttons, small headings. A panel heading is the same style at 16px, in Claret.
+- **Label** (500, 14px, 1px spacing, uppercase): navigation tabs, buttons, small headings. A panel heading is the same style in Claret: 16px for the head of the chat panel, 14px for a section of it.
 - **Meta** (400, 14px, Muted Ink): dates, pages, counters, the source line.
 
 ### Named Rules
@@ -221,21 +224,22 @@ Borders do the work that corners do elsewhere. A quiet box has a 1-pixel hairlin
 Plain and certain: capitals on a block of colour.
 - **Shape:** small corner (4px), 1-pixel Claret border, 48px high.
 - **Primary:** Claret fill, Paper text, Label style, padding 0 30px. One per form: Ask, Sign in.
-- **Outline:** Paper fill, Claret text and border, medium weight, sentence case, padding 0 20px. For an option of an answer, feedback, a second action. A pressed toggle fills with Claret.
+- **Outline:** Paper fill, Claret text and border, medium weight, sentence case, padding 0 20px. For an option of an answer, feedback, a second action. A pressed toggle fills with Claret, in every place: the control of a turn, a thumb, the scope.
+- **Under the pointer:** Band Grey under an outline button, Deep Claret under a filled one, a Claret border on a chip.
 - **Text:** no border and no fill, Claret, medium weight, underlined at rest or under the pointer. For "open the report", sign out.
 - **Icon:** a 44px square with a 4px corner and no border; Card Grey under the pointer.
-- **Disabled:** Card Grey fill, Strong Rule border, Muted Ink text.
-- **Busy:** a 1em ring turns before the text (0.8s, linear) and the button keeps its width.
+- **Disabled:** Card Grey fill, Strong Rule border, Muted Ink text. The Ask button looks so while there is nothing to send.
+- **Busy:** a 1em ring turns before the text (0.8s, linear). On the Ask button the ring takes the place of the word, so the button keeps its width.
 - **Focus:** a 2-pixel Claret outline, 2px away from the edge. On the Claret bar the outline is Paper.
 
 ### Chips
 A suggested question is a button that looks like a line of text in a box.
-- **Style:** Paper fill, Strong Rule border, 4px corner, Ink text in sentence case, left-aligned, padding 8px 16px, at least 44px high. The text wraps; the chip grows.
+- **Style:** Paper fill, Strong Rule border, 4px corner, Ink text in sentence case, left-aligned, padding 8px 16px, at least 48px high, at most 320px wide on the empty chat screen. The text wraps; the chip grows.
 - **Use:** starter questions and up to three follow-ups. A chip is never a filter toggle and has no selected state.
 
 ### Cards
 - **Answer card:** Paper, a Card Grey hairline, a 3-pixel Claret rule on top, padding 22px 28px 24px. In the chat thread the same content has no frame at all.
-- **Source card:** Paper, a Card Grey hairline, padding 14px 18px, 12px below. When chosen, the border turns Claret and the background Claret Wash.
+- **Source card:** one card for each report: Paper, a Card Grey hairline, padding 14px 18px, 12px below, with the title of the report once. Each cited passage is a row of the card, with a hairline above it and its number in a citation circle. When chosen, the row takes a Claret border and the Claret Wash.
 - **Tile:** a Card Grey block with 30px of padding and no border, for a short statement with a Claret heading.
 - **Notice and decline:** Band Grey, a 3-pixel Ink rule on the left, no other border.
 - Cards are never nested, and no card has a shadow or a rounded corner.
@@ -249,20 +253,23 @@ A suggested question is a button that looks like a line of text in a box.
 
 ### Navigation
 - **Classic view:** a full-width Claret bar. Each tab is Label style in Paper, padding 14px 20px. The current tab and a tab under the pointer are underlined, 6px below the text. Nothing else marks them.
-- **Chat view:** a Band Grey side bar. Each row is 44px high, 14px text, with a 22px line icon (1.8px stroke, round caps). It closes to a rail of icons.
+- **Chat view:** a Band Grey side bar. Each row is 44px high, 14px text, with a 22px line icon (1.8px stroke, round caps). It closes to a rail of icons. The open conversation has a 3-pixel Claret rule at its left edge.
 - **View switch:** a narrow tab at the right edge of the window, at half height, with its text running down the edge. Two joined buttons, Paper with a Claret border; the current view is filled Claret. It takes no room in the layout.
 
 ### Ask box (signature)
-The place where a question is written. In the classic view it is a square text area (17px text, Strong Rule border, padding 10px 14px) with the primary Ask button beside it and a character counter below. In the chat view it is one square box that holds the text area, the scope control, the counter and the Ask button; the text area inside has no border of its own, and the focus outline goes around the whole box.
+The place where a question is written. In the classic view it is a square text area (17px text, Strong Rule border, padding 10px 14px) with the primary Ask button beside it and a character counter below. In the chat view it is one square box that holds the text area, the scope control, the counter and the Ask button; the text area inside has no border of its own, and the focus outline goes around the whole box. The text area grows with the text, up to 8 lines. The counter shows from 1,600 characters. The open list of companies stands above the box, so the Ask button stays free.
 
 ### Citation (signature)
-A numbered circle after a sentence: at least 30px across, Paper with a Claret border and a Claret number in medium 14px. When its source is chosen, it fills with Claret, and the sentences it supports take a Claret Wash background that extends 8px past the text on each side. It is a button: it opens the source.
+A numbered circle after a sentence: 30px across, Paper with a Claret border and a Claret number in medium 14px. When its source is chosen, it fills with Claret, and the sentences it supports take a Claret Wash background that extends 8px past the text on each side. It is a button: it opens the source, and a second press takes the choice away. It stays on the line of the last word. The number of a source in the panel has the same look and does the same.
 
 ### Tag
-A small square label: 12px capitals with 1px spacing, Muted Ink, a Rule hairline, padding 2px 8px. A strong tag has Claret text and border. It names a kind of content; it is not a control unless it leads to a source.
+A small square label: 12px capitals with 1px spacing, Muted Ink, a Rule hairline, padding 2px 8px. A strong tag has Ink text and border, in medium weight. A tag names a kind of content and is never a control: Claret is for what can be pressed. The firm view has no tag: one line of the answer names it.
+
+### Switch
+A square switch, for a setting that is on or off: a track of 40px by 24px with a 4px corner and a Strong Rule border, and a square 16px knob. Off: Paper track, Strong Rule knob at the left. On: Claret track and border, Paper knob at the right. Its label stands before it in medium 14px, Muted Ink. The knob moves in 0.12s, and not at all under reduced motion. One class, `aia-switch`, draws it: "Suggestions" and "Motion".
 
 ### Motion
-Motion says that something is happening, and nothing else. A new block rises 6px as it fades in (0.5s, ease-out). A wait is a ring that turns (0.8s, linear). The dot of a running step pulses (1.1s). The mark of the chat view wakes when a screen opens and turns while an answer is written (1.4s). Every one of them stops when the system asks for reduced motion.
+Motion says that something is happening, and nothing else. A new block rises 6px as it fades in (0.5s, ease-out). A wait is a ring that turns (0.8s, linear). The dot of a running step pulses (1.1s). The mark of the chat view wakes when a screen opens and turns while an answer is written (1.4s). Every one of them stops when the system asks for reduced motion. One exception to "nothing else": the large mark of the empty chat screen blinks without end, because the owner of the product asked for it, and the switch "Motion" beside it stops it. The empty chat screen itself comes in one step of 0.2s, with no delay on its parts.
 
 ## Do's and Don'ts
 
@@ -286,16 +293,3 @@ Motion says that something is happening, and nothing else. A new block rises 6px
 - **Don't** let the view switch take room in the layout. It floats at the edge of the window.
 - **Don't** use semibold (600), a second font family, or a font from another host.
 - **Don't** nest one card inside another.
-
-## Provisional values
-
-These values belong to the approved look but are not on `main` at the date above. The code on `main` has the value in the last column until the look change lands.
-
-| Value | Recorded here | On `main` today |
-|---|---|---|
-| Corner of a field, a chip, the ask box and the view switch | 0px, or 4px for a chip | A pill (50px) in 8 places, and 28px on the ask box |
-| Emphasis weight | Medium (500) | Semibold (600) |
-| Letter spacing of capitals | 1px | 1.4px |
-| Page width | 1420px | 1280px |
-| Claret Wash | The variable `--aia-brand-tint` | The same colour as a literal, in two files |
-| View switch | A tab at the window edge, with the one shadow | A pill-shaped control with no shadow |

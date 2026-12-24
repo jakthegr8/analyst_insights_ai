@@ -192,8 +192,11 @@ def test_the_lists_are_valid() -> None:
     assert len(scale) == 4
     assert [rating.rated for rating in sorted(scale, key=lambda r: r.order)] == [True] * 3 + [False]
 
-    for screen in ("ask", "report", "coverage"):
-        assert len([template for template in templates if template.screen == screen]) == 2
+    # The ask screen: one template for a new report, and three that any day can answer.
+    for screen, count in (("ask", 4), ("report", 2), ("coverage", 2)):
+        assert len([template for template in templates if template.screen == screen]) == count
+    always = [template for template in templates if template.trigger == "always"]
+    assert all("{" in t.text for t in always if t.screen == "ask"), "an ask starter names a company"
     triggers = [template.trigger for template in templates]
     assert triggers.count("new_report_last_7_days") == 1
     assert triggers.count("rating_change_last_7_days") == 1

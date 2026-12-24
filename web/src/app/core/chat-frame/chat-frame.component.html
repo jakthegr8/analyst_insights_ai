@@ -1,4 +1,16 @@
 @let state = session.state$ | async;
+@if (on) {
+  <!-- The first stop of the Tab key: past the side bar, and on the chat screen past the
+       panel and the thread too. It shows only while it has the focus. -->
+  <button
+    type="button"
+    class="skip"
+    data-testid="skip"
+    (click)="skip(screen.getElementRef().nativeElement)"
+  >
+    {{ frame.skipTo ? 'Skip to the question box' : 'Skip to the screen' }}
+  </button>
+}
 <!-- Escape closes the side bar of a narrow window at once, also before the focus is in it. -->
 <mat-sidenav-container
   [class.on]="on"
@@ -29,7 +41,6 @@
             </svg>
             <div class="brand">
               <div class="name">Analyst Insights <span>AI</span></div>
-              <div class="tagline">Research assistant</div>
             </div>
           }
           <!-- One button in both states: the focus stays on it. -->
@@ -77,23 +88,43 @@
           }
         </nav>
 
-        @if (!rail) {
+        @if (rail) {
+          <!-- The rail has no room for the list: this control opens the side bar at the list. -->
+          <button
+            type="button"
+            class="icon"
+            data-testid="conversations-toggle"
+            aria-controls="aia-side"
+            aria-expanded="false"
+            aria-label="Your conversations"
+            title="Your conversations"
+            (click)="showConversations()"
+          >
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+              <path [attr.d]="icons.history" />
+            </svg>
+          </button>
+        } @else {
           <nav class="conversations" aria-labelledby="aia-side-conversations">
-            <h2 id="aia-side-conversations">Your conversations</h2>
+            <h2 id="aia-side-conversations" tabindex="-1">Your conversations</h2>
             @if (list.items?.length) {
               <ul data-testid="conversations">
                 @for (item of list.items; track item.conversation_id) {
                   <li>
+                    <!-- The address names the open conversation. The time tells two
+                         conversations with one first question apart. -->
                     <a
                       routerLink="/chat"
-                      routerLinkActive="active"
                       [queryParams]="{ conversation: item.conversation_id }"
-                      [routerLinkActiveOptions]="{ exact: true }"
-                      [ariaCurrentWhenActive]="true"
+                      [class.active]="item.conversation_id === conversationId"
+                      [attr.aria-current]="item.conversation_id === conversationId ? 'true' : null"
+                      [attr.title]="item.title"
                     >
                       <!-- A space for a screen reader: the two parts are one name. -->
                       <span class="title">{{ item.title }}</span>&ngsp;
-                      <span class="date">{{ item.started_at | date: 'd MMM yyyy' : 'UTC' }}</span>
+                      <span class="date">{{
+                        item.started_at | date: "d MMM yyyy, HH:mm 'UTC'" : 'UTC'
+                      }}</span>
                     </a>
                   </li>
                 }
@@ -155,7 +186,7 @@
     </mat-sidenav>
   }
 
-  <mat-sidenav-content>
+  <mat-sidenav-content #screen tabindex="-1">
     @if (on && narrow) {
       <div class="top">
         <button

@@ -5,13 +5,14 @@ import {
   inject,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
 } from '@angular/core';
 
 import { Block, FeedbackRequest, Source } from '../../core/api.types';
 import { ShownTurn, TurnStep } from '../../core/turn-runner.service';
-import { pages } from './sources.component';
+import { cells, pages } from './sources.component';
 import { UtcPipe } from './utc.pipe';
 
 const STEPS: Record<TurnStep, string> = {
@@ -35,12 +36,22 @@ const STEPS: Record<TurnStep, string> = {
   templateUrl: './turn.component.html',
   styleUrl: './turn.component.css',
 })
-export class TurnComponent implements OnChanges {
+export class TurnComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) turn!: ShownTurn;
   /** The number (`no`) of the source that the screen shows as chosen: its sentences are marked. */
   @Input() active: number | null = null;
+  /** How many reports the user can read. A decline after a search names the number. */
+  @Input() reportCount: number | null = null;
+  /** A copy or a feedback of this turn that the server did not take: the text to show. */
+  @Input() problem = '';
   /** The user opens the source of a citation. */
   @Output() readonly openSource = new EventEmitter<Source>();
+  /** The user chooses the number of the source that is shown as chosen: no source is chosen. */
+  @Output() readonly clearSource = new EventEmitter<void>();
+  /** The user stops the running turn. The control shows only on a screen that listens. */
+  @Output() readonly stop = new EventEmitter<void>();
+  /** The user asks the question of a failed turn again. */
+  @Output() readonly again = new EventEmitter<void>();
   /** The user takes the offer to ask the same question of all reports. */
   @Output() readonly askAllReports = new EventEmitter<void>();
   /** The user chooses a company of a clarification: its `company_key`. */
@@ -72,6 +83,8 @@ export class TurnComponent implements OnChanges {
   ];
 
   copied = false;
+  /** A feedback of this turn went out. */
+  sent = false;
   rated: FeedbackRequest['rating'] | null = null;
   /** The reason form of a thumbs-down is open. */
   asking = false;
@@ -79,25 +92,64 @@ export class TurnComponent implements OnChanges {
   comment = '';
 
   private readonly clipboard = inject(Clipboard);
+  private copiedTimer?: ReturnType<typeof setTimeout>;
 
   ngOnChanges(changes: SimpleChanges): void {
     const before: ShownTurn | undefined = changes['turn']?.previousValue;
     if (before && before.turn_id !== this.turn.turn_id) {
-      this.copied = this.asking = false;
+      this.copied = this.sent = this.asking = false;
       this.rated = this.reason = null;
       this.comment = '';
     }
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.copiedTimer);
   }
 
   get stepText(): string {
     return this.turn.step ? STEPS[this.turn.step] : 'Sending the question…';
   }
 
+  /** A sentence of the answer gives the firm view: one line says so, in place of a tag on each. */
+  get firmView(): boolean {
+    return this.turn.blocks.some(({ view }) => view === 'firm');
+  }
+
+  readonly cells = cells;
+
   get sentences(): Block[] {
     return this.turn.blocks.filter(({ kind }) => kind === 'sentence' || kind === 'passage');
   }
 
+  /**
+   * What a decline after a search can say for sure: where the search looked. A path with no
+   * search has no evidence gate, and then the line does not show.
+   */
+  get searched(): string {
+    if (this.turn.decline?.reason !== 'no_evidence' || !this.turn.checks?.evidence_gate) return '';
+    if (this.turn.scope) return 'Searched: this report. Too little evidence for an answer.';
+    const count = this.reportCount === null ? '' : `${this.reportCount.toLocaleString('en-GB')} `;
+    return `Searched: the ${count}reports that you can read. Too little evidence for an answer.`;
+  }
+
+  /** "Rating | Buy": one row of a table of the report, as its name and its value. */
+  pair(text: string): { key: string; value: string } | null {
+    const parts = text.split(' | ');
+    if (parts.length !== 2 || parts[0].length > 40 || /[.!?]$/.test(parts[0])) return null;
+    return { key: parts[0], value: parts[1] };
+  }
+
+  /** The value in force of a sentence with an old value, from the source that the sentence cites. */
+  currentOf(block: Block): Source['current'] {
+    if (!block.labels.includes('stale_number')) return null;
+    const cited = this.turn.sources.find(({ no, current }) => current && block.citations.includes(no));
+    return cited?.current ?? null;
+  }
+
+  /** A second choice of the chosen number takes the choice away. */
   cite(no: number): void {
+    if (no === this.active) return this.clearSource.emit();
     const source = this.turn.sources.find((item) => item.no === no);
     if (source) this.openSource.emit(source);
   }
@@ -129,18 +181,27 @@ export class TurnComponent implements OnChanges {
       }),
     ].join('\n');
     this.copied = this.clipboard.copy(text);
-    if (this.copied) this.copy.emit();
+    if (!this.copied) return;
+    this.sent = false;
+    this.copy.emit();
+    // The word "Copied" goes after a moment, so that the next copy says it again.
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.copied = false), 3000);
   }
 
   up(): void {
     this.asking = false;
     this.rated = 'up';
+    this.copied = false;
+    this.sent = true;
     this.feedback.emit({ rating: 'up' });
   }
 
   down(): void {
     this.asking = false;
     this.rated = 'down';
+    this.copied = false;
+    this.sent = true;
     this.feedback.emit({
       rating: 'down',
       reason: this.reason,

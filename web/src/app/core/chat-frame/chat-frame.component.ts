@@ -1,6 +1,7 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   Component,
+  ElementRef,
   EventEmitter,
   inject,
   Input,
@@ -9,7 +10,7 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, NavigationSkipped, Router } from '@angular/router';
+import { NavigationCancel, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
 import { filter } from 'rxjs';
 
 import { User } from '../api.types';
@@ -69,23 +70,44 @@ export class ChatFrameComponent implements OnChanges {
 
   /** The window is narrow: the side bar lies over the screen and is closed at the start. */
   narrow = false;
+  /** The window is of middle width or less: no room for the side bar beside a panel. */
+  middle = false;
   /** The side bar of a narrow window is open. */
   menuOpen = false;
   /** The mark woke once. It does not wake again when a request ends. */
   woke = false;
+  /** The conversation of the address: its line of the list is the current one. */
+  conversationId: string | null = null;
+
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
   constructor() {
-    inject(BreakpointObserver)
+    const widths = inject(BreakpointObserver);
+    widths
       .observe('(max-width: 900px)')
       .pipe(takeUntilDestroyed())
       .subscribe(({ matches }) => (this.narrow = matches));
+    widths
+      .observe('(max-width: 1200px)')
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ matches }) => (this.middle = matches));
     // A link of the side bar was used: the side bar of a narrow window closes.
-    inject(Router)
-      .events.pipe(
-        filter((event) => event instanceof NavigationEnd || event instanceof NavigationSkipped),
+    const router = inject(Router);
+    router.events
+      .pipe(
+        // A screen that changes the address while it opens ends the navigation with a cancel.
+        filter(
+          (event) =>
+            event instanceof NavigationEnd ||
+            event instanceof NavigationSkipped ||
+            event instanceof NavigationCancel,
+        ),
         takeUntilDestroyed(),
       )
-      .subscribe(() => (this.menuOpen = false));
+      .subscribe(() => {
+        this.menuOpen = false;
+        this.conversationId = router.parseUrl(router.url).queryParamMap.get('conversation');
+      });
     // A turn of any screen ended: its conversation is new in the list, or has a new place.
     this.runner.ended.pipe(takeUntilDestroyed()).subscribe(() => {
       this.woke = true;
@@ -93,9 +115,17 @@ export class ChatFrameComponent implements OnChanges {
     });
   }
 
+  /**
+   * From 901 to 1,200 pixels the side bar and the panel of the chat screen do not fit beside
+   * the thread. The panel stays, and the side bar is a rail.
+   */
+  get squeezed(): boolean {
+    return this.middle && !!this.frame.panelBeside?.();
+  }
+
   /** The side bar shows icons only. */
   get rail(): boolean {
-    return this.on && !this.narrow && !this.frame.sideOpen;
+    return this.on && !this.narrow && (!this.frame.sideOpen || this.squeezed);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -104,7 +134,24 @@ export class ChatFrameComponent implements OnChanges {
 
   toggle(): void {
     if (this.narrow) this.menuOpen = false;
-    else this.frame.sideOpen = !this.frame.sideOpen;
+    else if (this.squeezed) {
+      // One of the two: the side bar opens, and the panel closes.
+      this.frame.panelOpen = false;
+      this.frame.sideOpen = true;
+    } else this.frame.sideOpen = !this.frame.sideOpen;
+  }
+
+  /** The control of the rail for the conversations: the side bar opens, at the head of the list. */
+  showConversations(): void {
+    this.toggle();
+    // After the list is on the screen. The control itself is gone with the rail.
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.conversations h2')?.focus());
+  }
+
+  /** The control "Skip": to the place that the screen names, or else to the screen. */
+  skip(screen: HTMLElement): void {
+    if (this.frame.skipTo) this.frame.skipTo();
+    else screen.focus();
   }
 
   /** "Analyst · Sell side": the role of the user, and the side when there is one. */

@@ -47,20 +47,30 @@ export class Conversation {
   oneReport = false;
 
   busy = false;
+  /** The server asked to wait after too many questions: no question goes out. */
+  held = false;
   /** An earlier conversation is on its way from the server. */
   loading = false;
   message = '';
+  /** A copy or a feedback that the server did not take, and its turn. */
+  problem: { turn_id: string; text: string } | null = null;
   /** Set when a read call failed: what "Try again" does. */
   retry: (() => void) | null = null;
+  /** What the failed read call was to load. */
+  retryText = '';
 
   private box?: AskBoxComponent;
   private run?: Subscription;
+  /** The question on its way, until its turn shows. A stop gives it back to the box. */
+  private waiting: string | null = null;
+  private holdTimer?: ReturnType<typeof setTimeout>;
   private opening?: Subscription;
   private address?: Subscription;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.address?.unsubscribe();
+      clearTimeout(this.holdTimer);
       this.stop();
       this.loader.stop('ask');
     });
@@ -100,11 +110,16 @@ export class Conversation {
           this.starters = starters.items;
           this.conversations = conversations;
         },
-        error: () => (this.retry = () => this.load()),
+        error: () => {
+          this.retryText = 'The starter questions and your conversations could not be loaded.';
+          this.retry = () => this.load();
+        },
       });
   }
 
   ask(event: AskEvent): void {
+    // A starter or a follow-up: its button leaves the screen, so the focus goes to the box.
+    if (event.suggestion_id) this.box?.box.nativeElement.focus();
     this.send({
       question: event.text,
       suggestion_id: event.suggestion_id,
@@ -117,6 +132,26 @@ export class Conversation {
     if (this.busy) return;
     this.oneReport = false;
     this.send({ question: turn.question });
+  }
+
+  /** The question of a failed turn, once more. */
+  askAgain(turn: ShownTurn): void {
+    this.send({ question: turn.question, scope: turn.scope });
+  }
+
+  /**
+   * The user stops the running turn. The blocks that came stay, and the turn says that it is
+   * not complete. A question whose turn did not show yet goes back into the box.
+   */
+  stopRun(): void {
+    if (!this.busy) return;
+    this.run?.unsubscribe();
+    if (this.waiting !== null && this.box) this.box.text ||= this.waiting;
+    this.waiting = null;
+    this.turns = this.turns.map((turn) =>
+      turn.status === 'running' ? { ...turn, stopped: true } : turn,
+    );
+    this.refreshConversations();
   }
 
   chooseCompany(turn: ShownTurn, companyKey: string): void {
@@ -139,6 +174,7 @@ export class Conversation {
       .subscribe({
         next: ({ turns }) => {
           this.show(conversationId, [...turns].reverse());
+          this.backToPlace();
           this.reportId = turns.at(-1)?.scope?.document_id ?? null;
           this.oneReport = !!this.reportId;
         },
@@ -148,6 +184,7 @@ export class Conversation {
             this.clear();
             this.message = 'This conversation is not available.';
           } else {
+            this.retryText = 'The conversation could not be loaded.';
             this.retry = () => this.open(conversationId);
           }
         },
@@ -155,12 +192,19 @@ export class Conversation {
   }
 
   /** The user chose a turn, or a citation of it: the screen shows its sources and checks. */
-  select(turn: ShownTurn, source?: Source): void {
+  select(turn: ShownTurn, source?: Source | null): void {
     this.selectedId = turn.turn_id;
     this.activeSource = source?.no ?? null;
   }
 
+  /** The text of a copy or a feedback of this turn that the server did not take. */
+  problemOf(turn: ShownTurn): string {
+    return this.problem?.turn_id === turn.turn_id ? this.problem.text : '';
+  }
+
   openReport(source: Source): void {
+    // Back from the report shows this turn and this source again.
+    history.replaceState({ ...history.state, place: { turn: this.selectedId, source: source.no } }, '');
     void this.router.navigate(['/reports', source.document_id], {
       queryParams: { page: source.page_from },
       state: { highlight: source.quote },
@@ -168,29 +212,32 @@ export class Conversation {
   }
 
   sendFeedback(turn: ShownTurn, body: FeedbackRequest): void {
-    this.message = '';
+    this.problem = null;
     this.api.sendFeedback(turn.turn_id, body).subscribe({
-      error: () => (this.message = 'The feedback was not saved. Try again.'),
+      error: () => this.tell(turn, 'The feedback was not saved. Try again.'),
     });
   }
 
   recordCopy(turn: ShownTurn): void {
-    this.message = '';
+    this.problem = null;
     this.api.recordCopy(turn.turn_id).subscribe({
-      error: () => (this.message = 'The copy was not saved to the record. Copy the answer again.'),
+      error: () => this.tell(turn, 'The copy was not saved to the record. Copy the answer again.'),
     });
   }
 
   private send(request: Omit<TurnRequest, 'origin'>): void {
-    if (this.busy || !request.question) return;
+    if (this.busy || this.held || !request.question) return;
     this.opening?.unsubscribe();
     this.busy = true;
+    this.waiting = request.question;
     this.message = '';
+    this.problem = null;
     this.run = this.runner
       .run({ origin: 'ask', conversation_id: this.conversationId, ...request })
       .pipe(finalize(() => (this.busy = false)))
       .subscribe({
         next: (turn) => {
+          this.waiting = null;
           if (this.turns.some(({ turn_id }) => turn_id === turn.turn_id)) {
             this.turns = this.turns.map((old) => (old.turn_id === turn.turn_id ? turn : old));
           } else {
@@ -201,10 +248,15 @@ export class Conversation {
           }
         },
         error: (error: HttpErrorResponse) => {
-          this.message =
-            error.status === 429
-              ? `Too many questions. Try again ${waitText(error)}.`
-              : 'The assistant cannot answer at the moment.';
+          this.waiting = null;
+          if (error.status === 429) {
+            this.message = `Too many questions. Try again ${waitText(error)}.`;
+            this.hold(Number(error.headers.get('Retry-After')));
+          } else if (error.status === 0) {
+            this.message = 'No connection to the server. Check the network, then ask again.';
+          } else {
+            this.message = 'The assistant cannot answer at the moment.';
+          }
           // The question was not sent: keep it for the next try.
           if (this.box) this.box.text ||= request.question ?? '';
         },
@@ -226,6 +278,29 @@ export class Conversation {
     this.selectedId = turns[0]?.turn_id ?? null;
     this.activeSource = null;
     this.message = '';
+    this.problem = null;
+  }
+
+  /** After Back from a report: the turn and the source that the user came from. */
+  private backToPlace(): void {
+    const place = (history.state as { place?: { turn?: string; source?: number } } | null)?.place;
+    const turn = this.turns.find(({ turn_id }) => turn_id === place?.turn);
+    if (!turn || !turn.sources.some(({ no }) => no === place?.source)) return;
+    this.selectedId = turn.turn_id;
+    this.activeSource = place?.source ?? null;
+  }
+
+  /** A feedback or a copy failed: the text shows in the foot of its turn. */
+  private tell(turn: ShownTurn, text: string): void {
+    this.problem = { turn_id: turn.turn_id, text };
+  }
+
+  /** No question goes out for the time that the server named. */
+  private hold(seconds: number): void {
+    if (!(seconds > 0)) return;
+    this.held = true;
+    clearTimeout(this.holdTimer);
+    this.holdTimer = setTimeout(() => (this.held = false), Math.ceil(seconds) * 1000);
   }
 
   private clear(): void {

@@ -12,6 +12,14 @@ export class ChatFrameService {
   private panel = kept('chat.panel') !== 'closed';
   private blink = kept('chat.motion') !== 'off';
 
+  /**
+   * Set by the chat screen: its panel stands beside the thread now. In a window of middle width
+   * the panel needs the room of the side bar.
+   */
+  panelBeside: (() => boolean) | null = null;
+  /** Where the control "Skip" of the frame leads, when the screen names a place: the question box. */
+  skipTo: (() => void) | null = null;
+
   /** The side bar is open. When it is closed, it is a rail of icons. */
   get sideOpen(): boolean {
     return this.side;

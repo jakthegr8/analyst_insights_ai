@@ -7,7 +7,7 @@ import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testin
 import { Block, FeedbackRequest, Source } from '../../core/api.types';
 import { AnswerModule } from './answer.module';
 import { AskBoxComponent, AskEvent } from './ask-box.component';
-import { ChecksComponent } from './checks.component';
+import { ChecksComponent, checkSummary } from './checks.component';
 import {
   askAllReports,
   block,
@@ -63,6 +63,25 @@ describe('The parts of an answer', () => {
       fixture.detectChanges();
       expect(text('status')).toBe('Writing from the passages…');
       expect(parts('thumbs-up')).toEqual([]);
+      expect(parts('stop')).withContext('no screen listens').toEqual([]);
+    });
+
+    it('A running turn is stopped: the control tells the screen, and the turn says that it is not complete', () => {
+      let stops = 0;
+      const running = turn({ status: 'running', record_saved_at: null });
+      const fixture = TestBed.createComponent(TurnComponent);
+      fixture.componentInstance.stop.subscribe(() => (stops += 1));
+      fixture.componentRef.setInput('turn', running);
+      page = fixture.nativeElement;
+      fixture.detectChanges();
+      expect(text('stop')).toBe('Stop');
+      parts('stop')[0].click();
+      expect(stops).toBe(1);
+      fixture.componentRef.setInput('turn', { ...running, stopped: true });
+      fixture.detectChanges();
+      expect(parts('status')).toEqual([]);
+      expect(text('stopped')).toBe('Stopped. This answer is not complete.');
+      expect(parts('block').length).withContext('what came stays').toBe(1);
     });
 
     it('Blocks arrive: each joins the live region with its citations and its view', () => {
@@ -100,6 +119,27 @@ describe('The parts of an answer', () => {
         'Partial',
         'More than one speaker in the source',
       ]);
+      expect(parts('current-value')).withContext('no source holds a value in force').toEqual([]);
+    });
+
+    it('A sentence with an older value: the value in force stands under it', () => {
+      const current = { rating_name: 'Rating 2', price_target: 38.5, currency: 'USD', as_of: '2025-10-02' };
+      const blocks = [block({ labels: ['stale_number'] }), block({ seq: 3, citations: [1] })];
+      show(TurnComponent, { turn: turn({ blocks, sources: [source({ current })] }) });
+      expect(parts('current-value').length).withContext('only the sentence with the label').toBe(1);
+      expect(parts('block')[0].contains(parts('current-value')[0])).toBeTrue();
+      expect(text('current-value')).toBe(
+        'On the coverage list now: Rating 2, target USD 38.50, as of 2 Oct 2025',
+      );
+    });
+
+    it('A row of a table: shows as a name and its value', () => {
+      const rows = [block({ text: 'Rating | Buy' }), block({ seq: 3, text: 'Net income | 548 | 590' })];
+      show(TurnComponent, { turn: turn({ blocks: rows }) });
+      expect(parts('text').map((item) => item.textContent?.trim())).toEqual([
+        'Rating: Buy',
+        'Net income · 548 · 590',
+      ]);
     });
 
     it('A citation is chosen: gives the source, and the screen marks its sentences', () => {
@@ -121,24 +161,30 @@ describe('The parts of an answer', () => {
         [true, false],
         [true, false],
       ]);
+      // A second choice of the chosen number takes the choice away.
+      let cleared = 0;
+      fixture.componentInstance.clearSource.subscribe(() => (cleared += 1));
+      parts('citation')[0].click();
+      expect([chosen.length, cleared]).toEqual([1, 1]);
     });
 
-    it('A view tag is chosen: gives the first source of its sentence', () => {
-      const chosen: Source[] = [];
-      const second = source({ no: 2 });
+    it('The view of a sentence: one line names the firm view, and a tag marks another view', () => {
       const blocks = [
         block({ citations: [2, 1] }),
-        block({ seq: 3, text: 'A sentence with no source.', citations: [], view: 'management' }),
+        block({ seq: 3, text: 'A sentence of the management.', view: 'management' }),
       ];
-      const fixture = show(TurnComponent, { turn: turn({ blocks, sources: [source(), second] }) });
-      fixture.componentInstance.openSource.subscribe((item) => chosen.push(item));
-      const tags = parts('view');
-      expect(tags.map((item) => item.tagName)).toEqual(['BUTTON', 'SPAN']);
-      expect(tags[0].getAttribute('aria-label')).toBe('Firm view: show source 2');
-      expect(tags.map((item) => item.textContent?.trim())).toEqual(['Firm view', 'Management view']);
-      tags[0].click();
-      tags[1].click();
-      expect(chosen).toEqual([second]);
+      const fixture = show(TurnComponent, { turn: turn({ blocks }) });
+      expect(text('view-line')).toBe(
+        'Each sentence gives the firm view, as the cited report states it. A tag marks another view.',
+      );
+      // The tag is text: the number of the sentence leads to the source.
+      expect(parts('view').map((item) => [item.tagName, item.textContent?.trim()])).toEqual([
+        ['SPAN', 'Management view'],
+      ]);
+      expect(parts('block')[1].contains(parts('view')[0])).toBeTrue();
+      fixture.componentRef.setInput('turn', turn({ blocks: blocks.slice(1) }));
+      fixture.detectChanges();
+      expect(parts('view-line')).withContext('no sentence of the firm').toEqual([]);
     });
 
     it('A notice: stands at its place, in the notice style', () => {
@@ -167,6 +213,35 @@ describe('The parts of an answer', () => {
       parts('ask-all-reports')[0].click();
       expect(all).toBe(1);
       expect(parts('copy')).toEqual([]);
+      expect(parts('next-steps')).withContext('the server made an offer').toEqual([]);
+    });
+
+    it('A decline after a search: says where the search looked, and leads to the two lists', () => {
+      const decline = { reason: 'no_evidence' as const, text: 'No answer in the research.', offer: null };
+      const gate = { passed: false, top_score: 1.3, kept: 0, dropped: 46 };
+      const declined = turn({
+        status: 'declined',
+        blocks: [],
+        sources: [],
+        decline,
+        checks: { ...checks, evidence_gate: gate },
+      });
+      const fixture = show(TurnComponent, { turn: declined, reportCount: 1208 });
+      expect(text('searched')).toBe(
+        'Searched: the 1,208 reports that you can read. Too little evidence for an answer.',
+      );
+      const links = [...parts('next-steps')[0].querySelectorAll('a')];
+      expect(links.map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+        ['Find a report', '#/reports'],
+        ['Coverage and ratings', '#/coverage'],
+      ]);
+      // A question that was stopped before the search has no such line.
+      fixture.componentRef.setInput('turn', {
+        ...declined,
+        checks: { ...checks, evidence_gate: null },
+      });
+      fixture.detectChanges();
+      expect(parts('searched')).toEqual([]);
     });
 
     it('A clarification: each option is a button with its label', () => {
@@ -189,6 +264,15 @@ describe('The parts of an answer', () => {
       expect(parts('thumbs-up')).toEqual([]);
     });
 
+    it('A failed turn: its question can be asked again', () => {
+      let again = 0;
+      const fixture = show(TurnComponent, { turn: turn({ status: 'failed', record_saved_at: null }) });
+      fixture.componentInstance.again.subscribe(() => (again += 1));
+      expect(text('ask-again')).toBe('Ask again');
+      parts('ask-again')[0].click();
+      expect(again).toBe(1);
+    });
+
     it('shows a found report with its link and its snippet', () => {
       const hit = {
         document_id: 'RPT000123',
@@ -208,7 +292,7 @@ describe('The parts of an answer', () => {
       expect(page.querySelector('mark')?.textContent).toBe('volume');
     });
 
-    it('Copy: the label, the sentences with their numbers and the sources', () => {
+    it('Copy: the label, the sentences with their numbers and the sources', fakeAsync(() => {
       let copied = '';
       let events = 0;
       spyOn(TestBed.inject(Clipboard), 'copy').and.callFake((value) => {
@@ -229,7 +313,13 @@ describe('The parts of an answer', () => {
         '[1] ZZRL: Volume recovery supports a higher multiple, Company report, 25 Sep 2025, page 3',
       ]);
       expect(events).toBe(1);
-    });
+      // The word goes after a moment, so that the next copy says it again.
+      fixture.detectChanges();
+      expect(text('turn-status')).toBe('Copied');
+      tick(3000);
+      fixture.detectChanges();
+      expect(text('turn-status')).toBe('');
+    }));
 
     it('records no copy when the clipboard refuses', () => {
       spyOn(TestBed.inject(Clipboard), 'copy').and.returnValue(false);
@@ -248,6 +338,16 @@ describe('The parts of an answer', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       expect(sent).toEqual([]);
+      // While the form is open the control says so, and not what was sent before.
+      expect(parts('thumbs-down')[0].getAttribute('aria-expanded')).toBe('true');
+      expect(parts('thumbs-down')[0].hasAttribute('aria-pressed')).toBeFalse();
+      parts('cancel-feedback')[0].click();
+      fixture.detectChanges();
+      expect(parts('feedback-form')).toEqual([]);
+      expect(sent).toEqual([]);
+      parts('thumbs-down')[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
       const select = parts('reason')[0] as HTMLSelectElement;
       const at = [...select.options].findIndex((option) => option.text === 'Wrong source');
       select.selectedIndex = at;
@@ -257,6 +357,12 @@ describe('The parts of an answer', () => {
       fixture.detectChanges();
       expect(sent).toEqual([{ rating: 'down', reason: 'wrong_source', comment: null }]);
       expect(parts('feedback-form')).toEqual([]);
+      expect(text('turn-status')).toBe('Feedback sent');
+      // The server did not take it: the text of the screen shows in the foot of the turn.
+      fixture.componentRef.setInput('problem', 'The feedback was not saved. Try again.');
+      fixture.detectChanges();
+      expect(text('turn-problem')).toBe('The feedback was not saved. Try again.');
+      expect(parts('turn-problem')[0].getAttribute('role')).toBe('alert');
       parts('thumbs-up')[0].click();
       expect(sent[1]).toEqual({ rating: 'up' });
     });
@@ -289,26 +395,33 @@ describe('The parts of an answer', () => {
       );
     });
 
-    it('A report that cannot be opened: a fixed text in place of the button', () => {
+    it('A report that cannot be opened: a fixed text in place of the link', () => {
       const newer_report = { document_id: 'RPT000124', published_at: '2025-09-26T06:00:00Z' };
+      const closed = { document_id: 'RPT000501', can_open: false, newer_report };
       show(SourcesComponent, {
         sources: [
-          source({ can_open: false, newer_report }),
+          source(closed),
           source({ no: 2, can_open: true }),
           source({ no: 3 }),
+          source({ no: 4, ...closed }),
         ],
       });
-      const [closed, open, leftOut] = parts('source');
-      expect(text('report-closed')).toBe('This report is not available.');
+      const [first, second] = parts('source-report');
+      // One line for the report, also when the answer cites two of its passages. No reason
+      // shows: the cause can be the restricted list.
       expect(parts('report-closed').length).toBe(1);
-      expect(closed.querySelector('button')).toBeNull();
-      expect(closed.querySelector('[data-testid="newer-report"] a')).not.toBeNull();
-      for (const item of [open, leftOut]) {
-        expect(item.querySelector('[data-testid="open-report"]')).not.toBeNull();
-      }
+      expect(text('report-closed')).toBe(
+        'This report cannot be opened. The passages above are the parts that the answer used.',
+      );
+      expect(first.querySelectorAll('[data-testid="source"]').length).toBe(2);
+      expect(first.querySelector('[data-testid="open-report"]')).toBeNull();
+      const newer = first.querySelector('[data-testid="newer-report"] a');
+      expect(newer?.textContent).toBe('Open the newer report');
+      expect(newer?.getAttribute('href')).toBe('#/reports/RPT000124');
+      expect(second.querySelectorAll('[data-testid="open-report"]').length).toBe(2);
     });
 
-    it('shows the quote, the pages, the newer report and the active source', fakeAsync(() => {
+    it('The sources of one report: one box with its title, and a row for each passage', fakeAsync(() => {
       const opened: Source[] = [];
       const second = source({
         no: 2,
@@ -332,44 +445,112 @@ describe('The parts of an answer', () => {
       const fixture = show(SourcesComponent, { sources: [source(), second, fact], active: 2 });
       document.body.append(page);
       fixture.componentInstance.openReport.subscribe((item) => opened.push(item));
+      const [report, list] = parts('source-report');
+      expect(report.querySelector('.title')?.textContent).toBe(source().title);
+      expect(report.querySelector('.meta')?.textContent).toBe(
+        'Company report · 25 Sep 2025 · Analyst A',
+      );
+      expect(report.querySelectorAll('[data-testid="source"]').length).toBe(2);
+      expect(parts('stated').length).withContext('once for the report').toBe(1);
       expect(parts('source')[0].textContent).toContain('page 3');
       expect(parts('source')[1].textContent).toContain('pages 3 to 4');
-      expect(parts('source')[2].textContent).toContain('Coverage list, 25 Sep 2025');
+      expect(list.textContent).toContain('Coverage list, 25 Sep 2025');
       expect(text('quote')).toBe(source().quote ?? '');
-      expect(text('newer-report')).toBe('A newer report was published on 2 Oct 2025');
-      expect(parts('open-report').length).toBe(2);
-      parts('open-report')[1].click();
+      expect(text('newer-report')).toBe(
+        'A newer report was published on 2 Oct 2025. Open the newer report',
+      );
+      // A link: the browser can open it in a new tab. A plain click keeps the marked passage.
+      const links = parts('open-report') as HTMLAnchorElement[];
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '#/reports/RPT000123?page=3',
+        '#/reports/RPT000123?page=3',
+      ]);
+      expect(links[1].getAttribute('aria-label')).toBe('Open the report of source 2');
+      links[1].click();
       expect(opened).toEqual([second]);
       fixture.componentInstance.focusActive();
       tick();
       expect(document.activeElement).toBe(parts('source')[1]);
       page.remove();
     }));
+
+    it('The number of a source: looks as in the answer, marks its sentences, and Escape leads back', () => {
+      const chosen: (Source | null)[] = [];
+      const left: Source[] = [];
+      const second = source({ no: 2 });
+      const fixture = show(SourcesComponent, { sources: [source(), second], active: 2 });
+      fixture.componentInstance.choose.subscribe((item) => chosen.push(item));
+      fixture.componentInstance.leave.subscribe((item) => left.push(item));
+      const numbers = parts('source-no');
+      expect(numbers.map((item) => item.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+      expect(getComputedStyle(numbers[0]).borderRadius).toBe('50%');
+      numbers[0].click();
+      numbers[1].click();
+      expect(chosen).withContext('the chosen number takes the choice away').toEqual([
+        source(),
+        null,
+      ]);
+      numbers[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(left).toEqual([second]);
+    });
+
+    it('A quote: a table keeps its rows, and a quote that was cut ends with dots', () => {
+      show(SourcesComponent, {
+        sources: [
+          source({ quote: 'Rating | Buy\nNet income | 548 | 590' }),
+          source({ no: 2, quote: 'The main risks are' }),
+        ],
+      });
+      expect(parts('quote').map((item) => item.textContent)).toEqual([
+        'Rating: Buy\nNet income · 548 · 590…',
+        'The main risks are…',
+      ]);
+      expect(getComputedStyle(parts('quote')[0]).whiteSpace).toBe('pre-line');
+    });
   });
 
-  it('aia-checks shows the five lines', () => {
+  it('aia-checks shows the five lines, and says what each check does', () => {
     const fixture = show(ChecksComponent, { checks });
+    const rows = () => [...page.querySelectorAll('dl div')];
     const lines = () =>
-      [...page.querySelectorAll('dl div')].map((line) => line.textContent?.trim());
+      rows().map((row) => [...row.querySelectorAll('dt, dd:not(.about)')].map((part) => part.textContent));
     expect(lines()).toEqual([
-      'Prompt attack checkPassed',
-      'Personal-data checkPassed',
-      'Restricted listClear',
-      'Evidence gatePassed',
-      'Sentence and support checks4 of 5',
+      ['Prompt attack check', 'Passed'],
+      ['Personal-data check', 'Passed'],
+      ['Restricted list', 'Clear'],
+      ['Evidence gate', 'Passed'],
+      ['Sentence and support checks', '4 of 5'],
     ]);
-    fixture.componentRef.setInput('checks', {
+    expect(rows().map((row) => !!row.querySelector('dd.about')?.textContent)).toEqual(
+      Array(5).fill(true),
+    );
+    expect(rows()[3].querySelector('.about')?.textContent).toBe(
+      'Asks whether the passages that were found are enough for an answer.',
+    );
+    expect(checkSummary(checks)).toBe('Checks: 4 of 5 sentences passed and are shown.');
+    const stopped = {
       ...checks,
-      restricted_list: 'blocked',
+      restricted_list: 'blocked' as const,
       evidence_gate: null,
       sentences: { released: 0, removed: 0 },
-    });
+    };
+    fixture.componentRef.setInput('checks', stopped);
     fixture.detectChanges();
     expect(lines().slice(2)).toEqual([
-      'Restricted listStopped',
-      'Evidence gateNot run',
-      'Sentence and support checksNot run',
+      ['Restricted list', 'Stopped'],
+      ['Evidence gate', 'Not run'],
+      ['Sentence and support checks', 'Not run'],
     ]);
+    // A check that stopped something is strong, and one that did not run is quiet.
+    expect(rows().map((row) => row.className)).toEqual(['', '', 'bad', 'idle', 'idle']);
+    expect(checkSummary(stopped)).toBe('Checks: restricted list, stopped.');
+    const gate = { passed: false, top_score: 1, kept: 0, dropped: 9 };
+    expect(checkSummary({ ...stopped, restricted_list: 'clear', evidence_gate: gate })).toBe(
+      'Checks: evidence gate, not passed.',
+    );
+    expect(checkSummary({ ...stopped, restricted_list: 'clear' })).toBe(
+      'Checks: nothing was stopped.',
+    );
   });
 
   it('aia-suggestions gives the chosen follow-up', () => {
@@ -429,6 +610,24 @@ describe('The parts of an answer', () => {
       expect(asked).toEqual([{ text: starter.text, suggestion_id: 'st_01' }]);
     });
 
+    it('asks nothing while the server asked to wait, and shows a button that cannot be used', () => {
+      fixture.componentRef.setInput('held', true);
+      type('What changed?');
+      press('Enter');
+      parts('ask')[0].click();
+      parts('starters')[0].querySelector('button')?.click();
+      expect(asked).toEqual([]);
+      expect(area.value).toBe('What changed?');
+      const button = parts('ask')[0];
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      // Grey, not the colour of the firm: the button looks as it acts.
+      const held = getComputedStyle(button).backgroundColor;
+      fixture.componentRef.setInput('held', false);
+      fixture.detectChanges();
+      expect(button.getAttribute('aria-disabled')).toBe('false');
+      expect(getComputedStyle(button).backgroundColor).not.toBe(held);
+    });
+
     it('asks nothing while it is busy, and keeps the text', () => {
       fixture.componentRef.setInput('busy', true);
       type('What changed?');
@@ -451,6 +650,8 @@ describe('The parts of an answer', () => {
         ['Sample Zinc Co. and Sam', rail, 'Sample Zinc Co. and Sample Rail Co. (ZZRL) '],
         ['the risks of Sam', bank, 'the risks of Bank of Sample (ZZBK) '],
         ['the risks of Bank of Sam', bank, 'the risks of Bank of Sample (ZZBK) '],
+        // A mark at the end of the typed word stays after the name.
+        ['what is the upside on ZZRL?', rail, 'what is the upside on Sample Rail Co. (ZZRL)? '],
       ] as const) {
         type(typed);
         fixture.componentInstance.take(company);
@@ -478,6 +679,10 @@ describe('The parts of an answer', () => {
       type('a');
       tick(200);
       http.expectNone(() => true);
+      // "ZZRL?": the mark at the end is not part of the name that is looked up.
+      type('the upside on ZZRL?');
+      tick(200);
+      http.expectOne('/api/companies?q=ZZRL').flush({ items: [company] });
       type('Sa');
       tick(200);
       http.expectOne('/api/companies?q=Sa').flush(null, { status: 500, statusText: 'Error' });

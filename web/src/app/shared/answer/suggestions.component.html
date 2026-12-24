@@ -1,8 +1,13 @@
 @if (choice.on ? items.length || (ended && turnedOn) : ended) {
   <section data-testid="suggestions">
     <div class="head">
-      <h3>Suggested follow-ups</h3>
-      <label class="switch">
+      @if (choice.on) {
+        <h3>Suggested follow-ups</h3>
+      } @else {
+        <p class="state" data-testid="suggestions-state">Suggestions are off.</p>
+      }
+      <label class="aia-switch">
+        Suggestions
         <input
           #box
           type="checkbox"
@@ -11,12 +16,9 @@
           [checked]="choice.on"
           (change)="set(box.checked)"
         />
-        Suggestions
       </label>
     </div>
-    @if (!choice.on) {
-      <p class="state" data-testid="suggestions-state">Suggestions are off.</p>
-    } @else if (items.length) {
+    @if (choice.on && items.length) {
       <ul class="chips">
         @for (item of items; track item.suggestion_id) {
           <li>
@@ -24,7 +26,7 @@
           </li>
         }
       </ul>
-    } @else {
+    } @else if (choice.on) {
       <p class="state" data-testid="suggestions-state">
         Suggestions are on. The next answer shows them.
       </p>
