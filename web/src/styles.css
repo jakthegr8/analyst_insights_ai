@@ -2,13 +2,14 @@
    A screen styles itself in its own component. It uses these variables and adds none here. */
 
 @import '@fontsource/source-sans-3/latin-400.css';
-@import '@fontsource/source-sans-3/latin-600.css';
+@import '@fontsource/source-sans-3/latin-500.css';
 @import '@fontsource/source-sans-3/latin-700.css';
 
 :root {
   /* Colours */
   --aia-brand: #8b1d41;
   --aia-brand-dark: #6a1532;
+  --aia-brand-tint: #f6ecef;
   --aia-ink: #383b3e;
   --aia-ink-strong: #000000;
   --aia-muted: #555555;
@@ -22,12 +23,11 @@
   --aia-font: 'Source Sans 3', 'Segoe UI', sans-serif;
   --aia-font-size: 16px;
   --aia-line-height: 26px;
-  --aia-caps-spacing: 1.4px;
+  --aia-caps-spacing: 1px;
 
   /* Layout */
-  --aia-page-width: 1280px;
+  --aia-page-width: 1420px;
   --aia-page-padding: 32px;
-  --aia-radius-pill: 50px;
   --aia-radius-button: 4px;
 
   /* The library themes follow the brand colour. */

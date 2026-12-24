@@ -43,7 +43,7 @@ h1 {
 h2 {
   margin: 0 0 20px;
   font-size: 19px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
 }
@@ -52,16 +52,16 @@ label {
   display: block;
   margin: 18px 0 4px;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 input {
   width: 100%;
-  height: 48px;
+  height: 40px;
   box-sizing: border-box;
-  padding: 0 22px;
+  padding: 6px 12px;
   border: 1px solid var(--aia-line-strong);
-  border-radius: var(--aia-radius-pill);
+  border-radius: 0;
   background: var(--aia-paper);
   color: var(--aia-ink-strong);
   font: inherit;
@@ -75,7 +75,7 @@ form button {
   border-radius: var(--aia-radius-button);
   background: var(--aia-brand);
   color: var(--aia-paper);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
 }
@@ -88,7 +88,7 @@ form button:disabled {
 
 .message {
   margin: 14px 0 0;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--aia-brand);
 }
 
@@ -124,7 +124,7 @@ form .small {
 .capabilities h3 {
   margin: 0 0 8px;
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--aia-brand);

@@ -33,7 +33,7 @@
 
 .hit-title {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .snippet {
@@ -44,7 +44,7 @@ mark {
   padding: 0 2px;
   background: var(--aia-card);
   color: var(--aia-ink-strong);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .hit strong {

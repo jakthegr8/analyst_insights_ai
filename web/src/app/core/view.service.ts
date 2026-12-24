@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -22,7 +21,6 @@ const ASK: Record<View, string> = { classic: '/ask', chat: '/chat' };
 @Injectable({ providedIn: 'root' })
 export class ViewService {
   private readonly router = inject(Router);
-  private readonly document = inject(DOCUMENT);
 
   view: View = kept('view') === 'chat' ? 'chat' : 'classic';
 
@@ -55,13 +53,8 @@ export class ViewService {
       void this.router.navigate([ASK[view]], { queryParams });
       return;
     }
+    // The switch floats outside the two frames: it stays, and the focus with it.
     this.set(view);
-    // The control that was used goes away with the old frame, and the focus with it.
-    setTimeout(() => {
-      if (this.document.activeElement === this.document.body) {
-        this.document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
-      }
-    });
   }
 
   /** The first part of the open address: `ask`, `chat`, `reports`, `coverage` or `sign-in`. */

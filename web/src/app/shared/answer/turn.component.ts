@@ -37,6 +37,8 @@ const STEPS: Record<TurnStep, string> = {
 })
 export class TurnComponent implements OnChanges {
   @Input({ required: true }) turn!: ShownTurn;
+  /** The number (`no`) of the source that the screen shows as chosen: its sentences are marked. */
+  @Input() active: number | null = null;
   /** The user opens the source of a citation. */
   @Output() readonly openSource = new EventEmitter<Source>();
   /** The user takes the offer to ask the same question of all reports. */

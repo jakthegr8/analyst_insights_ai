@@ -49,16 +49,10 @@
 
     <mat-sidenav-content>
       <div class="centre">
-        @if (talk.turns.length || !frame.sideOpen) {
-          <div class="bar" [class.bare]="!talk.turns.length">
-            @if (talk.turns.length) {
-              <h1 data-testid="title">{{ title }}</h1>
-            }
-            <!-- With the side bar closed, its label stands here. -->
-            @if (!frame.sideOpen) {
-              <span class="poc">Proof of concept · sample data</span>
-            }
-            @if (talk.turns.length && !panelOpen) {
+        @if (talk.turns.length) {
+          <div class="bar">
+            <h1 data-testid="title">{{ title }}</h1>
+            @if (!panelOpen) {
               <button
                 type="button"
                 class="icon"
@@ -103,6 +97,7 @@
                     <aia-turn
                       class="free"
                       [turn]="turn"
+                      [active]="talk.selectedId === turn.turn_id ? talk.activeSource : null"
                       (openSource)="openSource(turn, $event)"
                       (askAllReports)="talk.askAll(turn)"
                       (chooseOption)="talk.chooseCompany(turn, $event)"
@@ -190,37 +185,39 @@
               </div>
             }
             <aia-ask-box
+              class="composer"
               placeholder="Ask about a company, a report or a topic"
               [busy]="talk.busy"
               (ask)="talk.ask($event)"
-            ></aia-ask-box>
-            <div
-              class="scope"
-              role="group"
-              aria-label="Scope of the next question"
-              data-testid="scope"
             >
-              <span aria-hidden="true">Scope</span>
-              <button
-                type="button"
-                [attr.aria-pressed]="!talk.oneReport"
-                (click)="talk.oneReport = false"
+              <div
+                class="scope"
+                role="group"
+                aria-label="Scope of the next question"
+                data-testid="scope"
               >
-                All reports
-                @if (session.reportCount !== null) {
-                  · {{ session.reportCount | number }}
-                }
-              </button>
-              @if (talk.reportId) {
+                <span aria-hidden="true">Scope</span>
                 <button
                   type="button"
-                  [attr.aria-pressed]="talk.oneReport"
-                  (click)="talk.oneReport = true"
+                  [attr.aria-pressed]="!talk.oneReport"
+                  (click)="talk.oneReport = false"
                 >
-                  This report · {{ talk.reportId }}
+                  All reports
+                  @if (session.reportCount !== null) {
+                    · {{ session.reportCount | number }}
+                  }
                 </button>
-              }
-            </div>
+                @if (talk.reportId) {
+                  <button
+                    type="button"
+                    [attr.aria-pressed]="talk.oneReport"
+                    (click)="talk.oneReport = true"
+                  >
+                    This report · {{ talk.reportId }}
+                  </button>
+                }
+              </div>
+            </aia-ask-box>
             <p class="note">
               The assistant reports what was published. It gives no advice beyond the research.
             </p>

@@ -7,6 +7,16 @@
 ngx-extended-pdf-viewer {
   display: block;
   border: 1px solid var(--aia-line);
+  --highlight-radius: 0;
+}
+
+/* The mark of the cited text: the tint and the line of the brand, in the place of the magenta of
+   the library. The text of the page shows through it. */
+:host ngx-extended-pdf-viewer ::ng-deep .textLayer .highlight.color0,
+:host ngx-extended-pdf-viewer ::ng-deep .textLayer .highlight.color0.selected {
+  --highlight-color: color-mix(in srgb, var(--aia-brand) 26%, transparent);
+  border-radius: 0;
+  box-shadow: inset 0 -1px 0 var(--aia-brand);
 }
 
 .pages {

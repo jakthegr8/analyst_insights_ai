@@ -102,7 +102,6 @@ describe('The frame of the chat view', () => {
     expect(words(page.querySelector('[aria-current="page"]'))).toBe('Reports');
     expect(words(part('user'))).toBe('Analyst A');
     expect(words(part('role'))).toBe('Analyst · Sell side');
-    expect(words(side())).toContain('Proof of concept · sample data');
     expect(part('view-switch')?.querySelector('[aria-pressed="true"]')?.textContent).toContain(
       'Chat',
     );
@@ -214,6 +213,27 @@ describe('The frame of the chat view', () => {
     expect(mark.classList).withContext('it woke once, and does not wake again').not.toContain(
       'mark-in',
     );
+  });
+
+  it('The switch floats: it shows at the edge of the window, outside the header and the side bar', async () => {
+    await router.navigateByUrl('/sign-in');
+    await settle();
+    expect(part('view-switch')).withContext('the sign-in screen').toBeNull();
+    await open('/reports');
+    const floats = (view: string) => {
+      const tab = part('view-switch')!;
+      expect(getComputedStyle(tab.parentElement!).position).withContext(view).toBe('fixed');
+      expect(page.querySelector('header')?.contains(tab) ?? false).withContext(view).toBeFalse();
+      expect(side()?.contains(tab) ?? false).withContext(view).toBeFalse();
+    };
+    floats('chat');
+    const classic = [...part('view-switch')!.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Classic'),
+    );
+    classic!.click();
+    await settle();
+    expect(page.querySelector('header')).withContext('the classic view').not.toBeNull();
+    floats('classic');
   });
 
   it('The credit line: the footer shows it, and the open side bar of the chat view', async () => {

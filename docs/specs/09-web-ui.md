@@ -108,10 +108,10 @@ The chat view has them in the side bar.
 
 ### Requirement: The application names its developer
 
-The application SHALL show one credit line: "Developed by" and the name of the developer. The text
-is in one file, `core/credit.ts`. The footer shows it: on every screen of the classic view, and on
-the sign-in screen in both views. The chat view shows it in the open side bar, below the label
-"Proof of concept · sample data".
+The application SHALL show one credit line, in small letters: "POC by" and the first name of the
+developer. The text is in one file, `core/credit.ts`. The footer shows it: on every screen of the
+classic view, and on the sign-in screen in both views. The chat view shows it at the end of the
+open side bar.
 
 #### Scenario: The credit line
 
@@ -148,6 +148,13 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **WHEN** the user chooses a citation number
 - **THEN** the sources panel shows that source with its quote, and "Open the report" leads to the
   report screen at the cited page
+- **AND** each sentence that cites this source is marked, and its number shows as chosen
+
+#### Scenario: A view tag is chosen
+
+- **WHEN** the user chooses the view tag of a sentence that has a citation
+- **THEN** the screen shows the first source of that sentence, as for its citation number
+- **AND** a sentence with no citation shows its view tag as text, with no control
 
 #### Scenario: Back from a report
 
@@ -282,6 +289,8 @@ report" panel, the key facts table and the report viewer.
 
 - **WHEN** the user chooses a page number in a summary, an answer or the key facts
 - **THEN** the viewer shows that page
+- **AND** the cited text of an answer is marked on it with the tint and a line of the brand
+  colour, with square corners
 
 #### Scenario: Key facts
 
@@ -467,6 +476,20 @@ the first load, which were then 216 kB in the place of 876 kB.
 - **WHEN** a request that accepts gzip reads a turn, or opens its stream
 - **THEN** the reply has no `Content-Encoding`
 
+### Requirement: A box has square corners, and a button a small corner
+
+A box, a card, a panel, a list, a text field and a text area SHALL have square corners. A button
+SHALL have a corner of 4 pixels, and a button with text for the main action of a form is 48 pixels
+high. The number of a citation is a circle. Text in capitals has a letter spacing of 1 pixel. The
+weight for emphasis is medium (500), and the label of a field is bold. A field keeps a border that
+a user with low vision can see: its colour is `--aia-line-strong`.
+
+#### Scenario: The shape of a field and of a button
+
+- **WHEN** a screen shows a text field, a text area or a box
+- **THEN** its corner radius is 0
+- **AND** a button with text has a corner radius of 4 pixels
+
 ### Requirement: The screens work with a keyboard and a screen reader
 
 Every control SHALL be reachable and usable with the keyboard, have a visible focus mark and an
@@ -508,10 +531,17 @@ changes the API: the chat view sends its turns with the `origin` value `ask`.
 ### Requirement: The user chooses between two views
 
 The application SHALL have one view setting with the values `classic` and `chat`, and the browser
-SHALL keep it. A switch "Classic / Chat" SHALL show in the account row of the classic view and in
-the side bar of the chat view. The address sets the view too: `#/chat` sets `chat`, and `#/ask`
-sets `classic`. The start route and an unknown route SHALL open the ask screen of the kept view.
+SHALL keep it. A switch "Classic / Chat" SHALL float as a tab at the right edge of the window, at
+the same place in both views, on every screen of a signed-in user. It lies over the screen and
+takes no room of it. Its `data-testid` value is `view-switch`. The address sets the view too:
+`#/chat` sets `chat`, and `#/ask` sets `classic`. The start route and an unknown route SHALL open the ask screen of the kept view.
 The sign-in screen has the header and the footer in both views.
+
+#### Scenario: The switch floats
+
+- **WHEN** a signed-in user opens a screen in the classic view or in the chat view
+- **THEN** the switch shows at the right edge of the window, outside the header and the side bar
+- **AND** the sign-in screen does not show it
 
 #### Scenario: The switch keeps the conversation
 
@@ -523,8 +553,8 @@ The sign-in screen has the header and the footer in both views.
 
 - **WHEN** the user chooses the other view on the report search, a report or the coverage screen
 - **THEN** the same screen shows in the frame of the other view
-- **AND** the address and the content of the screen do not change, and the focus is on the main
-  region
+- **AND** the address and the content of the screen do not change, and the focus stays on the
+  switch
 
 #### Scenario: The browser keeps the view
 
@@ -542,8 +572,7 @@ The sign-in screen has the header and the footer in both views.
 In the chat view the shell SHALL NOT draw the header, the tabs and the footer. It SHALL draw a
 side bar on the left with: the mark and the name of the product, "New conversation", links to the
 three screens, the conversations of the user with title and date, newest first, the display name
-with the role and the side, sign-out, the switch, the label "Proof of concept · sample data", and
-the credit line.
+with the role and the side, sign-out, and the credit line.
 The report search, the report screen and the coverage screen open in this frame, and their content
 does not change.
 
@@ -578,7 +607,9 @@ The panel lies over the thread from 1,200 pixels down, because the thread needs 
 ### Requirement: The chat screen shows a conversation as a thread
 
 `#/chat` SHALL show the turns of the conversation with the oldest first, the question box under
-the thread, and a panel on the right with the sources and the checks of one turn. It SHALL use the
+the thread, and a panel on the right with the sources and the checks of one turn. The question box
+is one box. It holds the text, the scope control, the counter and the Ask button, in this order.
+It SHALL use the
 shared parts and the conversation logic of `#/ask`, and keep the conversation in the address as
 `#/ask` does. Each ended turn SHALL have a control that opens the panel for this turn: "Sources and
 checks", or "Checks on this turn" when the turn has no source. The empty screen shows the large
@@ -602,6 +633,13 @@ mark, the title and the starter questions.
 - **WHEN** the user chooses a citation number of any turn
 - **THEN** the panel opens with the sources of that turn, and the source is marked and has the
   focus
+- **AND** each sentence of the thread that cites this source is marked
+
+#### Scenario: The question box of the chat view
+
+- **WHEN** the chat screen shows
+- **THEN** the scope control and the Ask button are inside the question box, the scope control
+  before the button
 
 #### Scenario: The panel closes and opens
 
@@ -677,7 +715,7 @@ this table know that there are two views. All paths are under `web/src/app/`.
 | The classic view | `ask/`. In `core/shell/`: the tabs, which are the `nav` with `links` |
 | The chat view | `chat/` and `core/chat-frame/`. In `core/shell/`: the element `aia-chat-frame` around `main`, and `full`. In `shared/answer/`: the content and the class `free` of `aia-turn`. In `core/turn-runner.service.ts`: `running` and `ended`. `core/kept.ts`, which the view setting uses too |
 | Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/credit.ts`, the header and the footer of the shell, and every other screen and shared part |
-| Both views exist | `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route), `core/core.module.ts`, `core/shell/` (`frame` and the switch), `core/chat-frame/` (the switch) and `report/report.component.ts` (the ask route of the view) |
+| Both views exist | `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route), `core/core.module.ts`, `core/shell/` (`frame` and the switch) and `report/report.component.ts` (the ask route of the view) |
 
 To remove the chat view:
 
@@ -706,7 +744,7 @@ To remove the classic view:
   view imports a file of the classic view
 - **AND** only the files of the row "Both views exist" import the view setting
 
-The parts of the chat view have these `data-testid` values: `view-switch`, `side-bar`,
+The parts of the chat view have these `data-testid` values: `side-bar`,
 `side-toggle`, `menu-toggle`, `new-conversation`, `new-conversation-top`, `navigation`,
 `conversations`, `no-conversations`, `account`, `user`, `role`, `sign-out`, `thread`, `title`,
 `asked`, `turn-panel`, `panel`, `panel-toggle`, `panel-for`, `no-sources`, `empty`, `starters`,

@@ -77,11 +77,11 @@ p {
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--aia-brand);
-  border-radius: var(--aia-radius-pill);
+  border-radius: 50%;
   background: var(--aia-paper);
   color: var(--aia-brand);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .tag {
@@ -99,6 +99,30 @@ p {
   color: var(--aia-brand);
 }
 
+/* A tag that leads to its source. */
+button.tag {
+  background: var(--aia-paper);
+  line-height: inherit;
+}
+
+button.tag:hover {
+  border-color: var(--aia-brand);
+  color: var(--aia-brand);
+}
+
+/* The sentences of the chosen source, and its number. The text keeps its place. */
+.cited {
+  margin-right: -8px;
+  margin-left: -8px;
+  padding: 2px 8px;
+  background: var(--aia-brand-tint);
+}
+
+.citation.on {
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+}
+
 .notice {
   padding: 10px 16px;
   border-left: 3px solid var(--aia-ink);
@@ -113,7 +137,7 @@ p {
 
 .heading {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
 }
@@ -130,13 +154,13 @@ p {
 }
 
 .plain {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 20px;
   border: 1px solid var(--aia-brand);
   border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-brand);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .thumb {
@@ -178,7 +202,7 @@ p {
 .reasons textarea {
   padding: 8px 12px;
   border: 1px solid var(--aia-line-strong);
-  border-radius: var(--aia-radius-button);
+  border-radius: 0;
   background: var(--aia-paper);
   color: var(--aia-ink-strong);
   font: inherit;

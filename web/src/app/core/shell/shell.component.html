@@ -5,9 +5,6 @@
       <span>Proof of concept · sample data</span>
       @if (state) {
         <div class="who">
-          @if (!state.must_change_password) {
-            <aia-view-switch></aia-view-switch>
-          }
           <span data-testid="user"
             >{{ state.user.display_name }}
             @if (sides[state.user.side]) {
@@ -79,10 +76,14 @@
 @if (frame === 'page') {
   <footer>
     <div class="page">
-      <span>Analyst Insights AI · proof of concept · sample data</span>
+      <span>Analyst Insights AI</span>
       <span>The assistant reports what was published. It gives no advice beyond the research.</span>
       <span data-testid="credit">{{ credit }}</span>
     </div>
   </footer>
+}
+@if (state && !state.must_change_password) {
+  <!-- It floats at the edge of the window, at one place in both views. -->
+  <aia-view-switch></aia-view-switch>
 }
 <ngx-ui-loader></ngx-ui-loader>

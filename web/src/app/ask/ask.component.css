@@ -39,7 +39,7 @@ h1 {
 .scope button {
   padding: 3px 14px;
   border: 1px solid var(--aia-line);
-  border-radius: var(--aia-radius-pill);
+  border-radius: var(--aia-radius-button);
   background: none;
   color: var(--aia-paper);
 }
@@ -47,7 +47,7 @@ h1 {
 .scope button[aria-pressed='true'] {
   background: var(--aia-paper);
   color: var(--aia-ink);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .scope button:focus-visible {
@@ -56,7 +56,7 @@ h1 {
 
 .message {
   margin: 20px 0 0;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--aia-brand);
 }
 
@@ -91,7 +91,7 @@ h1 {
 h3 {
   margin: 0;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
   color: var(--aia-brand);
@@ -133,7 +133,7 @@ h3 {
   border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-brand);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .conversations {
@@ -159,7 +159,7 @@ h3 {
 
 .conversations button[aria-current] {
   background: #f6ecef;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .conversations span {

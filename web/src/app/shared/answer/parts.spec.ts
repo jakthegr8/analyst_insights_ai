@@ -102,12 +102,43 @@ describe('The parts of an answer', () => {
       ]);
     });
 
-    it('A citation is chosen: gives the source', () => {
+    it('A citation is chosen: gives the source, and the screen marks its sentences', () => {
       const chosen: Source[] = [];
-      const fixture = show(TurnComponent, { turn: turn() });
+      const other = block({ seq: 3, text: 'A sentence of another source.', citations: [2] });
+      const fixture = show(TurnComponent, { turn: turn({ blocks: [block(), other] }) });
       fixture.componentInstance.openSource.subscribe((item) => chosen.push(item));
       parts('citation')[0].click();
       expect(chosen).toEqual([source()]);
+      const marked = () => parts('block').map((item) => item.classList.contains('cited'));
+      const on = () => parts('citation').map((item) => item.classList.contains('on'));
+      expect([marked(), on()]).toEqual([
+        [false, false],
+        [false, false],
+      ]);
+      fixture.componentRef.setInput('active', 1);
+      fixture.detectChanges();
+      expect([marked(), on()]).toEqual([
+        [true, false],
+        [true, false],
+      ]);
+    });
+
+    it('A view tag is chosen: gives the first source of its sentence', () => {
+      const chosen: Source[] = [];
+      const second = source({ no: 2 });
+      const blocks = [
+        block({ citations: [2, 1] }),
+        block({ seq: 3, text: 'A sentence with no source.', citations: [], view: 'management' }),
+      ];
+      const fixture = show(TurnComponent, { turn: turn({ blocks, sources: [source(), second] }) });
+      fixture.componentInstance.openSource.subscribe((item) => chosen.push(item));
+      const tags = parts('view');
+      expect(tags.map((item) => item.tagName)).toEqual(['BUTTON', 'SPAN']);
+      expect(tags[0].getAttribute('aria-label')).toBe('Firm view: show source 2');
+      expect(tags.map((item) => item.textContent?.trim())).toEqual(['Firm view', 'Management view']);
+      tags[0].click();
+      tags[1].click();
+      expect(chosen).toEqual([second]);
     });
 
     it('A notice: stands at its place, in the notice style', () => {
@@ -360,6 +391,13 @@ describe('The parts of an answer', () => {
       fixture.componentInstance.ask.subscribe((item) => asked.push(item));
       area = parts('question')[0] as HTMLTextAreaElement;
       await fixture.whenStable();
+    });
+
+    it('The shape of a field and of a button: a square field, a small corner on a button', () => {
+      const corner = (id: string) => getComputedStyle(parts(id)[0]).borderRadius;
+      expect(corner('question')).toBe('0px');
+      expect(corner('ask')).toBe('4px');
+      expect(getComputedStyle(page.querySelector('.starters button')!).borderRadius).toBe('4px');
     });
 
     const type = (value: string) => {

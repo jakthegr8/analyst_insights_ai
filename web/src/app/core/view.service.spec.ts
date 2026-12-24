@@ -78,20 +78,18 @@ describe('ViewService', () => {
     expect(view.view).toBe('classic');
   });
 
-  it('The switch on another screen: the screen stays, and the focus goes to the main region', async () => {
+  it('The switch on another screen: the screen stays, and the focus stays on the switch', async () => {
     const view = start();
     const page: HTMLElement = fixture.nativeElement;
     await router.navigateByUrl('/reports?page=2');
-    // The switch of the old frame goes away with its frame.
     const control = page.querySelector('button')!;
     control.focus();
     view.use('chat');
-    control.remove();
     await new Promise((resolve) => setTimeout(resolve));
     expect(router.url).toBe('/reports?page=2');
     expect(view.view).toBe('chat');
     expect(localStorage.getItem('aia.view')).toBe('chat');
-    expect(document.activeElement).toBe(page.querySelector('main'));
+    expect(document.activeElement).toBe(control);
   });
 
   it('works when the browser keeps nothing', () => {

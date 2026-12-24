@@ -3,7 +3,7 @@
 .heading {
   margin: 0 0 10px;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
   color: var(--aia-brand);
@@ -31,13 +31,13 @@
 }
 
 .button {
-  min-height: 44px;
-  padding: 0 20px;
+  min-height: 48px;
+  padding: 10px 30px;
   border: 1px solid var(--aia-brand);
   border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-brand);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .button.main,
@@ -56,11 +56,11 @@
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--aia-brand);
-  border-radius: var(--aia-radius-pill);
+  border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-brand);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -81,17 +81,17 @@
   display: block;
   margin-bottom: 2px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .field > input,
 .field > select {
   width: 100%;
-  height: 44px;
+  height: 40px;
   box-sizing: border-box;
-  padding: 0 14px;
+  padding: 6px 12px;
   border: 1px solid var(--aia-line-strong);
-  border-radius: var(--aia-radius-pill);
+  border-radius: 0;
   background: var(--aia-paper);
   color: var(--aia-ink-strong);
 }

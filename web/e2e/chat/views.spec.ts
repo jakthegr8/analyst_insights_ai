@@ -57,7 +57,9 @@ test('The switch on another screen: the screen stays, in the frame of the other 
   await test.step('A screen in the chat frame', async () => {
     await expect(page.getByTestId('side-bar')).toBeVisible();
     await expect(page).toHaveURL(/#\/reports$/);
-    await expect(page.locator('main')).toBeFocused();
+    await expect(
+      page.getByTestId('view-switch').getByRole('button', { name: 'Chat' }),
+    ).toBeFocused();
     await expect(page.locator(header)).toHaveCount(0);
     await expect(page.locator('aia-shell > footer')).toHaveCount(0);
     await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'search');
@@ -82,7 +84,9 @@ test('The switch on another screen: the screen stays, in the frame of the other 
   await expect(page.getByTestId('side-bar')).toHaveCount(0);
   await expect(page).toHaveURL(/#\/coverage$/);
   await expect(page.getByTestId('coverage-row').first()).toBeVisible();
-  await expect(page.locator('main')).toBeFocused();
+  await expect(
+    page.getByTestId('view-switch').getByRole('button', { name: 'Classic' }),
+  ).toBeFocused();
 });
 
 test('The address sets the view: #/chat opens the chat view, and #/ask the classic view', async ({

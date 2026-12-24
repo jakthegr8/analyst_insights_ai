@@ -21,7 +21,7 @@
         (pageChange)="show($event)"
         (pagesLoaded)="loaded($event.pagesCount)"
         (pdfLoadingFailed)="failed = true"
-        (updateFindMatchesCount)="marked = $event.total > 0"
+        (updateFindMatchesCount)="found($event.total)"
         height="640px"
         zoom="page-width"
         theme="light"

@@ -20,8 +20,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding-top: 18px;
-  padding-bottom: 18px;
+  min-height: 93px;
 }
 
 .brand svg {
@@ -30,7 +29,7 @@
 
 .name {
   font-size: 24px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 1.6px;
   line-height: 1.15;
   text-transform: uppercase;
@@ -50,17 +49,19 @@
   background: var(--aia-brand);
 }
 
+/* The text of the first tab stands in line with the page. */
 .navigation .page {
   display: flex;
-  gap: 32px;
+  padding-left: calc(var(--aia-page-padding) - 20px);
 }
 
 .navigation a,
 .navigation span {
-  padding: 12px 0;
+  padding: 14px 20px;
   color: var(--aia-paper);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 32px;
   letter-spacing: var(--aia-caps-spacing);
   text-decoration: none;
   text-transform: uppercase;
@@ -109,8 +110,8 @@ footer .page {
 }
 
 .account {
-  padding-top: 6px;
-  padding-bottom: 6px;
+  min-height: 36px;
+  font-weight: 500;
 }
 
 .who button {
@@ -118,7 +119,7 @@ footer .page {
   border: 0;
   background: none;
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--aia-brand);
 }
 
@@ -144,6 +145,7 @@ footer {
 footer .page {
   padding-top: 22px;
   padding-bottom: 22px;
+  font-size: 15px;
 }
 
 /* The spinner of the loader is the only motion of the shell. */

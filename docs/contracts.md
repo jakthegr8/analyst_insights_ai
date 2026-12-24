@@ -265,6 +265,8 @@ Differences from the mockup. The contract wins:
 | Rating words and region names of the sample data | Whatever the rating scale file and the catalogue hold |
 | No place for a buy-side analyst's own list | A "My names" panel on the coverage screen, for an account with no linked analyst |
 | The scope control says "All reports · 208" | The count is `report_count` of the session |
+| Text fields, chips and the question box have round ends | Every box and field has square corners. A button has a corner of 4 pixels |
+| The footer has a line on the proof of concept | The footer has the name of the product, the note on advice and the credit line |
 
 Differences from the chat mockup, option A. The contract wins:
 
@@ -272,10 +274,11 @@ Differences from the chat mockup, option A. The contract wins:
 |---|---|
 | A table and charts in an answer (A6, and the second turn of A2) | Not built. The API gives no table and no chart |
 | The report screen has its own layout in the chat view, with "Back to the conversation" and a question box at the lower end (A4) | Not built. The report screen of version C opens in the frame of the chat view |
-| The question box is one box with the scope and the button inside | The shared question box, as on every screen, with the scope under it |
+| The question box has round corners | The question box has square corners, as every box. The scope and the button are inside it |
+| The side bar ends with the label "Proof of concept · sample data" | The side bar ends with the credit line |
 | A decline shows its kind as a tag | The decline of the shared turn part: "No answer shown" and the text |
 | A new conversation is in the list while its first answer is written (A11) | The list is read again when the turn ends |
-| The rail has no place for the view | The switch "Classic / Chat" is in the open side bar only |
+| No switch between two views | The switch "Classic / Chat" floats as a tab at the right edge of the window |
 
 ## 9. Sessions of work and file ownership
 

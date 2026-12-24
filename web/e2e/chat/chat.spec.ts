@@ -147,7 +147,7 @@ test('The side bar closes to a rail: icons with names, and the browser keeps the
   await expect(toggle).toHaveAccessibleName('Hide the side bar');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(toggle).toHaveAttribute('aria-controls', 'aia-side');
-  await expect(side).toContainText('Proof of concept · sample data');
+  await expect(side.getByTestId('credit')).toBeVisible();
   const open = (await side.boundingBox())!.width;
 
   await toggle.click();
@@ -156,7 +156,6 @@ test('The side bar closes to a rail: icons with names, and the browser keeps the
   await expect(toggle).toBeFocused();
   expect((await side.boundingBox())!.width).toBeLessThan(open / 3);
   await expect(page.getByTestId('user')).toHaveCount(0);
-  await expect(page.locator('[data-screen] .poc')).toHaveText('Proof of concept · sample data');
   for (const name of ['New conversation', 'Ask', 'Reports', 'Coverage and ratings']) {
     await expect(side.getByRole('link', { name, exact: true })).toBeVisible();
   }
@@ -174,7 +173,6 @@ test('The side bar closes to a rail: icons with names, and the browser keeps the
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('user')).toBeVisible();
-  await expect(page.locator('[data-screen] .poc')).toHaveCount(0);
 });
 
 test('The chat view on a narrow window: the side bar and the panel open over the thread', async ({
@@ -204,7 +202,8 @@ test('The chat view on a narrow window: the side bar and the panel open over the
   await menu.click();
   await slidIn('#aia-side');
   const beside = page.locator('aia-chat-frame > mat-sidenav-container > .mat-drawer-backdrop');
-  await beside.click({ position: { x: 370, y: 400 } });
+  // Above the view switch, which floats at the middle of the right edge.
+  await beside.click({ position: { x: 370, y: 200 } });
   await expect(side).toBeHidden();
   await menu.click();
   await side.getByRole('link', { name: 'Reports' }).click();
@@ -234,19 +233,23 @@ test('Keyboard only in the chat view: ask, open a source, close both sides, open
 }) => {
   await openChat(page, 'p01');
 
-  /** Presses Tab until the part has the focus, and checks that the focus is visible. */
-  const reach = async (part: import('@playwright/test').Locator) => {
+  /**
+   * Presses Tab until the part has the focus, and checks that the focus is visible.
+   * `ring`: the element that shows the ring, when it is not the part itself.
+   */
+  const reach = async (part: import('@playwright/test').Locator, ring = part) => {
     await expect(part).toBeVisible();
     for (let presses = 0; presses < 80; presses += 1) {
       if (await part.evaluate((element) => element === document.activeElement)) break;
       await page.keyboard.press('Tab');
     }
     await expect(part).toBeFocused();
-    expect(await part.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
+    expect(await ring.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
   };
   const onBody = () => page.evaluate(() => document.activeElement === document.body);
 
-  await reach(page.getByTestId('question'));
+  // The ring of the question is the ring of its box.
+  await reach(page.getByTestId('question'), page.locator('aia-ask-box form'));
   await page.keyboard.type(ANSWERED);
   await page.keyboard.press('Enter');
   const turn = page.locator('.turn').last();

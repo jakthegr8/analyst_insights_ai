@@ -16,7 +16,6 @@ const BOTH_EXIST = [
   'core/view-switch.component.ts',
   'core/shell/shell.component.ts',
   'core/shell/shell.component.html',
-  'core/chat-frame/chat-frame.component.html',
   'report/report.component.ts',
 ];
 

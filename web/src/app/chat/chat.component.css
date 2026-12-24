@@ -44,11 +44,6 @@ mat-sidenav-container {
   border-bottom: 1px solid var(--aia-card);
 }
 
-.bar.bare {
-  justify-content: flex-end;
-  border-bottom: 0;
-}
-
 .panel .bar {
   padding: 8px 8px 8px 20px;
 }
@@ -65,7 +60,7 @@ ul {
   min-width: 0;
   overflow: hidden;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -75,7 +70,7 @@ ul {
 .hello h2,
 .go,
 .scope span {
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
 }
@@ -86,7 +81,6 @@ ul {
   color: var(--aia-brand);
 }
 
-.poc,
 .note,
 .about {
   font-size: 13px;
@@ -212,7 +206,7 @@ aia-suggestions {
   border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-brand);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .plain[aria-expanded='true'] {
@@ -329,7 +323,7 @@ aia-suggestions {
 }
 
 .message {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--aia-brand);
 }
 
@@ -346,30 +340,30 @@ aia-suggestions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-size: 14px;
 }
 
 .scope span {
-  font-size: 13px;
-  font-weight: 400;
+  margin-right: 4px;
+  font-size: 12px;
   color: var(--aia-muted);
 }
 
 .scope button {
   min-height: 32px;
-  padding: 0 14px;
-  border: 1px solid var(--aia-line-strong);
-  border-radius: var(--aia-radius-pill);
+  padding: 0 12px;
+  border: 1px solid var(--aia-line);
+  border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-ink);
 }
 
 .scope button[aria-pressed='true'] {
-  border-color: var(--aia-ink);
-  background: var(--aia-ink);
-  color: var(--aia-paper);
-  font-weight: 600;
+  border-color: var(--aia-brand);
+  background: var(--aia-brand-tint);
+  color: var(--aia-brand);
+  font-weight: 500;
 }
 
 .note {
@@ -409,7 +403,6 @@ aia-suggestions {
     margin-right: -8px;
   }
 
-  .poc,
   .avatar {
     display: none;
   }

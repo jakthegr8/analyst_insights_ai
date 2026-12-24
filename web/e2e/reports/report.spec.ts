@@ -54,7 +54,16 @@ test('A page link: a citation of an answer opens its page with the cited text ma
   const answer = place.getByTestId('block').filter({ hasText: 'We raise our target to $38.00' });
   await answer.getByTestId('citation').click();
   await expect(page.getByTestId('viewer-page')).toHaveText('· page 2 of 2');
-  await expect(pdfPage(page, 2).locator('.highlight').first()).toBeInViewport();
+  const mark = pdfPage(page, 2).locator('.highlight').first();
+  await expect(mark).toBeInViewport();
+  // The tint and the line of the brand, with square corners: not the magenta of the library.
+  const look = await mark.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.backgroundColor, style.borderRadius, style.boxShadow];
+  });
+  expect(look[0]).not.toContain('180, 0, 170');
+  expect(look[1]).toBe('0px');
+  expect(look[2]).toContain('inset');
   await expect(page.getByTestId('viewer-marked')).toBeVisible();
   expect(sent).toEqual([
     {

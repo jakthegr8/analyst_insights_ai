@@ -2,7 +2,7 @@
 h3 {
   margin: 0 0 12px;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
   color: var(--aia-brand);
@@ -39,7 +39,7 @@ dt {
 
 dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 dd.good {
@@ -56,7 +56,7 @@ dd.good {
 
 .source.active {
   border-color: var(--aia-brand);
-  background: #f6ecef;
+  background: var(--aia-brand-tint);
 }
 
 .source:focus-visible {
@@ -72,7 +72,7 @@ dd.good {
 .title {
   margin: 2px 0 8px;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.35;
 }
 
@@ -85,7 +85,7 @@ dd.good {
   padding: 4px 0;
   border: 0;
   background: none;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--aia-brand);
   text-decoration: underline;
 }
@@ -98,9 +98,9 @@ dd.good {
 
 .chips button {
   min-height: 44px;
-  padding: 8px 22px;
+  padding: 8px 16px;
   border: 1px solid var(--aia-line-strong);
-  border-radius: var(--aia-radius-pill);
+  border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-ink);
   text-align: left;

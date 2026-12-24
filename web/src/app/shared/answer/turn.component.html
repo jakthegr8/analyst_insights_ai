@@ -14,7 +14,12 @@
       @if (block.kind === 'notice') {
         <p class="notice aia-rise" data-testid="notice">{{ block.text }}</p>
       } @else {
-        <div class="block aia-rise" [class.quoted]="block.kind === 'passage'" data-testid="block">
+        <div
+          class="block aia-rise"
+          [class.quoted]="block.kind === 'passage'"
+          [class.cited]="active !== null && block.citations.includes(active)"
+          data-testid="block"
+        >
           @if (block.report_hit; as hit) {
             <a [href]="hitLink(hit.document_id, hit.page)">{{ hit.title }}</a>
             <span class="meta">
@@ -34,14 +39,28 @@
               type="button"
               class="citation"
               data-testid="citation"
+              [class.on]="no === active"
               [attr.aria-label]="'Show source ' + no"
               (click)="cite(no)"
             >
               {{ no }}
             </button>
           }
-          @if (block.view) {
-            <span class="tag" data-testid="view">{{ views[block.view] }}</span>
+          @if (block.view; as view) {
+            <!-- The tag leads to the source that states the view: the first one of the sentence. -->
+            @if (block.citations.length) {
+              <button
+                type="button"
+                class="tag"
+                data-testid="view"
+                [attr.aria-label]="views[view] + ': show source ' + block.citations[0]"
+                (click)="cite(block.citations[0])"
+              >
+                {{ views[view] }}
+              </button>
+            } @else {
+              <span class="tag" data-testid="view">{{ views[view] }}</span>
+            }
           }
           @for (label of block.labels; track label) {
             <span class="tag strong" data-testid="block-label">{{ labels[label] }}</span>

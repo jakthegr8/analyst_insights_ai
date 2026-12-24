@@ -181,6 +181,19 @@ describe('ChatComponent', () => {
     const active = page.querySelector<HTMLElement>('.source.active');
     expect(active?.getAttribute('aria-current')).toBe('true');
     expect(document.activeElement).toBe(active);
+    // The first turn cites the source, the second turn has no source.
+    expect(page.querySelectorAll('.block.cited').length).toBe(1);
+  });
+
+  it('The question box of the chat view: the scope control and the Ask button are in the box', async () => {
+    await show();
+    const box = parts('question')[0].closest('form');
+    const [scope] = parts('scope');
+    const [button] = parts('ask');
+    expect(box?.contains(scope)).toBeTrue();
+    expect(box?.contains(button)).toBeTrue();
+    expect(scope.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(parts('question')[0].closest('aia-ask-box')?.classList).toContain('composer');
   });
 
   it('The panel closes and opens: the toggle keeps its names, and the browser keeps the state', async () => {
@@ -311,11 +324,5 @@ describe('ChatComponent', () => {
     expect(panelOpen()).toBeTrue();
     expect(document.activeElement).toBe(parts('panel-toggle')[0]);
     expect(kept('panel')).withContext('the choice of the wide window stays').toBeNull();
-  });
-
-  it('shows the label of the side bar when the side bar is closed', async () => {
-    localStorage.setItem('aia.chat.side', 'closed');
-    await show();
-    expect(page.querySelector('.poc')?.textContent).toBe('Proof of concept · sample data');
   });
 });

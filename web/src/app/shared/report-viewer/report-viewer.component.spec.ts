@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, NgZone, Output } from '@angular/core';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
 import { of, throwError } from 'rxjs';
@@ -120,6 +120,17 @@ describe('ReportViewerComponent', () => {
     fixture.detectChanges();
     expect(page(fixture).has('viewer-marked')).toBeTrue();
   }));
+
+  it('shows the note when the library reports the matches outside the zone of Angular', async () => {
+    open({ highlight: 'the target' });
+    pagesLoaded();
+    fixture.autoDetectChanges(true);
+    TestBed.inject(NgZone).runOutsideAngular(() =>
+      library().updateFindMatchesCount.emit({ total: 1 }),
+    );
+    await fixture.whenStable();
+    expect(page(fixture).has('viewer-marked')).toBeTrue();
+  });
 
   it('A call fails: the file cannot be loaded, and the user tries again', () => {
     doubles.api.getReportFile.and.returnValue(throwError(() => new Error('500')));

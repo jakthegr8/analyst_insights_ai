@@ -24,9 +24,9 @@ textarea {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  padding: 10px 24px;
+  padding: 10px 14px;
   border: 1px solid var(--aia-line-strong);
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--aia-paper);
   color: var(--aia-ink-strong);
   font: inherit;
@@ -40,13 +40,13 @@ textarea::placeholder {
 }
 
 .ask {
-  height: 52px;
-  padding: 0 36px;
+  height: 48px;
+  padding: 0 30px;
   border: 1px solid var(--aia-brand);
   border-radius: var(--aia-radius-button);
   background: var(--aia-brand);
   color: var(--aia-paper);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
 }
@@ -58,6 +58,80 @@ textarea::placeholder {
 .count {
   margin-top: 4px;
   font-size: 14px;
+}
+
+/* Empty in the classic view: it takes no room and no gap of the row. */
+.slot:empty {
+  display: none;
+}
+
+/* The chat view: one box holds the text, the scope control, the counter and the Ask button. */
+:host(.composer) form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'field field field'
+    'slot count ask';
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 12px 12px 18px;
+  border: 1px solid var(--aia-line-strong);
+  background: var(--aia-paper);
+}
+
+/* The parts of the row are parts of the box. */
+:host(.composer) .ask-row {
+  display: contents;
+}
+
+:host(.composer) .field {
+  grid-area: field;
+}
+
+:host(.composer) .slot {
+  grid-area: slot;
+  min-width: 0;
+}
+
+:host(.composer) .count {
+  grid-area: count;
+  margin: 0;
+  color: var(--aia-muted);
+}
+
+:host(.composer) .ask {
+  grid-area: ask;
+}
+
+:host(.composer) textarea {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* The ring of the text area is the ring of the box. A browser with no `:has` keeps the ring of
+   the text area. */
+@supports selector(:has(*)) {
+  :host(.composer) textarea:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  :host(.composer) form:has(textarea:focus-visible) {
+    outline: 2px solid var(--aia-brand);
+    outline-offset: 2px;
+  }
+}
+
+@container (max-width: 460px) {
+  :host(.composer) form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'field field'
+      'slot slot'
+      'count ask';
+    padding: 10px 10px 10px 14px;
+  }
 }
 
 .field ul {
@@ -83,7 +157,7 @@ textarea::placeholder {
 }
 
 .field li {
-  padding: 6px 24px;
+  padding: 6px 14px;
   cursor: pointer;
 }
 
@@ -113,9 +187,9 @@ textarea::placeholder {
 
 .starters button {
   min-height: 40px;
-  padding: 4px 20px;
+  padding: 4px 16px;
   border: 1px solid var(--aia-line-strong);
-  border-radius: var(--aia-radius-pill);
+  border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-ink);
   text-align: left;

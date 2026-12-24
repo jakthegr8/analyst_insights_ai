@@ -50,6 +50,7 @@
           }
           <aia-turn
             [turn]="turn"
+            [active]="talk.selectedId === turn.turn_id ? talk.activeSource : null"
             (openSource)="openSource(turn, $event)"
             (askAllReports)="talk.askAll(turn)"
             (chooseOption)="talk.chooseCompany(turn, $event)"

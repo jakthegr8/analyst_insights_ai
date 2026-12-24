@@ -3,6 +3,7 @@ import {
   EventEmitter,
   inject,
   Input,
+  NgZone,
   OnChanges,
   OnDestroy,
   Output,
@@ -23,6 +24,7 @@ import { ApiService } from '../../core/api.service';
 export class ReportViewerComponent implements OnChanges, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly pdf = inject(NgxExtendedPdfViewerService);
+  private readonly zone = inject(NgZone);
 
   @Input({ required: true }) document_id!: string;
   @Input() page = 1;
@@ -73,6 +75,11 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
   show(page: number | undefined): void {
     // Before the pages are loaded the library reports page 1, whatever page was asked for.
     if (this.pageCount && page && page !== this.page) this.pageChange.emit(page);
+  }
+
+  /** The library reports the matches outside the zone of Angular: the note shows at once. */
+  found(total: number): void {
+    this.zone.run(() => (this.marked = total > 0));
   }
 
   /** Marks the cited text after the viewer has moved to the page: the search starts there. */
