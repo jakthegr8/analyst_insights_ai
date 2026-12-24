@@ -52,6 +52,22 @@ The first shows what would change in Azure and changes nothing. The second creat
 services of the proof of concept and the web application, then deploys the code. The guide, the
 settings and the costs: `docs/deployment.md`.
 
+## Copy reports from SharePoint
+
+    uv run python -m app.adapters.sharepoint.fetch
+    uv run python -m app.adapters.sharepoint.scheduled
+
+The first copies the report files of one SharePoint folder to `raw/reports/` of the file store,
+and a valid publishing record to `raw/metadata/`. It only reads from SharePoint. The second runs
+the first and then the loader: it is what a daily timer starts. The timer is not built yet.
+
+The environment names the folder (`SHAREPOINT_DRIVE_ID`, `SHAREPOINT_FOLDER`) and the sign-in: an
+app registration with a certificate (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`,
+`AZURE_CLIENT_CERTIFICATE_PATH`) or, in Azure, the managed identity of the job. The tool uses no
+client secret and no sign-in of a person. A tenant administrator first gives the identity
+`Sites.Selected` with the role `read` on the one site. The rules:
+`docs/specs/12-sharepoint-intake.md`.
+
 ## Layout
 
 | Path | What it holds |

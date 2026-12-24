@@ -327,11 +327,12 @@ while at least 30% of the memory is free and the use of swap is not growing. One
 run of the Angular workspace runs at a time. A session runs the checks of its own folders; the
 lead runs the one command of section 11 at the gate.
 
-Not in these waves: the SharePoint fetch tool of
-[specs/12-sharepoint-intake.md](specs/12-sharepoint-intake.md). One senior developer builds it
-with the Azure adapters, in about 1.5 working days with the QA and security review: the copy of
-the publishing record and the daily schedule are part of it. It needs the grant of a tenant
-administrator first.
+Built after these waves: the SharePoint fetch tool of
+[specs/12-sharepoint-intake.md](specs/12-sharepoint-intake.md), in `app/adapters/sharepoint/`,
+with the copy of the publishing record and the entry point that starts the loader after it. Its
+tests run on a stand-in for Microsoft Graph and call no service. A real run still needs the
+grant of a tenant administrator. The daily timer that starts the entry point is part of the
+Azure build.
 
 ## 10. Seams between sessions
 
