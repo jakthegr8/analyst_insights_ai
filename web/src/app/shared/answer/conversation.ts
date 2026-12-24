@@ -47,6 +47,8 @@ export class Conversation {
   oneReport = false;
 
   busy = false;
+  /** An earlier conversation is on its way from the server. */
+  loading = false;
   message = '';
   /** Set when a read call failed: what "Try again" does. */
   retry: (() => void) | null = null;
@@ -129,22 +131,27 @@ export class Conversation {
   open(conversationId: string): void {
     this.stop();
     this.retry = null;
-    this.opening = this.api.getConversation(conversationId).subscribe({
-      next: ({ turns }) => {
-        this.show(conversationId, [...turns].reverse());
-        this.reportId = turns.at(-1)?.scope?.document_id ?? null;
-        this.oneReport = !!this.reportId;
-      },
-      error: ({ status }: HttpErrorResponse) => {
-        // An address of another user, of a turn with no record, or no identifier at all.
-        if (status === 404 || status === 422) {
-          this.clear();
-          this.message = 'This conversation is not available.';
-        } else {
-          this.retry = () => this.open(conversationId);
-        }
-      },
-    });
+    this.loading = true;
+    this.opening = this.api
+      .getConversation(conversationId)
+      // It also ends when a question or another conversation takes its place.
+      .pipe(finalize(() => (this.loading = false)))
+      .subscribe({
+        next: ({ turns }) => {
+          this.show(conversationId, [...turns].reverse());
+          this.reportId = turns.at(-1)?.scope?.document_id ?? null;
+          this.oneReport = !!this.reportId;
+        },
+        error: ({ status }: HttpErrorResponse) => {
+          // An address of another user, of a turn with no record, or no identifier at all.
+          if (status === 404 || status === 422) {
+            this.clear();
+            this.message = 'This conversation is not available.';
+          } else {
+            this.retry = () => this.open(conversationId);
+          }
+        },
+      });
   }
 
   /** The user chose a turn, or a citation of it: the screen shows its sources and checks. */

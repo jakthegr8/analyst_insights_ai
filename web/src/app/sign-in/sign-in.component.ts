@@ -70,10 +70,10 @@ export class SignInComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.session.state) {
-      this.goOn();
+      void this.goOn();
     } else {
       // This call also sets the cookie that the sign-in needs. The shell shows its failure.
-      this.session.load().subscribe({ next: () => this.goOn(), error: () => undefined });
+      this.session.load().subscribe({ next: () => void this.goOn(), error: () => undefined });
     }
   }
 
@@ -111,15 +111,16 @@ export class SignInComponent implements OnInit {
   }
 
   private done(): void {
-    this.busy = false;
     this.password = this.newPassword = this.repeated = '';
-    this.goOn();
+    // The button stays busy until the next screen is open: its code may still load.
+    void this.goOn().finally(() => (this.busy = false));
   }
 
   /** Opens the wanted screen when the user is signed in and has a password of their own. */
-  private goOn(): void {
+  private goOn(): Promise<unknown> {
     if (this.session.state && !this.session.state.must_change_password) {
-      void this.router.navigateByUrl(this.route.snapshot.queryParamMap.get('next') ?? '/');
+      return this.router.navigateByUrl(this.route.snapshot.queryParamMap.get('next') ?? '/');
     }
+    return Promise.resolve();
   }
 }

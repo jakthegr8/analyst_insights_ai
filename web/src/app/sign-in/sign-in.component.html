@@ -65,8 +65,13 @@
             data-testid="repeated-password-error"
             >{{ again.touched && differs ? 'The two entries are not the same.' : '' }}</p
           >
-          <button type="submit" data-testid="change-password" [disabled]="!canChange">
-            Change password
+          <button
+            type="submit"
+            data-testid="change-password"
+            [disabled]="!canChange"
+            [attr.aria-busy]="busy"
+          >
+            {{ busy ? 'Changing the password…' : 'Change password' }}
           </button>
         </form>
       } @else {
@@ -96,7 +101,14 @@
             data-testid="password"
             [(ngModel)]="password"
           />
-          <button type="submit" data-testid="sign-in" [attr.aria-disabled]="busy">Sign in</button>
+          <button
+            type="submit"
+            data-testid="sign-in"
+            [attr.aria-disabled]="busy"
+            [attr.aria-busy]="busy"
+          >
+            {{ busy ? 'Signing in…' : 'Sign in' }}
+          </button>
         </form>
       }
       <p class="message" role="alert" data-testid="message">{{ message }}</p>

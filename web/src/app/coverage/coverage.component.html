@@ -127,9 +127,9 @@
         <button type="button" class="button" (click)="load()">Try again</button>
       </div>
     } @else if (!list) {
-      <p role="status">Loading…</p>
+      <p class="aia-wait" role="status">Loading…</p>
     } @else {
-      <p class="note" role="status">
+      <p class="note" role="status" [class.aia-wait]="busy">
         @if (busy) {
           Loading…
         } @else if (!list.rows.length) {
@@ -233,6 +233,9 @@
           }
         </mat-autocomplete>
       </div>
+      @if (saving) {
+        <p class="note aia-wait" role="status" data-testid="saving">Saving…</p>
+      }
       @if (saveFailed) {
         <p role="alert" data-testid="save-failed">The change was not saved. Try again.</p>
       }

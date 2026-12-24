@@ -378,11 +378,47 @@ the UTC date. Add a display time zone to the settings when the owner names one.`
 Each screen SHALL show a loader while its first data loads, an empty state when there is none,
 and a fixed text with a retry control when a call fails.
 
+A wait SHALL show where it starts. The sign of a wait is a ring that turns. One rule of
+`styles.css` draws it, before the text of a busy button and of a line with the class `aia-wait`.
+
+- A button that started a call SHALL have `aria-busy="true"` and the ring until the call ends:
+  sign-in, the change of a password, sign-out, "Ask" and the two "Search" buttons. A second
+  press SHALL start no second call. The sign-in button SHALL stay busy until the next screen is
+  open.
+- A part that loads after the first data SHALL show the ring before a text: the conversations
+  in the side bar of the chat view, an earlier conversation, the report list and the coverage
+  list after a change of a filter or of the page, a topic search, a summary, the file of a
+  report, and a change of "My names".
+- The loader SHALL also show while the code of a screen loads at its first opening, and while
+  the session is read before the first screen opens.
+- The page SHALL show the ring and "Loading…" until the application has started.
+
 #### Scenario: A call fails
 
 - **WHEN** a read call returns 500
 - **THEN** the screen shows "This could not be loaded." and a "Try again" button
 - **AND** no error code or server text is shown
+
+#### Scenario: A button waits
+
+- **WHEN** a user presses "Sign in" and the reply has not arrived
+- **THEN** the button shows the ring and "Signing in…", and has `aria-busy="true"`
+- **AND** a second press sends no second call
+
+#### Scenario: A list waits
+
+- **WHEN** the chat view opens and the conversations have not arrived
+- **THEN** the side bar shows the ring and "Loading…" in the place of the list
+
+#### Scenario: The code of a screen loads
+
+- **WHEN** a screen is opened whose code has not arrived
+- **THEN** the loader shows until the code has arrived
+
+#### Scenario: Before the application starts
+
+- **WHEN** the page is open and the code of the application has not arrived
+- **THEN** the page shows the ring and "Loading…"
 
 ### Requirement: The screens work with a keyboard and a screen reader
 

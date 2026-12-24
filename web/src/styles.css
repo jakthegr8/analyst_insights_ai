@@ -81,8 +81,39 @@ select:focus-visible {
   animation: aia-rise 0.5s ease-out both;
 }
 
+/* A wait: a ring that turns before the text of a busy button and of a line that waits. */
+@keyframes aia-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+button[aria-busy='true']::before,
+.aia-wait::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.5em;
+  vertical-align: -0.125em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: aia-turn 0.8s linear infinite;
+}
+
+/* The line of index.html, which shows until the application has started. */
+.aia-boot {
+  margin: 0;
+  padding: var(--aia-page-padding);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .aia-rise {
+  .aia-rise,
+  button[aria-busy='true']::before,
+  .aia-wait::before {
     animation: none;
   }
 }

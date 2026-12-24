@@ -19,6 +19,11 @@ export class ConversationListService {
 
   private reading?: Observable<ConversationSummary[]>;
 
+  /** A read has not ended. */
+  get busy(): boolean {
+    return !!this.reading;
+  }
+
   constructor() {
     // The next user of this browser must not see the titles of this one.
     this.signedOut.subscribe(() => (this.items = null));

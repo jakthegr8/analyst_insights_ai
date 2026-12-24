@@ -117,7 +117,9 @@
           [(ngModel)]="filters.published_to"
         />
       </div>
-      <button type="submit" class="button main" data-testid="search">Search</button>
+      <button type="submit" class="button main" data-testid="search" [attr.aria-busy]="busy">
+        Search
+      </button>
     </form>
 
     @if (failed) {
@@ -126,7 +128,7 @@
         <button type="button" class="button" (click)="load()">Try again</button>
       </div>
     } @else if (list) {
-      <p class="note" role="status" data-testid="count">
+      <p class="note" role="status" data-testid="count" [class.aia-wait]="busy">
         @if (busy) {
           Loading…
         } @else if (list.total === 0) {
@@ -187,7 +189,7 @@
         </nav>
       }
     } @else {
-      <p role="status">Loading…</p>
+      <p class="aia-wait" role="status">Loading…</p>
     }
   </section>
 
@@ -213,6 +215,7 @@
         class="button main"
         data-testid="search-topic"
         [disabled]="found.busy || !topic.trim()"
+        [attr.aria-busy]="found.busy"
       >
         Search
       </button>
@@ -220,7 +223,7 @@
 
     <div aria-live="polite">
       @if (found.busy) {
-        <p class="note" data-testid="topic-busy">Searching the reports…</p>
+        <p class="note aia-wait" data-testid="topic-busy">Searching the reports…</p>
       }
       @if (found.refused) {
         <p data-testid="topic-refused">{{ found.refused }}</p>

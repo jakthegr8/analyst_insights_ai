@@ -132,7 +132,7 @@
               }
             </div>
           </div>
-        } @else {
+        } @else if (!talk.loading) {
           <div class="hello" data-testid="empty">
             <div class="column">
               <svg
@@ -177,6 +177,11 @@
 
         <div class="dock">
           <div class="column">
+            @if (talk.loading) {
+              <p class="aia-wait" role="status" data-testid="conversation-loading">
+                Loading the conversation…
+              </p>
+            }
             <p class="message" role="alert" data-testid="message">{{ talk.message }}</p>
             @if (talk.retry; as again) {
               <div class="load-failed" role="alert" data-testid="load-failed">

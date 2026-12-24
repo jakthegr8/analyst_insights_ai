@@ -48,6 +48,8 @@ const SIDES: Record<User['side'], string> = { buy: 'Buy side', sell: 'Sell side'
 export class ChatFrameComponent implements OnChanges {
   /** The chat view is on, and a screen other than sign-in is open. */
   @Input() on = false;
+  /** The call that signs out has not ended. */
+  @Input() signingOut = false;
   @Input() signOutFailed = false;
   @Output() readonly signOut = new EventEmitter<void>();
 

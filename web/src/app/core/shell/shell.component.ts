@@ -1,5 +1,14 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  NavigationCancel,
+  NavigationError,
+  RouteConfigLoadEnd,
+  RouteConfigLoadStart,
+  Router,
+} from '@angular/router';
+import { NgxUiLoaderService } from 'ngx-ui-loader';
+import { finalize } from 'rxjs';
 
 import { CREDIT } from '../credit';
 import { SessionService } from '../session.service';
@@ -28,7 +37,24 @@ export class ShellComponent {
   ];
   readonly sides = { buy: 'Buy side', sell: 'Sell side', none: '' };
   readonly credit = CREDIT;
+  signingOut = false;
   signOutFailed = false;
+
+  constructor() {
+    const loader = inject(NgxUiLoaderService);
+    // The code of a screen comes at its first opening: the loader shows that wait.
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof RouteConfigLoadStart) {
+        loader.start('screen');
+      } else if (
+        event instanceof RouteConfigLoadEnd ||
+        event instanceof NavigationCancel ||
+        event instanceof NavigationError
+      ) {
+        loader.stop('screen');
+      }
+    });
+  }
 
   /**
    * The frame around the screen. The sign-in screen has the header and the footer in both views.
@@ -47,11 +73,16 @@ export class ShellComponent {
   }
 
   signOut(): void {
+    if (this.signingOut) return;
+    this.signingOut = true;
     this.signOutFailed = false;
-    this.session.signOut().subscribe({
-      next: () => void this.router.navigateByUrl('/sign-in'),
-      error: () => (this.signOutFailed = true),
-    });
+    this.session
+      .signOut()
+      .pipe(finalize(() => (this.signingOut = false)))
+      .subscribe({
+        next: () => void this.router.navigateByUrl('/sign-in'),
+        error: () => (this.signOutFailed = true),
+      });
   }
 
   reload(): void {

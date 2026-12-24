@@ -5,8 +5,9 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router, RouterModule } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
+import { MyList } from '../core/api.types';
 import {
   COVERAGE,
   MY_LIST,
@@ -150,6 +151,20 @@ describe('CoverageComponent', () => {
 
     page(fixture).all('my-name')[0].querySelector('button')!.click();
     expect(doubles.api.putMyList.calls.mostRecent().args).toEqual([{ company_keys: ['ZZRL:XZZA'] }]);
+  }));
+
+  it('says that a change of "My names" is being saved, until the reply', fakeAsync(() => {
+    const saved = new Subject<MyList>();
+    doubles.api.putMyList.and.returnValue(saved);
+    open();
+    page(fixture).all('my-name')[0].querySelector('button')!.click();
+    settle();
+    expect(page(fixture).text('saving')).toBe('Saving…');
+
+    saved.next({ editable: true, companies: [] });
+    saved.complete();
+    settle();
+    expect(page(fixture).has('saving')).toBeFalse();
   }));
 
   it('keeps the list and says so when a change is not saved', fakeAsync(() => {

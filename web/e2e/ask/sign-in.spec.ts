@@ -26,6 +26,35 @@ test('The real session routes: development sign-in, sign-out and a refused sign-
   await expect(page.getByTestId('user')).toHaveCount(0);
 });
 
+test('A button waits: the sign-in button shows the ring until the reply arrives', async ({
+  page,
+}) => {
+  let reply!: () => void;
+  const held = new Promise<void>((resolve) => (reply = resolve));
+  await page.route('**/api/session', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue();
+  });
+  await page.goto('/#/sign-in');
+  // A name that no account has: the refused try counts against no account.
+  await page.getByTestId('user-name').fill('nobody');
+  await page.getByTestId('password').fill('not the password');
+  const button = page.getByTestId('sign-in');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-busy', 'true');
+  await expect(button).toHaveText('Signing in…');
+  expect(await button.evaluate((part) => getComputedStyle(part, '::before').animationName)).toBe(
+    'aia-turn',
+  );
+
+  reply();
+  await expect(page.getByTestId('message')).toHaveText(
+    'The user name or the password is not correct.',
+  );
+  await expect(button).toHaveAttribute('aria-busy', 'false');
+  await expect(button).toHaveText('Sign in');
+});
+
 test('A deep link and a temporary password: sign-in, the change form, then the wanted screen', async ({
   page,
 }) => {

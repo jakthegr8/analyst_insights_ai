@@ -253,6 +253,39 @@ describe('The frame of the chat view', () => {
     expect(router.url).toBe('/reports');
   });
 
+  it('A list waits: the side bar says that the conversations load', async () => {
+    const opened = router.navigateByUrl('/reports');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/session').flush(session);
+    await opened;
+    await settle();
+    expect(words(part('conversations-loading'))).toBe('Loading…');
+    expect(part('conversations-loading')?.classList).toContain('aia-wait');
+    expect(part('no-conversations')).toBeNull();
+
+    http.expectOne('/api/conversations').flush({ items: [] });
+    await settle();
+    expect(part('conversations-loading')).toBeNull();
+    expect(words(part('no-conversations'))).toBe('No earlier conversations.');
+  });
+
+  it('shows that sign-out waits: in the side bar, and on the account button of the rail', async () => {
+    await open('/reports');
+    part('sign-out')!.click();
+    fixture.detectChanges();
+    expect(part('sign-out')?.getAttribute('aria-busy')).toBe('true');
+    expect(words(part('sign-out'))).toBe('Signing out…');
+    TestBed.inject(ChatFrameService).sideOpen = false;
+    fixture.detectChanges();
+    expect(part('account')?.getAttribute('aria-busy')).toBe('true');
+
+    http
+      .expectOne({ method: 'DELETE', url: '/api/session' })
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    await settle();
+    expect(part('account')?.getAttribute('aria-busy')).toBe('false');
+  });
+
   it('keeps the state of the side bar, of the panel and of the motion in the browser', () => {
     const frame = TestBed.inject(ChatFrameService);
     expect([frame.sideOpen, frame.panelOpen, frame.motion]).toEqual([true, true, true]);

@@ -400,6 +400,7 @@ describe('The parts of an answer', () => {
       expect(asked).toEqual([]);
       expect(area.value).toBe('What changed?');
       expect(parts('ask')[0].getAttribute('aria-disabled')).toBe('true');
+      expect(parts('ask')[0].getAttribute('aria-busy')).toBe('true');
     });
 
     // Scenario: A company is chosen from the type-ahead (docs/specs/09-web-ui.md).

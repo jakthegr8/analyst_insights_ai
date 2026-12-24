@@ -82,6 +82,33 @@ describe('SignInComponent', () => {
     expect(part<HTMLInputElement>('user-name').value).toBe('P01');
   });
 
+  it('A button waits: the sign-in button is busy until the reply, and sends no second call', async () => {
+    const button = part<HTMLButtonElement>('sign-in');
+    expect(button.getAttribute('aria-busy')).toBe('false');
+    const call = await signIn();
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.textContent?.trim()).toBe('Signing in…');
+    button.click();
+    await settle();
+    http.expectNone({ method: 'POST', url: '/api/session' });
+
+    call.flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+    expect(button.getAttribute('aria-busy')).toBe('false');
+    expect(button.textContent?.trim()).toBe('Sign in');
+  });
+
+  it('keeps the sign-in button busy until the next screen is open', async () => {
+    let opened!: (done: boolean) => void;
+    went.and.returnValue(new Promise<boolean>((resolve) => (opened = resolve)));
+    (await signIn()).flush(session);
+    await settle();
+    expect(part('sign-in').getAttribute('aria-busy')).toBe('true');
+    opened(true);
+    await settle();
+    expect(part('sign-in').getAttribute('aria-busy')).toBe('false');
+  });
+
   it('says how long to wait after too many tries', async () => {
     (await signIn()).flush(null, {
       status: 429,

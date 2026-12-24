@@ -227,11 +227,15 @@ describe('AskComponent', () => {
     await show();
     expect(text('conversations')).toBe(`${QUESTION} 26 Sep 2025`);
     parts('conversations')[0].querySelector('button')?.click();
+    await settle();
+    expect(text('conversation-loading')).toBe('Loading the conversation…');
+    expect(parts('empty')).toEqual([]);
     const later = turn({ turn_id: SECOND_ID, question: 'And the risks?' });
     http
       .expectOne(`/api/conversations/${CONVERSATION_ID}`)
       .flush({ conversation_id: CONVERSATION_ID, turns: [turn(), later] });
     await settle();
+    expect(parts('conversation-loading')).toEqual([]);
     expect(parts('asked').map((item) => item.textContent?.trim())).toEqual([
       'And the risks?',
       QUESTION,

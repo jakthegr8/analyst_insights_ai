@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
+import { NgxUiLoaderService } from 'ngx-ui-loader';
+import { catchError, finalize, map, of } from 'rxjs';
 
 import { SessionState } from './api.types';
 import { SessionService } from './session.service';
@@ -13,14 +14,17 @@ import { SessionService } from './session.service';
 export const sessionGuard: CanActivateFn = (_route, wanted) => {
   const session = inject(SessionService);
   const router = inject(Router);
+  const loader = inject(NgxUiLoaderService);
   const check = (state: SessionState | null) =>
     (state && !state.must_change_password) ||
     router.createUrlTree(['/sign-in'], { queryParams: { next: wanted.url } });
 
-  return session.state
-    ? check(session.state)
-    : session.load().pipe(
-        map(check),
-        catchError(() => of(true)),
-      );
+  if (session.state) return check(session.state);
+  // No screen is open yet while the session is read: the loader shows that wait.
+  loader.start('session');
+  return session.load().pipe(
+    map(check),
+    catchError(() => of(true)),
+    finalize(() => loader.stop('session')),
+  );
 };

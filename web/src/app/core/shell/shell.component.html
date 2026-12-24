@@ -14,7 +14,13 @@
               · {{ sides[state.user.side] }}
             }
           </span>
-          <button type="button" data-testid="sign-out" (click)="signOut()">Sign out</button>
+          <button
+            type="button"
+            data-testid="sign-out"
+            [attr.aria-busy]="signingOut"
+            (click)="signOut()"
+            >{{ signingOut ? 'Signing out…' : 'Sign out' }}</button
+          >
         </div>
       }
     </div>
@@ -52,7 +58,12 @@
   </header>
 }
 <!-- The frame of the chat view. In the classic view it is a plain block around the screen. -->
-<aia-chat-frame [on]="frame === 'chat'" [signOutFailed]="signOutFailed" (signOut)="signOut()">
+<aia-chat-frame
+  [on]="frame === 'chat'"
+  [signingOut]="signingOut"
+  [signOutFailed]="signOutFailed"
+  (signOut)="signOut()"
+>
   <main [class.page]="!full" [class.full]="full" tabindex="-1">
     @if (session.failed) {
       <div role="alert" data-testid="load-failed">

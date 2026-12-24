@@ -11,6 +11,21 @@ test('the application starts on the fakes and serves the front end', async ({ re
   expect(await page.text()).toContain('<aia-root>');
 });
 
+test('Before the application starts: the page says that it loads', async ({ page }) => {
+  // The code of the application does not arrive.
+  await page.route('**/main-*.js', (route) => route.abort());
+  await page.goto('/');
+  const line = page.getByRole('status');
+  await expect(line).toHaveText('Loading…');
+  await expect(line).toBeVisible();
+  // The ring before the text turns: the style file arrived before the code.
+  const motion = () =>
+    line.evaluate((part) => getComputedStyle(part, '::before').animationName);
+  expect(await motion()).toBe('aia-turn');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await motion()).toBe('none');
+});
+
 // The `test` of `../support/app` fails it on a violation in the console.
 test('The policy does not break a screen: every screen opens, with a report in the viewer', async ({
   page,

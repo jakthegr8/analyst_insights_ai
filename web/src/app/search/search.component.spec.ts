@@ -107,6 +107,26 @@ describe('SearchComponent', () => {
     expect(page(fixture).text('count')).toBe('2 reports, newest first');
   }));
 
+  it('By attributes: the Search button and the count line show the wait for the list', fakeAsync(() => {
+    open();
+    const list = new Subject<ReportList>();
+    doubles.api.listReports.and.returnValue(list);
+    page(fixture).click('search');
+    settle();
+    const button = page(fixture).all('search')[0];
+    const count = page(fixture).all('count')[0];
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(count.classList).toContain('aia-wait');
+    expect(page(fixture).text('count')).toBe('Loading…');
+
+    list.next(listOf([RAIL_ITEM]));
+    list.complete();
+    settle();
+    expect(button.getAttribute('aria-busy')).toBe('false');
+    expect(count.classList).not.toContain('aia-wait');
+    expect(page(fixture).text('count')).toBe('1 report');
+  }));
+
   it('By attributes: a company text that is not chosen from the list does not stay', fakeAsync(() => {
     open();
     const company = page(fixture).all('filter-company')[0] as HTMLInputElement;

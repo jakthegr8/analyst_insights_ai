@@ -116,6 +116,15 @@ mat-sidenav-container:not(.on) > mat-sidenav-content {
   background: var(--aia-card);
 }
 
+/* A busy icon button has no text beside the ring: the ring takes the place of the icon. */
+.icon[aria-busy='true']::before {
+  margin: 0;
+}
+
+.icon[aria-busy='true'] svg {
+  display: none;
+}
+
 /* Its icon is in line with the edge of the parts below. */
 .head .brand + .icon {
   margin-right: -8px;

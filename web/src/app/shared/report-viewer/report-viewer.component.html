@@ -12,7 +12,7 @@
     </div>
   } @else {
     @if (!pageCount) {
-      <p role="status">Loading the report…</p>
+      <p class="aia-wait" role="status">Loading the report…</p>
     }
     @if (file) {
       <ngx-extended-pdf-viewer

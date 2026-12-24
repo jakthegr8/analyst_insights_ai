@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, NgModule } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, RouterModule } from '@angular/router';
+import { NgxUiLoaderService } from 'ngx-ui-loader';
 
 import { session } from '../shared/answer/samples';
 import { ApiService } from './api.service';
@@ -15,12 +16,25 @@ import { waitText } from './wait-text';
 @Component({ standalone: false, template: '<p>screen</p>' })
 class ScreenComponent {}
 
+@Component({ standalone: false, template: '<p>later</p>' })
+class LaterComponent {}
+
+@NgModule({
+  declarations: [LaterComponent],
+  imports: [RouterModule.forChild([{ path: '', component: LaterComponent }])],
+})
+class LaterModule {}
+
+/** The code of the screen `later`. A test says when it arrives. */
+let later: Promise<typeof LaterModule>;
+
 @NgModule({
   declarations: [ScreenComponent],
   imports: [
     RouterModule.forRoot(
       [
         { path: 'sign-in', component: ScreenComponent },
+        { path: 'later', loadChildren: () => later, canActivate: [sessionGuard] },
         { path: '**', component: ScreenComponent, canActivate: [sessionGuard] },
       ],
       { useHash: true },
@@ -135,6 +149,42 @@ describe('The shell and the session', () => {
     await settle();
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('still signed in');
     expect(router.url).toBe('/ask');
+  });
+
+  it('shows that sign-out waits, and sends one call for two presses', async () => {
+    await open('/ask');
+    part('sign-out')?.click();
+    part('sign-out')?.click();
+    fixture.detectChanges();
+    expect(part('sign-out')?.getAttribute('aria-busy')).toBe('true');
+    expect(part('sign-out')?.textContent?.trim()).toBe('Signing out…');
+    http
+      .expectOne({ method: 'DELETE', url: '/api/session' })
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    await settle();
+    expect(part('sign-out')?.getAttribute('aria-busy')).toBe('false');
+    expect(part('sign-out')?.textContent?.trim()).toBe('Sign out');
+  });
+
+  it('The code of a screen loads: the loader shows until it has arrived', async () => {
+    const loader = TestBed.inject(NgxUiLoaderService);
+    const start = spyOn(loader, 'start');
+    const stop = spyOn(loader, 'stop');
+    let arrive!: (code: typeof LaterModule) => void;
+    later = new Promise((resolve) => (arrive = resolve));
+
+    const opened = router.navigateByUrl('/later');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(start.calls.allArgs()).toEqual([['screen']]);
+    expect(stop).not.toHaveBeenCalled();
+
+    arrive(LaterModule);
+    // Then the guard reads the session: no screen is open yet, so the loader shows that too.
+    (await sessionCall()).flush(session);
+    await opened;
+    expect(router.url).toBe('/later');
+    expect(start.calls.allArgs()).toEqual([['screen'], ['session']]);
+    expect(stop.calls.allArgs()).toEqual([['screen'], ['session']]);
   });
 
   it('shows a fixed text with a retry control when the session cannot be read', async () => {

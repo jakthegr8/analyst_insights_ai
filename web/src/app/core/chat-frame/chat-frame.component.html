@@ -100,6 +100,8 @@
               </ul>
             } @else if (list.items) {
               <p data-testid="no-conversations">No earlier conversations.</p>
+            } @else if (list.busy) {
+              <p class="aia-wait" role="status" data-testid="conversations-loading">Loading…</p>
             }
           </nav>
         }
@@ -109,6 +111,7 @@
             type="button"
             class="icon account-button"
             data-testid="account"
+            [attr.aria-busy]="signingOut"
             [matMenuTriggerFor]="account"
             [attr.aria-label]="'Account: ' + state.user.display_name + ', ' + about(state.user)"
             [title]="state.user.display_name + ', ' + about(state.user)"
@@ -133,8 +136,13 @@
                 <div class="user" data-testid="user">{{ state.user.display_name }}</div>
                 <div class="role" data-testid="role">{{ about(state.user) }}</div>
               </div>
-              <button type="button" data-testid="sign-out" (click)="signOut.emit()">
-                Sign out
+              <button
+                type="button"
+                data-testid="sign-out"
+                [attr.aria-busy]="signingOut"
+                (click)="signOut.emit()"
+              >
+                {{ signingOut ? 'Signing out…' : 'Sign out' }}
               </button>
             </div>
             <aia-view-switch></aia-view-switch>

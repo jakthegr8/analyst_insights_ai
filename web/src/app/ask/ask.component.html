@@ -34,6 +34,11 @@
 
   <div class="columns">
     <div class="turns">
+      @if (talk.loading) {
+        <p class="aia-wait" role="status" data-testid="conversation-loading">
+          Loading the conversation…
+        </p>
+      }
       @for (turn of talk.turns; track turn.turn_id) {
         <div class="turn">
           <p class="kicker">Question</p>
@@ -59,7 +64,9 @@
           }
         </div>
       } @empty {
-        <p data-testid="empty">Ask a question to start. The answer shows here.</p>
+        @if (!talk.loading) {
+          <p data-testid="empty">Ask a question to start. The answer shows here.</p>
+        }
       }
     </div>
 

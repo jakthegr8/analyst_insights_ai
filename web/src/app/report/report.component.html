@@ -12,7 +12,7 @@
     </div>
   } @else if (!report) {
     <h1 class="title">Report</h1>
-    <p role="status">Loading…</p>
+    <p class="aia-wait" role="status">Loading…</p>
   } @else {
     <header class="band panel" data-testid="report-header">
       <div class="heading">{{ report.doc_kind }}</div>
@@ -122,7 +122,7 @@
                 (copy)="place.copied()"
               ></aia-turn>
             } @else if (place.busy) {
-              <p role="status">Loading…</p>
+              <p class="aia-wait" role="status">Loading…</p>
             }
             @if (place.refused) {
               <p role="alert" data-testid="summary-refused">{{ place.refused }}</p>

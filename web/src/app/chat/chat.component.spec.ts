@@ -230,6 +230,23 @@ describe('ChatComponent', () => {
     http.expectOne('/api/conversations').flush({ items: [conversation] });
   });
 
+  it('says that an earlier conversation loads, in the place of the empty screen', async () => {
+    query.next(convertToParamMap({ conversation: CONVERSATION_ID }));
+    fixture = TestBed.createComponent(ChatComponent);
+    page = fixture.nativeElement;
+    await settle();
+    http.expectOne('/api/starters?screen=ask').flush({ items: [starter] });
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+    await settle();
+    expect(text('conversation-loading')).toBe('Loading the conversation…');
+    expect(parts('empty')).toEqual([]);
+
+    http.expectOne(`/api/conversations/${CONVERSATION_ID}`).flush({ turns: [turn()] });
+    await settle();
+    expect(parts('conversation-loading')).toEqual([]);
+    expect(parts('asked').length).toBe(1);
+  });
+
   it('A new conversation in the chat view: the empty screen shows, with the focus in the question box', async () => {
     await show([turn()]);
     expect(parts('asked').length).toBe(1);
