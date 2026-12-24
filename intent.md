@@ -1,6 +1,6 @@
 # Intent: Analyst Insights AI
 
-Working name. Draft 2, 20 December 2026. Updated 23 December 2026. Owner: product owner (to be
+Working name. Draft 2, 20 December 2026. Updated 24 December 2026. Owner: product owner (to be
 named).
 
 This file says what we are building, for whom, under which limits, and how we will know it works.
@@ -14,6 +14,9 @@ Draft 2 adds what research and design found: new planning figures (section 7), n
 On 23 December 2026 the product owner changed three decisions. D1: the users are three groups of
 staff. D2: the role of a user decides which reports the user may read. D3: the published reports
 cover equity, economics and FICC. Sections 3, 4, 4a and 5 give the new text.
+
+On 24 December 2026 section 4a got a part on the three objectives of an analyst. It changes no
+decision.
 
 ## How to answer
 
@@ -151,6 +154,25 @@ this section wins for the first release only.
 | 6 | Suggested follow-up questions | Up to three next questions after each answer | The suggestion engine, see [docs/suggestions.md](docs/suggestions.md) |
 
 The paths are described in [docs/retrieval.md](docs/retrieval.md).
+
+### Three objectives of an analyst
+
+Added on 24 December 2026. An equity analyst does three things for a company: the analyst values
+the company, forecasts its results, and names the risks to that view. The first release helps with
+each one from the published research. It does not do the work of the analyst: the assistant creates
+no rating, no price target and no recommendation (Q28, default B).
+
+| Objective | What the first release gives | What it does not give |
+|---|---|---|
+| Fair value | The current price target, with its currency, its horizon and its date. The upside to the target, which code calculates: (target ÷ price − 1) × 100. The company with the highest upside on the user's own list. These three are capability 4, and Q102 decides the price. The valuation method and its inputs as a report states them, with a page citation (capabilities 2 and 3) | A fair value or a price target of its own |
+| Forecast | An estimate or a forecast as a report states it, with its period, the report date and a page citation (capabilities 2 and 3) | A lookup of estimates from structured data: see "Left for later". A forecast or a model of its own |
+| Risks | The risks that a report names, with a page citation (capabilities 2 and 3) | A risk that no report names |
+
+An economics or FICC report has no price target, so the first row does not apply to it. Its
+forecasts and its risks are given in the same way.
+
+The acceptance set has cases on each of the three. In section 9 of this document, "risk" means a
+risk to the project, not a risk of a company.
 
 ### Four benefits and how each is measured
 
