@@ -402,6 +402,7 @@ describe('The parts of an answer', () => {
       expect(parts('ask')[0].getAttribute('aria-disabled')).toBe('true');
     });
 
+    // Scenario: A company is chosen from the type-ahead (docs/specs/09-web-ui.md).
     it('The type-ahead: the company takes the place of every typed word that names it', () => {
       const rail = { company_key: 'ZZRL:XZZA', name: 'Sample Rail Co.', ticker: 'ZZRL' };
       const bank = { company_key: 'ZZBK:XZZA', name: 'Bank of Sample', ticker: 'ZZBK' };

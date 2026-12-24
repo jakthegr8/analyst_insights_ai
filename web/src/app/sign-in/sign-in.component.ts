@@ -119,7 +119,7 @@ export class SignInComponent implements OnInit {
   /** Opens the wanted screen when the user is signed in and has a password of their own. */
   private goOn(): void {
     if (this.session.state && !this.session.state.must_change_password) {
-      void this.router.navigateByUrl(this.route.snapshot.queryParamMap.get('next') ?? '/ask');
+      void this.router.navigateByUrl(this.route.snapshot.queryParamMap.get('next') ?? '/');
     }
   }
 }

@@ -15,6 +15,9 @@ describe('AppComponent', () => {
     }).compileComponents();
   });
 
+  // Opening `#/chat` keeps the chat view in the browser. The next test starts with none.
+  afterEach(() => localStorage.clear());
+
   it('shows the shell with the outlet of the screens', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
@@ -31,6 +34,7 @@ describe('AppComponent', () => {
       'reports/:document_id',
       'reports',
       'coverage',
+      'chat',
     ]);
   });
 
@@ -45,12 +49,26 @@ describe('AppComponent', () => {
       ['/coverage', 'coverage'],
       ['/', 'ask'],
       ['/no-such-screen', 'ask'],
+      ['/chat', 'chat'],
     ];
     for (const [url, screen] of screens) {
       await router.navigateByUrl(url);
       fixture.detectChanges();
       const shown = (fixture.nativeElement as HTMLElement).querySelector('[data-screen]');
       expect(shown?.getAttribute('data-screen')).withContext(url).toBe(screen);
+    }
+  });
+
+  it('The browser keeps the view: the start route opens the ask screen of the kept view', async () => {
+    localStorage.setItem('aia.view', 'chat');
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(AppComponent);
+    for (const url of ['/', '/no-such-screen']) {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      expect(router.url).withContext(url).toBe('/chat');
+      const shown = (fixture.nativeElement as HTMLElement).querySelector('[data-screen]');
+      expect(shown?.getAttribute('data-screen')).withContext(url).toBe('chat');
     }
   });
 });

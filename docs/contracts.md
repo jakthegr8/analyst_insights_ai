@@ -242,6 +242,10 @@ The screen mockup is the visual reference: five artboards of the version C mocku
 compares each built screen with its artboard. Requirements:
 [specs/09-web-ui.md](specs/09-web-ui.md).
 
+The ask screen has a second form, `#/chat`, for the chat view. Its reference is option A of the
+chat mockup. In the chat view, the three screens after it in the table open in the frame of the
+chat view, and they do not change.
+
 | Route | Module | Artboard | Reads | Sends |
 |---|---|---|---|---|
 | `#/sign-in` | `SignInModule` | 1 Sign in | `getSession` | `signIn`, `changePassword` |
@@ -249,6 +253,7 @@ compares each built screen with its artboard. Requirements:
 | `#/reports/:document_id` | `ReportModule` | 3 Report: summary and questions | `getReport`, `getReportFile`, `listStarters`, `streamTurn` | `createTurn` |
 | `#/reports` | `SearchModule` | 4 Report search | `getReportFacets`, `listReports`, `searchCompanies`, `streamTurn` | `createTurn` |
 | `#/coverage` | `CoverageModule` | 5 Coverage and ratings | `getCoverage`, `getMyList`, `listStarters`, `streamTurn` | `createTurn`, `putMyList` |
+| `#/chat` | `ChatModule` | Chat mockup, option A: A1 to A3, A5, A7 to A11 | The same as `#/ask` | The same as `#/ask`, with the `origin` value `ask` |
 
 Differences from the mockup. The contract wins:
 
@@ -260,6 +265,17 @@ Differences from the mockup. The contract wins:
 | Rating words and region names of the sample data | Whatever the rating scale file and the catalogue hold |
 | No place for a buy-side analyst's own list | A "My names" panel on the coverage screen, for an account with no linked analyst |
 | The scope control says "All reports · 208" | The count is `report_count` of the session |
+
+Differences from the chat mockup, option A. The contract wins:
+
+| Chat mockup | Built |
+|---|---|
+| A table and charts in an answer (A6, and the second turn of A2) | Not built. The API gives no table and no chart |
+| The report screen has its own layout in the chat view, with "Back to the conversation" and a question box at the lower end (A4) | Not built. The report screen of version C opens in the frame of the chat view |
+| The question box is one box with the scope and the button inside | The shared question box, as on every screen, with the scope under it |
+| A decline shows its kind as a tag | The decline of the shared turn part: "No answer shown" and the text |
+| A new conversation is in the list while its first answer is written (A11) | The list is read again when the turn ends |
+| The rail has no place for the view | The switch "Classic / Chat" is in the open side bar only |
 
 ## 9. Sessions of work and file ownership
 

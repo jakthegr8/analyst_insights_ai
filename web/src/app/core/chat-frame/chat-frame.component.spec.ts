@@ -1,0 +1,257 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ANIMATION_MODULE_TYPE, Component, NgModule } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, RouterModule } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
+
+import { conversation, CONVERSATION_ID, session } from '../../shared/answer/samples';
+import { CoreModule } from '../core.module';
+import { sessionGuard } from '../session.guard';
+import { ShellComponent } from '../shell/shell.component';
+import { TurnRunnerService } from '../turn-runner.service';
+import { ChatFrameService } from './chat-frame.service';
+
+@Component({ standalone: false, template: '<p data-testid="screen">screen</p>' })
+class ScreenComponent {}
+
+@NgModule({
+  declarations: [ScreenComponent],
+  imports: [
+    RouterModule.forRoot(
+      [
+        { path: 'sign-in', component: ScreenComponent },
+        { path: '**', component: ScreenComponent, canActivate: [sessionGuard] },
+      ],
+      { useHash: true },
+    ),
+  ],
+})
+class RoutesModule {}
+
+describe('The frame of the chat view', () => {
+  let http: HttpTestingController;
+  let router: Router;
+  let fixture: ComponentFixture<ShellComponent>;
+  let page: HTMLElement;
+  let narrow: BehaviorSubject<{ matches: boolean }>;
+
+  const part = (id: string) => page.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const words = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
+  const side = () => page.querySelector<HTMLElement>('#aia-side');
+  const settle = async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    localStorage.setItem('aia.view', 'chat');
+    narrow = new BehaviorSubject<{ matches: boolean }>({ matches: false });
+    TestBed.configureTestingModule({
+      imports: [CoreModule, RoutesModule],
+      providers: [
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
+        { provide: BreakpointObserver, useValue: { observe: () => narrow } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    fixture = TestBed.createComponent(ShellComponent);
+    page = fixture.nativeElement;
+    fixture.detectChanges();
+  });
+
+  afterEach(async () => {
+    http.verify();
+    await router.navigateByUrl('/sign-in');
+    localStorage.clear();
+  });
+
+  /** Opens a screen as a signed-in user. The side bar reads the conversations. */
+  async function open(url: string, conversations = [conversation]): Promise<void> {
+    const opened = router.navigateByUrl(url);
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/session').flush(session);
+    await opened;
+    await settle();
+    http.expectOne('/api/conversations').flush({ items: conversations });
+    await settle();
+  }
+
+  it('shows no frame before the first screen of the chat view opens', () => {
+    expect(page.querySelector('header')).toBeNull();
+    expect(side()).toBeNull();
+  });
+
+  it('A screen in the chat frame: the side bar shows, and no header, no tabs and no footer', async () => {
+    await open('/reports');
+    expect(part('screen')).not.toBeNull();
+    expect(page.querySelector('header')).toBeNull();
+    expect(page.querySelector('footer')).toBeNull();
+    expect([...page.querySelectorAll('[data-testid="navigation"] a')].map(words)).toEqual([
+      'Ask',
+      'Reports',
+      'Coverage and ratings',
+    ]);
+    expect(words(page.querySelector('[aria-current="page"]'))).toBe('Reports');
+    expect(words(part('user'))).toBe('Analyst A');
+    expect(words(part('role'))).toBe('Analyst · Sell side');
+    expect(words(side())).toContain('Proof of concept · sample data');
+    expect(part('view-switch')?.querySelector('[aria-pressed="true"]')?.textContent).toContain(
+      'Chat',
+    );
+    expect(part('new-conversation')?.getAttribute('href')).toBe('#/chat');
+    const item = part('conversations')?.querySelector('a');
+    expect(words(item ?? null)).toBe(`${conversation.title} 26 Sep 2025`);
+    expect(item?.getAttribute('href')).toBe(`#/chat?conversation=${CONVERSATION_ID}`);
+  });
+
+  it('marks the conversation of the address, and says when there is none', async () => {
+    await open(`/chat?conversation=${CONVERSATION_ID}`);
+    expect(part('conversations')?.querySelector('a')?.getAttribute('aria-current')).toBe('true');
+    expect(words(page.querySelector('[aria-current="page"]'))).toBe('Ask');
+    TestBed.inject(TurnRunnerService).ended.next();
+    http.expectOne('/api/conversations').flush({ items: [] });
+    await settle();
+    expect(words(part('no-conversations'))).toBe('No earlier conversations.');
+  });
+
+  it('The side bar closes to a rail: icons with names, and the browser keeps the state', async () => {
+    await open('/reports');
+    const toggle = part('side-toggle')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-controls')).toBe(side()!.id);
+    toggle.focus();
+    toggle.click();
+    await settle();
+
+    expect(page.querySelector('mat-sidenav-container')?.classList).toContain('rail');
+    expect(localStorage.getItem('aia.chat.side')).toBe('closed');
+    expect(part('side-toggle')).withContext('the same button').toBe(toggle);
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-label')).toBe('Show the side bar');
+    // An icon keeps the name of its link, for a screen reader and as a tooltip.
+    const links = [...page.querySelectorAll('[data-testid="navigation"] a')];
+    expect(links.map(words)).toEqual(['Ask', 'Reports', 'Coverage and ratings']);
+    expect(links.map((link) => link.getAttribute('title'))).toEqual([
+      'Ask',
+      'Reports',
+      'Coverage and ratings',
+    ]);
+    expect(words(part('new-conversation'))).toBe('New conversation');
+    expect(part('conversations')).toBeNull();
+    expect(part('user')).toBeNull();
+    expect(part('account')?.getAttribute('aria-label')).toBe(
+      'Account: Analyst A, Analyst · Sell side',
+    );
+
+    // The account is a menu with sign-out.
+    part('account')!.click();
+    await settle();
+    const signOut = document.querySelector<HTMLElement>('.aia-account-menu [data-testid="sign-out"]');
+    expect(words(signOut)).toBe('Sign out');
+    signOut!.click();
+    http.expectOne({ method: 'DELETE', url: '/api/session' }).flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+    await settle();
+    expect(router.url).toBe('/sign-in');
+  });
+
+  it('The chat view on a narrow window: the side bar is closed at the start, and a top bar opens it', async () => {
+    narrow.next({ matches: true });
+    await open('/reports');
+    const menu = part('menu-toggle')!;
+    expect(side()!.classList).toContain('mat-drawer-over');
+    expect(side()!.classList).not.toContain('mat-drawer-opened');
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
+    expect(menu.getAttribute('aria-controls')).toBe(side()!.id);
+    expect(part('new-conversation-top')?.getAttribute('href')).toBe('#/chat');
+
+    menu.click();
+    await settle();
+    expect(side()!.classList).toContain('mat-drawer-opened');
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+    expect(page.querySelector('mat-sidenav-container')?.classList).not.toContain('rail');
+
+    // Escape closes it at once, also while the focus is still on the button.
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(side()!.classList).not.toContain('mat-drawer-opened');
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
+    menu.click();
+    await settle();
+    expect(side()!.classList).toContain('mat-drawer-opened');
+
+    // A link of the side bar closes it.
+    await router.navigateByUrl('/coverage');
+    await settle();
+    expect(side()!.classList).not.toContain('mat-drawer-opened');
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('The mark turns while a request runs: the mark of the side bar', async () => {
+    await open('/reports');
+    const runner = TestBed.inject(TurnRunnerService);
+    const mark = page.querySelector('.side .logo')!;
+    expect(mark.classList).not.toContain('mark-work');
+    runner.running = 1;
+    fixture.detectChanges();
+    expect(mark.classList).toContain('mark-work');
+    runner.running = 0;
+    runner.ended.next();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+    fixture.detectChanges();
+    expect(mark.classList).not.toContain('mark-work');
+    expect(mark.classList).withContext('it woke once, and does not wake again').not.toContain(
+      'mark-in',
+    );
+  });
+
+  it('signs out from the side bar, and the sign-in screen has the header and the footer', async () => {
+    await open('/reports');
+    part('sign-out')!.click();
+    http.expectOne({ method: 'DELETE', url: '/api/session' }).flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+    await settle();
+    expect(router.url).toBe('/sign-in');
+    expect(side()).toBeNull();
+    expect(page.querySelector('header')).not.toBeNull();
+    expect(page.querySelector('footer')).not.toBeNull();
+  });
+
+  it('says that the user is still signed in when sign-out fails', async () => {
+    await open('/reports');
+    part('sign-out')!.click();
+    http
+      .expectOne('/api/session')
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    await settle();
+    expect(side()?.querySelector('[role="alert"]')?.textContent).toContain('still signed in');
+    expect(router.url).toBe('/reports');
+  });
+
+  it('keeps the state of the side bar, of the panel and of the motion in the browser', () => {
+    const frame = TestBed.inject(ChatFrameService);
+    expect([frame.sideOpen, frame.panelOpen, frame.motion]).toEqual([true, true, true]);
+    frame.sideOpen = frame.panelOpen = frame.motion = false;
+    expect(Object.entries(localStorage).filter(([name]) => name.startsWith('aia.chat.'))).toEqual(
+      jasmine.arrayWithExactContents([
+        ['aia.chat.side', 'closed'],
+        ['aia.chat.panel', 'closed'],
+        ['aia.chat.motion', 'off'],
+      ]),
+    );
+    const again = TestBed.runInInjectionContext(() => new ChatFrameService());
+    expect([again.sideOpen, again.panelOpen, again.motion]).toEqual([false, false, false]);
+  });
+});

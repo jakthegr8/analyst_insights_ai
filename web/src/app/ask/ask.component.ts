@@ -1,246 +1,33 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { NgxUiLoaderService } from 'ngx-ui-loader';
-import { finalize, forkJoin, Subscription } from 'rxjs';
+import { Component, inject, OnInit, ViewChild } from '@angular/core';
 
-import { ApiService } from '../core/api.service';
-import {
-  ConversationSummary,
-  FeedbackRequest,
-  Source,
-  Suggestion,
-  TurnRequest,
-} from '../core/api.types';
+import { Source } from '../core/api.types';
 import { SessionService } from '../core/session.service';
-import { ShownTurn, TurnRunnerService } from '../core/turn-runner.service';
-import { waitText } from '../core/wait-text';
-import { AskBoxComponent, AskEvent } from '../shared/answer/ask-box.component';
+import { ShownTurn } from '../core/turn-runner.service';
+import { AskBoxComponent } from '../shared/answer/ask-box.component';
+import { Conversation } from '../shared/answer/conversation';
 import { SourcesComponent } from '../shared/answer/sources.component';
 
-/** The screen "Ask and answer" (docs/specs/09-web-ui.md). */
+/** The screen "Ask and answer" of the classic view (docs/specs/09-web-ui.md). */
 @Component({
   selector: 'aia-ask',
   standalone: false,
   templateUrl: './ask.component.html',
   styleUrl: './ask.component.css',
 })
-export class AskComponent implements OnInit, OnDestroy {
+export class AskComponent implements OnInit {
   readonly session = inject(SessionService);
-  private readonly api = inject(ApiService);
-  private readonly runner = inject(TurnRunnerService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
-  private readonly loader = inject(NgxUiLoaderService);
+  /** The turns, the scope and the list. The chat screen shows the same in another layout. */
+  readonly talk = new Conversation();
 
   @ViewChild(AskBoxComponent, { static: true }) box!: AskBoxComponent;
   @ViewChild(SourcesComponent) sourcesPanel?: SourcesComponent;
 
-  starters: Suggestion[] = [];
-  /** `null` until the list is loaded. */
-  conversations: ConversationSummary[] | null = null;
-  conversationId: string | null = null;
-  /** The turns of the conversation, newest first: the newest is next to the ask box. */
-  turns: ShownTurn[] = [];
-  /** The turn whose sources and checks the panel shows. */
-  selectedId: string | null = null;
-  activeSource: number | null = null;
-
-  /** The report of the opened conversation, which the scope control offers. */
-  reportId: string | null = null;
-  /** The next question covers only `reportId`. */
-  oneReport = false;
-
-  busy = false;
-  message = '';
-  /** Set when a read call failed: what "Try again" does. */
-  retry: (() => void) | null = null;
-
-  private run?: Subscription;
-  private opening?: Subscription;
-  private address?: Subscription;
-
-  get selected(): ShownTurn | undefined {
-    return this.turns.find((turn) => turn.turn_id === this.selectedId);
-  }
-
   ngOnInit(): void {
-    this.load();
-    // The address holds the conversation, so that Back and a reload show it again.
-    this.address = this.route.queryParamMap.subscribe((query) => {
-      const id = query.get('conversation');
-      if (id === this.conversationId) return;
-      if (!id) return this.clear();
-      this.conversationId = id;
-      this.open(id);
-    });
-    // The report screen hands over a question for all reports. A reload does not ask it again.
-    const { question, ...rest } = history.state ?? {};
-    if (typeof question === 'string') {
-      history.replaceState(rest, '');
-      this.send({ question });
-    }
-  }
-
-  ngOnDestroy(): void {
-    this.address?.unsubscribe();
-    this.stop();
-    this.loader.stop('ask');
-  }
-
-  load(): void {
-    this.retry = null;
-    this.loader.start('ask');
-    forkJoin([this.api.listStarters({ screen: 'ask' }), this.api.listConversations()])
-      .pipe(finalize(() => this.loader.stop('ask')))
-      .subscribe({
-        next: ([starters, conversations]) => {
-          this.starters = starters.items;
-          this.conversations = conversations.items;
-        },
-        error: () => (this.retry = () => this.load()),
-      });
-  }
-
-  ask(event: AskEvent): void {
-    this.send({
-      question: event.text,
-      suggestion_id: event.suggestion_id,
-      scope: this.oneReport && this.reportId ? { document_id: this.reportId } : null,
-    });
-  }
-
-  /** The offer of a declined question on one report. */
-  askAll(turn: ShownTurn): void {
-    if (this.busy) return;
-    this.oneReport = false;
-    this.send({ question: turn.question });
-  }
-
-  chooseCompany(turn: ShownTurn, companyKey: string): void {
-    this.send({ question: turn.question, scope: turn.scope, company_key: companyKey });
-  }
-
-  newConversation(): void {
-    this.clear();
-    this.box.box.nativeElement.focus();
-  }
-
-  open(conversationId: string): void {
-    this.stop();
-    this.retry = null;
-    this.opening = this.api.getConversation(conversationId).subscribe({
-      next: ({ turns }) => {
-        this.show(conversationId, [...turns].reverse());
-        this.reportId = turns.at(-1)?.scope?.document_id ?? null;
-        this.oneReport = !!this.reportId;
-      },
-      error: ({ status }: HttpErrorResponse) => {
-        // An address of another user, of a turn with no record, or no identifier at all.
-        if (status === 404 || status === 422) {
-          this.clear();
-          this.message = 'This conversation is not available.';
-        } else {
-          this.retry = () => this.open(conversationId);
-        }
-      },
-    });
+    this.talk.start(this.box);
   }
 
   openSource(turn: ShownTurn, source: Source): void {
-    this.selectedId = turn.turn_id;
-    this.activeSource = source.no;
+    this.talk.select(turn, source);
     this.sourcesPanel?.focusActive();
-  }
-
-  openReport(source: Source): void {
-    void this.router.navigate(['/reports', source.document_id], {
-      queryParams: { page: source.page_from },
-      state: { highlight: source.quote },
-    });
-  }
-
-  sendFeedback(turn: ShownTurn, body: FeedbackRequest): void {
-    this.message = '';
-    this.api.sendFeedback(turn.turn_id, body).subscribe({
-      error: () => (this.message = 'The feedback was not saved. Try again.'),
-    });
-  }
-
-  recordCopy(turn: ShownTurn): void {
-    this.message = '';
-    this.api.recordCopy(turn.turn_id).subscribe({
-      error: () => (this.message = 'The copy was not saved to the record. Copy the answer again.'),
-    });
-  }
-
-  private send(request: Omit<TurnRequest, 'origin'>): void {
-    if (this.busy || !request.question) return;
-    this.opening?.unsubscribe();
-    this.busy = true;
-    this.message = '';
-    this.run = this.runner
-      .run({ origin: 'ask', conversation_id: this.conversationId, ...request })
-      .pipe(finalize(() => (this.busy = false)))
-      .subscribe({
-        next: (turn) => {
-          if (this.turns.some(({ turn_id }) => turn_id === turn.turn_id)) {
-            this.turns = this.turns.map((old) => (old.turn_id === turn.turn_id ? turn : old));
-          } else {
-            this.turns = [turn, ...this.turns];
-            this.keep(turn.conversation_id);
-            this.selectedId = turn.turn_id;
-            this.activeSource = null;
-          }
-        },
-        error: (error: HttpErrorResponse) => {
-          this.message =
-            error.status === 429
-              ? `Too many questions. Try again ${waitText(error)}.`
-              : 'The assistant cannot answer at the moment.';
-          // The question was not sent: keep it for the next try.
-          this.box.text ||= request.question ?? '';
-        },
-        complete: () => this.refreshConversations(),
-      });
-  }
-
-  /** The new conversation joins the list. The old list stays when this call fails. */
-  private refreshConversations(): void {
-    this.api.listConversations().subscribe({
-      next: ({ items }) => (this.conversations = items),
-      error: () => undefined,
-    });
-  }
-
-  private show(conversationId: string | null, turns: ShownTurn[]): void {
-    this.keep(conversationId);
-    this.turns = turns;
-    this.selectedId = turns[0]?.turn_id ?? null;
-    this.activeSource = null;
-    this.message = '';
-  }
-
-  private clear(): void {
-    this.stop();
-    this.retry = null;
-    this.show(null, []);
-    this.reportId = null;
-    this.oneReport = false;
-  }
-
-  /** Sets the open conversation, here and in the address. */
-  private keep(conversationId: string | null): void {
-    this.conversationId = conversationId;
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { conversation: conversationId },
-      replaceUrl: true,
-    });
-  }
-
-  private stop(): void {
-    this.run?.unsubscribe();
-    this.opening?.unsubscribe();
   }
 }

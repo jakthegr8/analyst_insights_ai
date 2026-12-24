@@ -1,0 +1,227 @@
+<section data-screen="chat">
+  <mat-sidenav-container>
+    <!-- The library closes the panel on Escape and on a click beside it: `setPanel` hears of it. -->
+    <mat-sidenav
+      id="aia-panel"
+      position="end"
+      [mode]="over ? 'over' : 'side'"
+      [opened]="panelOpen"
+      [disableClose]="!over"
+      [autoFocus]="false"
+      (closedStart)="setPanel(false)"
+    >
+      <section class="panel" aria-label="Sources and checks" data-testid="panel">
+        <div class="bar">
+          <h2>Sources and checks</h2>
+          @if (panelOpen) {
+            <button
+              type="button"
+              class="icon"
+              data-testid="panel-toggle"
+              aria-controls="aia-panel"
+              aria-expanded="true"
+              aria-label="Hide the sources and checks"
+              title="Hide the sources and checks"
+              (click)="setPanel(false)"
+            >
+              <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+                <path [attr.d]="icons.panel" />
+              </svg>
+            </button>
+          }
+        </div>
+        @if (talk.selected; as turn) {
+          <div class="details">
+            <p class="for" data-testid="panel-for">For the answer to “{{ asked(turn) }}”</p>
+            <aia-sources
+              [sources]="turn.sources"
+              [active]="talk.activeSource"
+              (openReport)="talk.openReport($event)"
+            ></aia-sources>
+            @if (!turn.sources.length && turn.status !== 'running') {
+              <p class="none" data-testid="no-sources">No report was read for this question.</p>
+            }
+            <aia-checks [checks]="turn.checks"></aia-checks>
+          </div>
+        }
+      </section>
+    </mat-sidenav>
+
+    <mat-sidenav-content>
+      <div class="centre">
+        @if (talk.turns.length || !frame.sideOpen) {
+          <div class="bar" [class.bare]="!talk.turns.length">
+            @if (talk.turns.length) {
+              <h1 data-testid="title">{{ title }}</h1>
+            }
+            <!-- With the side bar closed, its label stands here. -->
+            @if (!frame.sideOpen) {
+              <span class="poc">Proof of concept · sample data</span>
+            }
+            @if (talk.turns.length && !panelOpen) {
+              <button
+                type="button"
+                class="icon"
+                data-testid="panel-toggle"
+                aria-controls="aia-panel"
+                aria-expanded="false"
+                aria-label="Show the sources and checks"
+                title="Show the sources and checks"
+                (click)="setPanel(true)"
+              >
+                <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+                  <path [attr.d]="icons.panel" />
+                </svg>
+              </button>
+            }
+          </div>
+        }
+
+        @if (talk.turns.length) {
+          <!-- It is laid from its lower end: it stays at the end while an answer grows. -->
+          <div
+            #scroller
+            class="thread"
+            role="region"
+            aria-label="Conversation"
+            tabindex="0"
+            data-testid="thread"
+          >
+            <div class="column">
+              @for (turn of thread; track turn.turn_id) {
+                <article class="turn">
+                  @if (turn.scope) {
+                    <p class="about">On the report {{ turn.scope.document_id }}</p>
+                  }
+                  <h2 data-testid="asked">{{ asked(turn) }}</h2>
+                  <div class="reply">
+                    <div class="avatar" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" [class.mark-work]="turn.status === 'running'">
+                        <path [attr.d]="mark" />
+                      </svg>
+                    </div>
+                    <aia-turn
+                      class="free"
+                      [turn]="turn"
+                      (openSource)="openSource(turn, $event)"
+                      (askAllReports)="talk.askAll(turn)"
+                      (chooseOption)="talk.chooseCompany(turn, $event)"
+                      (feedback)="talk.sendFeedback(turn, $event)"
+                      (copy)="talk.recordCopy(turn)"
+                    >
+                      <button
+                        #control
+                        type="button"
+                        class="plain"
+                        data-testid="turn-panel"
+                        aria-controls="aia-panel"
+                        [attr.aria-expanded]="panelOpen && talk.selectedId === turn.turn_id"
+                        (click)="showPanel(turn, control)"
+                      >
+                        {{ turn.sources.length ? 'Sources and checks' : 'Checks on this turn' }}
+                      </button>
+                    </aia-turn>
+                  </div>
+                  @if ($last) {
+                    <aia-suggestions
+                      [items]="turn.suggestions"
+                      (pick)="talk.ask({ text: $event.text, suggestion_id: $event.suggestion_id })"
+                    ></aia-suggestions>
+                  }
+                </article>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="hello" data-testid="empty">
+            <div class="column">
+              <svg
+                class="large"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                [class.mark-blink]="frame.motion"
+              >
+                <path [attr.d]="mark" />
+              </svg>
+              <mat-slide-toggle class="motion aia-rise" [(ngModel)]="frame.motion">
+                Motion
+              </mat-slide-toggle>
+              <h1 class="aia-rise">Ask the research</h1>
+              <p class="aia-rise">
+                Answers come only from published reports. Every fact carries its source.
+              </p>
+              @if (talk.starters.length) {
+                <h2 class="aia-rise">Starter questions</h2>
+                <ul data-testid="starters">
+                  @for (starter of talk.starters; track starter.suggestion_id; let i = $index) {
+                    <li>
+                      <button
+                        type="button"
+                        class="aia-rise"
+                        [style.animation-delay.s]="0.7 + 0.08 * i"
+                        [attr.aria-disabled]="talk.busy"
+                        (click)="
+                          talk.ask({ text: starter.text, suggestion_id: starter.suggestion_id })
+                        "
+                      >
+                        <span>{{ starter.text }}</span>
+                        <span class="go" aria-hidden="true">Ask ›</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="dock">
+          <div class="column">
+            <p class="message" role="alert" data-testid="message">{{ talk.message }}</p>
+            @if (talk.retry; as again) {
+              <div class="load-failed" role="alert" data-testid="load-failed">
+                <p>This could not be loaded.</p>
+                <button type="button" class="plain" (click)="again()">Try again</button>
+              </div>
+            }
+            <aia-ask-box
+              placeholder="Ask about a company, a report or a topic"
+              [busy]="talk.busy"
+              (ask)="talk.ask($event)"
+            ></aia-ask-box>
+            <div
+              class="scope"
+              role="group"
+              aria-label="Scope of the next question"
+              data-testid="scope"
+            >
+              <span aria-hidden="true">Scope</span>
+              <button
+                type="button"
+                [attr.aria-pressed]="!talk.oneReport"
+                (click)="talk.oneReport = false"
+              >
+                All reports
+                @if (session.reportCount !== null) {
+                  · {{ session.reportCount | number }}
+                }
+              </button>
+              @if (talk.reportId) {
+                <button
+                  type="button"
+                  [attr.aria-pressed]="talk.oneReport"
+                  (click)="talk.oneReport = true"
+                >
+                  This report · {{ talk.reportId }}
+                </button>
+              }
+            </div>
+            <p class="note">
+              The assistant reports what was published. It gives no advice beyond the research.
+            </p>
+          </div>
+        </div>
+      </div>
+    </mat-sidenav-content>
+  </mat-sidenav-container>
+</section>

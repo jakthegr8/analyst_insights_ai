@@ -1,0 +1,64 @@
+/* The motion of the mark of the assistant in the chat view. The side bar, the top bar and the
+   chat screen each take this file. The mark has four equal points, so a turn of 90 degrees ends
+   in the same picture: each loop closes without a jump. */
+
+@keyframes mark-wake {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-90deg);
+  }
+}
+
+@keyframes mark-breathe {
+  50% {
+    transform: scale(1.14) rotate(45deg);
+  }
+
+  to {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes mark-work {
+  50% {
+    transform: scale(0.72) rotate(45deg);
+  }
+
+  to {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes mark-blink {
+  50% {
+    opacity: 0.2;
+    transform: scale(0.82);
+  }
+}
+
+/* The mark wakes when the application opens. */
+.mark-in {
+  animation:
+    mark-wake 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    mark-breathe 1.8s ease-in-out 0.9s 2;
+}
+
+/* It turns while a request runs. */
+.mark-work {
+  animation: mark-work 1.4s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+}
+
+/* The large mark of the empty screen blinks until the user turns "Motion" off. */
+.mark-blink {
+  animation:
+    mark-wake 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    mark-blink 1.6s ease-in-out 0.9s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark-in,
+  .mark-work,
+  .mark-blink {
+    animation: none;
+  }
+}

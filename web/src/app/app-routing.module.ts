@@ -1,7 +1,11 @@
-import { NgModule } from '@angular/core';
+import { inject, NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 
 import { sessionGuard } from './core/session.guard';
+import { ViewService } from './core/view.service';
+
+/** The start route opens the ask screen of the view that the browser keeps. */
+const start = () => inject(ViewService).askRoute;
 
 /** The routes of docs/contracts.md, section 8. Each screen is loaded when it is first opened. */
 export const routes: Routes = [
@@ -29,8 +33,13 @@ export const routes: Routes = [
     canActivate: [sessionGuard],
     loadChildren: () => import('./coverage/coverage.module').then((m) => m.CoverageModule),
   },
-  { path: '', pathMatch: 'full', redirectTo: 'ask' },
-  { path: '**', redirectTo: 'ask' },
+  {
+    path: 'chat',
+    canActivate: [sessionGuard],
+    loadChildren: () => import('./chat/chat.module').then((m) => m.ChatModule),
+  },
+  { path: '', pathMatch: 'full', redirectTo: start },
+  { path: '**', redirectTo: start },
 ];
 
 @NgModule({

@@ -1,0 +1,15 @@
+/** The mark of the assistant: the `d` of one path in a view box of 24 by 24. */
+export const MARK =
+  'M12 2C12.6 7.5 16.5 11.4 22 12C16.5 12.6 12.6 16.5 12 22C11.4 16.5 7.5 12.6 2 12C7.5 11.4 11.4 7.5 12 2Z';
+
+/** The line icons of the chat view: each is the `d` of one path in a view box of 24 by 24. */
+export const ICONS = {
+  side: 'M4 5h16v14H4zM10 5v14',
+  panel: 'M4 5h16v14H4zM14 5v14',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  plus: 'M12 5v14M5 12h14',
+  chat: 'M4 5h16v11H10l-6 4z',
+  search: 'M5 11a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15.5 15.5L20 20',
+  list: 'M5 7h14M5 12h14M5 17h9',
+  user: 'M8.5 8.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5',
+};

@@ -1,0 +1,449 @@
+:host,
+:host > section,
+mat-sidenav-container {
+  display: block;
+  height: 100%;
+}
+
+mat-sidenav-container {
+  /* Not a scroll box: a focus in the panel, while it slides in, would scroll the thread aside. */
+  overflow: clip;
+  --mat-sidenav-container-shape: 0;
+  --mat-sidenav-container-width: min(384px, 92vw);
+  --mat-sidenav-container-background-color: var(--aia-paper);
+  --mat-sidenav-container-text-color: var(--aia-ink);
+  --mat-sidenav-container-divider-color: var(--aia-card);
+  --mat-sidenav-content-background-color: var(--aia-paper);
+  --mat-sidenav-content-text-color: var(--aia-ink);
+}
+
+.centre {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* The thread, the empty screen and the question box share one column. */
+.column {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  min-height: 60px;
+  padding: 8px 32px;
+  border-bottom: 1px solid var(--aia-card);
+}
+
+.bar.bare {
+  justify-content: flex-end;
+  border-bottom: 0;
+}
+
+.panel .bar {
+  padding: 8px 8px 8px 20px;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+.bar h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar h2,
+.hello h2,
+.go,
+.scope span {
+  font-weight: 600;
+  letter-spacing: var(--aia-caps-spacing);
+  text-transform: uppercase;
+}
+
+.bar h2 {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--aia-brand);
+}
+
+.poc,
+.note,
+.about {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--aia-muted);
+}
+
+.icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aia-radius-button);
+  background: none;
+  color: var(--aia-ink);
+}
+
+.icon:hover {
+  background: var(--aia-band);
+}
+
+/* The control of the panel has the same place in both states: the upper right corner. */
+.centre .icon {
+  margin-right: -24px;
+}
+
+.line {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.thread {
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  min-height: 0;
+  padding: 0 32px;
+  overflow-y: auto;
+}
+
+.thread:focus-visible {
+  outline: 2px solid var(--aia-brand);
+  outline-offset: -2px;
+}
+
+/* A short thread starts at the upper end. */
+.thread .column {
+  gap: 30px;
+  margin-bottom: auto;
+  padding: 28px 0 20px;
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.about {
+  align-self: flex-end;
+}
+
+.turn h2 {
+  align-self: flex-end;
+  box-sizing: border-box;
+  max-width: 82%;
+  padding: 11px 18px;
+  background: var(--aia-band);
+  color: var(--aia-ink-strong);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.avatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--aia-brand);
+}
+
+.avatar svg {
+  width: 18px;
+  height: 18px;
+  fill: var(--aia-paper);
+}
+
+aia-turn {
+  flex: 1;
+  display: block;
+  min-width: 0;
+}
+
+aia-suggestions {
+  display: block;
+  margin: 8px 0 0 46px;
+}
+
+.plain {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--aia-brand);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-paper);
+  color: var(--aia-brand);
+  font-weight: 600;
+}
+
+.plain[aria-expanded='true'] {
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+}
+
+.hello {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 40px 32px;
+  overflow-y: auto;
+}
+
+/* In the middle when there is room. A long screen starts at its upper end. */
+.hello .column {
+  position: relative;
+  gap: 16px;
+  margin: auto;
+}
+
+.large {
+  width: 40px;
+  height: 40px;
+  fill: var(--aia-brand);
+}
+
+.motion {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  animation-delay: 0.9s;
+  --mat-switch-label-text-font: var(--aia-font);
+  --mat-switch-label-text-size: 14px;
+  --mat-switch-label-text-line-height: 20px;
+  --mat-switch-label-text-tracking: normal;
+  --mat-switch-label-text-weight: 400;
+  --mat-switch-label-text-color: var(--aia-ink);
+}
+
+.hello h1 {
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  line-height: 1.15;
+  text-transform: uppercase;
+  animation-delay: 0.35s;
+}
+
+.hello p {
+  max-width: 640px;
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--aia-muted);
+  animation-delay: 0.45s;
+}
+
+.hello h2 {
+  margin-top: 20px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--aia-brand);
+  animation-delay: 0.6s;
+}
+
+.hello ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.hello li button {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 116px;
+  padding: 16px 18px;
+  border: 1px solid var(--aia-line);
+  background: var(--aia-paper);
+  color: var(--aia-ink);
+  font-size: 17px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.hello li button:hover {
+  border-color: var(--aia-brand);
+}
+
+.go {
+  font-size: 13px;
+  color: var(--aia-brand);
+}
+
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.dock {
+  flex: none;
+  padding: 8px 32px 14px;
+}
+
+.dock .column {
+  gap: 8px;
+}
+
+.message {
+  font-weight: 600;
+  color: var(--aia-brand);
+}
+
+.message:empty {
+  display: none;
+}
+
+.load-failed {
+  padding: 12px 16px;
+  background: var(--aia-band);
+}
+
+.scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.scope span {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--aia-muted);
+}
+
+.scope button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: var(--aia-radius-pill);
+  background: var(--aia-paper);
+  color: var(--aia-ink);
+}
+
+.scope button[aria-pressed='true'] {
+  border-color: var(--aia-ink);
+  background: var(--aia-ink);
+  color: var(--aia-paper);
+  font-weight: 600;
+}
+
+.note {
+  text-align: center;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px 28px;
+}
+
+.for {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--aia-muted);
+  overflow-wrap: anywhere;
+}
+
+.none {
+  padding: 12px 14px;
+  background: var(--aia-band);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* A narrow window: less room at the sides, and no mark beside an answer. */
+@media (max-width: 900px) {
+  .bar,
+  .thread {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .centre .icon {
+    margin-right: -8px;
+  }
+
+  .poc,
+  .avatar {
+    display: none;
+  }
+
+  .turn h2 {
+    max-width: 90%;
+  }
+
+  aia-suggestions {
+    margin-left: 0;
+  }
+
+  .hello {
+    padding: 24px 16px;
+  }
+
+  .hello h1 {
+    font-size: 30px;
+  }
+
+  .dock {
+    padding: 8px 12px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The mark does not blink, so there is nothing to turn off. */
+  .motion {
+    display: none;
+  }
+
+  /* The panel comes at once. The library needs the end of a transition, so it stays, but short. */
+  mat-sidenav,
+  mat-sidenav-content {
+    transition-duration: 1ms !important;
+  }
+}

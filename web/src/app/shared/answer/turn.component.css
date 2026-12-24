@@ -4,6 +4,12 @@ article {
   border-top: 3px solid var(--aia-brand);
 }
 
+/* A screen that draws the turn in a thread gives it the class `free`: no frame around it. */
+:host(.free) article {
+  padding: 0;
+  border: 0;
+}
+
 p {
   margin: 0 0 14px;
 }

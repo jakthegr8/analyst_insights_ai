@@ -1,21 +1,28 @@
 import { CommonModule } from '@angular/common';
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { NgModule } from '@angular/core';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterModule } from '@angular/router';
 import { NgxUiLoaderModule } from 'ngx-ui-loader';
 
+import { ChatFrameComponent } from './chat-frame/chat-frame.component';
 import { SessionInterceptor } from './session.interceptor';
 import { ShellComponent } from './shell/shell.component';
+import { ViewSwitchComponent } from './view-switch.component';
 
 /**
- * What every screen shares: the shell, and the set-up that is done once (interceptors,
- * loader). The root module imports it; no feature module does.
+ * What every screen shares: the shell with the frame of each view, and the set-up that is done
+ * once (interceptors, loader). The root module imports it; no feature module does.
  */
 @NgModule({
-  declarations: [ShellComponent],
+  declarations: [ShellComponent, ChatFrameComponent, ViewSwitchComponent],
   imports: [
     CommonModule,
     RouterModule,
+    // The side bar of the chat view, and the account menu of its rail.
+    MatSidenavModule,
+    MatMenuModule,
     // A screen starts it with `NgxUiLoaderService.start('<screen>')` for its first data.
     NgxUiLoaderModule.forRoot({
       fgsColor: '#8b1d41',

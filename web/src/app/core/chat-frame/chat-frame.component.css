@@ -1,0 +1,369 @@
+:host {
+  display: block;
+}
+
+/* Off: the classic view. The parts of the library are plain blocks around the screen. */
+mat-sidenav-container:not(.on),
+mat-sidenav-container:not(.on) > mat-sidenav-content {
+  position: static;
+  z-index: auto;
+  height: auto;
+  overflow: visible;
+  background: none;
+  color: inherit;
+}
+
+/* On: the frame fills the window. The side bar stays, and the screen scrolls beside it. */
+.on {
+  height: 100vh;
+  height: 100dvh;
+  --mat-sidenav-container-shape: 0;
+  --mat-sidenav-container-width: min(296px, 86vw);
+  --mat-sidenav-container-background-color: var(--aia-band);
+  --mat-sidenav-container-text-color: var(--aia-ink);
+  --mat-sidenav-container-divider-color: var(--aia-card);
+  --mat-sidenav-content-background-color: var(--aia-paper);
+  --mat-sidenav-content-text-color: var(--aia-ink);
+}
+
+.on.rail {
+  --mat-sidenav-container-width: 76px;
+}
+
+/* The width of the side bar is known, so the screen takes its place at once, with no slide. */
+.on > mat-sidenav-content {
+  display: flex;
+  flex-direction: column;
+  margin-left: 296px !important;
+  transition: none;
+}
+
+.on.rail > mat-sidenav-content {
+  margin-left: 76px !important;
+}
+
+.on.narrow > mat-sidenav-content {
+  margin-left: 0 !important;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 8px 16px 16px;
+}
+
+.rail .side {
+  align-items: center;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+/* Not `mark`: the style library paints that class as marked text. */
+.logo {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: var(--aia-brand);
+}
+
+.brand {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--aia-brand);
+}
+
+.name span {
+  font-weight: 400;
+}
+
+.tagline {
+  font-size: 14px;
+  letter-spacing: 0.6px;
+  line-height: 1.3;
+}
+
+.icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aia-radius-button);
+  background: none;
+  color: var(--aia-ink);
+}
+
+.icon:hover {
+  background: var(--aia-card);
+}
+
+/* Its icon is in line with the edge of the parts below. */
+.head .brand + .icon {
+  margin-right: -8px;
+}
+
+.line {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.new,
+.screens a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 44px;
+  font-size: 14px;
+  letter-spacing: var(--aia-caps-spacing);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.new {
+  justify-content: center;
+  border: 1px solid var(--aia-brand);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+  font-weight: 600;
+}
+
+.new:hover {
+  background: var(--aia-brand-dark);
+}
+
+.screens {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.screens a {
+  padding: 0 12px;
+  border: 1px solid transparent;
+  color: var(--aia-ink);
+}
+
+.screens a.active,
+.conversations a.active {
+  border-color: var(--aia-line);
+  background: var(--aia-paper);
+}
+
+.screens a.active {
+  color: var(--aia-brand);
+  font-weight: 600;
+}
+
+.rail .new,
+.rail .screens a {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+/* The list scrolls in itself: the account stays at the lower end of the side bar. */
+.conversations {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 96px;
+}
+
+h2 {
+  margin: 0;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: var(--aia-caps-spacing);
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--aia-muted);
+}
+
+ul {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin: 2px 0 0;
+  /* Room for the focus ring of a link. */
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.conversations a {
+  display: block;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  color: var(--aia-ink);
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.title {
+  display: block;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active .title {
+  font-weight: 600;
+}
+
+.date,
+.role,
+.poc {
+  color: var(--aia-muted);
+}
+
+.date,
+.poc {
+  display: block;
+  font-size: 13px;
+}
+
+p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.conversations p {
+  padding: 6px 12px;
+  font-size: 15px;
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 4px 0;
+  border-top: 1px solid var(--aia-line);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.role {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.who button,
+.account-button {
+  border: 1px solid var(--aia-line-strong);
+  background: var(--aia-paper);
+}
+
+.who button {
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0 14px;
+  border-radius: var(--aia-radius-button);
+  color: var(--aia-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.account-button {
+  margin-top: auto;
+}
+
+.menu-who {
+  padding: 6px 16px 10px;
+  border-bottom: 1px solid var(--aia-card);
+}
+
+/* The menu opens outside this component, in the overlay of the library. */
+::ng-deep .aia-account-menu {
+  --mat-menu-container-shape: var(--aia-radius-button);
+  --mat-menu-container-color: var(--aia-paper);
+  --mat-menu-item-label-text-font: var(--aia-font);
+  --mat-menu-item-label-text-size: 15px;
+  --mat-menu-item-label-text-line-height: 20px;
+  --mat-menu-item-label-text-tracking: normal;
+  --mat-menu-item-label-text-weight: 600;
+  --mat-menu-item-label-text-color: var(--aia-ink);
+}
+
+.failed {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--aia-brand);
+}
+
+/* A narrow window: the button of the side bar, the mark, the name and "New conversation". */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--aia-card);
+  background: var(--aia-paper);
+}
+
+.top .logo {
+  width: 22px;
+  height: 22px;
+}
+
+.top .name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.top a {
+  color: var(--aia-brand);
+}
+
+/* The side bar comes at once. The library needs the end of a transition, so it stays, but short. */
+@media (prefers-reduced-motion: reduce) {
+  mat-sidenav {
+    transition-duration: 1ms !important;
+  }
+}

@@ -27,6 +27,7 @@ const STEPS: Record<TurnStep, string> = {
 /**
  * One turn, running or ended: the status step, the label, the source line, blocks with
  * citation numbers, view tags and labels, notices, a decline with its offer, the saved time.
+ * Content of the screen inside `aia-turn` shows beside the controls of an ended turn.
  */
 @Component({
   selector: 'aia-turn',

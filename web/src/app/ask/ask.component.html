@@ -4,28 +4,28 @@
     <p>Answers come only from published reports. Every fact carries its source.</p>
     <aia-ask-box
       placeholder="Ask about a company, a report or a topic"
-      [starters]="turns.length ? [] : starters"
-      [busy]="busy"
-      (ask)="ask($event)"
+      [starters]="talk.turns.length ? [] : talk.starters"
+      [busy]="talk.busy"
+      (ask)="talk.ask($event)"
     ></aia-ask-box>
     <div class="scope" role="group" aria-label="Scope of the next question" data-testid="scope">
       <span aria-hidden="true">Scope</span>
-      <button type="button" [attr.aria-pressed]="!oneReport" (click)="oneReport = false">
+      <button type="button" [attr.aria-pressed]="!talk.oneReport" (click)="talk.oneReport = false">
         All reports
         @if (session.reportCount !== null) {
           · {{ session.reportCount | number }}
         }
       </button>
-      @if (reportId) {
-        <button type="button" [attr.aria-pressed]="oneReport" (click)="oneReport = true">
-          This report · {{ reportId }}
+      @if (talk.reportId) {
+        <button type="button" [attr.aria-pressed]="talk.oneReport" (click)="talk.oneReport = true">
+          This report · {{ talk.reportId }}
         </button>
       }
     </div>
   </div>
 
-  <p class="message" role="alert" data-testid="message">{{ message }}</p>
-  @if (retry; as again) {
+  <p class="message" role="alert" data-testid="message">{{ talk.message }}</p>
+  @if (talk.retry; as again) {
     <div class="load-failed" role="alert" data-testid="load-failed">
       <p>This could not be loaded.</p>
       <button type="button" class="plain" (click)="again()">Try again</button>
@@ -34,7 +34,7 @@
 
   <div class="columns">
     <div class="turns">
-      @for (turn of turns; track turn.turn_id) {
+      @for (turn of talk.turns; track turn.turn_id) {
         <div class="turn">
           <p class="kicker">Question</p>
           <h2 data-testid="asked">
@@ -46,15 +46,15 @@
           <aia-turn
             [turn]="turn"
             (openSource)="openSource(turn, $event)"
-            (askAllReports)="askAll(turn)"
-            (chooseOption)="chooseCompany(turn, $event)"
-            (feedback)="sendFeedback(turn, $event)"
-            (copy)="recordCopy(turn)"
+            (askAllReports)="talk.askAll(turn)"
+            (chooseOption)="talk.chooseCompany(turn, $event)"
+            (feedback)="talk.sendFeedback(turn, $event)"
+            (copy)="talk.recordCopy(turn)"
           ></aia-turn>
           @if ($first) {
             <aia-suggestions
               [items]="turn.suggestions"
-              (pick)="ask({ text: $event.text, suggestion_id: $event.suggestion_id })"
+              (pick)="talk.ask({ text: $event.text, suggestion_id: $event.suggestion_id })"
             ></aia-suggestions>
           }
         </div>
@@ -65,24 +65,29 @@
 
     <aside aria-label="Sources, checks and conversations">
       <aia-sources
-        [sources]="selected?.sources ?? []"
-        [active]="activeSource"
-        (openReport)="openReport($event)"
+        [sources]="talk.selected?.sources ?? []"
+        [active]="talk.activeSource"
+        (openReport)="talk.openReport($event)"
       ></aia-sources>
-      <aia-checks [checks]="selected?.checks ?? null"></aia-checks>
+      <aia-checks [checks]="talk.selected?.checks ?? null"></aia-checks>
 
       <h3>Your conversations</h3>
-      <button type="button" class="plain" data-testid="new-conversation" (click)="newConversation()">
+      <button
+        type="button"
+        class="plain"
+        data-testid="new-conversation"
+        (click)="talk.newConversation()"
+      >
         New conversation
       </button>
-      @if (conversations?.length) {
+      @if (talk.conversations?.length) {
         <ul class="conversations" data-testid="conversations">
-          @for (item of conversations; track item.conversation_id) {
+          @for (item of talk.conversations; track item.conversation_id) {
             <li>
               <button
                 type="button"
-                [attr.aria-current]="item.conversation_id === conversationId ? 'true' : null"
-                (click)="open(item.conversation_id)"
+                [attr.aria-current]="item.conversation_id === talk.conversationId ? 'true' : null"
+                (click)="talk.open(item.conversation_id)"
               >
                 {{ item.title }}
                 <span>{{ item.started_at | aiaUtc }}</span>
@@ -90,7 +95,7 @@
             </li>
           }
         </ul>
-      } @else if (conversations) {
+      } @else if (talk.conversations) {
         <p data-testid="no-conversations">No earlier conversations.</p>
       }
     </aside>

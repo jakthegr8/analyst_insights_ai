@@ -116,6 +116,8 @@
           <path transform="rotate(180 12 12)" d="M2 10h4v11H2zM8 21h10l4-9V9h-8l1-6-2-1-5 8z" />
         </svg>
       </button>
+      <!-- A control of the screen for this turn. -->
+      <ng-content></ng-content>
       <span role="status">{{ copied ? 'Copied' : '' }}</span>
       @if (turn.record_saved_at) {
         <span class="saved" data-testid="saved"

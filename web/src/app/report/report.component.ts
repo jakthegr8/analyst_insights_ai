@@ -7,6 +7,7 @@ import { Subscription } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
 import { ApiError, KeyFact, ReportDetail, Source, Suggestion } from '../core/api.types';
+import { ViewService } from '../core/view.service';
 import { AskEvent } from '../shared/answer/ask-box.component';
 import { SourcesComponent } from '../shared/answer/sources.component';
 import { TurnPlace } from '../shared/report-viewer/turn-place';
@@ -24,6 +25,7 @@ export class ReportComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly loader = inject(NgxUiLoaderService);
+  private readonly view = inject(ViewService);
 
   readonly factNames: Record<KeyFact['name'], string> = {
     rating: 'Rating',
@@ -138,9 +140,11 @@ export class ReportComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** The ask screen sends the question again with no scope, and shows the answer. */
+  /** The ask screen of the view sends the question again with no scope, and shows the answer. */
   askAllReports(): void {
-    void this.router.navigate(['/ask'], { state: { question: this.asked.turn?.question } });
+    void this.router.navigate([this.view.askRoute], {
+      state: { question: this.asked.turn?.question },
+    });
   }
 
   /** A citation leads to its page here. A source that is not this report is shown in the list. */

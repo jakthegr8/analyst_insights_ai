@@ -307,13 +307,16 @@ describe('AskComponent', () => {
     await ask();
     await accept();
     await end();
-    fixture.componentInstance.sendFeedback(turn(), { rating: 'down', reason: 'wrong_source' });
+    fixture.componentInstance.talk.sendFeedback(turn(), {
+      rating: 'down',
+      reason: 'wrong_source',
+    });
     const call = http.expectOne(`/api/turns/${TURN_ID}/feedback`);
     expect(call.request.body).toEqual({ rating: 'down', reason: 'wrong_source' });
     call.flush(null, { status: 500, statusText: 'Error' });
     await settle();
     expect(text('message')).toBe('The feedback was not saved. Try again.');
-    fixture.componentInstance.recordCopy(turn());
+    fixture.componentInstance.talk.recordCopy(turn());
     http.expectOne(`/api/turns/${TURN_ID}/copy`).flush(null);
   });
 

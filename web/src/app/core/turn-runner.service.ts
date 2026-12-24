@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { catchError, concat, Observable, of, scan, switchMap } from 'rxjs';
+import { catchError, concat, finalize, Observable, of, scan, Subject, switchMap } from 'rxjs';
 
 import { ApiService } from './api.service';
 import { StreamEvent, Turn, TurnRequest } from './api.types';
@@ -18,6 +18,11 @@ export type ShownTurn = Turn & { step?: TurnStep };
 export class TurnRunnerService {
   private readonly api = inject(ApiService);
   private readonly stream = inject(TurnStreamService);
+
+  /** The number of accepted turns that run now. The mark of the chat view turns meanwhile. */
+  running = 0;
+  /** Emits when an accepted turn ended, or when its screen stopped it. */
+  readonly ended = new Subject<void>();
 
   /**
    * Gives the turn when it is accepted and again after each event, and completes when it ends.
@@ -51,7 +56,13 @@ export class TurnRunnerService {
           data: { error: { code: 'service_problem', message: '' } },
         };
         const events = this.stream.open(accepted.turn_id).pipe(catchError(() => of(failed)));
-        return concat(of(started), events.pipe(scan(applyEvent, started)));
+        this.running += 1;
+        return concat(of(started), events.pipe(scan(applyEvent, started))).pipe(
+          finalize(() => {
+            this.running -= 1;
+            this.ended.next();
+          }),
+        );
       }),
     );
   }

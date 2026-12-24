@@ -81,6 +81,16 @@ main.page {
   padding-bottom: 48px;
 }
 
+/* The chat screen fills the frame of the chat view and scrolls in itself. */
+main.full {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+main.full > div {
+  height: 100%;
+}
+
 /* The focus comes here after a change of screen. */
 main:focus-visible {
   outline: 2px solid var(--aia-brand);

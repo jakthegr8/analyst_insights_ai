@@ -4,6 +4,10 @@ Five screens in Angular 19.2. API: [openapi.yaml](../../contracts/openapi.yaml).
 artboards: [contracts.md](../contracts.md), section 8. Sessions: S7 and S8. Design:
 [architecture.md](../architecture.md), section 1a.
 
+The screens have two views, the classic view and the chat view. The section
+[The two views](#the-two-views) at the end holds the chat view and the switch. The requirements
+before it describe the classic view, and what both views share.
+
 The mockup is the visual reference. Where the mockup and this specification differ, this
 specification wins; [contracts.md](../contracts.md), section 8, lists the differences.
 
@@ -31,11 +35,13 @@ S7 builds these. S8 uses them and changes none.
 | `TurnStreamService` | `turn_id` | An observable of stream events | Opens an `EventSource`, parses each event, completes on the event `done` or `failed`. The `error` of the event source itself means a lost connection: the service reconnects with the last event identifier |
 | `SessionService` | | The session state | Loads the session at start; signs in and out; holds `report_count` |
 | `aia-ask-box` | `placeholder`, `starters`, `busy` | `ask` with the text and an optional `suggestion_id` | A text area of up to 2,000 characters with a counter, the company type-ahead and the starter chips |
-| `aia-turn` | `turn` (a turn, running or ended) | `openSource`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps, the label, the source line, blocks with citation numbers, view tags and labels, notices, a decline with its offer, the saved time |
+| `aia-turn` | `turn` (a turn, running or ended). Content of the screen: one control for this turn | `openSource`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps, the label, the source line, blocks with citation numbers, view tags and labels, notices, a decline with its offer, the saved time. With the class `free` it has no frame |
 | `aia-sources` | `sources`, `active` | `openReport` | The source list with quote, pages, date, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
 | `aia-checks` | `checks` | | The five lines of "Checks on this turn" |
 | `aia-suggestions` | `items` | `pick` | Up to 3 follow-up chips |
 | `aia-report-viewer` (S8) | `document_id`, `page`, `highlight` | `pageChange` | The PDF from `getReportFile`, opened at a page |
+| `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, and the conversation in the address. `#/ask` and `#/chat` use it |
+| `ConversationListService` | | The conversations of the user | Reads `listConversations` once for all readers, and forgets the list at sign-out |
 
 ## Requirements
 
@@ -92,7 +98,8 @@ capability cards of the artboard. A failed sign-in shows one text for every caus
 ### Requirement: The shell shows who is signed in
 
 Every screen after sign-in SHALL show the navigation (Ask, Reports, Coverage and ratings), the
-user's display name with the side, and a sign-out control.
+user's display name with the side, and a sign-out control. The classic view has them in the header.
+The chat view has them in the side bar.
 
 #### Scenario: Sign-out
 
@@ -394,3 +401,216 @@ and run on the fakes, signed in through the development sign-in route.
 - **THEN** they cover: sign-in, an answered question with a citation, a restricted decline, a
   question on one report with the "ask all reports" offer, both searches, and the coverage screen
   with a restricted row
+
+## The two views
+
+The application has two views of the same screens and the same data. The owner tries both, and may
+remove one of them later. The classic view is the screens above, with the header, the tabs and the
+footer. The chat view is option A of the chat mockup: a side bar, a thread and a panel. No view
+changes the API: the chat view sends its turns with the `origin` value `ask`.
+
+### Requirement: The user chooses between two views
+
+The application SHALL have one view setting with the values `classic` and `chat`, and the browser
+SHALL keep it. A switch "Classic / Chat" SHALL show in the account row of the classic view and in
+the side bar of the chat view. The address sets the view too: `#/chat` sets `chat`, and `#/ask`
+sets `classic`. The start route and an unknown route SHALL open the ask screen of the kept view.
+The sign-in screen has the header and the footer in both views.
+
+#### Scenario: The switch keeps the conversation
+
+- **WHEN** the user has a conversation open on `#/ask?conversation=<id>` and chooses "Chat"
+- **THEN** `#/chat?conversation=<id>` opens and shows the same turns
+- **AND** "Classic" opens `#/ask?conversation=<id>` again
+
+#### Scenario: The switch on another screen
+
+- **WHEN** the user chooses the other view on the report search, a report or the coverage screen
+- **THEN** the same screen shows in the frame of the other view
+- **AND** the address and the content of the screen do not change, and the focus is on the main
+  region
+
+#### Scenario: The browser keeps the view
+
+- **WHEN** the user chose the chat view and opens the start route later
+- **THEN** `#/chat` opens
+
+#### Scenario: The address sets the view
+
+- **WHEN** the kept view is `classic` and the user opens `#/chat`
+- **THEN** the chat view shows, and `chat` is the kept view
+- **AND** `#/ask` sets `classic` in the same way
+
+### Requirement: The chat view has a frame of its own
+
+In the chat view the shell SHALL NOT draw the header, the tabs and the footer. It SHALL draw a
+side bar on the left with: the mark and the name of the product, "New conversation", links to the
+three screens, the conversations of the user with title and date, newest first, the display name
+with the role and the side, sign-out, the switch, and the label "Proof of concept · sample data".
+The report search, the report screen and the coverage screen open in this frame, and their content
+does not change.
+
+The side bar, and the panel of the chat screen, are side navs of Angular Material. Each has a
+toggle with `aria-expanded` and `aria-controls`, and the browser keeps each state.
+
+#### Scenario: The side bar closes to a rail
+
+- **WHEN** the user chooses "Hide the side bar"
+- **THEN** the side bar shows icons only, each with a name, and the account is a menu with
+  sign-out
+- **AND** the toggle is named "Show the side bar", has `aria-expanded` `false`, and keeps the focus
+- **AND** the label "Proof of concept · sample data" shows at the upper end of the chat screen
+- **AND** the side bar is still a rail after the page loads again
+
+#### Scenario: A screen in the chat frame
+
+- **WHEN** the user chooses "Reports" in the side bar
+- **THEN** the report search shows beside the side bar, with no header, no tabs and no footer
+- **AND** the side bar marks "Reports" as the current screen
+
+#### Scenario: The chat view on a narrow window
+
+- **WHEN** the window is 900 pixels wide or less
+- **THEN** the side bar and the panel are closed at the start, and a top bar shows the button of
+  the side bar, the mark, the name and "New conversation"
+- **AND** the side bar and the panel open over the thread
+- **AND** the Escape key, a click beside it, and a link of the side bar close it
+
+The panel lies over the thread from 1,200 pixels down, because the thread needs the room.
+
+### Requirement: The chat screen shows a conversation as a thread
+
+`#/chat` SHALL show the turns of the conversation with the oldest first, the question box under
+the thread, and a panel on the right with the sources and the checks of one turn. It SHALL use the
+shared parts and the conversation logic of `#/ask`, and keep the conversation in the address as
+`#/ask` does. Each ended turn SHALL have a control that opens the panel for this turn: "Sources and
+checks", or "Checks on this turn" when the turn has no source. The empty screen shows the large
+mark, the title and the starter questions.
+
+#### Scenario: A thread in the chat view
+
+- **WHEN** the user asks a question on `#/chat`
+- **THEN** the question shows at the end of the thread, and the answer under it, block by block
+- **AND** the panel shows the sources and the checks of this turn
+- **AND** the address holds the conversation
+
+#### Scenario: A decline in the chat view
+
+- **WHEN** a turn is declined
+- **THEN** the thread shows the decline, and the turn has the control "Checks on this turn"
+- **AND** the panel shows "No report was read for this question." and the checks
+
+#### Scenario: A citation in the chat view
+
+- **WHEN** the user chooses a citation number of any turn
+- **THEN** the panel opens with the sources of that turn, and the source is marked and has the
+  focus
+
+#### Scenario: The panel closes and opens
+
+- **WHEN** the user chooses "Hide the sources and checks"
+- **THEN** the panel hides, and the toggle "Show the sources and checks" with `aria-expanded`
+  `false` shows at the same corner
+- **AND** the focus is on the control that opened the panel, or on this toggle
+- **AND** the panel is still closed after the page loads again
+- **AND** the control of a turn opens the panel for that turn
+- **AND** the thread does not scroll to the side while the panel slides in
+
+#### Scenario: An earlier conversation in the chat view
+
+- **WHEN** the user chooses a conversation in the side bar
+- **THEN** its turns show with the oldest first, and no model runs
+- **AND** the next question is sent with that `conversation_id`
+
+#### Scenario: A new conversation in the chat view
+
+- **WHEN** the user chooses "New conversation"
+- **THEN** the empty screen shows, and the focus is in the question box
+- **AND** the next question is sent with no `conversation_id`
+
+#### Scenario: A starter question in the chat view
+
+- **WHEN** the user chooses a starter question of the empty screen
+- **THEN** it is asked with its `suggestion_id`
+
+#### Scenario: Keyboard only in the chat view
+
+- **WHEN** a user asks a question, opens a source, closes the panel and the side bar, and opens
+  another screen with the keyboard only
+- **THEN** each step works, and the focus is always visible and never on the page body
+
+#### Scenario: The automated check of the chat view
+
+- **WHEN** the end-to-end tests run
+- **THEN** an accessibility scan of the chat screen, empty and with an answer, with the sides open
+  and closed, and of a screen in the chat frame reports no serious finding
+
+### Requirement: The mark of the chat view moves, and stops on request
+
+The mark of the side bar SHALL wake once when the application opens. The mark of the side bar and
+the mark beside an answer SHALL turn while a request runs. The large mark of the empty screen
+SHALL blink, and a slide toggle "Motion" beside it stops the blink; the browser keeps this choice.
+All of it is CSS keyframes. When the system asks for reduced motion, no mark moves, the toggle
+"Motion" does not show, and the side bar and the panel open with no slide.
+
+#### Scenario: The mark turns while a request runs
+
+- **WHEN** a turn runs
+- **THEN** the mark of the side bar and the mark beside the answer turn
+- **AND** they rest when the turn ended
+
+#### Scenario: The Motion switch
+
+- **WHEN** the user turns "Motion" off on the empty screen
+- **THEN** the large mark does not blink
+- **AND** "Motion" is still off after the page loads again
+
+#### Scenario: Reduced motion in the chat view
+
+- **WHEN** the system asks for reduced motion
+- **THEN** no mark moves, and the toggle "Motion" does not show
+
+### Requirement: Each view can be removed
+
+The code of one view SHALL NOT use the code of the other view. Only the files of the last row of
+this table know that there are two views. All paths are under `web/src/app/`.
+
+| Belongs to | Files |
+|---|---|
+| The classic view | `ask/`. In `core/shell/`: the tabs, which are the `nav` with `links` |
+| The chat view | `chat/` and `core/chat-frame/`. In `core/shell/`: the element `aia-chat-frame` around `main`, and `full`. In `shared/answer/`: the content and the class `free` of `aia-turn`. In `core/turn-runner.service.ts`: `running` and `ended`. `core/kept.ts`, which the view setting uses too |
+| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, the header and the footer of the shell, and every other screen and shared part |
+| Both views exist | `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route), `core/core.module.ts`, `core/shell/` (`frame` and the switch), `core/chat-frame/` (the switch) and `report/report.component.ts` (the ask route of the view) |
+
+To remove the chat view:
+
+1. Delete `chat/`, `core/chat-frame/`, `web/e2e/chat/` and the route `chat`.
+2. In the shell, take `main` out of `aia-chat-frame`, and delete `frame`, `full` and the style rules
+   of `main.full`. The header and the footer then always show.
+3. Delete the files of the row "Both views exist" and each use of them. The start route is `ask`.
+4. Take the side nav and the menu of Angular Material out of `core/core.module.ts`.
+5. Delete what only the chat view used: `core/kept.ts`, `running` and `ended` in
+   `core/turn-runner.service.ts`, and the content and the class `free` of `aia-turn`.
+6. Delete this section, and the row `#/chat` in [contracts.md](../contracts.md), section 8.
+
+To remove the classic view:
+
+1. Delete `ask/`, the tests of the ask screen in `web/e2e/ask/`, and the route `ask`.
+2. In the shell, delete the tabs. The header and the footer stay: the sign-in screen uses them.
+3. Delete the files of the row "Both views exist" and each use of them. The start route is `chat`,
+   and `frame` is `chat` on every screen but sign-in.
+4. Open the other end-to-end tests at `#/chat` where they open `#/ask`.
+5. Move the requirements of the chat view up into the requirements of the ask screen.
+
+#### Scenario: A view does not use the other view
+
+- **WHEN** the code of the front end is read
+- **THEN** no file of the classic view imports a file of the chat view, and no file of the chat
+  view imports a file of the classic view
+- **AND** only the files of the row "Both views exist" import the view setting
+
+The parts of the chat view have these `data-testid` values: `view-switch`, `side-bar`,
+`side-toggle`, `menu-toggle`, `new-conversation`, `new-conversation-top`, `navigation`,
+`conversations`, `no-conversations`, `account`, `user`, `role`, `sign-out`, `thread`, `title`,
+`asked`, `turn-panel`, `panel`, `panel-toggle`, `panel-for`, `no-sources`, `empty`, `starters`,
+`message` and `scope`.

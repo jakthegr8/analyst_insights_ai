@@ -1,0 +1,194 @@
+@let state = session.state$ | async;
+<!-- Escape closes the side bar of a narrow window at once, also before the focus is in it. -->
+<mat-sidenav-container
+  [class.on]="on"
+  [class.rail]="rail"
+  [class.narrow]="on && narrow"
+  (keydown.escape)="menuOpen = false"
+>
+  @if (on) {
+    <mat-sidenav
+      id="aia-side"
+      [mode]="narrow ? 'over' : 'side'"
+      [opened]="!narrow || menuOpen"
+      [disableClose]="!narrow"
+      (closedStart)="menuOpen = false"
+    >
+      <div class="side" data-testid="side-bar">
+        <div class="head">
+          @if (!rail) {
+            <svg
+              class="logo"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              [class.mark-in]="!woke"
+              [class.mark-work]="runner.running > 0"
+              (animationend)="wake($event)"
+            >
+              <path [attr.d]="mark" />
+            </svg>
+            <div class="brand">
+              <div class="name">Analyst Insights <span>AI</span></div>
+              <div class="tagline">Research assistant</div>
+            </div>
+          }
+          <!-- One button in both states: the focus stays on it. -->
+          <button
+            type="button"
+            class="icon"
+            data-testid="side-toggle"
+            aria-controls="aia-side"
+            [attr.aria-expanded]="!rail"
+            [attr.aria-label]="rail ? 'Show the side bar' : 'Hide the side bar'"
+            [title]="rail ? 'Show the side bar' : 'Hide the side bar'"
+            (click)="toggle()"
+          >
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+              <path [attr.d]="icons.side" />
+            </svg>
+          </button>
+        </div>
+
+        <a
+          class="new"
+          routerLink="/chat"
+          data-testid="new-conversation"
+          [attr.title]="rail ? 'New conversation' : null"
+        >
+          <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+            <path [attr.d]="icons.plus" />
+          </svg>
+          <span [class.visually-hidden]="rail">New conversation</span>
+        </a>
+
+        <nav class="screens" aria-label="Screens" data-testid="navigation">
+          @for (link of links; track link.route) {
+            <a
+              [routerLink]="link.route"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              [attr.title]="rail ? link.text : null"
+            >
+              <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+                <path [attr.d]="link.icon" />
+              </svg>
+              <span [class.visually-hidden]="rail">{{ link.text }}</span>
+            </a>
+          }
+        </nav>
+
+        @if (!rail) {
+          <nav class="conversations" aria-labelledby="aia-side-conversations">
+            <h2 id="aia-side-conversations">Your conversations</h2>
+            @if (list.items?.length) {
+              <ul data-testid="conversations">
+                @for (item of list.items; track item.conversation_id) {
+                  <li>
+                    <a
+                      routerLink="/chat"
+                      routerLinkActive="active"
+                      [queryParams]="{ conversation: item.conversation_id }"
+                      [routerLinkActiveOptions]="{ exact: true }"
+                      [ariaCurrentWhenActive]="true"
+                    >
+                      <!-- A space for a screen reader: the two parts are one name. -->
+                      <span class="title">{{ item.title }}</span>&ngsp;
+                      <span class="date">{{ item.started_at | date: 'd MMM yyyy' : 'UTC' }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            } @else if (list.items) {
+              <p data-testid="no-conversations">No earlier conversations.</p>
+            }
+          </nav>
+        }
+
+        @if (state && rail) {
+          <button
+            type="button"
+            class="icon account-button"
+            data-testid="account"
+            [matMenuTriggerFor]="account"
+            [attr.aria-label]="'Account: ' + state.user.display_name + ', ' + about(state.user)"
+            [title]="state.user.display_name + ', ' + about(state.user)"
+          >
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+              <path [attr.d]="icons.user" />
+            </svg>
+          </button>
+          <mat-menu #account="matMenu" class="aia-account-menu">
+            <div class="menu-who">
+              <div class="user">{{ state.user.display_name }}</div>
+              <div class="role">{{ about(state.user) }}</div>
+            </div>
+            <button type="button" mat-menu-item data-testid="sign-out" (click)="signOut.emit()">
+              Sign out
+            </button>
+          </mat-menu>
+        } @else if (state) {
+          <div class="account">
+            <div class="who">
+              <div>
+                <div class="user" data-testid="user">{{ state.user.display_name }}</div>
+                <div class="role" data-testid="role">{{ about(state.user) }}</div>
+              </div>
+              <button type="button" data-testid="sign-out" (click)="signOut.emit()">
+                Sign out
+              </button>
+            </div>
+            <aia-view-switch></aia-view-switch>
+            <p class="poc">Proof of concept · sample data</p>
+          </div>
+        }
+        @if (signOutFailed) {
+          <p class="failed" role="alert">You are still signed in. Try to sign out again.</p>
+        }
+      </div>
+    </mat-sidenav>
+  }
+
+  <mat-sidenav-content>
+    @if (on && narrow) {
+      <div class="top">
+        <button
+          type="button"
+          class="icon"
+          data-testid="menu-toggle"
+          aria-controls="aia-side"
+          aria-label="Show the side bar"
+          title="Show the side bar"
+          [attr.aria-expanded]="menuOpen"
+          (click)="menuOpen = !menuOpen"
+        >
+          <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+            <path [attr.d]="icons.menu" />
+          </svg>
+        </button>
+        <svg
+          class="logo"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          [class.mark-in]="!woke"
+          [class.mark-work]="runner.running > 0"
+          (animationend)="wake($event)"
+        >
+          <path [attr.d]="mark" />
+        </svg>
+        <span class="name">Analyst Insights <span>AI</span></span>
+        <a
+          class="icon"
+          routerLink="/chat"
+          aria-label="New conversation"
+          title="New conversation"
+          data-testid="new-conversation-top"
+        >
+          <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+            <path [attr.d]="icons.plus" />
+          </svg>
+        </a>
+      </div>
+    }
+    <ng-content></ng-content>
+  </mat-sidenav-content>
+</mat-sidenav-container>

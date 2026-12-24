@@ -1,66 +1,76 @@
 @let state = session.state$ | async;
-<header>
-  <div class="page account">
-    <span>Proof of concept · sample data</span>
-    @if (state) {
-      <div class="who">
-        <span data-testid="user"
-          >{{ state.user.display_name }}
-          @if (sides[state.user.side]) {
-            · {{ sides[state.user.side] }}
+@if (frame === 'page') {
+  <header>
+    <div class="page account">
+      <span>Proof of concept · sample data</span>
+      @if (state) {
+        <div class="who">
+          @if (!state.must_change_password) {
+            <aia-view-switch></aia-view-switch>
           }
-        </span>
-        <button type="button" data-testid="sign-out" (click)="signOut()">Sign out</button>
+          <span data-testid="user"
+            >{{ state.user.display_name }}
+            @if (sides[state.user.side]) {
+              · {{ sides[state.user.side] }}
+            }
+          </span>
+          <button type="button" data-testid="sign-out" (click)="signOut()">Sign out</button>
+        </div>
+      }
+    </div>
+    @if (signOutFailed) {
+      <p class="page" role="alert">You are still signed in. Try to sign out again.</p>
+    }
+    <div class="brand">
+      <div class="page brand-row">
+        <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 2C12.6 7.5 16.5 11.4 22 12C16.5 12.6 12.6 16.5 12 22C11.4 16.5 7.5 12.6 2 12C7.5 11.4 11.4 7.5 12 2Z"
+          />
+        </svg>
+        <div>
+          <div class="name">Analyst Insights <span>AI</span></div>
+          <div class="tagline">Research assistant</div>
+        </div>
+      </div>
+    </div>
+    @if (state && !state.must_change_password) {
+      <nav class="navigation" aria-label="Screens" data-testid="navigation">
+        <div class="page">
+          @for (link of links; track link.route) {
+            <a [routerLink]="link.route" routerLinkActive="active" ariaCurrentWhenActive="page">{{
+              link.text
+            }}</a>
+          }
+        </div>
+      </nav>
+    } @else {
+      <div class="navigation">
+        <div class="page"><span>Sign in</span></div>
       </div>
     }
-  </div>
-  @if (signOutFailed) {
-    <p class="page" role="alert">You are still signed in. Try to sign out again.</p>
-  }
-  <div class="brand">
-    <div class="page brand-row">
-      <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          d="M12 2C12.6 7.5 16.5 11.4 22 12C16.5 12.6 12.6 16.5 12 22C11.4 16.5 7.5 12.6 2 12C7.5 11.4 11.4 7.5 12 2Z"
-        />
-      </svg>
-      <div>
-        <div class="name">Analyst Insights <span>AI</span></div>
-        <div class="tagline">Research assistant</div>
+  </header>
+}
+<!-- The frame of the chat view. In the classic view it is a plain block around the screen. -->
+<aia-chat-frame [on]="frame === 'chat'" [signOutFailed]="signOutFailed" (signOut)="signOut()">
+  <main [class.page]="!full" [class.full]="full" tabindex="-1">
+    @if (session.failed) {
+      <div role="alert" data-testid="load-failed">
+        <p>This could not be loaded.</p>
+        <button type="button" class="again" (click)="reload()">Try again</button>
       </div>
+    }
+    <div [hidden]="session.failed">
+      <router-outlet></router-outlet>
     </div>
-  </div>
-  @if (state && !state.must_change_password) {
-    <nav class="navigation" aria-label="Screens" data-testid="navigation">
-      <div class="page">
-        @for (link of links; track link.route) {
-          <a [routerLink]="link.route" routerLinkActive="active" ariaCurrentWhenActive="page">{{
-            link.text
-          }}</a>
-        }
-      </div>
-    </nav>
-  } @else {
-    <div class="navigation">
-      <div class="page"><span>Sign in</span></div>
+  </main>
+</aia-chat-frame>
+@if (frame === 'page') {
+  <footer>
+    <div class="page">
+      <span>Analyst Insights AI · proof of concept · sample data</span>
+      <span>The assistant reports what was published. It gives no advice beyond the research.</span>
     </div>
-  }
-</header>
-<main class="page" tabindex="-1">
-  @if (session.failed) {
-    <div role="alert" data-testid="load-failed">
-      <p>This could not be loaded.</p>
-      <button type="button" class="again" (click)="reload()">Try again</button>
-    </div>
-  }
-  <div [hidden]="session.failed">
-    <router-outlet></router-outlet>
-  </div>
-</main>
-<footer>
-  <div class="page">
-    <span>Analyst Insights AI · proof of concept · sample data</span>
-    <span>The assistant reports what was published. It gives no advice beyond the research.</span>
-  </div>
-</footer>
+  </footer>
+}
 <ngx-ui-loader></ngx-ui-loader>
