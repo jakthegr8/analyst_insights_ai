@@ -153,6 +153,20 @@ async def test_the_filters_of_a_list_question(desk: Desk) -> None:
     assert "Total rated on the coverage list (Railways): 2" in result.text
     assert "restricted" not in result.text  # the restricted company is a bank
 
+    # Scenario: A count and the names.
+    desk.route(
+        "coverage_fact",
+        lookup="count_by_rating",
+        sectors=["Railways"],
+        ratings=[rating(1), rating(2)],
+        **firm,
+    )
+    result = await desk.ask(f"How many railways are {rating(1)}, and which are {rating(2)}?")
+    assert "Total rated on the coverage list (Railways): 2" in result.text
+    assert "ZZRH" in result.text and "ZZRL" not in result.text
+    result = await desk.ask(f"How many railways are {rating(2)}?")
+    assert "Total rated" in result.text and "ZZRH" not in result.text
+
     desk.route("coverage_fact", lookup="highest_upside", sectors=["Pipelines"], **firm)
     result = await desk.ask("Which pipeline name has the highest upside?")
     assert "ZZPL" in result.text and "4.0%" in result.text
@@ -183,6 +197,18 @@ async def test_a_plan_with_a_lookup_on_a_company_that_is_not_covered(desk: Desk)
     ]
 
 
+async def test_a_company_that_no_list_has_is_looked_up_in_the_reports(desk: Desk) -> None:
+    """Scenario: The upside of a company that is not covered."""
+    firm: dict[str, Any] = {"lookup": "highest_upside", "list_owner": "firm"}
+    desk.route("coverage_fact", **firm)
+    desk.write()
+    result = await desk.ask("What is the upside on Other Co.?")
+    assert result.shown.path == "A" and "highest upside" not in result.text
+    desk.route("coverage_fact", PIPELINES, **firm)
+    result = await desk.ask("What is the upside on ZZPL?")
+    assert "ZZPL" in result.sentences[0].text and "highest upside" not in result.text
+
+
 async def test_the_value_in_force_leads(desk: Desk) -> None:
     """Scenario: A target of an older report."""
     desk.route("report_question", RAIL, metric="price target", time_intent="current")
@@ -194,9 +220,24 @@ async def test_the_value_in_force_leads(desk: Desk) -> None:
     ]
     assert "states the rating" in result.sentences[1].text and "$36.00" in result.sentences[1].text
     assert result.sentences[1].labels == ["stale_number"]
+    # A sentence that only says the old values again is dropped, one with a cause is not.
+    (box,) = [f for f in result.shown.facts if f.type == "price_target" and f.label == "$36.00"]
+    slot = f"The report states a price target of [[fact:{box.fact_id}]]"
+    desk.write(
+        claim(f"{slot}.", fact_ids=[box.fact_id]),
+        claim(f"{slot} per share.", fact_ids=[box.fact_id]),
+        FUEL,
+    )
+    again = await desk.ask("What is the target on ZZRL and what drives it?")
+    assert [one.text for one in again.sentences] == [one.text for one in result.sentences]
+    assert not again.notices
     # The writer has nothing to add: the value in force stands.
     desk.write()
     assert (await desk.ask("What is the target on ZZRL and what drives it?")).sentences
+    # Nor does an older report give the upside alone.
+    desk.route("report_question", RAIL, metric="upside", time_intent="current")
+    upside = await desk.ask("What is the upside on ZZRL?")
+    assert "$38.00" in upside.text and "calculated" in upside.sentences[1].labels
     # A question on the risks to the target does not ask for the target.
     desk.route("report_question", RAIL, metric="risks to the price target", time_intent="current")
     desk.write(FUEL)

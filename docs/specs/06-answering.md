@@ -619,8 +619,9 @@ holds no list of its numbers: code finds them in the sentence.
 
 A percentage that no passage states passes in one case: the sentence calls it an upside or a
 downside, and it is (target ÷ price − 1) × 100, to one decimal place, of two amounts of the same
-sentence that cited passages state. Code does the calculation again, tells the support check so,
-and the sentence gets the label `calculated`. "Fiscal year 2026" is the period FY2026. A table under
+sentence that cited passages state. The writer does not calculate it: it writes the slot
+`[[upside:<target>/<price>]]`, and code puts the percentage there. Code tells the support check so,
+and the sentence gets the label `calculated`. A slot that code cannot fill drops the sentence. "Fiscal year 2026" is the period FY2026. A table under
 a heading with a unit, such as "Summary (USD MN)", also states its cells without that unit.
 
 Two numbers are equal when their units are equal and their values, with the scale applied, are
@@ -743,21 +744,38 @@ research gets no coverage fact: [13-users-and-entitlements.md](13-users-and-enti
 A list, a count or a ranking SHALL keep the sectors, industries and ratings that the question
 names. The router gives them in `sectors` and `ratings`, from the names that its prompt holds, and
 the sentence names them after the list: "the coverage list (Railways, Hold)". A count gives every
-rating of the group. A name that is on neither list ends the turn with `needs_clarification` and
+rating of the group. When a question on a count also asks "which", code lists after the count the companies of the
+ratings that stand after that word. A name that is on neither list ends the turn with `needs_clarification` and
 the names that exist. A filter with no company left ends it with `no_evidence`. With a rating
 filter, the answer names no restricted company: its rating would show.
 
-On path A, a question on the rating or the price target in force now SHALL start with the sentence
+On path A, a question on the rating, the price target or the upside in force now SHALL start with the sentence
 of the coverage list, with its date, written by code. When the best report found
 states other values, a second sentence gives those with the date of the report and the label
-`stale_number`. The writer gets both in `already_said`. On path
-B, a lookup of the rating or the target of a company that the coverage list does not have SHALL be a
+`stale_number`. The writer gets both in `already_said`. Code
+takes the word "current" out of a sentence that gives the rating, the target or the price of a
+report, and gives the date of the report. Code drops a sentence of the writer that has no word, date or value beyond one of these, and shows no
+notice: nothing is lost. On path B, a lookup of the rating or the target of a company that the coverage list does not have SHALL be a
 search of the reports for them.
 
 #### Scenario: A list by sector and rating
 
 - **WHEN** a user asks "which railways are rated Hold?"
 - **THEN** the answer lists the companies of the industry Railways with that rating and no other
+
+The ranking by upside SHALL run only when the question asks for one, with a word such as "highest" or
+"which". The upside of one company is otherwise the lookup `price_target`, and path A when code does
+not know the company: the ranking would answer on another one.
+
+#### Scenario: The upside of a company that is not covered
+
+- **WHEN** a user asks for the upside of a company that only a report covers
+- **THEN** the answer comes from that report and names no company of the coverage list
+
+#### Scenario: A count and the names
+
+- **WHEN** a user asks "how many railways do we rate, and which are Hold?"
+- **THEN** the answer gives the count per rating, and then the companies rated Hold
 
 #### Scenario: A target of an older report
 

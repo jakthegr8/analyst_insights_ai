@@ -13,6 +13,7 @@ from typing import Any
 from app.models.answer import Fact
 
 SLOT = re.compile(r"\[\[fact:(f[0-9]{1,3})\]\]")
+_UPSIDE_SLOT = re.compile(r"\[\[upside:(\d[\d,]*(?:\.\d+)?)/(\d[\d,]*(?:\.\d+)?)\]\]")
 _BLANK = "\ufffc"  # stands where a slot, a period or a date was
 
 _CODE_LIST = (
@@ -390,6 +391,23 @@ def passage_numbers(answer_text: str, heading: str = "") -> list[Number]:
     return numbers
 
 
+def _upside(target: Decimal, price: Decimal) -> Decimal:
+    return ((target / price - 1) * 100).quantize(Decimal("0.1"), ROUND_HALF_UP)
+
+
+def with_upsides(text: str) -> str:
+    """The text with a percentage for each `[[upside:<target>/<price>]]` of the writer.
+
+    A slot with a price of 0 stays, and the output check then drops the sentence.
+    """
+
+    def value(slot: re.Match[str]) -> str:
+        target, price = (Decimal(amount.replace(",", "")) for amount in slot.groups())
+        return f"{_upside(target, price)}%" if price else slot[0]
+
+    return _UPSIDE_SLOT.sub(value, text)
+
+
 def calculated_upsides(text: str) -> list[str]:
     """Each upside of a sentence that is (target / price - 1) of two amounts of that sentence.
 
@@ -398,16 +416,15 @@ def calculated_upsides(text: str) -> list[str]:
     """
     numbers = find_numbers(SLOT.sub(_BLANK, text))
     amounts = [n.value for n in numbers if n.unit not in ("percent", "bps", "points", "multiple")]
-    ratios = {
-        ((target / price - 1) * 100).quantize(Decimal("0.1"), ROUND_HALF_UP)
-        for target in amounts
-        for price in amounts
-        if price
-    }
+    ratios = {_upside(target, price) for target in amounts for price in amounts if price}
     word = re.search(r"\b(up|down)side\b", text, re.IGNORECASE)
-    sign = -1 if word and word[1].lower() == "down" else 1
+    if not word:
+        return []
+    down = word[1].lower() == "down"  # "a downside of 5%" and "of -5%" are the same
     return [
-        n.text for n in numbers if word and n.unit == "percent" and abs(n.value) * sign in ratios
+        n.text
+        for n in numbers
+        if n.unit == "percent" and (-abs(n.value) if down else n.value) in ratios
     ]
 
 

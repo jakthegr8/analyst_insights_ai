@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from app.answer.numbers import find_numbers, number_fault
+from app.answer.numbers import find_numbers, number_fault, with_upsides
 
 
 def fault(sentence: str, answer_text: str, **passage: Any) -> str | None:
@@ -116,6 +116,20 @@ def test_an_upside_that_code_can_calculate_again() -> None:
         "The target of USD 50.00 is 25.0% over USD 40.00.",
     ):
         assert fault(wrong, table) is not None
+
+
+def test_code_puts_an_upside_in_its_slot() -> None:
+    table = "Share Price (USD) | 1,040.00\nTarget Price (USD) | 1,300.00 | 988.00"
+    for target, shown in (("1,300.00", "25.0%"), ("988.00", "-5.0%")):
+        text = with_upsides(
+            f"The target is USD {target} and the price USD 1,040.00, an upside of "
+            f"[[upside:{target}/1,040.00]]."
+        )
+        assert f"an upside of {shown}." in text
+        assert fault(text, table) is None
+    # The two amounts must stand in the sentence, and a price of 0 fills no slot.
+    assert fault(with_upsides("It has an upside of [[upside:1,300.00/1,040.00]]."), table)
+    assert with_upsides("[[upside:50/0]]") == "[[upside:50/0]]"
 
 
 def test_the_heading_over_a_table_gives_its_unit() -> None:

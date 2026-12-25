@@ -7,7 +7,13 @@ from decimal import Decimal
 from typing import Literal
 
 from app.answer import templates
-from app.answer.numbers import SLOT, calculated_upsides, find_numbers, number_fault
+from app.answer.numbers import (
+    SLOT,
+    calculated_upsides,
+    find_numbers,
+    number_fault,
+    with_upsides,
+)
 from app.answer.state import Answer, Labels, Passage, section
 from app.answer.words import phrase, plain
 from app.facts import companies as matching
@@ -17,6 +23,9 @@ from app.policy import snapshot as policy
 from app.ports import ports
 from app.settings import OWN_VIEW_PATTERNS, OWN_VIEW_RATING_FORMS, settings
 
+_CALLED_CURRENT = re.compile(
+    r"\bcurrent\s+(?=(?:rating|(?:price )?target|(?:share |stock )?price)\b)", re.IGNORECASE
+)
 _QUOTED = re.compile(r"[\"“”]([^\"“”]*)(?:[\"“”]|$)")
 
 CheckName = Literal[
@@ -277,16 +286,33 @@ def check_again(a: Answer, v: Verdict) -> None:
             result.result = "fail"
 
 
+def _not_called_current(text: str, passages: Sequence[Passage]) -> str:
+    """The sentence without "current" before a rating, a target or a price that a report states,
+    and with the date of the report in its place when it gives none. A quotation stays."""
+    new = _CALLED_CURRENT.sub("", text)
+    days = {templates.day(passage["report_date"]) for passage in passages}
+    if new == text or len(days) != 1 or _QUOTED.search(text):
+        return text
+    if re.search(r"\b20\d\d\b", new):
+        return new
+    day = days.pop()
+    if new.startswith("The report "):
+        return new.replace("The report ", f"The report of {day} ", 1)
+    return f"{new.rstrip('. ')}, as the report of {day} states."
+
+
 async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> Verdict:
     """Run the checks on one claim. The caller releases it only when none failed.
 
     Check 10 comes first, so that the other checks read the text that would be shown. Checks 6
     and 7 run also when an earlier one failed: they stop the answer, a dropped sentence does not.
     """
-    written = plain(claim.text)
+    written = with_upsides(plain(claim.text))
     card = {fact.fact_id: fact for fact in a.shown.facts}
     passage_ids = list(dict.fromkeys(claim.passage_ids))
     fact_ids = list(dict.fromkeys([*SLOT.findall(written), *claim.fact_ids]))
+    if not fact_ids:
+        written = _not_called_current(written, [sent[key] for key in passage_ids if key in sent])
     # A calculation rests on its inputs: the sentence cites them as well, as path F does.
     inputs = [key for one in fact_ids if one in card for key in card[one].source.input_fact_ids]
     fact_ids = list(dict.fromkeys([*fact_ids, *(key for key in inputs if key in card)]))
@@ -320,7 +346,7 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     v.note("own_view", own_view, failed=own_view is not None)
     v.note("status", None, failed=not _is_live(a, v))
     v.note("draft", None, failed=any(passage["draft"] for passage in v.passages))
-    v.note("output", None, failed=not v.text)
+    v.note("output", None, failed=not v.text or "[[" in v.text)  # a slot that code cannot fill
 
     if any(fact.type == "upside" for fact in v.facts):
         v.labels.append("calculated")

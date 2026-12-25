@@ -1051,3 +1051,17 @@ async def test_the_record_of_a_turn(desk: Desk) -> None:
         passage["passage_id"] for passage in outcome.passages
     }
     assert snapshot.current_snapshot().is_restricted(BANK)
+
+
+async def test_a_value_of_a_report_is_not_called_current(desk: Desk) -> None:
+    """Code takes the word out, and gives the date of the report when the sentence has none."""
+    desk.write(
+        claim("The current price target is $36.00.", TARGET),
+        claim("The report gives a current price target of $36.00.", TARGET),
+    )
+    result = await desk.ask("What does the report say on ZZRL?")
+    day = "25 Sep 2025"
+    assert [one.text for one in result.sentences] == [
+        f"The price target is $36.00, as the report of {day} states.",
+        f"The report of {day} gives a price target of $36.00.",
+    ]

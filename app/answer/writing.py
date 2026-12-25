@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import AsyncIterator, Mapping, Sequence
 from typing import Any, Literal
 
@@ -28,10 +29,35 @@ _FOR_THE_WRITER = (
 # The claims whose checks run beside the writer stream, and so the most support calls at one
 # time. A stop wastes the checks of the claims after it: at most this many.
 _CHECKS_AT_ONE_TIME = 4
+_MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
 _Check = asyncio.Task[tuple[Claim, Verdict]]
 # What the reader hands on, in the order of the stream: the check of a claim, the usage item,
 # the fault that ended the stream, or None at its end.
 _Ahead = asyncio.Queue[_Check | StreamItem | Exception | None]
+
+
+# The words of a sentence that only gives a rating or a target, with its report.
+_PLAIN_STATEMENT = frozenset(
+    "a an and as at by dated for from gave given gives had has in is it its of on per price "
+    "published rated rating report research set share stated states target that the this to was "
+    "with".split()
+)
+
+
+def _words(text: str) -> set[str]:
+    """`25 September 2025` and `25 Sep 2025` are alike, and so are `36` and `36.00`."""
+    text = re.sub(rf"\b({_MONTHS})[a-z]*", r"\1", text.casefold())
+    return {
+        word.rstrip("0").rstrip(".") if "." in word else word
+        for word in re.findall(r"\d+(?:\.\d+)?|[^\W\d_]+", text.replace(",", ""))
+    }
+
+
+def _says_again(text: str, said: Sequence[str]) -> bool:
+    """Whether a sentence has nothing that one earlier sentence does not have. Any other word,
+    such as "cut" or "not", or another number keeps it."""
+    new = _words(text) - _PLAIN_STATEMENT
+    return any(new <= _words(one) for one in said)
 
 
 def no_evidence(a: Answer, *, in_report: bool) -> Declined:
@@ -179,6 +205,7 @@ async def _check(
 async def _in_order(a: Answer, ahead: _Ahead, slots: asyncio.Semaphore, labels: Labels) -> int:
     """Decide on each claim at its turn, and release it when its checks passed."""
     claims = removed = empty = 0
+    said = [block.text for block in a.shown.blocks if block.kind == "sentence"]  # by code
     while True:
         item = await ahead.get()
         if item is None:
@@ -205,6 +232,9 @@ async def _in_order(a: Answer, ahead: _Ahead, slots: asyncio.Semaphore, labels: 
         a.outcome.claims.append(result)
 
         if not verdict.failed():
+            if _says_again(verdict.text, said):
+                empty += 1
+                continue
             citations = [
                 await a.cite_passage(p, verdict.text, stale=p["passage_id"] in verdict.stale)
                 for p in verdict.passages

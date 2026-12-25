@@ -68,6 +68,10 @@ _PATHS: dict[str, PathName] = {
     "sensitive": "H",
 }
 _REPORTS_LISTED = 10
+_RANKING = re.compile(
+    r"\b(?:highest|largest|biggest|greatest|most|best|top|maximum|rank\w*|which|who)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -226,8 +230,13 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         a.shown.path = "C2"
     else:
         a.shown.path = _PATHS[router.type] if router else "A"
-        if router and router.type == "coverage_fact" and router.lookup is None:
-            a.shown.path = "A"
+        if router and router.type == "coverage_fact":
+            # The router takes "the upside on X" for a ranking, which would answer on another
+            # company. For an X that code does not know, a report may give the target.
+            if router.lookup == "highest_upside" and not _RANKING.search(a.question):
+                router.lookup = "price_target" if a.company_keys else None
+            if router.lookup is None:
+                a.shown.path = "A"
     _check_path_is_on(a)
     match a.shown.path:
         case "A":
@@ -469,10 +478,13 @@ async def _source_line(a: Answer, passages: Sequence[Passage]) -> None:
 async def _path_a(a: Answer, router: RouterOutput | None) -> None:
     # Before the search: a notice that the reports are older is not said of the coverage list.
     led = router is not None and await coverage.lead_with_current(a, router)
+    question = a.question
+    if _UPSIDE.search(question):  # a report often gives only the two values that it rests on
+        question += " Price target and share price."
     try:
         passages = await evidence(
             a,
-            a.question,
+            question,
             a.company_keys,
             settings.writer_passages_report_question,
             current=router is not None and router.time_intent == "current",
@@ -496,6 +508,7 @@ async def _path_a(a: Answer, router: RouterOutput | None) -> None:
         await a.show_passages(passages)
 
 
+_UPSIDE = re.compile(r"\b(?:up|down)side\b", re.IGNORECASE)
 _RISK = re.compile(r"\brisks?\b", re.IGNORECASE)
 
 

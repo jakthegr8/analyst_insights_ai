@@ -1,5 +1,6 @@
 """Path F: coverage facts, answered by code with the sentences of `templates.py`."""
 
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -25,6 +26,27 @@ def analyst(router: RouterOutput) -> tuple[str, str]:
     if len(found) != 1:
         raise declined("needs_clarification")
     return found[0]
+
+
+_NAMES_ASKED = re.compile(
+    r"\b(?:which|(?:what|who) are|(?:name|list) (?:them|the))\b", re.IGNORECASE
+)
+
+
+def _ratings_to_name(a: Answer, router: RouterOutput) -> list[str]:
+    """For a count, the ratings whose companies the question also asks to name: those after its
+    first "which", else all of the router. The router does not tell a rating to count from one
+    to name. None when the question asks for a number only."""
+    asked = _NAMES_ASKED.search(a.question)
+    if not asked:
+        return []
+    rest = a.question[asked.end() :]
+    named = [
+        one.name
+        for one in policy.current_lists().ratings
+        if any(phrase(name).search(rest) for name in (one.name, *one.aliases))
+    ]
+    return named or router.ratings
 
 
 def _filters(a: Answer, router: RouterOutput) -> tuple[list[str], list[str]]:
@@ -140,6 +162,9 @@ async def step_facts(
     of = "the company with the highest upside on " if lookup == "highest_upside" else ""
     for fact in facts:
         a.list_notes.setdefault(fact.fact_id, []).append(f"This is a value of {of}{listed}.")
+    if lookup == "count_by_rating" and (ratings := _ratings_to_name(a, router)):
+        only = router.model_copy(update={"ratings": ratings})
+        await step_facts(a, "coverage_list", company_keys, only)
 
 
 async def answer(a: Answer, router: RouterOutput) -> None:
@@ -166,6 +191,9 @@ async def answer(a: Answer, router: RouterOutput) -> None:
                 raise Declined("no_evidence", templates.no_company(listed))
             if lookup == "count_by_rating":
                 await _counts(a, facts, left_out, listed)
+                if ratings := _ratings_to_name(a, router):
+                    only = router.model_copy(update={"ratings": ratings})
+                    await _rows(a, *await _list_facts(a, "coverage_list", only))
             elif lookup == "highest_upside":
                 await _highest(a, facts, listed)
             else:
@@ -315,9 +343,15 @@ async def lead_with_current(a: Answer, router: RouterOutput) -> bool:
     if router.time_intent != "current" or not a.reads_equity() or "risk" in asked:
         return False
     metric = asked.partition("\n")[0]
-    if "rating" in metric or "target" in metric:
+    upside = "upside" in asked
+    if upside or "rating" in metric or "target" in metric:
         for key in a.company_keys:
             await _say_in_force(a, a.company_name(key), await _in_force(a, key))
+            if upside:
+                found = await lookups.price_target(a.snapshot, a.user.role, key)
+                wanted = ("upside", "price_target", "price")
+                facts = a.add_facts([fact for fact in found.facts if fact.type in wanted])
+                await _horizon_and_upside(a, _by_type(facts))
     return bool(a.released)
 
 
