@@ -131,12 +131,84 @@ test('By topic: a result opens the report at the page of the passage', async ({ 
   await expect(hit.locator('mark')).not.toBeEmpty();
   await expect(hit.getByTestId('relevance')).toContainText(/[234]\.\d of 4/);
   expect(sent).toEqual([
-    // A first visit has the suggestions off.
+    // A topic search asks for no follow-up, whatever the switch is.
     { origin: 'search', action: 'topic_search', question: 'grain harvest risk', suggestions: false },
   ]);
   await hit.getByRole('link').click();
   await expect(page).toHaveURL(/#\/reports\/RPT000124\?page=\d$/);
   await expect(page.getByTestId('viewer-marked')).toBeVisible();
+});
+
+test('Back to the report search: the filters, the page and the topic results are as they were', async ({
+  page,
+}) => {
+  const sent = sentTurns(page);
+  // What the screen reads from the server: the rows of the list, and a turn by its number.
+  const rows: string[] = [];
+  const turns: string[] = [];
+  page.on('request', (request) => {
+    const address = new URL(request.url());
+    if (request.method() !== 'GET') return;
+    if (address.pathname === '/api/reports') rows.push(address.search);
+    if (/^\/api\/turns\/[0-9a-f-]+$/.test(address.pathname)) turns.push(address.pathname);
+  });
+  await open(page, '/reports', 'p02');
+  await page.getByLabel('Company or ticker').fill('ZZRL');
+  await page.locator('mat-option').click();
+  await page.getByLabel('Report type').selectOption('Company report');
+  await page.getByTestId('search').click();
+  await expect(page.getByTestId('count')).toHaveText('2 reports, newest first');
+  await page.getByLabel('Topic', { exact: true }).fill('grain harvest risk');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('report-hit')).toHaveCount(1);
+  const filtered = rows.at(-1)!;
+  expect(filtered).toContain('doc_kind=Company');
+  expect(filtered).toContain('page=1');
+
+  /** The screen as the user left it, from one more read of the rows and of the topic search. */
+  async function asItWas(reads: number): Promise<void> {
+    await expect(page.getByLabel('Company or ticker')).toHaveValue('Sample Rail Co.');
+    await expect(page.getByLabel('Report type').locator('option:checked')).toHaveText(
+      'Company report',
+    );
+    await expect(page.getByTestId('count')).toHaveText('2 reports, newest first');
+    await expect(page.getByTestId('report-row')).toHaveText([/26 Sep 2025/, /7 Aug 2025/]);
+    await expect(page.getByLabel('Topic', { exact: true })).toHaveValue('grain harvest risk');
+    await expect(page.getByTestId('report-hit')).toHaveCount(1);
+    await expect(page.getByTestId('report-hit').locator('mark')).not.toBeEmpty();
+    expect(rows.filter((query) => query === filtered)).toHaveLength(1 + reads);
+    expect(turns).toHaveLength(reads);
+  }
+
+  // A report of the list, and the Back button of the browser.
+  await page.getByRole('link', { name: 'ZZRL: Notes from the investor day' }).click();
+  await expect(page).toHaveURL(/#\/reports\/RPT000125$/);
+  await page.goBack();
+  await asItWas(1);
+
+  // A report of the topic results, and the link "Back to reports".
+  await page.getByTestId('report-hit').getByRole('link').click();
+  await expect(page).toHaveURL(/#\/reports\/RPT000124\?page=\d$/);
+  await page.getByRole('link', { name: 'Back to reports' }).click();
+  await asItWas(2);
+
+  // Another screen, and the link "Reports" of the navigation.
+  const navigation = page.getByTestId('navigation');
+  await navigation.getByRole('link', { name: 'Coverage and ratings' }).click();
+  await expect(page.getByTestId('coverage-row')).toHaveCount(5);
+  await navigation.getByRole('link', { name: 'Reports' }).click();
+  await asItWas(3);
+
+  // The topic search was read each time: one turn was sent, and one turn was read.
+  expect(sent).toHaveLength(1);
+  expect(new Set(turns).size).toBe(1);
+
+  // A reload of the page starts fresh: the place was in memory only.
+  await page.reload();
+  await expect(page.getByTestId('report-row')).toHaveCount(5);
+  await expect(page.getByLabel('Company or ticker')).toHaveValue('');
+  await expect(page.getByLabel('Topic', { exact: true })).toHaveValue('');
+  await expect(page.getByTestId('report-hit')).toHaveCount(0);
 });
 
 test('No result: a topic that no report covers', async ({ page }) => {

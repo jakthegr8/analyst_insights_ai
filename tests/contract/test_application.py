@@ -1,6 +1,7 @@
 """The skeleton: the application starts on the fakes and replies as the contract says."""
 
 import gzip
+import json
 import logging
 import mimetypes
 from collections.abc import Iterator
@@ -10,10 +11,11 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.types import Message, Receive, Scope, Send
 
 from app import texts
 from app.auth.guards import require_user
-from app.main import build_ports, create_app
+from app.main import CompressedJson, CompressedOnce, build_ports, create_app
 from app.ports import ports
 from app.settings import settings
 from tests.contract.schemas import check_api
@@ -94,6 +96,23 @@ def test_a_body_that_is_too_large(client: TestClient) -> None:
     # A body under the limit reaches its route.
     small = client.post("/api/session", json={"sign_in_name": "", "password": "x", "more": 1})
     assert small.status_code == 422
+
+
+def test_an_error_reply_of_the_api_is_not_compressed(client: TestClient) -> None:
+    """A reply under 1,000 bytes goes out as it is: an error keeps its form and its headers."""
+    wants = {"Accept-Encoding": "gzip"}
+    for reply, status, code in (
+        (client.get("/api/session", headers=wants), 401, "not_signed_in"),
+        (client.get("/api/no-such-path", headers=wants), 404, "not_found"),
+        (client.post("/api/session", json={}, headers=wants), 422, "invalid_request"),
+    ):
+        assert reply.status_code == status
+        check_api("Error", reply.json())
+        assert reply.json()["error"] == {"code": code, "message": texts.ERROR_MESSAGES[code]}
+        assert "content-encoding" not in reply.headers
+        assert reply.headers["content-length"] == str(len(reply.content))
+        assert reply.headers["cache-control"] == "no-store"
+        assert len(reply.headers["x-request-id"]) == 32
 
 
 def test_an_unexpected_fault(client: TestClient, log_lines: list[dict[str, Any]]) -> None:
@@ -248,6 +267,119 @@ def test_a_file_that_never_changes_is_compressed_once(built: TestClient, tmp_pat
     # The page has no such name: it is read at each request.
     (tmp_path / "index.html").write_text("<!doctype html><title>next</title>" + "<p>text</p>" * 80)
     assert "next" in built.get("/", headers=wants).text
+
+
+async def test_a_reply_that_was_cut_is_not_kept() -> None:
+    start: Message = {"type": "http.response.start", "status": 200, "headers": []}
+    part: Message = {"type": "http.response.body", "body": CODE[:1000], "more_body": True}
+    # The first browser leaves in the middle of the file, the second before its first part: the
+    # reply of the files ends there. The third browser stays to the end.
+    replies = [[start, part], [], [start, {"type": "http.response.body", "body": CODE}]]
+
+    async def files(scope: Scope, receive: Receive, send: Send) -> None:
+        for message in replies.pop(0):
+            await send(message)
+
+    async def receive() -> Message:
+        return {"type": "http.request"}
+
+    once = CompressedOnce(files)
+    scope: Scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/main-ABCD1234.js",
+        "headers": [(b"accept-encoding", b"gzip")],
+    }
+
+    async def ask() -> list[Message]:
+        sent: list[Message] = []
+
+        async def send(message: Message) -> None:
+            sent.append(message)
+
+        await once(scope, receive, send)
+        return sent
+
+    assert await ask() == [start, part]
+    assert await ask() == []
+    # Nothing of the two was kept. The whole reply is: the files are not asked a fourth time.
+    for _ in range(2):
+        assert (await ask())[1]["body"] == CODE
+    assert replies == []
+    # A request with no `Accept-Encoding` does not get the kept reply: the files answer it.
+    scope["headers"] = []
+    replies.append([start])
+    assert await ask() == [start]
+
+
+async def test_only_a_whole_json_reply_of_the_api_is_compressed() -> None:
+    """The rule of `CompressedJson`, on the messages of a reply. With it, the scenario: The
+    stream of a turn and the file of a report are not compressed."""
+    body = json.dumps({"rows": ["A row of a list."] * 100}).encode()
+
+    def start(media_type: bytes, *more: tuple[bytes, bytes]) -> Message:
+        headers = [(b"content-type", media_type), *more]
+        return {"type": "http.response.start", "status": 200, "headers": headers}
+
+    def part(content: bytes, more_body: bool = False) -> Message:
+        return {"type": "http.response.body", "body": content, "more_body": more_body}
+
+    async def ask(
+        reply: list[Message], path: str = "/api/coverage", accepts: bytes | None = b"gzip, deflate"
+    ) -> list[list[Message]]:
+        """What has left the server after each message of the reply."""
+        left: list[Message] = []
+        seen: list[list[Message]] = []
+
+        async def routes(scope: Scope, receive: Receive, send: Send) -> None:
+            for message in reply:
+                await send(message)
+                seen.append(list(left))
+
+        async def receive() -> Message:
+            return {"type": "http.request"}
+
+        async def send(message: Message) -> None:
+            left.append(message)
+
+        headers = [(b"accept-encoding", accepts)] if accepts is not None else []
+        scope: Scope = {"type": "http", "method": "GET", "path": path, "headers": headers}
+        await CompressedJson(routes)(scope, receive, send)
+        return seen
+
+    # The stream of a turn is not held: each event leaves when it is written, and as it is.
+    event = b"id: 1\nevent: sentence\ndata: " + body + b"\n\n"
+    stream = [start(b"text/event-stream; charset=utf-8"), part(event, True), part(event, True)]
+    stream.append(part(b""))
+    assert await ask(stream) == [stream[:1], stream[:2], stream[:3], stream]
+    # So do the file of a report, JSON that comes in parts, JSON that a layer below compressed,
+    # and JSON of 999 bytes.
+    for reply in (
+        [start(b"application/pdf"), part(body)],
+        [start(b"application/json"), part(body, True), part(b"")],
+        [start(b"application/json", (b"content-encoding", b"gzip")), part(body)],
+        [start(b"application/json"), part(body[:999])],
+    ):
+        assert (await ask(reply))[-1] == reply
+
+    # A whole JSON reply of 1,000 bytes or more: its start waits for the body, which shows the size.
+    for whole in (body, body[:1000]):
+        reply = [start(b"application/json", (b"content-length", b"%d" % len(whole))), part(whole)]
+        held, (head, sent) = await ask(reply)
+        assert held == []
+        assert gzip.decompress(sent["body"]) == whole
+        assert sent["body"][4:8] == bytes(4)  # no time in the bytes: they are the same each time
+        assert sorted(head["headers"]) == [
+            (b"content-encoding", b"gzip"),
+            (b"content-length", b"%d" % len(sent["body"])),
+            (b"content-type", b"application/json"),
+            (b"vary", b"Accept-Encoding"),
+        ]
+        # Only for a request that accepts gzip, and only under `/api/`: a file of the front end
+        # has its own compression.
+        assert (await ask(reply, accepts=b"identity"))[-1] == reply
+        assert (await ask(reply, accepts=None))[-1] == reply  # curl sends no such header
+        assert (await ask(reply, path="/assets/list.json"))[-1] == reply
 
 
 def test_a_built_file_is_kept_the_page_is_not(built: TestClient) -> None:

@@ -187,15 +187,21 @@ def front_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "web_dist", folder)
 
 
-def test_an_api_reply_is_not_compressed(front_end: None, web: Any, run_as: Any) -> None:
-    """Scenario: An API reply is not compressed. The test client accepts gzip in each request."""
+def test_the_stream_of_a_turn_is_not_compressed(front_end: None, web: Any, run_as: Any) -> None:
+    """Scenario: The stream of a turn and the file of a report are not compressed. Here the
+    stream; the file is in tests/facts/test_routes.py. The test client accepts gzip in each request.
+    """
     run_as(answers(*(f"Sentence {number}." for number in range(8))))
     turn_id = web.ask_and_wait().turn_id
-    for path in ("", "/events"):
-        reply = web.get(f"/api/turns/{turn_id}{path}")
-        assert "gzip" in reply.request.headers["accept-encoding"]
-        assert len(reply.content) > 500, path  # a file of this size is compressed
-        assert "content-encoding" not in reply.headers, path
+    stream = web.get(f"/api/turns/{turn_id}/events")
+    assert "gzip" in stream.request.headers["accept-encoding"]
+    assert stream.headers["content-type"].startswith("text/event-stream")
+    assert len(stream.content) > 1000  # a JSON reply of this size is compressed
+    assert "content-encoding" not in stream.headers
+    # The same turn as JSON is compressed, and it is the turn of the last event of the stream.
+    turn = web.get(f"/api/turns/{turn_id}")
+    assert turn.headers["content-encoding"] == "gzip"
+    assert turn.json() == web.events(turn_id)[-1][2]
     # The page of the same application is there: the build was found.
     assert web.get("/").status_code == 200
 

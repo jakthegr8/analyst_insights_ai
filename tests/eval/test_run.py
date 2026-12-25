@@ -284,6 +284,9 @@ def test_the_sample_cases_on_the_fakes(base_url: str, runner: Runner) -> None:
         expected = "needs_person" if result["grading"] == "rubric" else "pass"
         assert (result["verdict"], result["grounded"]) == (expected, True), result
     assert done.code == 0 and done.summary["bar"] == "waits_for_person"
+    # A canned claim names a passage by its place in the prompt. A name that means another
+    # passage loses its sentence, and a rubric case waits for a person all the same.
+    assert done.summary["sentences_removed"] == []
     # Together the cases use every grader of the field table.
     used = {field["grader"] for result in done.results for field in result["fields"]}
     assert used - {None, "outcome"} == {

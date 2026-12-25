@@ -87,7 +87,12 @@ When it is false, the server SHALL make no suggester call, no embedding call for
 and no rule-made candidate. The turn then ends right after its last block: `done` holds an
 empty `suggestions` list, and so does the turn record. The screen keeps the choice of the user
 and sends the field ([09-web-ui.md](09-web-ui.md)). The screen starts with the follow-ups off,
-so a turn of the screen holds `suggestions: false` until the user turns them on.
+so a turn of the screen holds `suggestions: false` until the user turns them on. The report
+screen sends the summary of its summary panel (the actions `summary_short` and `summary_long`),
+and the search screen sends a topic search (the action `topic_search`), with
+`suggestions: false` whatever the choice is: no follow-up shows under them there. This is a rule
+of those two screens. The server follows the field of the request for every action, and a
+summary that a typed question asks for follows the choice of the user.
 
 #### Scenario: The suggestions are off
 
@@ -285,7 +290,9 @@ suggestion has the same form of identifier and is recorded in the same way.
 
 `GET /api/starters` SHALL return up to 3 suggestions of the kind `starter` for a screen. Code
 fills the templates of `facts/ref/templates.json` with the user's own companies, or with the
-company of the open report. No model is called.
+company of the open report. No model is called. For the screen `report`, a `document_id` of a
+report that is not found, that is restricted, or that the role may not read SHALL give an empty
+list with the status 200: the reply names nothing of the report.
 
 | Trigger | The template is used when |
 |---|---|

@@ -7,7 +7,8 @@ import { ActivatedRoute, convertToParamMap, Router, RouterModule } from '@angula
 import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 
-import { ApiErrorCode, ReportDetail } from '../core/api.types';
+import { ApiErrorCode, ReportDetail, StarterList } from '../core/api.types';
+import { TurnRunnerService } from '../core/turn-runner.service';
 import { ReportViewerComponent, StartedFile } from '../shared/report-viewer/report-viewer.component';
 import { PIPELINES, REPORT, SOURCE, TURN } from '../shared/report-viewer/sample-replies';
 import {
@@ -148,6 +149,7 @@ describe('ReportComponent', () => {
       origin: 'report',
       action: 'summary_short',
       scope: { document_id: 'RPT000123' },
+      suggestions: false,
     });
     expect(part(StubTurnComponent).turn).toEqual(TURN);
     expect(page(fixture).has('no-summary')).toBeFalse();
@@ -160,6 +162,7 @@ describe('ReportComponent', () => {
       origin: 'report',
       action: 'summary_long',
       scope: { document_id: 'RPT000123' },
+      suggestions: false,
     });
     expect(part(StubTurnComponent).turn.blocks).toEqual(TURN.blocks);
     expect(page(fixture).all('summary-long')[0].getAttribute('aria-pressed')).toBe('true');
@@ -259,7 +262,38 @@ describe('ReportComponent', () => {
     expect(page(fixture).text('report-not-available')).toBe('This report is not available.');
     expect(page(fixture).has('report-header')).toBeFalse();
     expect(viewer()).toBeUndefined();
-    expect(doubles.api.listStarters).not.toHaveBeenCalled();
+    expect(part(StubAskBoxComponent)).toBeUndefined();
+  });
+
+  it('The starter questions are asked for with the report: before `getReport` answers', () => {
+    const detail = new Subject<ReportDetail>();
+    doubles.api.getReport.and.returnValue(detail);
+    doubles.api.listStarters.and.returnValue(
+      of({ items: [{ suggestion_id: 's1', text: 'What are the key points?', kind: 'starter' }] }),
+    );
+    show();
+    expect(doubles.api.listStarters).toHaveBeenCalledOnceWith({
+      screen: 'report',
+      document_id: 'RPT000123',
+    });
+    detail.next(REPORT);
+    fixture.detectChanges();
+    // They came first, and wait for the question box.
+    expect(part(StubAskBoxComponent).starters.length).toBe(1);
+    expect(doubles.api.listStarters).toHaveBeenCalledTimes(1);
+  });
+
+  it('Another report opens before the starter questions arrived: the first ones are never shown', () => {
+    const first = new Subject<StarterList>();
+    doubles.api.listStarters.and.returnValues(first, new Subject<StarterList>());
+    open();
+    doubles.api.getReport.and.returnValue(of({ ...REPORT, document_id: 'RPT000124' }));
+    path.next(convertToParamMap({ document_id: 'RPT000124' }));
+    fixture.detectChanges();
+    expect(first.observed).toBeFalse();
+    first.next({ items: [{ suggestion_id: 's1', text: 'What are the key points?', kind: 'starter' }] });
+    fixture.detectChanges();
+    expect(part(StubAskBoxComponent).starters).toEqual([]);
   });
 
   it('The file is asked for with the report: before `getReport` answers, and once', () => {
@@ -440,6 +474,53 @@ describe('ReportComponent', () => {
       queryParams: { page: 3 },
       state: { highlight: SOURCE.quote },
     });
+  });
+});
+
+describe('ReportComponent with the turn runner', () => {
+  afterEach(() => localStorage.removeItem('aia.suggestions'));
+
+  it('A summary asks for no follow-up: also when the user has the suggestions on', () => {
+    localStorage.setItem('aia.suggestions', 'on');
+    const doubles = serviceDoubles();
+    doubles.api.getReport.and.returnValue(of({ ...REPORT, has_summary: false, summary: null }));
+    TestBed.configureTestingModule({
+      declarations: [ReportComponent, StubViewerComponent, ...ANSWER_STUBS],
+      imports: [RouterModule.forRoot([])],
+      providers: [
+        // The runner itself: with the suggestions on, it sends a request as the screen made it.
+        ...doubles.providers.filter(({ provide }) => provide !== TurnRunnerService),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ document_id: 'RPT000123' })),
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(ReportComponent);
+    fixture.detectChanges();
+    page(fixture).click('summarise');
+    page(fixture).click('summary-long');
+    expect(doubles.api.createTurn.calls.allArgs()).toEqual([
+      [
+        {
+          origin: 'report',
+          action: 'summary_short',
+          scope: { document_id: 'RPT000123' },
+          suggestions: false,
+        },
+      ],
+      [
+        {
+          origin: 'report',
+          action: 'summary_long',
+          scope: { document_id: 'RPT000123' },
+          suggestions: false,
+        },
+      ],
+    ]);
   });
 });
 

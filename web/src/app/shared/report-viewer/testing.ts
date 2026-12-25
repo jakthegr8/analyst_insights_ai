@@ -94,8 +94,13 @@ export function serviceDoubles() {
     putMyList: NEVER,
     sendFeedback: NEVER,
     recordCopy: NEVER,
+    createTurn: NEVER,
+    getTurn: NEVER,
   });
-  const runner = jasmine.createSpyObj<TurnRunnerService>('TurnRunnerService', { run: NEVER });
+  const runner = jasmine.createSpyObj<TurnRunnerService>('TurnRunnerService', {
+    run: NEVER,
+    follow: NEVER,
+  });
   const loader = jasmine.createSpyObj<NgxUiLoaderService>('NgxUiLoaderService', ['start', 'stop']);
   const providers = [
     { provide: ApiService, useValue: api },

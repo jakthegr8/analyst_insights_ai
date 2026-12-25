@@ -1,0 +1,41 @@
+import { Injectable } from '@angular/core';
+
+import { CompanyOption, ReportsQuery } from '../core/api.types';
+
+export type Filters = Omit<ReportsQuery, 'company' | 'page' | 'page_size'>;
+export type Applied = Omit<ReportsQuery, 'page' | 'page_size'>;
+
+/** What a user chose on the search screen. It holds no row, no hit and no text of an answer. */
+export interface SearchPlace {
+  /** What the filter fields hold, with the chosen company. */
+  filters: Filters;
+  company: CompanyOption | null;
+  /** The filters and the page of the list that is shown. */
+  applied: Applied;
+  page: number;
+  /** The topic search that is shown, and the page of its results. */
+  turnId: string | null;
+  hitPage: number;
+}
+
+/**
+ * Where a user left the search screen, so that the way back shows it as it was
+ * (docs/specs/09-web-ui.md, "Back to the report search"). It is kept in memory only: a filter can
+ * name a company, and a reload of the page starts fresh.
+ */
+@Injectable({ providedIn: 'root' })
+export class SearchPlaceService {
+  private kept: { userKey: string; place: SearchPlace } | null = null;
+
+  /** Without a user nothing is kept. */
+  keep(userKey: string, place: SearchPlace): void {
+    this.kept = userKey ? { userKey, place } : null;
+  }
+
+  /** The place of this user, once. The place of another user of the same page is dropped. */
+  take(userKey: string): SearchPlace | null {
+    const kept = this.kept;
+    this.kept = null;
+    return kept?.userKey === userKey ? kept.place : null;
+  }
+}

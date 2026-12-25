@@ -255,9 +255,11 @@ async def test_a_passage_on_a_company_restricted_during_the_turn_is_not_read(des
             await start("2025-08-01T00:00:00Z")
 
     desk.emitted = restrict
-    await desk.ask("What is the rating?", report="RPT000501")
-    prompt = json.loads(desk.called("writer")[0])
-    sent = {passage["passage_id"] for passage in prompt["passages"]}
+    result = await desk.ask("What is the rating?", report="RPT000501")
+    # The prompt holds short names: the turn holds the passages that the writer got.
+    (prompt,) = desk.called("writer")
+    sent = {passage["passage_id"] for passage in result.outcome.passages}
+    assert len(json.loads(prompt)["passages"]) == len(sent)
     assert "RPT000501_v1_0002" in sent and "RPT000501_v1_0003" not in sent
 
 

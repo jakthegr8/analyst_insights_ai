@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { of, Subscription, switchMap, tap } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
-import { FeedbackRequest, TurnRequest } from '../../core/api.types';
+import { FeedbackRequest, Turn, TurnRequest } from '../../core/api.types';
 import { ShownTurn, TurnRunnerService } from '../../core/turn-runner.service';
 import { waitText } from '../../core/wait-text';
 
@@ -49,6 +49,35 @@ export class TurnPlace {
       },
       complete: () => (this.busy = false),
     });
+  }
+
+  /**
+   * Shows a turn that the user sent before, as the server gives it now: the server screens a
+   * turn again at every read. A turn that still runs is followed to its end. A turn that is
+   * gone, or that cannot be read, leaves the place empty. `read` gets the turn when it is here.
+   * `gone` is called when the server no longer gives the turn (404).
+   */
+  show(turnId: string, read: (turn: Turn) => void, gone: () => void = () => undefined): void {
+    this.clear();
+    this.busy = true;
+    this.running = this.api
+      .getTurn(turnId)
+      .pipe(
+        tap(read),
+        switchMap((turn) => (turn.status === 'running' ? this.runner.follow(turn) : of(turn))),
+      )
+      .subscribe({
+        next: (turn) => {
+          this.turn = turn;
+          this.conversationId = turn.conversation_id;
+        },
+        error: (error: HttpErrorResponse) => {
+          this.clear();
+          // 404: the server no longer gives the turn. After another failure it may still be there.
+          if (error.status === 404) gone();
+        },
+        complete: () => (this.busy = false),
+      });
   }
 
   /** Sends the question again for the company that the user chose. */

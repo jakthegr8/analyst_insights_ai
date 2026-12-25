@@ -3,25 +3,19 @@ import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { forkJoin, of, Subject, Subscription } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
-import {
-  Block,
-  CompanyOption,
-  ReportFacets,
-  ReportList,
-  ReportsQuery,
-  ResearchArea,
-} from '../core/api.types';
+import { Block, CompanyOption, ReportFacets, ReportList, ResearchArea } from '../core/api.types';
 import { keep, kept } from '../core/kept';
 import { Pages } from '../core/pager.component';
 import { SessionService } from '../core/session.service';
 import { companyName, companyOptions } from '../shared/report-viewer/company-options';
 import { TurnPlace } from '../shared/report-viewer/turn-place';
-
-type Filters = Omit<ReportsQuery, 'company' | 'page' | 'page_size'>;
-type Applied = Omit<ReportsQuery, 'page' | 'page_size'>;
+import { Applied, Filters, SearchPlaceService } from './search-place.service';
 
 /** The number of topics that the browser keeps for a user. */
 const RECENT = 8;
+
+/** The number of the last page of a list. */
+const lastPage = (list: ReportList) => Math.max(1, Math.ceil(list.total / list.page_size));
 
 /** The report search: by attributes from the catalogue, by topic with a turn. */
 @Component({
@@ -33,8 +27,11 @@ const RECENT = 8;
 export class SearchComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly loader = inject(NgxUiLoaderService);
-  // A browser that two people use keeps a list for each of them.
-  private readonly recentKey = `recent-topics.${inject(SessionService).state?.user.user_key ?? ''}`;
+  private readonly places = inject(SearchPlaceService);
+  // A browser that two people use keeps a list for each of them. The place is of one user only:
+  // another user of the same page gets none, and the place is dropped.
+  private readonly userKey = inject(SessionService).state?.user.user_key ?? '';
+  private readonly recentKey = `recent-topics.${this.userKey}`;
 
   readonly areaNames: Record<ResearchArea, string> = {
     equity: 'Equity',
@@ -63,18 +60,50 @@ export class SearchComponent implements OnInit, OnDestroy {
   private applied: Applied = {};
   private page = 1;
   private loading = Subscription.EMPTY;
+  /** The topic search of the way back, until the server gave it or no longer has it. */
+  private wanted: { turnId: string; hitPage: number } | null = null;
 
   ngOnInit(): void {
+    // The way back to this screen shows it as the user left it. Only what the user chose was
+    // kept: the rows and the topic search are read from the server again.
+    const place = this.places.take(this.userKey);
+    if (place) {
+      this.filters = place.filters;
+      this.company = place.company;
+      this.applied = place.applied;
+      this.page = place.page;
+      this.hitPages.go(place.hitPage);
+      if (place.turnId) {
+        // A user who leaves before the read, or whose read failed, finds it at the next return.
+        this.wanted = { turnId: place.turnId, hitPage: place.hitPage };
+        this.found.show(
+          place.turnId,
+          (turn) => {
+            this.wanted = null;
+            this.topic = turn.question ?? '';
+          },
+          () => (this.wanted = null),
+        );
+      }
+    }
     this.load();
   }
 
   ngOnDestroy(): void {
+    this.places.keep(this.userKey, {
+      filters: this.filters,
+      company: this.company,
+      applied: this.applied,
+      page: this.page,
+      turnId: this.found.turn?.turn_id ?? this.wanted?.turnId ?? null,
+      hitPage: this.wanted?.hitPage ?? this.hitPages.page(this.hits),
+    });
     this.loading.unsubscribe();
     this.loader.stop('search');
   }
 
   get pages(): number {
-    return this.list ? Math.max(1, Math.ceil(this.list.total / this.list.page_size)) : 1;
+    return this.list ? lastPage(this.list) : 1;
   }
 
   /** The reports that the topic search found, each with its snippet. */
@@ -131,6 +160,9 @@ export class SearchComponent implements OnInit, OnDestroy {
     }).subscribe({
       next: ({ facets, list }) => {
         this.facets = facets;
+        // A page after the last one, when the list got shorter: the last page shows.
+        const last = lastPage(list);
+        if (list.page > last) return this.show(last);
         this.list = list;
         this.finish();
       },
@@ -144,11 +176,13 @@ export class SearchComponent implements OnInit, OnDestroy {
   searchTopic(): void {
     const question = this.topic.trim();
     if (!question || this.found.busy) return;
+    this.wanted = null;
     const others = this.recent.filter((past) => past.toLowerCase() !== question.toLowerCase());
     this.recent = [question, ...others].slice(0, RECENT);
     keep(this.recentKey, JSON.stringify(this.recent));
     this.hitPages.go(1);
-    this.found.start({ origin: 'search', action: 'topic_search', question });
+    // No follow-up shows under the results, so none is asked for.
+    this.found.start({ origin: 'search', action: 'topic_search', question, suggestions: false });
   }
 
   private readRecent(): string[] {

@@ -3,8 +3,9 @@
 Rules: docs/specs/05-index.md (the clauses) and docs/specs/06-answering.md (the gate).
 """
 
+import asyncio
 import calendar
-from collections.abc import Sequence
+from collections.abc import Awaitable, Sequence
 
 from app import clock
 from app.answer.state import Answer, Passage, declined
@@ -72,48 +73,68 @@ def is_generated(passage: Passage) -> bool:
     return passage["content_type"] == "doc_summary" and not passage["number_source"]
 
 
+async def _vector(a: Answer, text: str) -> list[float] | None:
+    """The embedding of a text, which a turn asks for once. A fault is not kept: the queries of
+    this search run on the words only, and the next search of the turn asks again."""
+    if text not in a.vectors:
+        try:
+            (a.vectors[text],) = await ports().models.embed([text])
+        except Unavailable:
+            a.degrade("embedding_unavailable")
+    return a.vectors.get(text)
+
+
+async def _send(
+    question: str,
+    vector: Sequence[float] | None,
+    clauses: Sequence[Clause],
+    content_types: Sequence[str] = (),
+) -> list[SearchHit]:
+    """One hybrid query, as the index gets it. It leaves no trace in the turn: `_read` does."""
+    return await ports().search.query(
+        SearchQuery(
+            text=question,
+            vector=vector,
+            filter=clauses,
+            content_types=content_types,
+            vector_k=settings.vector_k,
+            rank_top=settings.rank_top,
+            top=settings.rank_top,
+        )
+    )
+
+
 async def query(
     a: Answer,
     question: str,
     company_keys: Sequence[str],
     *,
-    disclosure: bool = False,
-    document_id: str | None = None,
-    published_from: str | None = None,
     content_types: Sequence[str] = (),
 ) -> tuple[list[SearchHit], int]:
     """One hybrid query. Gives the hits that the user may see now, each text once, best first, and
     the number of all hits."""
-    clauses = _clauses(
-        a,
-        company_keys,
-        disclosure=disclosure,
-        document_id=document_id,
-        published_from=published_from,
-    )
+    clauses = _clauses(a, company_keys, disclosure=False, document_id=None, published_from=None)
     await a.status("searching")
     with a.timed("search"):
-        vector = None
-        try:
-            (vector,) = await ports().models.embed([question])
-        except Unavailable:
-            a.degrade("embedding_unavailable")
+        vector = await _vector(a, question)
+    return await _read(a, _send(question, vector, clauses, content_types), clauses, content_types)
+
+
+async def _read(
+    a: Answer,
+    reply: Awaitable[list[SearchHit]],
+    clauses: Sequence[Clause],
+    content_types: Sequence[str] = (),
+) -> tuple[list[SearchHit], int]:
+    """Wait for the reply to one query, and give what `query` gives. Only from here on the query
+    counts: the record gets its filter, its hits and its fault."""
+    with a.timed("search"):
         recorded = [ClauseModel(field=c.field, op=c.op, value=c.value) for c in clauses]
         if content_types:
             recorded.append(ClauseModel(field="content_type", op="in", value=list(content_types)))
         a.outcome.filters.append(recorded)
         try:
-            hits = await ports().search.query(
-                SearchQuery(
-                    text=question,
-                    vector=vector,
-                    filter=clauses,
-                    content_types=content_types,
-                    vector_k=settings.vector_k,
-                    rank_top=settings.rank_top,
-                    top=settings.rank_top,
-                )
-            )
+            hits = await reply
         except Unavailable:
             a.degrade("search_unavailable")
             raise declined("service_problem") from None
@@ -184,20 +205,50 @@ async def evidence(
     disclosure: bool = False,
     document_id: str | None = None,
 ) -> list[Passage]:
-    """The passages that passed the gate, best first: `limit` at most, and none without a pass."""
+    """The passages that passed the gate, best first: `limit` at most, and none without a pass.
+
+    On the current view, the query on the last months and the query without that window leave at
+    the same time, so that the second one costs no wait of its own. It counts, and enters the
+    record, only when the gate of the first fails."""
+    # shortcut: both queries always leave together. Measured on 2026-12-25 from a laptop: together
+    # they take 0.43 s where one after the other takes 0.67 s, but the reply on the last months
+    # comes 0.14 s later than alone. In the region a query is about 0.17 s shorter (an estimate:
+    # no long round trip), so the gain there is about 0.07 s when the window holds nothing (8 in
+    # 10 then), against a loss of 0.14 s when it holds the evidence. Send them one after the other
+    # when the records show that about 3 in 10 find their evidence there: such a turn holds one
+    # filter set, with `published_at`, and a gate that passed. Go back as well when the search
+    # step grows with the number of users: the search unit ranks about one request at a time (a
+    # reply took 0.43 s with 2 at once, 0.61 s with 4 and 1.04 s with 8, all of them ranked), and
+    # a search that ends on the window closes the connection of the other query, so the next
+    # search opens one.
     windows = [_window_start(), None] if current else [None]
-    for published_from in windows:
-        hits, found = await query(
+    filters = [
+        _clauses(
             a,
-            question,
             company_keys,
             disclosure=disclosure,
             document_id=document_id,
             published_from=published_from,
         )
-        if kept := gate(a, hits, found, drop_under=settings.gate_drop):
-            if current and published_from is None:
-                a.older_than = windows[0]
-                a.start_with("older_evidence")
-            return [hit.passage for hit in kept[:limit]]
-    return []
+        for published_from in windows
+    ]
+    await a.status("searching")
+    with a.timed("search"):
+        vector = await _vector(a, question)
+    sent = [asyncio.create_task(_send(question, vector, clauses)) for clauses in filters]
+    try:
+        for published_from, clauses, reply in zip(windows, filters, sent, strict=True):
+            if reply is not sent[0]:  # the stream names every query that counts
+                await a.status("searching")
+            hits, found = await _read(a, reply, clauses)
+            if kept := gate(a, hits, found, drop_under=settings.gate_drop):
+                if current and published_from is None:
+                    a.older_than = windows[0]
+                    a.start_with("older_evidence")
+                return [hit.passage for hit in kept[:limit]]
+        return []
+    finally:
+        # No query outlives its search: one that was not read is stopped, and its fault ignored.
+        for reply in sent:
+            reply.cancel()
+        await asyncio.gather(*sent, return_exceptions=True)

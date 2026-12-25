@@ -1,5 +1,6 @@
 """The search answers: the gate, the writer, the sentence checks and the sources."""
 
+import asyncio
 import json
 from typing import Any
 
@@ -12,18 +13,35 @@ from app.policy import snapshot
 from app.prompts import system_prompt
 from app.records import history
 from app.settings import settings
+from contracts.ports import Unavailable
 from tests.answer.conftest import BANK, PIPELINES, RAIL, Desk, claim, rating, user
+from tests.conftest import TestClock
 
 QUESTION = "How did weekly carloads of ZZRL move in September?"
 MARGIN = "How far did the operating margin rise at ZZRL?"
+# The one report that answers it is over 12 months old.
+THROUGHPUT = "Throughput rose 2.1 1.84 liquids 2023 rest ZZPL"
 VOLUMES, TARGET = "RPT000123_v1_0003", "RPT000123_v1_0006"
 MANAGEMENT, MIXED = "RPT000125_v1_0003", "RPT000125_v1_0004"
 TRAFFIC = "RPT000124_v1_0002"
 FLAT = claim("Intermodal volumes were flat.", TRAFFIC)
+SEARCHING = ("status", {"step": "searching"})
 
 
 def clause(query: Any, field: str) -> Any:
     return next((c.value for c in query.filter if c.field == field), None)
+
+
+def on_each_query(desk: Desk, monkeypatch: pytest.MonkeyPatch, then: Any) -> None:
+    """The fake search calls `then` with each query, before it gives the hits back."""
+    find = desk.search.query
+
+    async def query(asked: Any) -> Any:
+        hits = await find(asked)
+        await then(asked)
+        return hits
+
+    monkeypatch.setattr(desk.search, "query", query)
 
 
 async def on_report(desk: Desk, *claims: dict[str, Any], report: str = "RPT000123") -> Any:
@@ -57,7 +75,9 @@ async def test_a_report_that_was_withdrawn_a_moment_ago(desk: Desk) -> None:
     result = await desk.ask(QUESTION)
     found = {hit.document_id for hit in result.outcome.retrieved}
     assert "RPT000124" in found
-    assert not any("RPT000124" in prompt for prompt in desk.called("writer"))
+    # The prompt names no report and no key: the turn holds the passages that the writer got.
+    assert desk.called("writer") and result.outcome.passages
+    assert "RPT000124" not in {passage["document_id"] for passage in result.outcome.passages}
 
 
 async def test_the_same_paragraph_in_two_reports(desk: Desk) -> None:
@@ -71,7 +91,8 @@ async def test_the_same_paragraph_in_two_reports(desk: Desk) -> None:
     hits = [hit.passage_id for hit in result.outcome.retrieved]
     assert hits.index(TRAFFIC) < hits.index(again)  # both are hits
     (prompt,) = desk.called("writer")
-    received = [passage["passage_id"] for passage in json.loads(prompt)["passages"]]
+    received = [passage["passage_id"] for passage in result.outcome.passages]
+    assert len(json.loads(prompt)["passages"]) == len(received)  # under short names
     assert TRAFFIC in received and again not in received
 
 
@@ -87,12 +108,140 @@ async def test_weak_evidence(desk: Desk) -> None:
 async def test_a_question_on_the_current_view(desk: Desk) -> None:
     desk.route("report_question", PIPELINES, time_intent="current")
     desk.write(claim("Crude oil made up 70% of the volume.", "RPT000201_v1_0002", numbers=["70%"]))
-    result = await desk.ask("Throughput rose 2.1 1.84 liquids 2023 rest ZZPL")
+    result = await desk.ask(THROUGHPUT)
     first, second = desk.queries
     assert clause(first, "published_at") == "2024-09-26T09:00:00Z"
     assert clause(second, "published_at") is None
+    # One embedding of the question serves both queries.
+    assert len(desk.called("embed")) == 1 and first.vector == second.vector
+    assert first.vector is not None
+    recorded = [[c.field for c in clauses] for clauses in result.outcome.filters]
+    assert [fields.count("published_at") for fields in recorded] == [1, 0]
+    assert result.events.count(SEARCHING) == 2
     assert result.notices == ["older_evidence"] and result.shown.blocks[0].kind == "notice"
     assert result.sentences[0].labels == ["older_evidence"]
+
+
+async def test_the_last_12_months_hold_the_evidence(desk: Desk) -> None:
+    desk.route("report_question", RAIL, time_intent="current")
+    desk.write(FLAT)
+    result = await desk.ask(QUESTION)
+    assert result.text == FLAT["text"] and result.notices == []
+    # The query without the window left with the other one, and the turn holds nothing of it.
+    window, other = desk.queries
+    assert clause(other, "published_at") is None
+    (recorded,) = result.outcome.filters
+    assert "published_at" in [c.field for c in recorded]
+    hits = [hit.passage["passage_id"] for hit in await desk.search.query(window)]
+    assert [hit.passage_id for hit in result.outcome.retrieved] == hits
+    gate = result.shown.checks and result.shown.checks.evidence_gate
+    assert gate and gate.kept + gate.dropped == len(hits)
+    assert result.events.count(SEARCHING) == 1
+
+
+async def test_a_fault_of_the_query_without_the_window(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail(asked: Any) -> None:
+        if clause(asked, "published_at") is None:
+            raise Unavailable("The index gives no reply")
+
+    on_each_query(desk, monkeypatch, fail)
+    desk.write(FLAT)
+    # The last 12 months answer, so the other query does not count, and neither does its fault.
+    desk.route("report_question", RAIL, time_intent="current")
+    result = await desk.ask(QUESTION)
+    assert result.text == FLAT["text"] and len(desk.queries) == 2
+    assert result.outcome.control.degraded == [] and len(result.outcome.filters) == 1
+    # They hold no evidence, so the other query counts, and its fault ends the turn.
+    desk.route("report_question", PIPELINES, time_intent="current")
+    result = await desk.ask(THROUGHPUT)
+    assert result.decline[0] == "service_problem"
+    assert result.outcome.control.degraded == ["search_unavailable"]
+    assert len(result.outcome.filters) == 2 and result.events.count(SEARCHING) == 2
+
+
+@pytest.mark.parametrize("fault", ["index", "ranker"])
+async def test_a_fault_of_the_query_on_the_last_12_months(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    find = desk.search.query
+
+    async def query(asked: Any) -> Any:
+        window = clause(asked, "published_at") is not None
+        if window and fault == "index":
+            raise Unavailable("The index gives no reply")
+        desk.search.ranker_fails = window and fault == "ranker"
+        try:
+            return await find(asked)
+        finally:
+            desk.search.ranker_fails = False
+
+    monkeypatch.setattr(desk.search, "query", query)
+    # The query without the window holds good evidence, and it does not stand in for the other.
+    desk.route("report_question", PIPELINES, time_intent="current")
+    result = await desk.ask(THROUGHPUT)
+    assert len(result.outcome.filters) == 1 and "older_evidence" not in result.notices
+    if fault == "index":
+        assert result.decline[0] == "service_problem"
+        assert result.outcome.control.degraded == ["search_unavailable"]
+    else:
+        assert result.notices == ["passage_only"] and not desk.called("writer")
+        assert result.outcome.control.degraded == ["ranker_unavailable"]
+
+
+async def test_no_query_outlives_its_search(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    every, both = False, asyncio.Event()
+
+    async def no_reply(asked: Any) -> None:
+        if every and len(desk.queries) == 2:
+            both.set()
+        if every or clause(asked, "published_at") is None:
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:  # a client takes some passes of the loop to stop
+                await asyncio.sleep(0)
+                await asyncio.sleep(0)
+                raise
+
+    on_each_query(desk, monkeypatch, no_reply)
+    desk.route("report_question", RAIL, time_intent="current")
+    desk.write(FLAT)
+    tasks = asyncio.all_tasks()
+    async with asyncio.timeout(5):  # a search that waits for a query with no reply ends here
+        # The last 12 months answer, and the query without the window still waits for its reply.
+        result = await desk.ask(QUESTION)
+        assert result.text == FLAT["text"] and asyncio.all_tasks() == tasks
+        # The turn is cancelled while both queries wait.
+        every = True
+        turn = asyncio.create_task(desk.ask(QUESTION))
+        await both.wait()
+        turn.cancel()
+        await asyncio.gather(turn, return_exceptions=True)
+        assert turn.cancelled() and asyncio.all_tasks() == tasks
+
+
+async def test_two_queries_at_the_same_time_are_timed_once(
+    desk: Desk, clock: TestClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def slow(_: Any) -> None:
+        clock.advance(milliseconds=300)
+        await asyncio.sleep(0)  # the other query leaves before this one comes back
+
+    embed = desk.fakes.embed
+
+    async def slow_embed(asked: Any) -> Any:
+        clock.advance(milliseconds=100)
+        return await embed(asked)
+
+    on_each_query(desk, monkeypatch, slow)
+    monkeypatch.setattr(desk.fakes, "embed", slow_embed)
+    desk.route("report_question", PIPELINES, time_intent="current")
+    result = await desk.ask(THROUGHPUT)
+    # The clock moved by 100 ms for the embedding, and by 600 ms while the two queries were on
+    # their way.
+    assert len(result.outcome.filters) == 2
+    assert result.outcome.timings_ms["search"] == pytest.approx(700)
 
 
 async def test_first_words(desk: Desk) -> None:
@@ -604,6 +753,32 @@ async def test_the_embedding_is_unavailable(desk: Desk) -> None:
     result = await desk.ask(QUESTION)
     assert result.shown.status == "answered"
     assert [query.vector for query in desk.queries] == [None]
+    assert result.outcome.control.degraded == ["embedding_unavailable"]
+
+
+async def test_a_failed_embedding_is_not_kept(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    step = {"kind": "search", "question": QUESTION, "companies": [RAIL], "lookup": None}
+    steps: list[Any] = [step | {"step_id": name, "depends_on": []} for name in ("s1", "s2")]
+    desk.route("multi_step", RAIL)
+    desk.reply("planner", {"steps": steps})
+    desk.write(FLAT)
+    await desk.ask(QUESTION)
+    # The two steps ask the same question: the second one uses the embedding of the first.
+    assert len(desk.queries) == 2 and len(desk.called("embed")) == 1
+
+    embed = desk.fakes.embed
+
+    async def fails_once(asked: Any) -> Any:
+        try:
+            return await embed(asked)
+        finally:
+            desk.fakes.unavailable = frozenset()
+
+    monkeypatch.setattr(desk.fakes, "embed", fails_once)
+    desk.fakes.unavailable = {"embed"}
+    result = await desk.ask(QUESTION)
+    assert [query.vector is None for query in desk.queries] == [True, False]
+    assert result.text == FLAT["text"]
     assert result.outcome.control.degraded == ["embedding_unavailable"]
 
 

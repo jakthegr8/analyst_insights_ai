@@ -892,7 +892,8 @@ Paths A, B and C2 call one function. No other code queries the indexes.
    points in one study.
    - A current-view question keeps documents from the last 12 months (starting value).
    - If the gate fails, one fallback search runs without the window. The answer labels the result
-     as older.
+     as older. The two searches may be sent at the same time: the fallback counts only when the
+     gate fails.
    - History questions have no window.
    - Replaced and withdrawn versions are not in the index.
 7. **Fallbacks.**

@@ -11,7 +11,7 @@ allowed_ips = ["203.0.113.7/32"]
 # deployments in Sweden Central on 2026-12-24. Read the prices of your region and your models
 # at https://prices.azure.com/api/retail/prices: a price there is for 1,000 tokens.
 model_prices_usd_per_token = {
-  chat-small  = { input = 0.0000004, output = 0.0000016 }
+  chat-small  = { input = 0.000000484, output = 0.000001936 }
   chat-load   = { input = 0.000000484, output = 0.000001936 }
   chat-writer = { input = 0.000003025, output = 0.0000121 }
   embedding   = { input = 0.000000158, output = 0 }
@@ -21,4 +21,4 @@ model_prices_usd_per_token = {
 # name         = "aia-poc" # the start of every resource name
 # location     = "swedencentral"
 # app_size     = "B1"
-# app_settings = { AIA_SUGGESTION_WAIT_S = "15" }
+# app_settings = { AIA_COST_CAP_USD_PER_DAY = "10" }

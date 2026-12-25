@@ -25,16 +25,29 @@ from the subscription, so no file holds the name of an environment. The setting 
 start of every name: another value makes a second environment in the same subscription.
 
 The model of a deployment is a setting of the files, not of the application: the defaults are
-models that a new subscription has quota for and that still take a new deployment. A deployment
-of the kind `GlobalStandard` may process a request in any Azure region; choose a regional or a
-data-zone kind when the content must stay in one geography. The describer and the summariser
-have a deployment of their own, `chat-load`, on the regional quota of the same small model: a
-load of several reports at once then does not use up the tokens a minute of the questions. The
-storage account has one lifecycle rule: it removes, after one day, what a live test wrote under
-`test/`. The files own the lifecycle rules of the account.
+models that a new subscription has quota for and that still take a new deployment. Every default
+deployment is of the regional kind `Standard`: a request is processed in the region of the
+Foundry resource. A deployment of the kind `GlobalStandard` may process a request in any Azure
+region, and in the measure of 2026-12-25 the first word of its reply came about one second later
+than from the regional kind of the same model: it is not for a role of a question, and for no
+role when the content must stay in one geography (choose a regional or a data-zone kind then).
+The describer and the summariser have a deployment of their own, `chat-load`: their calls do not
+count against the tokens a minute of the questions. Two calls of a load still do: the check of a
+generated summary is a support call on `chat-small`, once for each report that gets such a
+summary, with up to 60,000 tokens of the text of the report, and the passages of a report are
+embedded on `embedding`, the deployment that embeds each question. `chat-small` and `chat-load`
+are the same small model, and each takes half of its regional quota. The storage account has one
+lifecycle rule: it removes, after one day, what a live test wrote under `test/`. The files own
+the lifecycle rules of the account.
 
 The storage account and the search service refuse `terraform destroy`: they hold the reports,
 the records and the index.
+
+#### Scenario: The model deployments stay in the region
+
+- **WHEN** the Terraform files are read
+- **THEN** every default model deployment is of the kind `Standard`
+- **AND** `chat-small` and `chat-load` together take no more than 200 thousand tokens a minute
 
 ### Requirement: Every sign-in is Microsoft Entra ID
 
@@ -75,13 +88,19 @@ of this stack.
 ### Requirement: One process serves the application
 
 The web application SHALL run on one instance of a Linux plan, size Basic B1 by default, with
-Python 3.12, HTTPS only and Always On. It starts one `uvicorn` process with no access log: the
-sessions, the limits and the lists are in the memory of that process
+Python 3.12, HTTPS only, Always On and HTTP/2: the front end of the platform speaks HTTP/2 to
+the browser, and HTTP/1.1 to the application. It starts one `uvicorn` process with no access
+log: the sessions, the limits and the lists are in the memory of that process
 ([03-accounts-and-sessions.md](03-accounts-and-sessions.md)). Its settings are the `AIA_`
 settings of the Azure adapters, made from the resources of the files, with the roles of the
 model deployments and the price of each deployment. The setting `app_settings` adds more
 `AIA_` settings. The output `settings` gives the same values as `export` lines for a run on the
 machine of an engineer.
+
+#### Scenario: The web application answers over HTTP/2
+
+- **WHEN** the Terraform files are read
+- **THEN** HTTP/2 is on for the web application
 
 ### Requirement: One command deploys
 

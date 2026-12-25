@@ -11,9 +11,11 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Any
 
+import aiohttp
 from azure.core import AsyncPipelineClient
 from azure.core.exceptions import AzureError, ClientAuthenticationError
 from azure.core.pipeline.policies import AsyncBearerTokenCredentialPolicy, AsyncRetryPolicy
+from azure.core.pipeline.transport import AioHttpTransport
 from azure.core.rest import HttpRequest
 from azure.identity.aio import DefaultAzureCredential
 
@@ -26,6 +28,20 @@ SEARCH_SCOPE = "https://search.azure.com/.default"
 # shortcut: one wait that the service asks for can still be longer than this limit, because the
 # policy sleeps it in full before it gives up. Cut the wait when a question hangs on it.
 RETRY_LIMIT_S = 60
+
+# A user reads for longer than the default idle time, and a new connection costs two round trips.
+# The services end an idle connection later than this, so the client ends it first: after 122 s
+# (search) and 131 s (the Foundry resource), measured on 2026-12-25. The file store keeps the
+# 15 s of its library: the check of the list files uses it every 5 s.
+IDLE_S = 60
+
+# The library sends a POST again after a reply of 500, 503 or 504, and after a reply that names a
+# wait (`Retry-After`): not when the service ended the connection in the moment of the request. A
+# POST that only reads is safe to send again. With these keys it goes out once more when the
+# connection ended or was not made (a connection that is not made in time is waited for twice),
+# and, as a GET, up to 3 more times after a reply of 408, 429 or 502. One that got no reply in
+# time does not go out again: a question waits for its read timeout once.
+READ_AGAIN: dict[str, Any] = {"retry_on_methods": ("POST",), "retry_read": 0, "retry_connect": 1}
 
 NO_SIGN_IN = "No Azure sign-in was found: sign in with `az login`, or give the app an identity"
 
@@ -75,6 +91,26 @@ def unavailable(service: str, error: Exception) -> Unavailable:
     return fault(service, message, status=status, error=error)
 
 
+class Transport(AioHttpTransport):  # type: ignore[misc]  # the library gives the class no type
+    """The HTTP transport of an Azure client. Its session keeps an idle connection for `IDLE_S`."""
+
+    session: aiohttp.ClientSession | None
+
+    async def open(self) -> None:
+        # As the library does, the session is made at the first call and not sooner: a connector
+        # needs the event loop, and a command-line tool builds its adapters before the loop runs.
+        if not self.session and not self._has_been_opened:
+            self.session = aiohttp.ClientSession(
+                connector=aiohttp.TCPConnector(keepalive_timeout=IDLE_S),
+                # What the library sets for a session of its own: the proxy of the environment,
+                # no cookie, and a compressed reply that the library unpacks itself.
+                trust_env=self._use_env_settings,
+                cookie_jar=aiohttp.DummyCookieJar(),
+                auto_decompress=False,
+            )
+        await super().open()
+
+
 @dataclass(frozen=True)
 class Reply:
     status: int
@@ -101,6 +137,7 @@ class AiRest:
                 ),
                 AsyncBearerTokenCredentialPolicy(credential(), AI_SCOPE),
             ],
+            transport=Transport(),
         )
 
     async def call(
@@ -113,8 +150,10 @@ class AiRest:
         content: bytes | None = None,
         content_type: str | None = None,
         timeout_s: float = 30.0,
+        reads: bool = False,
     ) -> Reply:
-        """One call. `path` starts with `/`, or is a whole address of this resource.
+        """One call. `path` starts with `/`, or is a whole address of this resource. `reads` says
+        that a POST changes nothing at the service: see `READ_AGAIN`.
 
         A status of 500 or more, 408 or 429 raises `Unavailable`. Any other status comes back:
         the caller decides what a 400 means.
@@ -129,7 +168,10 @@ class AiRest:
         )
         try:
             response = await self._client.send_request(
-                request, connection_timeout=10, read_timeout=timeout_s
+                request,
+                connection_timeout=10,
+                read_timeout=timeout_s,
+                **(READ_AGAIN if reads else {}),
             )
         except AzureError as error:
             raise unavailable("The AI resource", error) from None

@@ -34,6 +34,19 @@ address of the settings that does not start with `https://` stops the start, bec
 goes to that address. A fault carries the class of the error and the status of the service, and
 not the text or the chain of the error of a library: such a text can name a tenant or an address.
 
+The client of the model calls, the client of the other routes of the Foundry resource (Prompt
+Shields, the personal-data check, the parser) and the client of the passages of the index keep an
+idle connection open for 60 seconds, not for the 5 to 15 seconds of the libraries: a user reads an
+answer for longer than that, and a new connection costs two round trips. A service can end an
+idle connection in the moment of a request. The model client sends such a request again. The
+two other clients send it once more when it is a POST that only reads (a query, a count, a
+Prompt Shields call, a personal-data check), and not when such a POST got no reply in time.
+Such a POST is also tried once more when its connection is not made, so it can wait twice for a
+connection (10 seconds each), and it is sent up to 3 more times after a reply of 408, 429 or
+502, as a GET is. The file store and the client of the index definition keep the idle time of
+their library, 15 seconds: the check of the list files uses the file store every 5 seconds, so
+its connections stay open, and the index definition is read only at a load.
+
 #### Scenario: A laptop with no Azure sign-in
 
 - **WHEN** an adapter makes its first call and no sign-in exists
@@ -45,6 +58,19 @@ not the text or the chain of the error of a library: such a text can name a tena
 - **WHEN** a service answers with a status of 500 or more, with 408 or with 429 after the tries of
   the adapter, or does not answer in time
 - **THEN** the adapter raises `Unavailable` and no other error
+
+#### Scenario: An idle connection
+
+- **WHEN** one of these three clients has made a call and makes no other
+- **THEN** the client keeps its connection open for 60 seconds
+- **AND** the adapter closes the connection when the adapter is closed
+
+#### Scenario: A connection that the service ended
+
+- **WHEN** the service ends an idle connection in the moment of a query, a count, a Prompt
+  Shields call or a personal-data check
+- **THEN** the adapter sends the request once more, and the call returns the reply
+- **AND** a request that got no reply in time is not sent again
 
 ### Requirement: The Azure adapters pass the conformance test set on the live services
 
@@ -298,6 +324,10 @@ entry with no `input` or no `output` price. The daily cost cap counts a missing 
 - `upsert` waits until the service shows its own write. Two calls that write the same passage
   at the same time take the mark from each other: one loader runs at a time.
 - The parser fetches at most 100 pictures of one report.
+- The start of a parse and a write to the index are not sent again when the service ends the
+  connection in the moment of the request: the first one may have arrived. The call raises
+  `Unavailable`, and the report fails in that run. A run with `--rebuild-index` stops at that
+  write: start it again.
 - The synonym map widens an abbreviation in a question to its long form. It widens a long form
   to its abbreviation only when the question holds the long form in quotation marks: that is a
   rule of the service. The vector part of the query covers the other direction.

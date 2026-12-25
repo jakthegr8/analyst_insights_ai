@@ -154,10 +154,46 @@ describe('ReportViewerComponent', () => {
     expect(library().src).toBe(file);
   });
 
+  it('is on the page before the file, with no document: its code loads meanwhile', () => {
+    const request = new Subject<Blob>();
+    doubles.api.getReportFile.and.returnValue(request);
+    open({ page: 3 });
+    expect(library().src).toBeUndefined();
+    expect(library().page).toBe(3);
+    expect(fixture.nativeElement.textContent).toContain('Loading the report…');
+    expect(page(fixture).has('viewer-page')).toBeFalse();
+    request.next(file);
+    fixture.detectChanges();
+    expect(library().src).toBe(file);
+    expect(fixture.nativeElement.textContent).toContain('Loading the report…');
+    pagesLoaded();
+    expect(fixture.nativeElement.textContent).not.toContain('Loading the report…');
+  });
+
+  it('Another report in the same part: a new viewer of the library, with no earlier file', () => {
+    const second = new Subject<Blob>();
+    doubles.api.getReportFile.and.returnValues(of(file), second);
+    open();
+    pagesLoaded();
+    const first = library();
+    expect(first.src).toBe(file);
+
+    fixture.componentRef.setInput('document_id', 'RPT000124');
+    fixture.detectChanges();
+    // The viewer that held the first file is gone: it cannot show that file late.
+    expect(library()).not.toBe(first);
+    expect(library().src).toBeUndefined();
+    expect(page(fixture).has('viewer-page')).toBeFalse();
+    const other = new Blob(['%PDF other'], { type: 'application/pdf' });
+    second.next(other);
+    fixture.detectChanges();
+    expect(library().src).toBe(other);
+  });
+
   it('shows the file of a started request, and asks for none itself', () => {
     const request = new Subject<Blob>();
     open({ startedFile: new StartedFile('RPT000123', request) });
-    expect(library()).toBeUndefined();
+    expect(library().src).toBeUndefined();
     request.next(file);
     request.complete();
     fixture.detectChanges();

@@ -111,12 +111,13 @@ export class ReportComponent implements OnInit, OnDestroy {
     // The file is asked for now, and not when the viewer is on the page: that is after the reply
     // of `getReport`. Each open asks again: a report can be withdrawn or restricted in between.
     this.startedFile = new StartedFile(this.documentId, this.api.getReportFile(this.documentId));
+    // The starter questions need the number of the report only, so they are asked for now too.
+    this.loadStarters();
     this.loading = this.api.getReport(this.documentId).subscribe({
       next: (report) => {
         this.report = report;
         this.tab.setTitle(`${report.title} · Analyst Insights AI`);
         this.loader.stop('report');
-        this.loadStarters();
       },
       error: (error: HttpErrorResponse) => {
         const code = (error.error as ApiError | null)?.error?.code;
@@ -151,6 +152,8 @@ export class ReportComponent implements OnInit, OnDestroy {
       origin: 'report',
       action: length === 'long' ? 'summary_long' : 'summary_short',
       scope: { document_id: this.documentId },
+      // No follow-up shows under a summary, so none is asked for: the turn ends sooner.
+      suggestions: false,
     });
   }
 

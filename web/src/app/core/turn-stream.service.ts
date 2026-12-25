@@ -41,10 +41,13 @@ export class TurnStreamService {
             failures = 0;
             // A new event source cannot send `Last-Event-ID`: the server starts from 1 again.
             const id = Number(message.lastEventId);
-            if (id && id <= lastId) return;
+            // The last event always passes: for a turn that the server no longer holds, or that
+            // shows as a decline now, the stream is a lone `done` with the identifier 1.
+            const last = name === 'done' || name === 'failed';
+            if (id && id <= lastId && !last) return;
             lastId = id || lastId;
             subscriber.next({ event: name, data: JSON.parse(message.data) } as StreamEvent);
-            if (name === 'done' || name === 'failed') subscriber.complete();
+            if (last) subscriber.complete();
           });
         }
         source.addEventListener('error', () => {

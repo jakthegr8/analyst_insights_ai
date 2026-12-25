@@ -363,7 +363,7 @@ The front end is a single-page application. The release pipeline builds it to st
 | Part | Choice | Notes |
 |---|---|---|
 | Framework | Angular 19.2, pinned to the last 19.2 patch: 19.2.25 | TypeScript. This is Angular, not AngularJS |
-| Structure | NgModules. Each component has `standalone: false` | One feature module for each screen, loaded on demand with `loadChildren` |
+| Structure | NgModules. Each component has `standalone: false` | One feature module for each screen, with code of its own (`loadChildren`): the first screen fetches its own, and the code of the others is fetched ahead |
 | Screens | Sign-in, ask, report, search and coverage | The admin screens are feature modules of the same workspace. The admin application serves them |
 | Routing | Hash routing: `RouterModule.forRoot(routes, { useHash: true })` | An address has the form `/#/ask`. The server needs no fallback route |
 | Forms | Template-driven forms with `ngModel` | |

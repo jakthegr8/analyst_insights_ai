@@ -44,7 +44,7 @@ def no_evidence(a: Answer, *, in_report: bool) -> Declined:
     return Declined("no_evidence", texts.text("decline.no_evidence"))
 
 
-def _prompt(a: Answer, task: Task, passages: Sequence[Passage]) -> str:
+def _prompt(a: Answer, task: Task, passages: Sequence[Passage], names: Mapping[str, str]) -> str:
     return json.dumps(
         {
             "task": task,
@@ -53,7 +53,10 @@ def _prompt(a: Answer, task: Task, passages: Sequence[Passage]) -> str:
                 {"company_key": key, "name": a.company_name(key)} for key in a.company_keys
             ],
             "facts": [fact.as_json() for fact in a.shown.facts],
-            "passages": [{name: p[name] for name in _FOR_THE_WRITER} for p in passages],
+            "passages": [
+                {field: p[field] for field in _FOR_THE_WRITER} | {"passage_id": name}
+                for name, p in zip(names, passages, strict=True)
+            ],
         },
         ensure_ascii=False,
     )
@@ -73,6 +76,9 @@ async def write(
         a.degrade("passage_only_setting")
         return False
     sent = {passage["passage_id"]: passage for passage in passages}
+    # A claim names its passages, and the length of the reply is most of the time of the call.
+    # So the prompt of this call gives each passage a short name in the place of its key.
+    names = {f"p{number}": p["passage_id"] for number, p in enumerate(passages, start=1)}
     a.outcome.passages = list(passages)
     for retrieved in a.outcome.retrieved:
         retrieved.sent = retrieved.sent or retrieved.passage_id in sent
@@ -82,12 +88,12 @@ async def write(
     a.outcome.prompts["writer"] = version
     await a.status("writing")
     stream = ports().models.stream_items(
-        "writer", system, _prompt(a, task, passages), Claim.model_json_schema()
+        "writer", system, _prompt(a, task, passages, names), Claim.model_json_schema()
     )
     labels: Labels = ["partial"] if partial else []
     with a.timed("writing"):
         try:
-            claims = await _release_claims(a, stream, sent, labels)
+            claims = await _release_claims(a, stream, sent, names, labels)
         except Unavailable:
             return False
         finally:
@@ -106,7 +112,11 @@ async def write(
 
 
 async def _release_claims(
-    a: Answer, stream: AsyncIterator[StreamItem], sent: dict[str, Passage], labels: Labels
+    a: Answer,
+    stream: AsyncIterator[StreamItem],
+    sent: dict[str, Passage],
+    names: Mapping[str, str],
+    labels: Labels,
 ) -> int:
     """The number of claims. Raises `Unavailable` for the writer and for the support check.
 
@@ -130,7 +140,7 @@ async def _release_claims(
                     ahead.put_nowait(item)
                     continue
                 await slots.acquire()  # the reader goes no further ahead of the release
-                checks.append(asyncio.create_task(_check(a, item.data, sent)))
+                checks.append(asyncio.create_task(_check(a, item.data, sent, names)))
                 ahead.put_nowait(checks[-1])
         except Exception as fault:  # raised at its place in the order, after the claims before it
             ahead.put_nowait(fault)
@@ -147,10 +157,22 @@ async def _release_claims(
 
 
 async def _check(
-    a: Answer, data: Mapping[str, Any], sent: dict[str, Passage]
+    a: Answer, data: Mapping[str, Any], sent: dict[str, Passage], names: Mapping[str, str]
 ) -> tuple[Claim, Verdict]:
+    """Give each short name of the claim its key again, then run the checks.
+
+    Nothing reads the claim before this, so a check, a source and the record hold keys. The
+    writer knows a passage by the name of its prompt only. Any other word stays as written and
+    names a passage that was not sent: also the key of one that was, which no prompt gave.
+    """
     claim = Claim.model_validate(data)
-    return claim, await check_claim(a, claim, sent)
+    unknown = {one for one in claim.passage_ids if one not in names}
+    claim.passage_ids = [names.get(one, one) for one in claim.passage_ids]
+    for number in claim.numbers:
+        number.passage_id = names.get(number.passage_id, number.passage_id)
+    # A key that the writer wrote itself must find no passage: the checks get `sent` without it.
+    known = {key: passage for key, passage in sent.items() if key not in unknown}
+    return claim, await check_claim(a, claim, known)
 
 
 async def _in_order(a: Answer, ahead: _Ahead, slots: asyncio.Semaphore, labels: Labels) -> int:

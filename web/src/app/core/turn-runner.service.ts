@@ -56,18 +56,28 @@ export class TurnRunnerService {
           suggestions: [],
           record_saved_at: null,
         };
-        const failed: StreamEvent = {
-          event: 'failed',
-          data: { error: { code: 'service_problem', message: '' } },
-        };
-        const events = this.stream.open(accepted.turn_id).pipe(catchError(() => of(failed)));
-        this.running += 1;
-        return concat(of(started), events.pipe(scan(applyEvent, started))).pipe(
-          finalize(() => {
-            this.running -= 1;
-            this.ended.next();
-          }),
-        );
+        return this.follow(started);
+      }),
+    );
+  }
+
+  /**
+   * Gives a turn that runs at the server, and the turn again after each event, and completes
+   * when it ends. A screen that read the turn late follows it with this. The stream starts at
+   * the first event again, so the blocks and the sources of the turn are built from it anew.
+   */
+  follow(turn: Turn): Observable<ShownTurn> {
+    const started: ShownTurn = { ...turn, blocks: [], sources: [] };
+    const failed: StreamEvent = {
+      event: 'failed',
+      data: { error: { code: 'service_problem', message: '' } },
+    };
+    const events = this.stream.open(turn.turn_id).pipe(catchError(() => of(failed)));
+    this.running += 1;
+    return concat(of(started), events.pipe(scan(applyEvent, started))).pipe(
+      finalize(() => {
+        this.running -= 1;
+        this.ended.next();
       }),
     );
   }

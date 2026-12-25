@@ -26,7 +26,7 @@ describe('AppComponent', () => {
     expect(page.querySelector('router-outlet')).not.toBeNull();
   });
 
-  it('has a route for each screen of the contract, each loaded when it is opened', () => {
+  it('has a route for each screen of the contract, each with code of its own', () => {
     const screens = routes.filter((route) => route.loadChildren);
     expect(screens.map((route) => route.path)).toEqual([
       'sign-in',

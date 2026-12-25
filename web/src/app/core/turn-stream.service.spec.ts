@@ -87,6 +87,22 @@ describe('TurnStreamService and TurnRunnerService', () => {
     expect(FakeEventSource.all[1].readyState).toBe(FakeEventSource.CLOSED);
   }));
 
+  it('lets the last event through when a lost connection is opened again', fakeAsync(() => {
+    const seen: string[] = [];
+    let completed = false;
+    TestBed.inject(TurnStreamService)
+      .open(TURN_ID)
+      .subscribe({ next: ({ event }) => seen.push(event), complete: () => (completed = true) });
+    for (const id of [1, 2, 3]) FakeEventSource.all[0].send('block', block(), id);
+    FakeEventSource.all[0].fail(true);
+    tick(2000);
+    // The server no longer holds the turn: the new connection gives one `done`, with identifier 1.
+    FakeEventSource.all[1].send('done', turn(), 1);
+    expect(seen).toEqual(['block', 'block', 'block', 'done']);
+    expect(completed).toBeTrue();
+    expect(FakeEventSource.all[1].readyState).toBe(FakeEventSource.CLOSED);
+  }));
+
   it('leaves a connection that the browser itself opens again', fakeAsync(() => {
     TestBed.inject(TurnStreamService).open(TURN_ID).subscribe();
     FakeEventSource.all[0].fail(false);

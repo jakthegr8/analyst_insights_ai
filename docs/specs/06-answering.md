@@ -330,6 +330,9 @@ with "No evidence".
 - **THEN** the query holds a clause for the last 12 months
 - **AND** when the gate fails, one more query runs without that clause, and an answer from it
   starts with the notice `older_evidence`
+- **AND** the two queries may be sent at the same time: the query without the clause counts, and
+  the turn record holds its filter and its hits, only when the gate of the first query fails
+- **AND** a query that does not count is stopped, and a fault of it is not recorded
 
 ### Requirement: Code sends the source line before the writer starts
 
@@ -348,6 +351,12 @@ The writer SHALL return `claim` items through `Models.stream_items`. Each claim 
 with the passages and facts it rests on. A prompt SHALL mark every passage as data, with its
 identifier, its report date, its report currency and its `view`. The prompts are files in
 `app/prompts/`, each with a version.
+
+The identifier of a passage in the writer prompt is a short name (`p1`, `p2` and so on, in the
+order of the prompt) in the place of its key, and a claim names its passages by these names: the
+length of the reply is most of the time of the call. Code SHALL give each name its key again when
+it reads the claim, before any check, so a check, a source and the turn record hold keys; any
+other word in the place of a name, also the key of a passage, names a passage that was not sent.
 
 The facts card is the list of the `fact` items of the turn, as JSON. Code builds it from the
 lookups and the report boxes, puts it into the writer prompt and stores it in `turn.facts`.
@@ -379,6 +388,18 @@ lookups and the report boxes, puts it into the writer prompt and stores it in `t
 - **THEN** the turn record holds the claim with its failed citation check
 - **AND** it counts as no claim: no notice takes its place, and a turn with no other claim
   declines with `no_evidence`, as if the writer had returned none
+
+#### Scenario: A short name in a claim
+
+- **WHEN** the writer gets 3 passages
+- **THEN** its prompt names them `p1`, `p2` and `p3`, and holds no key of a passage
+- **AND** for a claim that names `p2`, the checks, the source and the turn record hold the key of
+  the second passage, also in the list `numbers`
+
+#### Scenario: A name that the prompt did not give
+
+- **WHEN** a claim names `p9` after 3 passages were sent, or names a passage by its key
+- **THEN** the claim fails check 1, as a claim does that cites a passage that was not sent
 
 #### Scenario: A calculation
 

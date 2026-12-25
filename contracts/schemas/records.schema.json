@@ -75,9 +75,9 @@
         },
         "router": { "description": "Null when the turn stopped before the router, or ran no router.", "oneOf": [{ "type": "null" }, { "$ref": "answer.schema.json#/$defs/router_output" }] },
         "plan": { "oneOf": [{ "type": "null" }, { "$ref": "answer.schema.json#/$defs/plan" }] },
-        "filters": { "description": "The filter of each search of the turn, in order.", "type": "array", "items": { "type": "array", "items": { "$ref": "#/$defs/clause" } } },
+        "filters": { "description": "The filter of each search that the turn read, in order. On the current view the search without the window is sent ahead, and it is listed only when the turn read it: docs/specs/06-answering.md.", "type": "array", "items": { "type": "array", "items": { "$ref": "#/$defs/clause" } } },
         "retrieved": {
-          "description": "Every passage a search returned, and whether it went to the writer.",
+          "description": "Every passage that a listed search returned, and whether it went to the writer.",
           "type": "array",
           "items": {
             "type": "object",

@@ -172,9 +172,9 @@ after the other. Whatever the number:
 
 The descriptions of the tables and charts of one report are asked for at the same time, and a
 run holds at most 4 times `load_concurrency` description calls open. The ceiling for the setting
-is the limit of the model deployments in tokens a minute: above it the service refuses calls. A
-describer or summariser call is tried 6 times, because a report that was loaded with no
-description is not loaded again by the next run.
+is the limit of the model deployments in tokens a minute and in requests a minute: above either
+the service refuses calls. A describer or summariser call is tried 6 times, because a report
+that was loaded with no description is not loaded again by the next run.
 
 #### Scenario: Several reports at the same time
 

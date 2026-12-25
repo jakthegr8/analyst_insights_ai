@@ -87,9 +87,8 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> Wire:
     """No sign-in, no model service and no fetch of the encoding file."""
     wire = Wire()
 
-    def client(**settings: Any) -> openai.AsyncOpenAI:
-        transport = httpx2.MockTransport(wire)
-        return openai.AsyncOpenAI(**settings, http_client=httpx2.AsyncClient(transport=transport))
+    def client(**settings: Any) -> httpx2.AsyncClient:
+        return openai.DefaultAsyncHttpx2Client(**settings, transport=httpx2.MockTransport(wire))
 
     async def token() -> str:
         return "sample"
@@ -99,7 +98,7 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> Wire:
             assert disallowed_special == ()
             return [0] * len(text.split())
 
-    monkeypatch.setattr(azure_models, "AsyncOpenAI", client)
+    monkeypatch.setattr(azure_models, "DefaultAsyncHttpx2Client", client)
     monkeypatch.setattr(azure_models, "get_bearer_token_provider", lambda *_: token)
     monkeypatch.setattr(azure_models, "_encoding", Words)
     return wire
@@ -192,6 +191,30 @@ def test_a_role_with_no_deployment_stops_the_start(name: str) -> None:
         AzureModels(URL, deployments)
     with pytest.raises(ValueError, match=name):
         AzureModels(URL, DEPLOYMENTS | {name: ""})
+
+
+# --- The connections -----------------------------------------------------------------------
+
+
+async def test_an_idle_connection_to_the_models_stays_open_for_60_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Scenario: An idle connection."""
+    # The HTTP client as the adapter builds it: here no wire stands in for it.
+    monkeypatch.setattr(azure_models, "DefaultAsyncHttpx2Client", openai.DefaultAsyncHttpx2Client)
+    models = AzureModels(URL, DEPLOYMENTS)
+    http = models._client._client
+    assert isinstance(http._transport, httpx2.AsyncHTTPTransport)
+    pool = http._transport._pool
+    assert pool._keepalive_expiry == 60
+    # The other defaults of the library stay: its limits, and a redirect is followed.
+    usual = openai.DEFAULT_CONNECTION_LIMITS
+    assert pool._max_keepalive_connections == usual.max_keepalive_connections
+    assert pool._max_connections == usual.max_connections and http.follow_redirects
+    # The load client is on the same connections, so one close ends them all.
+    assert models._load_client._client is http
+    await models.aclose()
+    assert http.is_closed
 
 
 # --- The schema that goes to the service ---------------------------------------------------
@@ -594,6 +617,7 @@ async def test_the_shield_has_one_flag_for_each_document_over_many_calls(
     sent = []
     for call in calls:
         assert call["method"] == "POST" and call["path"] == "/contentsafety/text:shieldPrompt"
+        assert call["reads"] is True  # a check changes nothing: it can be sent again
         assert call["params"] == {"api-version": "2024-09-01"}
         assert call["json"]["userPrompt"] == "How far did carloads rise?"
         assert len(call["json"]["documents"]) <= 5

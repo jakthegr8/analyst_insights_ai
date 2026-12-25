@@ -14,9 +14,18 @@
     @if (!pageCount) {
       <p class="aia-wait" role="status">Loading the report…</p>
     }
-    @if (file) {
+    <!-- The viewer is here before the file: its code loads while the file is on its way.
+         Another report gets a new viewer: one that still reads a file would show it late, under
+         the other report.
+         shortcut: a file that comes after the viewer is opened inside the zone of Angular, so
+         each message of the PDF worker checks the screen again (3,136 messages and 34 ms more
+         script time for a scroll through 75 pages, none at the open, measured 2026-12-25). Make
+         the viewer outside the zone when a report has some hundreds of pages or the screen
+         gets costly to check. Not by `detectChanges()` inside `runOutsideAngular` in `load()`:
+         in a trial the "Previous page" button then did nothing. -->
+    @for (viewer of [{ report: document_id }]; track viewer.report) {
       <ngx-extended-pdf-viewer
-        [src]="file"
+        [src]="file ?? undefined"
         [page]="page"
         (pageChange)="show($event)"
         (pagesLoaded)="loaded($event.pagesCount)"

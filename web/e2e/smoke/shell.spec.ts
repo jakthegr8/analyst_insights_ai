@@ -41,6 +41,49 @@ test('A file of the front end is sent compressed: the browser gets the code as g
   await expect(page.locator('aia-root')).not.toContainText('Loading…');
 });
 
+test('The loader goes when the data is there: a field under its veil takes a click at once', async ({
+  page,
+}) => {
+  // The list takes longer than the 0.3 seconds that a loader shows at least: the loader goes
+  // when the list arrives.
+  await page.route(/\/api\/reports\?/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+  const arrived = page.waitForResponse(/\/api\/reports\?/);
+  await page.goto(`/dev/login?as=p01&next=${encodeURIComponent('/#/reports')}`);
+  await arrived;
+  // The library kept its veil over the window for one second more, and the veil took the click.
+  const field = page.getByLabel('Title or file name');
+  await field.click({ timeout: 500 });
+  await expect(field).toBeFocused();
+
+  // With reduced motion the veil goes in one step. The library has taken its class away after
+  // one second: the class is set again here, so that both states of the rule can be read.
+  const veil = page.locator('.ngx-overlay');
+  await expect(veil).toBeHidden();
+  await veil.evaluate((part) => part.classList.add('foreground-closing'));
+  await expect(veil).toHaveCSS('transition-duration', '0.15s');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(veil).toHaveCSS('transition-duration', '0s');
+});
+
+test('The code of the other screens is fetched ahead: a first click asks for no code', async ({
+  page,
+}) => {
+  await page.goto(`/dev/login?as=p01&next=${encodeURIComponent('/#/ask')}`);
+  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'ask');
+  // The fetch ahead needs no click, and ends by itself.
+  await page.waitForLoadState('networkidle');
+  const code: string[] = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'script') code.push(request.url());
+  });
+  await page.getByRole('link', { name: 'Reports', exact: true }).click();
+  await expect(page.getByTestId('report-row')).toHaveCount(5);
+  expect(code).toEqual([]);
+});
+
 // The `test` of `../support/app` fails it on a violation in the console.
 test('The policy does not break a screen: every screen opens, with a report in the viewer', async ({
   page,

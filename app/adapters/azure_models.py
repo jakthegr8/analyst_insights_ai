@@ -12,6 +12,7 @@ import asyncio
 import json
 from base64 import b64encode
 from collections.abc import AsyncIterable, AsyncIterator, Mapping, Sequence
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 from typing import Any, get_args
@@ -20,7 +21,7 @@ import tiktoken
 from azure.core.exceptions import AzureError
 from azure.identity.aio import get_bearer_token_provider
 from jsonschema import Draft202012Validator
-from openai import AsyncOpenAI, OpenAIError
+from openai import DEFAULT_CONNECTION_LIMITS, AsyncOpenAI, DefaultAsyncHttpx2Client, OpenAIError
 from openai.types import CompletionUsage
 from openai.types.chat import (
     ChatCompletionChunk,
@@ -32,7 +33,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 from app import prompts
-from app.adapters._azure import AI_SCOPE, AiRest, credential, unavailable
+from app.adapters._azure import AI_SCOPE, IDLE_S, AiRest, credential, unavailable
 from app.settings import settings
 from contracts.ports import (
     PersonalDataResult,
@@ -355,6 +356,10 @@ class AzureModels:
             api_key=get_bearer_token_provider(credential(), AI_SCOPE),
             timeout=_TIMEOUT_S,
             max_retries=2,
+            # The HTTP client of the library with its defaults, but for the idle time.
+            http_client=DefaultAsyncHttpx2Client(
+                limits=replace(DEFAULT_CONNECTION_LIMITS, keepalive_expiry=IDLE_S)
+            ),
         )
         # The same connections, with more tries: see `_LOAD_TRIES`.
         self._load_client = self._client.with_options(max_retries=_LOAD_TRIES - 1)
@@ -464,7 +469,12 @@ class AzureModels:
 
     async def _post(self, route: str, version: str, body: Mapping[str, Any]) -> Any:
         reply = await self._rest.call(
-            "POST", route, params={"api-version": version}, json=body, timeout_s=_TIMEOUT_S
+            "POST",
+            route,
+            params={"api-version": version},
+            json=body,
+            timeout_s=_TIMEOUT_S,
+            reads=True,
         )
         if reply.status != 200:
             raise Unavailable(f"The AI resource answered with the status {reply.status}")

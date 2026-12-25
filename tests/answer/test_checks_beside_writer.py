@@ -108,7 +108,7 @@ def writer_of(
     then: Exception | None = None,
 ) -> Writer:
     writer = Writer(*claims, then=then)
-    monkeypatch.setattr(desk.fakes, "stream_items", writer.stream_items)
+    monkeypatch.setattr(desk.fakes, "stream_items", desk.by_name(writer.stream_items))
     return writer
 
 

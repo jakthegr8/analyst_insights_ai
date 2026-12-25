@@ -1,5 +1,5 @@
 import { inject, NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
 
 import { sessionGuard } from './core/session.guard';
 import { ViewService } from './core/view.service';
@@ -11,7 +11,8 @@ const start = () => inject(ViewService).askRoute;
 const titled = (screen: string) => `${screen} · Analyst Insights AI`;
 
 /**
- * The routes of docs/contracts.md, section 8. Each screen is loaded when it is first opened.
+ * The routes of docs/contracts.md, section 8. The code of a screen is a file of its own: the first
+ * screen asks for its own, and the code of the others is fetched ahead when it has opened.
  * The chat screen and the report screen have no title here: each names the tab itself, after
  * its conversation or its report. A title of the route would come back at every change of the
  * address, as when the user turns a page of the report.
@@ -55,7 +56,9 @@ export const routes: Routes = [
 ];
 
 @NgModule({
-  imports: [RouterModule.forRoot(routes, { useHash: true })],
+  imports: [
+    RouterModule.forRoot(routes, { useHash: true, preloadingStrategy: PreloadAllModules }),
+  ],
   exports: [RouterModule],
 })
 export class AppRoutingModule {}

@@ -1,5 +1,6 @@
 """The lookup routes (docs/specs/11-lookups.md, 13 and 14)."""
 
+import gzip
 import hashlib
 import json
 from dataclasses import replace
@@ -750,3 +751,58 @@ def test_one_character(site: Site) -> None:
 def test_a_restricted_company(site: Site) -> None:
     reply = site.get("/api/companies", q="sample bank").json()
     assert reply == {"items": [{"company_key": BANK, "name": "Sample Bank Co.", "ticker": "ZZBK"}]}
+
+
+# --- A reply as it is sent (docs/specs/09-web-ui.md) ---------------------------------
+
+
+def as_sent(site: Site, path: str, accepts: str = "gzip") -> tuple[Any, bytes]:
+    """The reply, and its bytes as the server sent them: the client unpacks nothing."""
+    with site.client.stream("GET", path, headers={"Accept-Encoding": accepts}) as reply:
+        return reply, b"".join(reply.iter_raw())
+
+
+def test_a_json_reply_of_the_api_is_sent_compressed(site: Site) -> None:
+    for path in ("/api/coverage", "/api/reports"):
+        reply, sent = as_sent(site, path)
+        assert reply.headers["content-encoding"] == "gzip", path
+        assert reply.headers["vary"] == "Accept-Encoding"
+        assert reply.headers["content-length"] == str(len(sent))
+        # It passed the envelope of every request: the headers of an API reply are on it.
+        assert reply.headers["cache-control"] == "no-store"
+        assert len(reply.headers["x-request-id"]) == 32
+        # A request that does not accept gzip gets the same JSON, as it is.
+        plain, whole = as_sent(site, path, "identity")
+        assert "content-encoding" not in plain.headers
+        assert plain.headers["content-length"] == str(len(whole))
+        assert gzip.decompress(sent) == whole
+        assert len(sent) * 2 < len(whole)
+    # A reply under 1,000 bytes goes out as it is, also to a request that accepts gzip.
+    small, sent = as_sent(site, "/api/my-list")
+    assert "content-encoding" not in small.headers
+    assert small.headers["content-length"] == str(len(sent))
+    assert json.loads(sent) == site.get("/api/my-list").json()
+
+
+def test_a_fault_in_the_compression(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The envelope of every request is around the compression: it replies to the fault."""
+
+    def fault(*_: Any, **__: Any) -> bytes:
+        raise RuntimeError("no memory")
+
+    monkeypatch.setattr(gzip, "compress", fault)
+    reply = site.get("/api/coverage")
+    failed(reply, 500, "service_problem")
+    assert len(reply.headers["x-request-id"]) == 32
+    assert reply.headers["cache-control"] == "no-store"
+
+
+def test_the_file_of_a_report_is_not_compressed(site: Site) -> None:
+    """Scenario: The stream of a turn and the file of a report are not compressed. Here the
+    file; the stream is in tests/turns/test_turns.py."""
+    reply, sent = as_sent(site, "/api/reports/RPT000123/file")
+    assert reply.headers["content-type"] == "application/pdf"
+    assert "content-encoding" not in reply.headers
+    assert reply.headers["content-length"] == str(len(sent))
+    assert len(sent) > 1000  # a JSON reply of this size is compressed
+    assert sent == site.run(site.files.get, "raw", "reports/RPT000123.pdf")

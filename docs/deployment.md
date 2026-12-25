@@ -24,7 +24,7 @@ Everything is in one resource group, `rg-<name>`. The default `name` is `aia-poc
 | Foundry resource, four model deployments | Pay as you go | Models, parser, Prompt Shields, personal-data check | By call |
 | Search service | Basic, 1 replica, 1 partition | The index of the passages | By the hour, from the minute it exists |
 | App Service plan | Basic B1, Linux, 1 instance | Runs the web application | By the hour, from the minute it exists |
-| Web application | Python 3.12, one process | The API and the built front end | In the plan |
+| Web application | Python 3.12, one process, HTTP/2 | The API and the built front end | In the plan |
 | Role assignments | | Data roles for the web application and for the engineer | None |
 
 No resource has a key that is used: every sign-in is Microsoft Entra ID. The web application
@@ -134,11 +134,11 @@ The settings of an environment are in its `terraform.tfvars`. Every setting and 
 | Setting | Use |
 |---|---|
 | `allowed_ips` | The addresses that reach the web application. No default |
-| `model_prices_usd_per_token` | The price of each model deployment. No default |
+| `model_prices_usd_per_token` | The price of each model deployment. No default. A changed kind or region of a deployment changes its price |
 | `name` | The start of every resource name. Another name makes a second environment |
 | `location` | The Azure region |
 | `app_size` | The size of the App Service plan: `B1` or larger |
-| `model_deployments` | The model, the version, the kind and the capacity of each deployment |
+| `model_deployments` | The model, the version, the kind and the capacity of each deployment. `chat-small` and `chat-load` share one regional quota, and the defaults take all of it: a second environment in the same region needs smaller values in both environments, or another `location`. When a change gives quota of one to the other, apply first the one that gives it up (`terraform apply -target='azurerm_cognitive_deployment.model["chat-load"]'`, with the start of section 7 and the `-var-file` of section 8). A changed kind replaces the deployment: its roles get no reply until the new one exists |
 | `deployment_of_role` | The deployment that each role of the application calls |
 | `app_settings` | More settings of the application: a value of `app/settings.py` as `AIA_<NAME>` |
 
@@ -222,3 +222,5 @@ container image on Azure Container Apps: that step needs an image, not a chart.
   signed-in screens opened. No question was asked with the package.
 - The memory of the application on one B1 instance, and the time of a load
   ([azure-stack.md](azure-stack.md), section 8.6).
+- The stream of a turn over HTTP/2. The deployed web application answered over HTTP/1.1 only:
+  check the stream after the next deployment.

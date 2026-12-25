@@ -32,7 +32,7 @@ S7 builds these. S8 uses them and changes none.
 | Part | Inputs | Outputs | Does |
 |---|---|---|---|
 | `ApiService` | | | One method per operation of the API description, named as its `operationId` |
-| `TurnStreamService` | `turn_id` | An observable of stream events | Opens an `EventSource`, parses each event, completes on the event `done` or `failed`. The `error` of the event source itself means a lost connection: the service reconnects with the last event identifier |
+| `TurnStreamService` | `turn_id` | An observable of stream events | Opens an `EventSource`, parses each event, completes on the event `done` or `failed`. The `error` of the event source itself means a lost connection: the browser reconnects with the last event identifier. After a reply that is not 200 the browser gives up: the service opens a new event source, which cannot send that identifier, so the stream starts from 1 again. The service drops an event whose identifier is not above the last one, but never `done` or `failed`: a stream that is opened late or again can be a lone `done` with the identifier 1 |
 | `SessionService` | | The session state | Loads the session at start; signs in and out; holds `report_count` |
 | `aia-ask-box` | `placeholder`, `starters`, `busy`, `held` (the server asked to wait) | `ask` with the text and an optional `suggestion_id` | A text area of up to 2,000 characters that grows with the text up to 8 lines, with a counter, the company type-ahead and the starter chips |
 | `aia-turn` | `turn` (a turn, running or ended), `active`, `reportCount`, `problem` (a copy or a feedback of this turn that the server did not take). Content of the screen: one control for this turn | `openSource`, `clearSource`, `stop`, `again`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps with the control "Stop", the label, the source line, the view line, blocks with citation numbers, view tags and labels, notices, a decline with its offer and its next steps, the saved time. With the class `free` it has no frame |
@@ -319,7 +319,9 @@ While the switch is off:
 While the switch is on, the part shows the chips of a turn that has some, and nothing for a
 turn with none. One case is different: the user turns the switch on under a turn with no
 suggestion. The row then stays with the line "Suggestions are on. The next answer shows them.",
-so that the switch and the keyboard focus do not go away.
+so that the switch and the keyboard focus do not go away. A summary that the summary panel of
+the report screen asks for, and a topic search, hold `suggestions: false` also while the switch
+is on: no chip shows under them, and the turn ends sooner.
 
 Each follow-up chip, and each starter of a question box, shows sparkles before its text: a
 large and a small four-point star, in the brand colour, 20 pixels wide. The picture is
@@ -359,6 +361,12 @@ decoration: it has no name, and a screen reader says the text alone.
 
 - **WHEN** the browser keeps the choice "off" and the page loads
 - **THEN** the switch is off, no chip shows, and a question holds `suggestions: false`
+
+#### Scenario: A summary asks for no follow-up
+
+- **WHEN** the switch is on, and the user chooses "Summarise" or "Longer" on the report screen,
+  or searches a topic
+- **THEN** the request holds `suggestions: false`
 
 #### Scenario: The user turns the suggestions on again
 
@@ -510,11 +518,33 @@ when `getReport` fails, when another report opens and when the screen closes. Ea
 report SHALL ask for the file again: the screen keeps no file, because a report can be withdrawn
 or restricted in between.
 
+The screen SHALL ask for the starter questions with `listStarters` at that moment too: the call
+needs the number of the report only. The question box shows them when the report is there. The
+screen SHALL end that request when another report opens and when the screen closes. A report
+that cannot be shown shows no starter: the server gives an empty list for it
+([07-suggestions.md](07-suggestions.md)).
+
+The report viewer SHALL start the code of its PDF library as soon as it is on the page, before
+the file is there: the code loads while the file is on its way. Until the pages are loaded, the
+viewer shows "Loading the report…" over an empty box.
+
 #### Scenario: The file is asked for with the report
 
 - **WHEN** the screen opens a report
 - **THEN** `getReportFile` is called before `getReport` replies
 - **AND** the viewer shows that file, and `getReportFile` is called once
+
+#### Scenario: The starter questions are asked for with the report
+
+- **WHEN** the screen opens a report
+- **THEN** `listStarters` is called before `getReport` replies
+- **AND** the question box shows the starter questions when the report is there
+
+#### Scenario: The file comes after the viewer
+
+- **WHEN** the code of the viewer is ready before the file of a report has come
+- **THEN** the viewer shows "Loading the report…", and no page
+- **AND** when the file comes, the report opens at the page of the address
 
 #### Scenario: Another report opens before the file arrived
 
@@ -583,6 +613,25 @@ newest first, and those that hold the typed text when the field has text. A topi
 takes is searched at once. The browser keeps the list for each user apart, and the "Clear recent
 searches" control empties it. The server keeps no such list.
 
+The screen SHALL keep its place while the page is open: a user who leaves it and comes back, by
+the Back button of the browser, the link "Back to reports" or the link "Reports", finds the
+filters with the chosen company, the page of the list, and the topic search with the page of its
+results as they were. The screen keeps in memory what that user chose and no reply of the
+server: it reads the rows again with `listReports` and the topic search again with `getTurn`, a
+topic search that still runs goes on to its end, one that the server no longer gives leaves the
+topic part empty, and a reload of the page or another user of the same page starts with an empty
+screen. The topic search is read and not run again: its results are those of the search, less
+what the server no longer shows, and the topic field shows the question as the server recorded
+it. A topic search that could not be read (the session ended, the server or the network failed)
+leaves the topic part empty, and the screen asks for it again at the next return. The same user
+who signs in again on the same page finds the place.
+
+`shortcut: the screen does not keep a topic that was typed and not searched or a company text
+with no company chosen, and it does not set the scroll position on the way back. A kept filter
+value that the lists no longer offer stays in force. A topic search that lost a report to a
+withdrawal shows "No report matches." and not the text of the server. Keep the typed text, set
+the scroll position, drop such a value and show that text when users report one of these.`
+
 #### Scenario: By attributes
 
 - **WHEN** the user chooses a company and a type
@@ -620,6 +669,12 @@ searches" control empties it. The server keeps no such list.
 
 - **WHEN** a search returns nothing
 - **THEN** the screen shows "No report matches." and keeps the filters
+
+#### Scenario: Back to the report search
+
+- **WHEN** the user opens a report from the list and comes back
+- **THEN** the filters, the page and the topic results are as they were
+- **AND** the rows and the topic search were read from the server again
 
 ### Requirement: A long list shows in pages
 
@@ -723,7 +778,9 @@ the UTC date. Add a display time zone to the settings when the owner names one.`
 ### Requirement: Every screen has its empty, busy and failed state
 
 Each screen SHALL show a loader while its first data loads, an empty state when there is none,
-and a fixed text with a retry control when a call fails.
+and a fixed text with a retry control when a call fails. The loader SHALL go when the wait ends,
+and no sooner than 0.3 seconds after the start of that wait, so that it does not flash: from
+that moment its veil over the window takes no click, and has faded 0.15 seconds later.
 
 A wait SHALL show where it starts. The sign of a wait is a ring that turns. One rule of
 `styles.css` draws it, before the text of a busy button and of a line with the class `aia-wait`.
@@ -736,9 +793,20 @@ A wait SHALL show where it starts. The sign of a wait is a ring that turns. One 
   in the side bar of the chat view, an earlier conversation, the report list and the coverage
   list after a change of a filter or of the page, a topic search, a summary, the file of a
   report, and a change of "My names".
-- The loader SHALL also show while the code of a screen loads at its first opening, and while
-  the session is read before the first screen opens.
+- The loader SHALL also show while a screen that is opened fetches its code, and while the
+  session is read before the first screen opens.
+- When a screen has opened, the code of the other screens SHALL be fetched ahead, with no
+  loader: a first click on a screen then waits for no code. A screen whose code could not be
+  fetched ahead fetches it when it is opened.
 - The page SHALL show the ring and "Loading…" until the application has started.
+
+`shortcut: a screen that is opened while its code is still on its way has no loader for that
+wait, and the screen that is open stays until the code has arrived. Show a loader for it when
+users of a slow line report a click that seems to do nothing.`
+
+`shortcut: a screen whose code cannot be fetched when it is opened shows no text: the loader
+goes, and the screen that is open stays. Show "This could not be loaded." with "Try again" for
+it when a user reports a click that does nothing.`
 
 #### Scenario: A call fails
 
@@ -759,10 +827,22 @@ A wait SHALL show where it starts. The sign of a wait is a ring that turns. One 
 - **WHEN** the chat view opens and the conversations have not arrived
 - **THEN** the side bar shows the ring and "Loading…" in the place of the list
 
+#### Scenario: The loader goes when the data is there
+
+- **WHEN** the first data of a screen arrives after a wait of more than 0.3 seconds
+- **THEN** a click on a control of the screen is taken at once
+- **AND** the veil of the loader has faded 0.15 seconds later
+
 #### Scenario: The code of a screen loads
 
-- **WHEN** a screen is opened whose code has not arrived
+- **WHEN** the first screen is opened, and its code has not arrived
 - **THEN** the loader shows until the code has arrived
+
+#### Scenario: The code of the other screens is fetched ahead
+
+- **WHEN** the first screen has opened
+- **THEN** the browser fetches the code of the other screens, and no loader shows for it
+- **AND** a first click on another screen asks for no code
 
 #### Scenario: Before the application starts
 
@@ -773,8 +853,14 @@ A wait SHALL show where it starts. The sign of a wait is a ring that turns. One 
 
 The server SHALL send a file of the built front end with `Content-Encoding: gzip` and
 `Vary: Accept-Encoding` when the request accepts gzip. Three kinds go out as they are: a file
-under 500 bytes, a font, and an image that is compressed already. The server SHALL compress
-nothing else: an API reply, the stream of a turn and the file of a report go out as before.
+under 500 bytes, a font, and an image that is compressed already. The server SHALL send a JSON
+reply of the API of 1,000 bytes or more in the same way, and it compresses that reply at each
+request: in December 2026 the coverage list was about 85 kB of JSON, three flights of packets
+on a new connection, and one flight when compressed. Over HTTP/2 a smaller reply leaves in
+one packet either way. The server SHALL NOT compress the stream of a turn: a compressor holds
+text back, and the sentences of an answer would arrive late or in lumps. It SHALL NOT compress
+the file of a report: a PDF is compressed already. It compresses no other reply, and no JSON
+reply that comes in parts: each part leaves when it comes, as it is.
 
 The server SHALL send a font with the type `font/woff` or `font/woff2` on every host. The
 type of a file comes from the tables of the host, and the Linux host of the deployment has no
@@ -795,10 +881,13 @@ status carries `no-store`, as an API reply does
 A file with a hash or a version in its name never changes, so the server SHALL compress it
 once: it keeps the reply of the first request in memory and sends it again to each browser that
 takes gzip. A request for a part of a file, and one that asks whether the file changed, is
-answered by the file itself. A reply that is not a success is not kept. Every other file is
-compressed at each request, which takes under 1 ms. In December 2026 the first load was 12
-files, 199 kB as sent in the place of 818 kB, and the server spent under 1 ms on a kept file in
-the place of 26 ms for the first screen and 107 ms more for a report.
+answered by the file itself. A reply that is not a success is not kept. Neither is a reply that
+was cut because the browser left before its end: every later browser would get a part of the
+file. Every other file is compressed at each request, which takes under 1 ms. In December 2026
+the first load was 12 files, 199 kB as sent in the place of 818 kB, and the server spent under
+1 ms on a kept file in the place of 26 ms for the first screen and 107 ms more for a report. The
+code of the other screens, which the browser fetches ahead when the first screen has opened, is
+not in that count: it was about 260 kB as sent, of which 227 kB for the report screen.
 
 The first load SHALL NOT hold the animation engine of the framework (61 kB). No part of the
 application has an animation of the framework, and the parts of the component library move
@@ -831,10 +920,27 @@ with CSS: the engine is a file of its own, which comes only when a part asks for
 - **AND** a request that asks whether the file changed gets 304 from the file itself
 - **AND** a reply "not there" is not kept, and the page is read at each request
 
-#### Scenario: An API reply is not compressed
+#### Scenario: A reply that was cut is not kept
 
-- **WHEN** a request that accepts gzip reads a turn, or opens its stream
+- **WHEN** the first browser that asks for `main-VHOQJW5Q.js` leaves before the end of the reply
+- **THEN** the server keeps nothing of that reply
+- **AND** the next browser gets the whole file, and that reply is kept
+
+#### Scenario: A JSON reply of the API is sent compressed
+
+- **WHEN** a request that accepts gzip reads the coverage list or a page of the report list,
+  of 1,000 bytes or more
+- **THEN** the reply has `Content-Encoding: gzip` and `Vary: Accept-Encoding`, and its
+  `Content-Length` is the number of the bytes as sent
+- **AND** it carries the request identifier and `Cache-Control: no-store`, as every API reply
+- **AND** the bytes, unpacked, are those that a request that does not accept gzip gets
+- **AND** a JSON reply under 1,000 bytes, as an error reply is, goes out as it is
+
+#### Scenario: The stream of a turn and the file of a report are not compressed
+
+- **WHEN** a request that accepts gzip opens the stream of a turn, or the file of a report
 - **THEN** the reply has no `Content-Encoding`
+- **AND** nothing holds an event of the stream back: it leaves when it is written
 
 ### Requirement: A box has square corners, and a button a small corner
 

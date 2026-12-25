@@ -17,7 +17,7 @@ that asks them.
 | `build_coverage_cases.py` | Builds concrete rating and target cases from a snapshot of a coverage list |
 | `render_questions_html.py` | Prints the templates as one page, for a PDF copy |
 | `run.py`, `grade.py`, `numbers.py` | The runner and its graders |
-| `sample_cases/`, `sample_models/` | Invented cases that pass on the fake models |
+| `sample_cases/`, `sample_models/` | Invented cases that pass on the fake models. A canned claim names a passage by its place in the writer prompt (`p1`), on the fixed clock of the tests |
 | `sample_finds.jsonl` | Invented cases of the report list: a query of the "Find reports" screen and the reports that it must list, in order |
 
 ## Roles

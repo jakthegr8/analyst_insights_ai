@@ -86,6 +86,10 @@ test('A page link: the viewer shows the page of a key fact and of the address', 
   await expect(pdfPage(page, 4)).toContainText('2024-12');
   await expect(pdfPage(page, 4)).toBeInViewport({ ratio: 0.5 });
 
+  // From here the window moves in one step. The report opened with a glide to the viewer, and
+  // this test jumps back to a key fact and presses it: before the end of that glide, Chrome
+  // drops the glide that the press starts, and the viewer stays out of sight.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByTestId('key-fact').last().getByRole('button').click();
   await expect(page.getByTestId('viewer-page')).toHaveText('· page 1 of 4');
   await expect(pdfPage(page, 1)).toBeInViewport({ ratio: 0.5 });
@@ -93,6 +97,30 @@ test('A page link: the viewer shows the page of a key fact and of the address', 
   await page.getByTestId('viewer-next').click();
   await expect(page.getByTestId('viewer-page')).toHaveText('· page 2 of 4');
   await expect(pdfPage(page, 2)).toBeInViewport();
+});
+
+test('The file comes after the viewer: the report still opens at the page of the address', async ({
+  page,
+}) => {
+  // On the fakes the file is there before the viewer has started. Here it waits until the viewer
+  // has started with no document: the order of a large file on a slow line.
+  let send: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (send = resolve));
+  await page.route('**/api/reports/RPT000125/file', async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await open(page, '/reports/RPT000125?page=4');
+  // pdf.js adds this input in the step that ends its start: the viewer is ready, with no file.
+  await expect(page.locator('input.ngx-extended-pdf-viewer-file-input')).toHaveCount(1);
+  await expect(page.getByTestId('report-viewer')).toContainText('Loading the report…');
+  await expect(page.getByTestId('viewer-page')).toHaveCount(0);
+  await expect(page.getByTestId('viewer-failed')).toHaveCount(0);
+
+  send();
+  await expect(page.getByTestId('viewer-page')).toHaveText('· page 4 of 4');
+  await expect(pdfPage(page, 4)).toContainText('2024-12');
 });
 
 test('A page link: a citation of an answer opens its page with the cited text marked', async ({

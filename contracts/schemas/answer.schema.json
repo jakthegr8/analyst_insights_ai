@@ -143,7 +143,7 @@
       "required": ["text", "passage_ids", "fact_ids", "numbers", "view"],
       "properties": {
         "text": { "description": "One sentence.", "type": "string", "minLength": 1, "maxLength": 600 },
-        "passage_ids": { "type": "array", "items": { "type": "string" } },
+        "passage_ids": { "description": "In the reply of the writer: the short names that its prompt gave to the passages (`p1`). In a turn record: the passage keys, and a word that was no name of the prompt as the writer wrote it.", "type": "array", "items": { "type": "string" } },
         "fact_ids": { "type": "array", "items": { "type": "string" } },
         "numbers": {
           "description": "Every number that the sentence states from a passage. Numbers that come from a fact slot are not listed.",
@@ -154,7 +154,7 @@
             "required": ["as_written", "passage_id"],
             "properties": {
               "as_written": { "description": "The number exactly as it stands in the sentence.", "type": "string" },
-              "passage_id": { "description": "The passage that states it.", "type": "string" }
+              "passage_id": { "description": "The passage that states it, named as in `passage_ids`.", "type": "string" }
             }
           }
         },

@@ -1,5 +1,6 @@
 """Records, events and the history (docs/specs/08-turns-and-records.md)."""
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -265,6 +266,32 @@ def test_a_follow_up_uses_the_conversation(web: Any, run_as: Any, clock: Any) ->
         [],
         ["Sentence 3."],
     ]
+
+
+def test_the_turns_of_a_conversation_are_read_together(
+    web: Any, loaded: Any, run_as: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_as(answers())
+    first = web.ask_and_wait("Question 0?")
+    for number in (1, 2):
+        clock.advance(seconds=1)
+        web.ask_and_wait(f"Question {number}?", conversation_id=first.conversation_id)
+    get = loaded.get
+    open_now, most = 0, 0
+
+    async def counted(area: str, path: str) -> Any:
+        nonlocal open_now, most
+        open_now += 1
+        most = max(most, open_now)
+        for _ in range(4 - open_now):  # a read that starts earlier ends later
+            await asyncio.sleep(0)
+        open_now -= 1
+        return await get(area, path)
+
+    monkeypatch.setattr(loaded, "get", counted)
+    opened = web.get(f"/api/conversations/{first.conversation_id}").json()
+    assert most == 3
+    assert [turn["question"] for turn in opened["turns"]] == [f"Question {n}?" for n in range(3)]
 
 
 def cites(document_id: str, title: str) -> Any:

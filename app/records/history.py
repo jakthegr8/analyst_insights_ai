@@ -5,6 +5,8 @@ restricted list in force now, or that used a report that was withdrawn since, ke
 question and loses its answer.
 """
 
+import asyncio
+
 from app import texts
 from app.facts.companies import find_companies
 from app.models.answer import Decline, DeclineReason, RouterOutput, Turn
@@ -80,5 +82,8 @@ def screen(shown: Turn, router: RouterOutput | None = None) -> Turn:
 
 async def read_turns(entries: list[store.Entry]) -> list[Turn]:
     """The recorded turns, each screened against the lists in force now."""
-    records = [await store.read_record(entry.path) for entry in entries]
+    # The files are read at the same time: one after the other, a long conversation opens slowly.
+    # shortcut: all of them at once, and a failed read does not stop the others. Read
+    # `store.START_READS` at a time when a conversation has some hundreds of turns.
+    records = await asyncio.gather(*(store.read_record(entry.path) for entry in entries))
     return [screen(record.shown, record.router) for record in records]

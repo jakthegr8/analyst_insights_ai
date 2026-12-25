@@ -50,6 +50,23 @@ def test_an_address_that_is_not_named() -> None:
     assert "length(var.allowed_ips) > 0" in allowed
 
 
+def test_the_web_application_answers_over_http_2() -> None:
+    assert re.search(r"http2_enabled\s*=\s*true", _resource("azurerm_linux_web_app", "app"))
+
+
+def test_the_model_deployments_stay_in_the_region() -> None:
+    variables = (AZURE / "terraform" / "variables.tf").read_text()
+    start = variables.index('variable "model_deployments"')
+    defaults = variables[start : variables.index('variable "deployment_of_role"')]
+    rows = re.findall(r'^ +([\w-]+) += \{.* kind = "(\w+)", capacity = (\d+) \}$', defaults, re.M)
+    kinds = {name: kind for name, kind, _ in rows}
+    assert set(kinds) == {"chat-small", "chat-load", "chat-writer", "embedding"}
+    assert set(kinds.values()) == {"Standard"}
+    # The two deployments of the small model share one regional quota.
+    small = [int(capacity) for name, _, capacity in rows if name in ("chat-small", "chat-load")]
+    assert len(small) == 2 and sum(small) <= 200
+
+
 def test_a_second_environment_starts_from_the_same_checkout() -> None:
     """The checkout keeps the state path of the environment that ran last. Without
     `-reconfigure` the start of Terraform refuses another path, or offers to move the state."""

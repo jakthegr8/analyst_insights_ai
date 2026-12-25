@@ -11,15 +11,19 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from azure.core.credentials import AccessToken
 from azure.core.exceptions import (
     ClientAuthenticationError,
     HttpResponseError,
     ResourceNotFoundError,
+    ServiceRequestError,
+    ServiceResponseTimeoutError,
 )
 from azure.search.documents.indexes.models import SearchIndex, SynonymMap
 from azure.search.documents.models import IndexingResult
 
 from app.adapters import azure_search
+from app.adapters._azure import Transport
 from app.adapters.azure_search import (
     AzureSearch,
     _batches,
@@ -32,6 +36,8 @@ from contracts.ports import Clause, PortError, SearchQuery, Unavailable
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTOR = [0.0] * 1023 + [1.0]
+# A read is sent once more when the service ended its connection (specification 15).
+AGAIN = {"retry_on_methods": ("POST",), "retry_read": 0, "retry_connect": 1}
 
 
 def _passage(sequence: int, **fields: Any) -> dict[str, Any]:
@@ -451,6 +457,7 @@ async def test_a_query_is_one_hybrid_request_with_the_ranker(
         "query_type": "semantic",
         "semantic_configuration_name": "passages",
         "semantic_error_mode": "partial",
+        **AGAIN,
     }
     assert vector.as_dict() == {"kind": "vector", "vector": VECTOR, "k": 7, "fields": "vector"}
 
@@ -514,7 +521,10 @@ async def test_count_asks_for_the_number_and_no_document(search: AzureSearch, st
     stand.counts = [40]
     assert await search.count([Clause("document_id", "eq", "RPT000123")]) == 40
     assert stand.calls == [
-        ("search", {"filter": "document_id eq 'RPT000123'", "include_total_count": True, "top": 0})
+        (
+            "search",
+            {"filter": "document_id eq 'RPT000123'", "include_total_count": True, "top": 0} | AGAIN,
+        )
     ]
 
 
@@ -631,3 +641,77 @@ async def test_a_document_that_the_service_refuses(search: AzureSearch, stand: S
 async def test_aclose_closes_both_clients(search: AzureSearch, stand: Stand) -> None:
     await search.aclose()
     assert stand.calls == [("close", None), ("close", None)]
+
+
+async def test_an_idle_connection_to_the_search_stays_open_for_60_seconds() -> None:
+    """Scenario: An idle connection."""
+    search = AzureSearch("https://search.example", "passages")
+    transport = search._documents._client._pipeline._transport
+    assert isinstance(transport, Transport)
+    # The two timeouts of the adapter reach the transport, as they reach one of the library.
+    config = transport.connection_config
+    assert (config.timeout, config.read_timeout) == (10, 30)
+    await transport.open()  # the session is made at the first call
+    session = transport.session
+    assert session is not None and session.connector is not None
+    connector = session.connector
+    assert connector._keepalive_timeout == 60
+    await search.aclose()
+    assert connector.closed and transport.session is None
+
+
+class _SignIn:
+    """A sign-in that needs no service."""
+
+    async def get_token(self, *scopes: str, **options: Any) -> AccessToken:
+        return AccessToken("sample-token", 2**40)
+
+
+class _Answer:
+    """What the HTTP library gives for a reply of 200, as far as the search library reads it."""
+
+    status_code, reason, content_type = 200, "OK", "application/json"
+    headers = {"Content-Type": content_type}
+
+    def json(self) -> Any:
+        return {"@odata.count": 4, "value": []}
+
+    def text(self, encoding: str | None = None) -> str:
+        return json.dumps(self.json())
+
+
+async def test_a_connection_that_the_service_ended(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scenario: A connection that the service ended."""
+    # The client of the library with its own retry policy, and no stand: the three keys of a read
+    # are worth nothing when the library does not hand them to that policy.
+    monkeypatch.setattr(azure_search, "credential", _SignIn)
+    search = AzureSearch("https://search.example", "passages")
+    faults: list[Exception] = []
+    sent: list[str] = []
+
+    async def send(request: Any, **options: Any) -> _Answer:
+        sent.append(request.method)
+        assert not set(AGAIN) & set(options)  # the policy took them: no part of the request
+        if faults:
+            raise faults.pop(0)
+        return _Answer()
+
+    monkeypatch.setattr(search._documents._client._pipeline._transport, "send", send)
+    # A query and a count go out once more.
+    faults[:] = [ServiceRequestError("ended")]
+    assert await search.query(SearchQuery(text="carloads", vector=None)) == []
+    assert len(sent) == 2
+    faults[:] = [ServiceRequestError("ended")]
+    assert await search.count() == 4
+    assert len(sent) == 4
+    # No reply in time: a question waits for its timeout once.
+    faults[:] = [ServiceResponseTimeoutError("late")]
+    with pytest.raises(Unavailable):
+        await search.query(SearchQuery(text="carloads", vector=None))
+    assert len(sent) == 5
+    # A write does not go out again: the first one may have arrived.
+    faults[:] = [ServiceRequestError("ended")]
+    with pytest.raises(Unavailable):
+        await search.upsert([_passage(1)])
+    assert len(sent) == 6
+    await search.aclose()

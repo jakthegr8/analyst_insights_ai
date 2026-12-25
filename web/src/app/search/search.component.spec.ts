@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -8,6 +9,8 @@ import { of, Subject, throwError } from 'rxjs';
 
 import { ReportList, ReportListItem } from '../core/api.types';
 import { PagerModule } from '../core/pager.component';
+import { SessionService } from '../core/session.service';
+import { ShownTurn, TurnRunnerService } from '../core/turn-runner.service';
 import {
   FACETS,
   HIT,
@@ -22,11 +25,14 @@ import {
   serviceDoubles,
   StubMicComponent,
 } from '../shared/report-viewer/testing';
+import { SearchPlaceService } from './search-place.service';
 import { SearchComponent } from './search.component';
 
 describe('SearchComponent', () => {
   let doubles: ReturnType<typeof serviceDoubles>;
   let fixture: ComponentFixture<SearchComponent>;
+  /** Who is signed in. The screen keeps its place for a user only. */
+  let session: { state: { user: { user_key: string } } | null };
 
   const listOf = (items: ReportListItem[], total = items.length, number = 1): ReportList => ({
     total,
@@ -74,6 +80,7 @@ describe('SearchComponent', () => {
     doubles = serviceDoubles();
     doubles.api.getReportFacets.and.returnValue(of(FACETS));
     doubles.api.listReports.and.returnValue(of(listOf([RAIL_ITEM, RATES_ITEM])));
+    session = { state: null };
     TestBed.configureTestingModule({
       declarations: [SearchComponent, ...ANSWER_STUBS],
       imports: [
@@ -83,9 +90,12 @@ describe('SearchComponent', () => {
         PagerModule,
         RouterModule.forRoot([]),
       ],
-      providers: doubles.providers,
+      providers: [...doubles.providers, { provide: SessionService, useValue: session }],
     });
   });
+
+  // A test that turns the suggestions on does not leave them on for the suite that runs next.
+  afterEach(() => localStorage.clear());
 
   it('By attributes: calls listReports with the company and the type, 20 a page', fakeAsync(() => {
     doubles.api.searchCompanies.and.returnValue(of({ items: [RAIL] }));
@@ -232,6 +242,7 @@ describe('SearchComponent', () => {
       origin: 'search',
       action: 'topic_search',
       question: 'wage talks',
+      suggestions: false,
     });
 
     page(fixture).click('clear-recent');
@@ -297,6 +308,7 @@ describe('SearchComponent', () => {
       origin: 'search',
       action: 'topic_search',
       question: 'grain volume risk',
+      suggestions: false,
     });
     expect(page(fixture).has('topic-busy')).toBeTrue();
     expect(page(fixture).has('topic-empty')).toBeFalse();
@@ -359,6 +371,253 @@ describe('SearchComponent', () => {
     findTopic('banks');
     expect(page(fixture).text('topic-failed')).toBe('The assistant cannot answer at the moment.');
   }));
+
+  it('A summary asks for no follow-up: a topic search asks for none either', fakeAsync(() => {
+    localStorage.setItem('aia.suggestions', 'on');
+    // The runner itself: with the suggestions on, it sends a request as the screen made it.
+    TestBed.overrideProvider(TurnRunnerService, { useFactory: () => new TurnRunnerService() });
+    open();
+    findTopic('grain volume risk');
+    expect(doubles.api.createTurn).toHaveBeenCalledOnceWith({
+      origin: 'search',
+      action: 'topic_search',
+      question: 'grain volume risk',
+      suggestions: false,
+    });
+  }));
+
+  describe('with a user who comes back to the screen', () => {
+    const TOPIC = 'grain volume risk';
+    const hits = Array.from({ length: 12 }, (_, index) => ({
+      ...HIT,
+      seq: index + 1,
+      report_hit: { ...HIT.report_hit!, title: `Report ${index + 1}` },
+    }));
+    const FOUND: ShownTurn = {
+      ...TURN,
+      origin: 'search',
+      action: 'topic_search',
+      question: TOPIC,
+      scope: null,
+      blocks: hits,
+    };
+    const field = (id: string) => page(fixture).all(id)[0] as HTMLInputElement;
+    const chosen = (id: string) =>
+      (page(fixture).all(id)[0] as HTMLSelectElement).selectedOptions[0].text;
+    const topicPart = () => page(fixture).all('by-topic')[0];
+    const titles = () => [...topicPart().querySelectorAll('.hit-title')].map((a) => a.textContent);
+    const pages = () => doubles.api.listReports.calls.allArgs().map(([query]) => query?.page);
+
+    /** The user opens a report, or another screen: this screen is closed. */
+    function leave(): void {
+      fixture.destroy();
+      doubles.api.listReports.calls.reset();
+      doubles.runner.run.calls.reset();
+    }
+
+    beforeEach(() => {
+      session.state = { user: { user_key: 'u_one' } };
+      doubles.api.listReports.and.callFake((query) => of(listOf([RAIL_ITEM], 41, query?.page)));
+      doubles.runner.run.and.returnValue(of(FOUND));
+    });
+
+    it('Back to the report search: the filters, the page and the topic results are as they were', fakeAsync(() => {
+      doubles.api.searchCompanies.and.returnValue(of({ items: [RAIL] }));
+      open();
+      field('filter-company').dispatchEvent(new Event('focusin'));
+      type(field('filter-company'), 'Sam');
+      document.querySelector<HTMLElement>('mat-option')!.click();
+      settle();
+      choose('filter-sector', 'Transportation');
+      page(fixture).click('search');
+      choose('filter-region', 'Region A'); // not searched: the field keeps it, the list does not
+      page(fixture).click('next-page');
+      findTopic(TOPIC);
+      topicPart().querySelector<HTMLElement>('[data-testid="next-page"]')!.click();
+      settle();
+      expect(titles()).toEqual(['Report 11', 'Report 12']);
+
+      leave();
+      doubles.api.getTurn.and.returnValue(of(FOUND));
+      open();
+
+      // The rows are read again, with the filters and the page of the list that was shown.
+      expect(doubles.api.listReports).toHaveBeenCalledOnceWith({
+        company: 'ZZRL:XZZA',
+        sector: 'Transportation',
+        page: 2,
+        page_size: 20,
+      });
+      expect(page(fixture).text('page')).toBe('Page 2 of 3');
+      expect(field('filter-company').value).toBe('Sample Rail Co.');
+      expect(chosen('filter-sector')).toBe('Transportation');
+      expect(chosen('filter-region')).toBe('Region A');
+      // The topic search is read again by its number: no turn is sent, and no model runs.
+      expect(doubles.api.getTurn).toHaveBeenCalledOnceWith(TURN.turn_id);
+      expect(doubles.runner.run).not.toHaveBeenCalled();
+      expect(field('topic').value).toBe(TOPIC);
+      expect(titles()).toEqual(['Report 11', 'Report 12']);
+      expect(page(fixture).has('topic-busy')).toBeFalse();
+    }));
+
+    it('Back to the report search: what the user chose is kept, and no row, hit or answer', fakeAsync(() => {
+      open();
+      choose('filter-sector', 'Transportation');
+      page(fixture).click('search');
+      findTopic(TOPIC);
+      expect(page(fixture).all('report-row').length).toBe(1);
+      expect(titles().length).toBe(10);
+      leave();
+      expect(TestBed.inject(SearchPlaceService).take('u_one')).toEqual({
+        filters: { sector: 'Transportation' },
+        company: null,
+        applied: { sector: 'Transportation' },
+        page: 1,
+        turnId: TURN.turn_id,
+        hitPage: 1,
+      });
+    }));
+
+    it('Back to the report search: a page after the end of a list that got shorter', fakeAsync(() => {
+      let total = 41;
+      doubles.api.listReports.and.callFake((query) => {
+        const here = (query?.page ?? 1) <= Math.ceil(total / 20);
+        return of(listOf(here ? [RAIL_ITEM] : [], total, query?.page));
+      });
+      open();
+      page(fixture).click('next-page');
+      page(fixture).click('next-page');
+      expect(page(fixture).text('page')).toBe('Page 3 of 3');
+
+      leave();
+      total = 21; // reports were withdrawn meanwhile
+      open();
+      // The page that was kept holds no row now: the last page shows, and its buttons work.
+      expect(pages()).toEqual([3, 2]);
+      expect(page(fixture).text('page')).toBe('Page 2 of 2');
+      expect(page(fixture).all('report-row').length).toBe(1);
+      expect(page(fixture).text('count')).toBe('21 reports, newest first');
+      page(fixture).click('previous-page');
+      expect(page(fixture).text('page')).toBe('Page 1 of 2');
+    }));
+
+    it('Back to the report search: a topic search that is gone shows the start state', fakeAsync(() => {
+      open();
+      findTopic(TOPIC);
+      leave();
+      doubles.api.getTurn.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      open();
+      expect(doubles.api.getTurn).toHaveBeenCalledOnceWith(TURN.turn_id);
+      const parts = ['topic-busy', 'topic-failed', 'topic-refused', 'topic-empty', 'report-hit'];
+      for (const id of parts) expect(page(fixture).has(id)).withContext(id).toBeFalse();
+      expect(field('topic').value).toBe('');
+      expect(page(fixture).has('load-failed')).toBeFalse();
+      expect(page(fixture).all('report-row').length).toBe(1);
+      // The next way back asks for no turn.
+      leave();
+      doubles.api.getTurn.calls.reset();
+      open();
+      expect(doubles.api.getTurn).not.toHaveBeenCalled();
+    }));
+
+    it('Back to the report search: a topic search that was not read yet is asked for at the next return', fakeAsync(() => {
+      open();
+      findTopic(TOPIC);
+      topicPart().querySelector<HTMLElement>('[data-testid="next-page"]')!.click();
+      settle();
+      leave();
+      // The user comes back, and leaves again before the topic search was read.
+      const reply = new Subject<ShownTurn>();
+      doubles.api.getTurn.and.returnValue(reply);
+      open();
+      expect(page(fixture).has('topic-busy')).toBeTrue();
+      leave();
+      expect(reply.observed).toBeFalse();
+      doubles.api.getTurn.calls.reset();
+      doubles.api.getTurn.and.returnValue(of(FOUND));
+      open();
+      expect(doubles.api.getTurn).toHaveBeenCalledOnceWith(TURN.turn_id);
+      expect(field('topic').value).toBe(TOPIC);
+      expect(titles()).toEqual(['Report 11', 'Report 12']);
+      // The turn was read: from here the page of its results is the one that the user sees.
+      topicPart().querySelector<HTMLElement>('[data-testid="previous-page"]')!.click();
+      settle();
+      leave();
+      expect(TestBed.inject(SearchPlaceService).take('u_one')?.hitPage).toBe(1);
+    }));
+
+    it('Back to the report search: a topic search that could not be read is asked for again', fakeAsync(() => {
+      open();
+      findTopic(TOPIC);
+      leave();
+      // The session ended, the server failed, the network failed: the turn may still be there.
+      for (const status of [401, 500, 0]) {
+        doubles.api.getTurn.calls.reset();
+        doubles.api.getTurn.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+        open();
+        expect(doubles.api.getTurn).withContext(String(status)).toHaveBeenCalledOnceWith(TURN.turn_id);
+        expect(titles()).toEqual([]);
+        leave();
+      }
+      doubles.api.getTurn.calls.reset();
+      doubles.api.getTurn.and.returnValue(of(FOUND));
+      open();
+      expect(doubles.api.getTurn).toHaveBeenCalledOnceWith(TURN.turn_id);
+      expect(titles().length).toBe(10);
+      // A new topic search takes the place of one that could not be read: its page is kept.
+      leave();
+      doubles.api.getTurn.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      open();
+      findTopic(TOPIC);
+      topicPart().querySelector<HTMLElement>('[data-testid="next-page"]')!.click();
+      settle();
+      leave();
+      expect(TestBed.inject(SearchPlaceService).take('u_one')?.hitPage).toBe(2);
+    }));
+
+    it('Back to the report search: a topic search that still runs goes on to its end', fakeAsync(() => {
+      const running: ShownTurn = { ...FOUND, status: 'running', blocks: [] };
+      const sent = new Subject<ShownTurn>();
+      doubles.runner.run.and.returnValue(sent);
+      open();
+      findTopic(TOPIC);
+      sent.next(running); // the server took the turn, and the user leaves before its end
+      leave();
+
+      const followed = new Subject<ShownTurn>();
+      doubles.api.getTurn.and.returnValue(of(running));
+      doubles.runner.follow.and.returnValue(followed);
+      open();
+      expect(sent.observed).toBeFalse();
+      expect(doubles.runner.follow).toHaveBeenCalledOnceWith(running);
+      expect(field('topic').value).toBe(TOPIC);
+      expect(page(fixture).has('topic-busy')).toBeTrue();
+      expect(page(fixture).has('topic-empty')).toBeFalse();
+
+      followed.next({ ...FOUND, blocks: [HIT] });
+      followed.complete();
+      settle();
+      expect(page(fixture).all('report-hit').length).toBe(1);
+      expect(page(fixture).has('topic-busy')).toBeFalse();
+      expect(doubles.runner.run).not.toHaveBeenCalled();
+    }));
+
+    it('Back to the report search: another user of the same page finds an empty screen', fakeAsync(() => {
+      open();
+      choose('filter-sector', 'Transportation');
+      page(fixture).click('search');
+      findTopic(TOPIC);
+      leave();
+
+      session.state = { user: { user_key: 'u_two' } }; // the first user signed out
+      open();
+      expect(doubles.api.listReports).toHaveBeenCalledOnceWith({ page: 1, page_size: 20 });
+      expect(chosen('filter-sector')).toBe('All sectors');
+      expect(doubles.api.getTurn).not.toHaveBeenCalled();
+      expect(field('topic').value).toBe('');
+      expect(titles()).toEqual([]);
+    }));
+  });
 
   it('A call fails: a fixed text and a retry', fakeAsync(() => {
     doubles.api.listReports.and.returnValue(throwError(() => new Error('Server text')));

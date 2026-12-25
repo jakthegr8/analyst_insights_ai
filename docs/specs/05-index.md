@@ -91,7 +91,8 @@ the moment of the query.
 
 For a search the core SHALL call `Search.query` once, with the standalone question as text, its
 embedding as vector, the 50 nearest neighbours, the ranker on the top 50 fused results, and the
-text fields `text`, `text_exact`, `title` and `tickers`.
+text fields `text`, `text_exact`, `title` and `tickers`. A search on the current view sends two
+such queries, with one embedding: [06-answering.md](06-answering.md).
 
 #### Scenario: The embedding is unavailable
 

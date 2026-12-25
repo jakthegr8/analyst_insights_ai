@@ -2,7 +2,9 @@ import { Component, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   NavigationCancel,
+  NavigationEnd,
   NavigationError,
+  NavigationStart,
   RouteConfigLoadEnd,
   RouteConfigLoadStart,
   Router,
@@ -40,17 +42,29 @@ export class ShellComponent {
 
   constructor() {
     const loader = inject(NgxUiLoaderService);
-    // The code of a screen comes at its first opening: the loader shows that wait.
+    let navigating = false;
+    let waiting = false;
+    // The loader shows while a navigation waits for the code of a screen. The router fetches the
+    // code of the other screens ahead, outside a navigation: that load starts no loader. The end
+    // of the navigation stops a loader that still shows, so that none stays on the page.
+    // shortcut: a screen that is opened while its code is still on its way has no loader for
+    // that wait, because the router starts no load for it. Show one when users of a slow line
+    // report a click that seems to do nothing.
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
-      if (event instanceof RouteConfigLoadStart) {
-        loader.start('screen');
-      } else if (
-        event instanceof RouteConfigLoadEnd ||
+      const ended =
+        event instanceof NavigationEnd ||
         event instanceof NavigationCancel ||
-        event instanceof NavigationError
-      ) {
+        event instanceof NavigationError;
+      if (event instanceof NavigationStart) {
+        navigating = true;
+      } else if (event instanceof RouteConfigLoadStart && navigating) {
+        waiting = true;
+        loader.start('screen');
+      } else if (waiting && (ended || event instanceof RouteConfigLoadEnd)) {
+        waiting = false;
         loader.stop('screen');
       }
+      if (ended) navigating = false;
     });
   }
 

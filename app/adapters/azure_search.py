@@ -47,7 +47,7 @@ from azure.search.documents.indexes.models import (
 from azure.search.documents.models import IndexingResult, VectorizedQuery
 
 from app import clock
-from app.adapters._azure import RETRY_LIMIT_S, credential, unavailable
+from app.adapters._azure import READ_AGAIN, RETRY_LIMIT_S, Transport, credential, unavailable
 from contracts.ports import Clause, PortError, SearchHit, SearchQuery, Unavailable
 
 _SERVICE = "The search service"
@@ -357,7 +357,10 @@ class AzureSearch:
             "connection_timeout": 10,
             "read_timeout": 30,
         }
-        self._documents = SearchClient(search_url, index_name, credential(), **limits)
+        # The transport takes its two timeouts from `limits`, as the one that the library builds.
+        self._documents = SearchClient(
+            search_url, index_name, credential(), transport=Transport(**limits), **limits
+        )
         self._indexes = SearchIndexClient(search_url, credential(), **limits)
 
     async def ensure_index(self) -> None:
@@ -432,6 +435,7 @@ class AzureSearch:
                 semantic_configuration_name=_RANKER if ranked else None,
                 # When only the ranker fails, the hits come back in fused order with no score.
                 semantic_error_mode="partial" if ranked else None,
+                **READ_AGAIN,
             )
             return [_hit(document) async for document in found]
         except AzureError as error:
@@ -444,7 +448,7 @@ class AzureSearch:
     async def _count(self, filter: str) -> int:
         try:
             found = await self._documents.search(
-                filter=filter or None, include_total_count=True, top=0
+                filter=filter or None, include_total_count=True, top=0, **READ_AGAIN
             )
             return await found.get_count()
         except AzureError as error:

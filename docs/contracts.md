@@ -169,7 +169,7 @@ of [specs/01-input.md](specs/01-input.md) and changes nothing.
 | Nearest neighbours of the vector query; results passed to the ranker | 50; 50 |
 | Passages sent to the writer | 10 for a report question; 20 for a step of a multi-step question |
 | Evidence gate | Passes with at least one passage at 2.0 or more. A passage under 1.5 is dropped |
-| Window for a current-view question | 12 months, then one search without the window |
+| Window for a current-view question | 12 months, then one search without the window. Both may be sent at the same time: the second counts only when the gate of the first fails |
 | Support check pass mark | 0.8 |
 | Dropped sentences before the answer stops | 2 |
 | Steps of a plan | 4 |
@@ -263,7 +263,7 @@ chat view, and they do not change.
 | `#/sign-in` | `SignInModule` | 1 Sign in | `getSession` | `signIn`, `changePassword` |
 | `#/ask` | `AskModule` | 2 Ask and answer | `listStarters`, `searchCompanies`, `listConversations`, `getConversation`, `streamTurn` | `createTurn`, `sendFeedback`, `recordCopy` |
 | `#/reports/:document_id` | `ReportModule` | 3 Report: summary and questions | `getReport`, `getReportFile`, `listStarters`, `streamTurn` | `createTurn` |
-| `#/reports` | `SearchModule` | 4 Report search | `getReportFacets`, `listReports`, `searchCompanies`, `streamTurn` | `createTurn` |
+| `#/reports` | `SearchModule` | 4 Report search | `getReportFacets`, `listReports`, `searchCompanies`, `getTurn`, `streamTurn` | `createTurn` |
 | `#/coverage` | `CoverageModule` | 5 Coverage and ratings | `getCoverage`, `getMyList`, `listStarters`, `streamTurn` | `createTurn`, `putMyList` |
 | `#/chat` | `ChatModule` | Chat mockup, option A: A1 to A3, A5, A7 to A11 | The same as `#/ask` | The same as `#/ask`, with the `origin` value `ask` |
 

@@ -8,13 +8,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from azure.core.credentials import AccessToken
 from azure.core.exceptions import (
     ClientAuthenticationError,
     HttpResponseError,
     ServiceRequestError,
+    ServiceResponseTimeoutError,
 )
+from azure.core.pipeline.transport import AioHttpTransport
 
-from app.adapters._azure import AiRest, unavailable
+from app.adapters import _azure
+from app.adapters._azure import AiRest, Transport, unavailable
 from contracts.ports import Unavailable
 
 
@@ -24,6 +28,30 @@ async def test_the_token_goes_to_no_other_host() -> None:
         with pytest.raises(ValueError):
             await rest.call("GET", path)
     await rest.aclose()
+
+
+async def test_an_idle_connection_to_the_rest_routes_stays_open_for_60_seconds() -> None:
+    """Scenario: An idle connection."""
+    rest = AiRest("https://resource.example")
+    transport = rest._client._pipeline._transport
+    assert isinstance(transport, Transport)
+    await transport.open()  # the session is made at the first call
+    session = transport.session
+    assert session is not None and session.connector is not None
+    connector = session.connector
+    assert connector._keepalive_timeout == 60
+    # But for the idle time, the session is the one that the library makes for itself.
+    usual = AioHttpTransport()
+    await usual.open()
+    assert type(connector) is type(usual.session.connector)
+    assert type(session.cookie_jar) is type(usual.session.cookie_jar)
+    assert session.trust_env == usual.session.trust_env
+    assert session.auto_decompress == usual.session.auto_decompress
+    await usual.close()
+    await rest.aclose()
+    assert connector.closed and transport.session is None
+    with pytest.raises(ValueError):  # as the transport of the library: closed is closed
+        await transport.open()
 
 
 def test_a_fault_holds_no_detail_of_the_reply() -> None:
@@ -133,6 +161,58 @@ async def test_a_fault_of_a_rest_route_is_unavailable(
     monkeypatch.setattr(rest._client, "send_request", send)
     with pytest.raises(Unavailable):
         await rest.call("POST", "/route", json={})
+    await rest.aclose()
+
+
+class _SignIn:
+    """A sign-in that needs no service."""
+
+    async def get_token(self, *scopes: str, **options: Any) -> AccessToken:
+        return AccessToken("sample-token", 2**40)
+
+
+async def test_a_connection_that_the_service_ended(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scenario: A connection that the service ended."""
+    monkeypatch.setattr(_azure, "credential", _SignIn)
+    rest = AiRest("https://resource.example")
+    faults: list[Exception | _Answer] = []
+    sent: list[str] = []
+
+    async def send(request: Any, **options: Any) -> _Answer:
+        sent.append(request.method)
+        step = faults.pop(0) if faults else _Answer(200)
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+    monkeypatch.setattr(rest._client._pipeline._transport, "send", send)
+    # A POST that only reads goes out once more.
+    faults[:] = [ServiceRequestError("ended")]
+    assert (await rest.call("POST", "/route", json={}, reads=True)).status == 200
+    assert len(sent) == 2
+    # Any other POST does not: the first one may have arrived.
+    faults[:] = [ServiceRequestError("ended")]
+    with pytest.raises(Unavailable):
+        await rest.call("POST", "/route", json={})
+    assert len(sent) == 3
+    # No reply in time: a question waits for its timeout once.
+    faults[:] = [ServiceResponseTimeoutError("late")]
+    with pytest.raises(Unavailable):
+        await rest.call("POST", "/route", json={}, reads=True)
+    assert len(sent) == 4
+    # Once more, and not three times: a service that takes no connection ends the call sooner.
+    faults[:] = [ServiceRequestError("ended")] * 3
+    with pytest.raises(Unavailable):
+        await rest.call("POST", "/route", json={}, reads=True)
+    assert len(sent) == 6
+    # After a reply of 502 it goes out again, as a GET does. Any other POST does not.
+    faults[:] = [_Answer(502)]
+    assert (await rest.call("POST", "/route", json={}, reads=True)).status == 200
+    assert len(sent) == 8
+    faults[:] = [_Answer(502)]
+    with pytest.raises(Unavailable):
+        await rest.call("POST", "/route", json={})
+    assert len(sent) == 9
     await rest.aclose()
 
 

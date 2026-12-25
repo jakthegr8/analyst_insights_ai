@@ -90,6 +90,7 @@ class Answer:
         self.company_keys: list[str] = []  # the companies of the turn
         self.checks: Checks | None = None
         self.older_than: str | None = None  # set when the answer rests on the older evidence
+        self.vectors: dict[str, list[float]] = {}  # a text to its embedding: asked for once
         self._waiting: list[NoticeKind] = []  # notices that go out with the first block
         self._sources: dict[tuple[str, bool], int] = {}
         self._current: dict[str, StatedValues | None] = {}

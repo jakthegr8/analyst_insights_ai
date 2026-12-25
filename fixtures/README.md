@@ -74,7 +74,10 @@ that runs over a page break is one element on the page where it starts.
 A row of `models/<role>.jsonl` is `{"match": "<text>", "reply": <the reply of the role>}`. The
 fake models return `reply` when `match` is part of the user prompt. `writer.jsonl` holds one
 reply whose claim states a number that no passage has, for the tests of the failed-sentence
-rule.
+rule. A claim of `writer.jsonl` names a passage as the writer prompt does: by its short name,
+which is its place in the prompt (`p1` is the first passage). A name holds for one prompt: a
+question on all reports lists the passages by rank, a question on one report in reading order.
+The rank moves when the search ranks otherwise: `tests/answer/test_short_names.py` fails then.
 
 A line of `personal_patterns.txt` is a category, a tab and a regular expression. A line of
 `attack_phrases.txt` is a phrase. In both files a line that starts with `#` is a comment.

@@ -3,6 +3,7 @@
 import json
 import uuid
 from collections.abc import AsyncIterator, Mapping, Sequence
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ from app.models.base import Role
 from app.policy import snapshot
 from app.ports import Ports
 from app.turns.release import LiveTurn
-from contracts.ports import FileStore
+from contracts.ports import FileStore, StreamItem
 from tests.contract.schemas import check, check_api
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,7 +46,10 @@ def user(role: Role = "analyst", analyst_key: str | None = "an_01") -> User:
 
 
 def claim(text: str, *passage_ids: str, **values: Any) -> dict[str, Any]:
-    """A claim of the writer. `numbers=["39%"]` lists them for the first passage."""
+    """A claim of the writer. `numbers=["39%"]` lists them for the first passage.
+
+    A passage is named by its key: the writer of the Desk gives the short name in its place.
+    """
     numbers = [
         {"as_written": number, "passage_id": passage_ids[0]} for number in values.pop("numbers", ())
     ]
@@ -105,9 +109,49 @@ class Desk:
     search: Any = field(init=False)
     user: User = field(default_factory=user)
     emitted: Any = None  # called with each event name, before the next step
+    named: dict[str, str] = field(default_factory=dict)  # see `by_name`: of the last turn
 
     def __post_init__(self) -> None:
         self.fakes, self.search = self.ports.models, self.ports.search
+        self.fakes.stream_items = self.by_name(self.fakes.stream_items)
+
+    def by_name(self, stream_items: Any) -> Any:
+        """The writer `stream_items`, with the passages of its claims named as its prompt does.
+
+        A test writes a claim with the key of its passage. The writer knows a passage by the
+        short name of its prompt only: so each key becomes the name of the passage of the prompt
+        that reads as the passage of the key does. `ask` checks that it is that passage. The key
+        of a passage that the prompt does not hold stays, and so does a word that is no key: the
+        claim then names a passage that was not sent.
+        """
+
+        async def writer(role: str, system: str, user: str, schema: Any) -> AsyncIterator[Any]:
+            sent = json.loads(user)["passages"]
+
+            def name(key: str) -> str:
+                stored = self.search._passages.get(key)
+                for passage in sent if stored else ():
+                    if all(stored[k] == v for k, v in passage.items() if k != "passage_id"):
+                        self.named[key] = passage["passage_id"]
+                        return self.named[key]
+                return key
+
+            # A writer of a test may write on with no end: it is closed when this one is.
+            async with aclosing(stream_items(role, system, user, schema)) as items:
+                async for item in items:
+                    if item.data is not None:
+                        numbers = [
+                            number | {"passage_id": name(number["passage_id"])}
+                            for number in item.data["numbers"]
+                        ]
+                        passage_ids = [name(key) for key in item.data["passage_ids"]]
+                        item = StreamItem(
+                            {**item.data, "passage_ids": passage_ids, "numbers": numbers},
+                            item.usage,
+                        )
+                    yield item
+
+        return writer
 
     def reply(self, role: str, reply: Any) -> None:
         """What a model returns from now on, whatever the prompt."""
@@ -194,8 +238,13 @@ class Desk:
 
         self.fakes.calls.clear()
         self.search.calls.clear()
+        self.named.clear()
         context = TurnContext(LiveTurn(shown, emit), self.user, asked, list(history))
         outcome = await run_turn(context, emit)
+
+        # A key of a claim of the test got the name of its own passage: `p2` is the second one.
+        sent = [passage["passage_id"] for passage in outcome.passages]
+        assert all(sent[int(name[1:]) - 1] == key for key, name in self.named.items()), self.named
 
         # What holds for every turn.
         check("answer", "turn", shown.as_json())

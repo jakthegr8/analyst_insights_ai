@@ -195,6 +195,8 @@ resource "azurerm_linux_web_app" "app" {
     ftps_state = "Disabled"
     # One process: the sessions, the limits and the lists are in the memory of the process.
     app_command_line = "python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log"
+    # The front end of the platform speaks HTTP/2 to the browser, and HTTP/1.1 to the one process.
+    http2_enabled = true
 
     application_stack {
       python_version = "3.12"

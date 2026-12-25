@@ -60,6 +60,61 @@ describe('TurnPlace', () => {
     });
   });
 
+  it('shows an earlier turn as the server gives it now, and sends no turn', () => {
+    const read: unknown[] = [];
+    doubles.api.getTurn.and.returnValue(of(TURN));
+    place.show(TURN.turn_id, (turn) => read.push(turn));
+    expect(doubles.api.getTurn).toHaveBeenCalledOnceWith(TURN.turn_id);
+    expect(read).toEqual([TURN]);
+    expect(place.turn).toEqual(TURN);
+    expect(place.busy).toBeFalse();
+    expect(doubles.runner.run).not.toHaveBeenCalled();
+    expect(doubles.runner.follow).not.toHaveBeenCalled();
+  });
+
+  it('is busy while an earlier turn is read, and follows one that still runs to its end', () => {
+    const reply = new Subject<ShownTurn>();
+    const states = new Subject<ShownTurn>();
+    const running: ShownTurn = { ...TURN, status: 'running', blocks: [] };
+    doubles.api.getTurn.and.returnValue(reply);
+    doubles.runner.follow.and.returnValue(states);
+    place.show(TURN.turn_id, () => undefined);
+    expect(place.busy).toBeTrue();
+    expect(place.turn).toBeNull();
+    reply.next(running);
+    reply.complete();
+    expect(doubles.runner.follow).toHaveBeenCalledOnceWith(running);
+    expect(place.busy).toBeTrue();
+    states.next({ ...running, step: 'searching' });
+    expect(place.turn?.step).toBe('searching');
+    states.next(TURN);
+    states.complete();
+    expect(place.turn).toEqual(TURN);
+    expect(place.busy).toBeFalse();
+  });
+
+  it('is empty when an earlier turn is gone, or cannot be read', () => {
+    for (const status of [404, 500, 0]) {
+      doubles.runner.run.and.returnValue(of(TURN));
+      place.start({ origin: 'search', question: 'Q' });
+      doubles.api.getTurn.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+      place.show(TURN.turn_id, () => fail('no turn was read'));
+      expect(place.turn).withContext(String(status)).toBeNull();
+      expect(place.busy).toBeFalse();
+      expect(place.refused).toBe('');
+    }
+  });
+
+  it('drops the read of an earlier turn when a new turn starts', () => {
+    const reply = new Subject<ShownTurn>();
+    doubles.api.getTurn.and.returnValue(reply);
+    doubles.runner.run.and.returnValue(of({ ...TURN, question: 'New' }));
+    place.show(TURN.turn_id, () => fail('the read was dropped'));
+    place.start({ origin: 'search', question: 'New' });
+    expect(reply.observed).toBeFalse();
+    expect(place.turn?.question).toBe('New');
+  });
+
   it('stores the rating and the copy of the turn that is shown', () => {
     doubles.runner.run.and.returnValue(of(TURN));
     place.start({ origin: 'report', question: 'Q' });

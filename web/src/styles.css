@@ -157,6 +157,22 @@ button[aria-busy='true']::before,
   animation: aia-turn 0.8s linear infinite;
 }
 
+/* The veil of the loader, when the wait has ended. The library keeps it over the window for one
+   second more, and it takes every click meanwhile: here it lets the clicks through and fades at
+   once. The library scopes its own rules with an attribute, so only `!important` wins over them. */
+.ngx-overlay.foreground-closing:not(.loading-foreground) {
+  pointer-events: none;
+  transition: opacity 0.15s ease-out !important;
+}
+
+/* A wait that starts in that second, as the read of the session does when the code of the first
+   screen has arrived: the library would fade the veil of the new wait too. It stays whole. The
+   element name lifts this rule over the rule of the library, which is `!important` as well. */
+ngx-ui-loader .ngx-overlay.loading-foreground.foreground-closing {
+  opacity: 1 !important;
+  transition: none !important;
+}
+
 /* A switch: a label with a native checkbox of the role `switch`. The label text comes first. The
    track has the corner of a button, and the knob is square, as every box of the application. */
 .aia-switch {
@@ -215,5 +231,9 @@ button[aria-busy='true']::before,
 
   .aia-switch input {
     transition: none;
+  }
+
+  .ngx-overlay.foreground-closing:not(.loading-foreground) {
+    transition: none !important;
   }
 }

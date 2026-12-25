@@ -38,10 +38,17 @@ variable "app_size" {
 
 # The defaults are models that a new subscription has quota for and that still take a new
 # deployment. Change them when the subscription has quota for the models of docs/azure-stack.md.
-# A deployment of the kind GlobalStandard may process a request in any Azure region.
-# `chat-load` is the small model again, on the regional quota: the calls of a load (table and
-# chart descriptions, summaries) use it, so a load of several reports at once does not take the
-# tokens a minute of the questions.
+# Every deployment is of the regional kind Standard. A deployment of the kind GlobalStandard may
+# process a request in any Azure region, and the first word of its reply came about one second
+# later in the measure of 2026-12-25: not for a role of a question, and for no role when the
+# content must stay in one geography.
+# `chat-load` is the small model again: the describer and the summariser use it, so their calls
+# do not take the tokens a minute of the questions. The check of a generated summary is a
+# support call: it uses `chat-small`. The two share the regional quota of that model, half each.
+# A load embeds its passages on `embedding`, as a question is embedded.
+# The service also limits the requests a minute, for the small model to one for each thousand
+# tokens a minute: 100 here. It counts the tokens of the prompt against the minute, not the
+# asked maximum of a reply (both read from its rate-limit headers on 2026-12-25).
 variable "model_deployments" {
   description = "Deployment name to its model, model version, deployment kind and capacity in thousands of tokens a minute."
   type = map(object({
@@ -51,8 +58,8 @@ variable "model_deployments" {
     capacity = number
   }))
   default = {
-    chat-small  = { model = "gpt-4.1-mini", version = "2025-04-14", kind = "GlobalStandard", capacity = 200 }
-    chat-load   = { model = "gpt-4.1-mini", version = "2025-04-14", kind = "Standard", capacity = 200 }
+    chat-small  = { model = "gpt-4.1-mini", version = "2025-04-14", kind = "Standard", capacity = 100 }
+    chat-load   = { model = "gpt-4.1-mini", version = "2025-04-14", kind = "Standard", capacity = 100 }
     chat-writer = { model = "gpt-4o", version = "2024-11-20", kind = "Standard", capacity = 50 }
     embedding   = { model = "text-embedding-3-large", version = "1", kind = "Standard", capacity = 350 }
   }

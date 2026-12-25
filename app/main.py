@@ -4,6 +4,7 @@ This module and `app/adapters/` are the only places that name an adapter
 (decision D-03). Run on the fakes: `./run_fakes.sh`.
 """
 
+import gzip
 import json
 import logging
 import mimetypes
@@ -20,7 +21,7 @@ from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import __version__, clock, prompts, texts
@@ -248,11 +249,18 @@ class CompressedOnce:
                 sent.append(message)
 
             await self.app(scope, receive, keep)
-            start, parts = sent[0], sent[1:]
-            if start["status"] != 200 or any(p["type"] != "http.response.body" for p in parts):
+            if (
+                # A browser that left before the end cut the reply short: no part came, or the
+                # last one says that more follows. Kept, it would be the file for every browser.
+                len(sent) < 2
+                or sent[-1].get("more_body", False)
+                or sent[0]["status"] != 200
+                or any(part["type"] != "http.response.body" for part in sent[1:])
+            ):
                 for message in sent:
                     await send(message)
                 return
+            start, parts = sent[0], sent[1:]
             body = b"".join(part.get("body", b"") for part in parts)
             headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
             headers.append((b"content-length", str(len(body)).encode()))
@@ -262,6 +270,70 @@ class CompressedOnce:
             ]
         for message in self.kept[scope["path"]]:
             await send(message)
+
+
+# Over HTTP/2 a smaller reply leaves in one packet with its headers, compressed or not.
+_COMPRESS_FROM_BYTES = 1000
+# Of 9, timed on a list of the shape and size of the coverage list: 85 kB come to 10 kB in
+# 0.6 ms on a fast processor. Level 9 takes twice the time for 6% fewer bytes.
+_GZIP_LEVEL = 6
+
+
+class CompressedJson:
+    """Around the API: a whole JSON reply of 1,000 bytes or more goes out as gzip, when the
+    request takes gzip.
+
+    The coverage list is 85 kB: three flights of packets on a new connection, and one flight
+    when it is compressed. Every other reply passes as it is, part by part. The stream of a turn
+    is never compressed: a compressor holds text back, and the sentences of an answer would
+    arrive late or in lumps. Neither is the file of a report: a PDF is compressed already.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] != "http"
+            # The files of the front end have their own compression, below.
+            or not scope["path"].startswith("/api/")
+            # shortcut: "gzip;q=0" refuses gzip and gets it all the same, as from the layer of
+            # the files, read the q value when a client sends one.
+            or "gzip" not in Headers(scope=scope).get("accept-encoding", "")
+        ):
+            await self.app(scope, receive, send)
+            return
+        held: Message | None = None
+
+        async def send_compressed(message: Message) -> None:
+            nonlocal held
+            if message["type"] == "http.response.start":
+                told = Headers(raw=message.get("headers", []))
+                if (
+                    told.get("content-type") == "application/json"
+                    and "content-encoding" not in told  # compressed below: not a second time
+                ):
+                    held = message  # until the body shows its size
+                    return
+            elif held is not None:
+                start, held = held, None
+                body = message.get("body", b"")
+                # A reply that comes in parts is a stream: each part goes out when it comes.
+                if not message.get("more_body", False) and len(body) >= _COMPRESS_FROM_BYTES:
+                    # shortcut: the event loop waits while a reply is compressed (8 ms for 1 MB
+                    # on a fast processor), give the work to a thread when a reply is that large.
+                    # `mtime=0`: the bytes carry no time of the system clock (decision D-16).
+                    body = gzip.compress(body, compresslevel=_GZIP_LEVEL, mtime=0)
+                    headers = MutableHeaders(raw=list(start["headers"]))
+                    headers["content-encoding"] = "gzip"
+                    headers["content-length"] = str(len(body))
+                    headers.add_vary_header("Accept-Encoding")
+                    start = {**start, "headers": headers.raw}
+                    message = {**message, "body": body}
+                await send(start)
+            await send(message)
+
+        await self.app(scope, receive, send_compressed)
 
 
 class RequestEnvelope:
@@ -418,6 +490,8 @@ def create_app() -> FastAPI:
     app.openapi = lambda: _description(app)  # type: ignore[method-assign]
     # The access log of the server prints the query string of every request.
     logging.getLogger("uvicorn.access").disabled = True
+    # The layer that is added last is the outermost: a compressed reply passes the envelope too.
+    app.add_middleware(CompressedJson)
     app.add_middleware(RequestEnvelope)
     errors.install(app)
     for module in (
@@ -439,7 +513,7 @@ def create_app() -> FastAPI:
         # none: a font went out as `application/octet-stream`, and compressed, which gains nothing.
         mimetypes.add_type("font/woff", ".woff")
         mimetypes.add_type("font/woff2", ".woff2")
-        # Only these files are compressed. An API reply, and so the stream of a turn, is not.
+        # These files are compressed here, and a JSON reply of the API in `CompressedJson`.
         # shortcut: a file with no hash and no version in its name is compressed at each request
         # (the page, and the texts of the report viewer: under 1 ms each), write `.gz` files at
         # the build when that time shows in the load of the server.
