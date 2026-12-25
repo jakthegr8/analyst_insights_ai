@@ -17,7 +17,7 @@ from contracts.ports import Clause, SearchHit, SearchQuery, Unavailable
 
 
 class RankerDown(Exception):
-    """The ranker gave no score, so the gate cannot pass. Holds the hits in fused order."""
+    """The ranker gave no score, so the gate cannot pass. Holds the hits to show, in fused order."""
 
     def __init__(self, passages: list[Passage]) -> None:
         super().__init__()
@@ -168,7 +168,8 @@ async def _read(
     if any(hit.ranker_score is None for hit in kept):
         a.degrade("ranker_unavailable")
         _record_gate(a, len(hits), [], None)
-        raise RankerDown([hit.passage for hit in kept])
+        # They are shown as passages of the reports, and a generated summary is not one.
+        raise RankerDown([hit.passage for hit in kept if not is_generated(hit.passage)])
     return kept, len(hits)
 
 

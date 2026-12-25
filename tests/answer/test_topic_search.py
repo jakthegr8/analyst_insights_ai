@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from app import texts
+from app.answer.search import is_generated
 from app.models.api import TurnRequest
 from app.records import history, store
 from app.turns import runner
@@ -46,6 +47,22 @@ async def test_a_topic_search_asks_no_router(desk: Desk, down: tuple[str, ...]) 
     desk.route("find_by_topic")
     as_question = await desk.ask(TOPIC)
     assert desk.called("router") and as_question.shown.blocks == result.shown.blocks
+
+
+async def test_a_topic_search_while_the_ranker_is_unavailable(desk: Desk) -> None:
+    """The passages on the screen are words of the reports: none is a generated summary."""
+    generated = {key: p for key, p in desk.search._passages.items() if is_generated(p)}
+    desk.search.ranker_fails = True
+    result = await desk.ask(TOPIC, action="topic_search")
+    assert result.shown.path == "C2" and result.shown.status == "answered"
+    assert result.outcome.control.degraded == ["ranker_unavailable"]
+    notice, *passages = result.shown.blocks
+    assert notice.notice_kind == "passage_only"
+    assert 1 <= len(passages) <= 5 and {block.kind for block in passages} == {"passage"}
+    # The query found such summaries: the record holds them, and the screen does not.
+    assert generated.keys() & {hit.passage_id for hit in result.outcome.retrieved}
+    shown = {" ".join((block.text or "").split()) for block in passages}
+    assert not shown & {" ".join(p["answer_text"].split()) for p in generated.values()}
 
 
 async def test_a_question_still_asks_the_router(desk: Desk) -> None:

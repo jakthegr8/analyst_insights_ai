@@ -803,11 +803,22 @@ For each fault below the turn SHALL behave as the table gives it and SHALL recor
 | Setting `passage_only` is true | Every search answer is passage-only | `passage_only_setting` |
 | A path is in the setting `paths_off` | That path declines with `service_problem` | `path_off` |
 
+A `passage` block SHALL hold words of a report. The query of path C2 also finds generated
+summaries: such a summary finds its report, and it is no words of it. With the ranker
+unavailable, code SHALL leave the generated summaries out and show the top 5 of the other hits.
+
 #### Scenario: The writer is down
 
 - **WHEN** the writer raises `Unavailable` after the gate passed
 - **THEN** the user sees the notice `passage_only` and up to 5 passages with their sources
 - **AND** the turn status is `answered`
+
+#### Scenario: A topic search while the ranker is unavailable
+
+- **WHEN** a topic search finds a generated summary, and the ranker gives no score
+- **THEN** the user sees the notice `passage_only` and up to 5 passages, and none of them is a
+  generated summary
+- **AND** the turn record holds the generated summary among the hits of the query
 
 ### Requirement: Fixed replies need no evidence
 
