@@ -135,8 +135,8 @@ def test_a_number_that_is_not_equal(sentence: str, passage: str) -> None:
     assert fault(sentence, passage) is not None
 
 
-def test_a_number_that_the_writer_did_not_list() -> None:
-    """The list `numbers` of a claim does not decide the check: the cited passages do."""
+def test_a_number_that_only_another_passage_states() -> None:
+    """A claim lists no numbers: code finds them in the sentence, and the cited passages decide."""
     assert fault("It rose 6.2%.", "It rose 6.2%.") is None
     other = {"answer_text": "It rose 6.2%.", "report_currency": "USD", "number_source": True}
     cited = {"answer_text": "Volumes rose.", "report_currency": "USD", "number_source": True}

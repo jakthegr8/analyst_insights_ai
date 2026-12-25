@@ -39,14 +39,12 @@ CLAIMS: list[dict[str, Any]] = [
         "text": 'Margins "rose" to {12%} [see note 3], up from 11%.',
         "passage_ids": ["RPT000123_v1_0004"],
         "fact_ids": [],
-        "numbers": [{"as_written": "12%", "passage_id": "RPT000123_v1_0004"}],
         "view": "management",
     },
     {
         "text": "The price target is [[fact:f1]].",
         "passage_ids": [],
         "fact_ids": ["f1"],
-        "numbers": [],
         "view": None,
     },
 ]
@@ -444,6 +442,15 @@ async def test_an_item_is_given_when_its_whole_object_arrived() -> None:
         items.append(item)
     assert [item.data for item in items] == [*CLAIMS, None]
     assert items[-1].usage == Usage("chat-writer", MODEL, 40, 9)
+
+
+def test_a_claim_holds_its_sentence_its_evidence_and_its_view_only() -> None:
+    """An item leaves the stream when its object closes, and its checks start then: each more
+    field of a claim makes its sentence later, the first one too."""
+    fields = ["text", "passage_ids", "fact_ids", "view"]
+    sent = service_schema(Claim.model_json_schema())
+    assert list(sent["properties"]) == sent["required"] == fields
+    assert list(ANSWER["claim"]["properties"]) == ANSWER["claim"]["required"] == fields
 
 
 async def test_an_empty_list_gives_only_the_usage() -> None:

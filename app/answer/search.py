@@ -196,10 +196,20 @@ def _record_gate(a: Answer, found: int, kept: Sequence[SearchHit], top: float | 
     )
 
 
-def _rests_on_older(a: Answer, window_start: str | None) -> None:
-    """What the user gets comes from the query without the window: the notice goes before it."""
+def _rests_on_older(a: Answer, window_start: str | None, *, alone: bool) -> None:
+    """What the user gets comes from the query without the window: the notice goes before it.
+    Not when an earlier search of the turn found evidence in the window, and this search does
+    not stand alone: the notice says that the sources are older."""
     a.older_than = window_start
-    a.start_with("older_evidence")
+    if alone or not a.in_window:
+        a.start_with("older_evidence")
+
+
+def _rests_on_window(a: Answer) -> None:
+    """The evidence of this search is of the last months: a notice of an earlier search of the
+    turn would be false for it. A sentence on an older passage keeps its label."""
+    a.in_window = True
+    a.start_without("older_evidence")
 
 
 async def evidence(
@@ -258,11 +268,20 @@ async def evidence(
                     down.passages = [p for p in down.passages if p["published_at"] < start]
                     if not down.passages:
                         return []
-                    _rests_on_older(a, start)
+                    # The caller shows these passages, and nothing of an earlier search.
+                    _rests_on_older(a, start, alone=True)
+                elif current:
+                    _rests_on_window(a)
                 raise
             if kept := gate(a, hits, found, drop_under=settings.gate_drop):
                 if older:
-                    _rests_on_older(a, windows[0])
+                    # As above: the notice says that the sources are older, so each one is.
+                    kept = [hit for hit in kept if hit.passage["published_at"] < windows[0]]
+                    if not kept:
+                        return []
+                    _rests_on_older(a, windows[0], alone=False)
+                elif current:
+                    _rests_on_window(a)
                 return [hit.passage for hit in kept[:limit]]
         return []
     finally:

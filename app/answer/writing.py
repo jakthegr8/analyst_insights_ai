@@ -169,8 +169,6 @@ async def _check(
     claim = Claim.model_validate(data)
     unknown = {one for one in claim.passage_ids if one not in names}
     claim.passage_ids = [names.get(one, one) for one in claim.passage_ids]
-    for number in claim.numbers:
-        number.passage_id = names.get(number.passage_id, number.passage_id)
     # A key that the writer wrote itself must find no passage: the checks get `sent` without it.
     known = {key: passage for key, passage in sent.items() if key not in unknown}
     return claim, await check_claim(a, claim, known)

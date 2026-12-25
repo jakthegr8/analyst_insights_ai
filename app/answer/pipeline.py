@@ -118,6 +118,7 @@ async def run_turn(context: TurnContext, emit: Emit) -> TurnOutcome:
     )
     shown = context.turn.shown
     decline: Decline | None = None
+    a: Answer | None = None
     try:
         a = Answer(context, emit, outcome)
         await a.status("checks")
@@ -135,6 +136,9 @@ async def run_turn(context: TurnContext, emit: Emit) -> TurnOutcome:
         outcome.fault = type(fault).__name__
         log_fault(fault, shown.turn_id)
         decline = declined("service_problem").decline
+    finally:
+        if a and a.read_ahead:
+            a.read_ahead[1].cancel()  # no read outlives its turn; one that ended stays kept
     if decline:
         await _end_declined(shown, outcome, decline, emit)
     else:
@@ -199,6 +203,7 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
             # is a question on one report: the router types it, as it types any question.
             await _check_prompt_attack(a)
         else:
+            _read_ahead(a)
             router = await _ask_router(a, history)
     a.question = router.standalone_question if router else request.question or ""
     unclear = _find_companies(a, router)
@@ -729,11 +734,34 @@ async def _passage_file(row: CatalogDocument) -> PassageFile:
     return file
 
 
+def _read_ahead(a: Answer) -> None:
+    """Start to read the passage file of the report of the turn, beside the router.
+
+    The router does not choose the report of a turn with a scope, so the read does not wait for
+    it. The read decides nothing and shows nothing: `_answer_on_report` applies its rules after
+    the router, and `_load` screens the passages. A report that the user may not read, or a
+    restricted one, is not read: the turn declines at its place.
+    """
+    if a.request.scope is None:
+        return
+    try:
+        row = lookups.readable_report(a.snapshot, a.user.role, a.request.scope.document_id)
+    except (lookups.ReportNotFound, lookups.ReportRestricted):
+        return
+    read = asyncio.ensure_future(_passage_file(row))
+    # A turn that ends before `_load` never asks for the fault of the read: this does.
+    read.add_done_callback(lambda done: done.cancelled() or done.exception())
+    a.read_ahead = row, read
+
+
 async def _load(a: Answer, row: CatalogDocument) -> tuple[PassageFile, list[PassageEntry]]:
     """The passage file of a report, and its passages in reading order without those that name a
     restricted company."""
     with a.timed("load"):
-        file = await _passage_file(row)
+        if a.read_ahead and a.read_ahead[0] == row:
+            file = await a.read_ahead[1]  # a fault of the read is raised here, as without it
+        else:
+            file = await _passage_file(row)
     entries = [e for e in file.passages if not a.passage_is_restricted(_as_found(e))]
     if len(entries) < len(file.passages):
         a.hit("passages")

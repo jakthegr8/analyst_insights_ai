@@ -367,7 +367,7 @@ def test_the_canned_replies_and_the_patterns() -> None:
     canned, *_ = _rows(FIXTURES / "models" / "writer.jsonl")
     (claim,) = [Claim.model_validate(item) for item in canned["reply"]]
     # The claim states a number that no passage has: the number check drops the sentence.
-    stated = claim.numbers[0].as_written
+    stated = "41%"
     assert stated in claim.text
     assert not any(stated in text for text in _texts("RPT000123"))
 

@@ -119,7 +119,6 @@ async def test_the_writer_gives_the_first_sentence_of_each_passage(fake: FakeMod
         "text": "Sample Rail Co. (ZZRL) raised its target to $36.00 for 2026.",
         "passage_ids": ["RPT000123_v1_0007"],
         "fact_ids": [],
-        "numbers": [{"as_written": "$36.00", "passage_id": "RPT000123_v1_0007"}],
         "view": "firm",
     }
     assert (second["text"], second["view"]) == ("Management said that volumes rose.", "management")
@@ -140,27 +139,6 @@ async def test_the_writer_writes_sentences_of_a_sample_report(
     for claim, paragraph in zip(claims, paragraphs, strict=True):
         assert claim["text"] in paragraph
         assert await fake.support(claim["text"], [paragraph]) == 1.0
-        assert all(number["as_written"] in claim["text"] for number in claim["numbers"])
-
-
-@pytest.mark.parametrize(
-    ("sentence", "numbers"),
-    [
-        ("Sales of 1,234.5 or US$36 or 36 USD", ["1,234.5", "US$36", "36 USD"]),
-        ("up 41%, 41 percent and 41 per cent", ["41%", "41 percent", "41 per cent"]),
-        ("2 percentage points, 2pp, 150 bps", ["2 percentage points", "2pp", "150 bps"]),
-        ("150 basis-point cut, 150 basis points", ["150 basis-point", "150 basis points"]),
-        ("a range of 3.50 - 3.75%", ["3.50", "3.75%"]),
-        ("11.5x and $1.2 billion or 1.2bn", ["11.5x", "$1.2 billion", "1.2bn"]),
-        ("in 2026, FY26, 2026E, Q3 2025, 1H26 and on 25 Sep 2025 or 2025-09-25", []),
-        ("report RPT000123 has two parts.", []),
-    ],
-)
-async def test_the_writer_lists_every_number_and_no_period(
-    fake: FakeModels, sentence: str, numbers: list[str]
-) -> None:
-    (claim,) = await _claims(fake, _passage(1, sentence))
-    assert [number["as_written"] for number in claim["numbers"]] == numbers
 
 
 async def test_a_canned_reply_comes_before_the_rule(fake: FakeModels) -> None:

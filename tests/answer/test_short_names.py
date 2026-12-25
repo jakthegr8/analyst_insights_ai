@@ -73,20 +73,15 @@ async def test_a_short_name_in_a_claim(desk: Desk, monkeypatch: pytest.MonkeyPat
     for one in claims:
         (key,) = one.passage_ids  # the passage whose first sentence the fake copied
         assert one.text in sent[key]["answer_text"]
-        assert {number.passage_id for number in one.numbers} <= {key}
-    assert any(one.numbers for one in claims)
     assert result.sentences and {source.passage_id for source in result.shown.sources} <= set(sent)
     after = json.dumps([result.shown.as_json(), result.events, [c.as_json() for c in claims]])
     assert not any(f'"{name}"' in after for name in names)
 
     # A claim that names `p3` and `p6`: the record and the sources hold the two keys.
-    result = await as_written(
-        desk, monkeypatch, claim(f"{FUEL} {RAISED}", "p3", "p6", numbers=["4%", "$36.00"])
-    )
+    result = await as_written(desk, monkeypatch, claim(f"{FUEL} {RAISED}", "p3", "p6"))
     assert (keys(result)[2], keys(result)[5]) == (VOLUMES, TARGET)
     (recorded,) = result.outcome.claims
     assert recorded.released and recorded.claim.passage_ids == [VOLUMES, TARGET]
-    assert [number.passage_id for number in recorded.claim.numbers] == [VOLUMES, VOLUMES]
     (sentence,) = result.sentences
     sources = [result.shown.sources[no - 1].passage_id for no in sentence.citations]
     assert sources == [VOLUMES, TARGET]
@@ -99,10 +94,10 @@ async def test_a_name_that_the_prompt_did_not_give(
     ends = []
     # The key of no passage, a name after the last one, and the key of a passage that was sent.
     for word in ("RPT000999_v1_0001", "p99", VOLUMES):
-        result = await as_written(desk, monkeypatch, claim(FUEL, word, numbers=["4%"]))
+        result = await as_written(desk, monkeypatch, claim(FUEL, word))
         assert keys(result)[2] == VOLUMES  # the writer got the passage, under the name `p3`
         (one,) = result.outcome.claims
-        assert one.claim.passage_ids == [word] and one.claim.numbers[0].passage_id == word
+        assert one.claim.passage_ids == [word]
         assert [(c.result, c.detail) for c in one.checks if c.check == "citation"] == [
             ("fail", word)
         ]
@@ -121,7 +116,7 @@ async def test_each_writer_call_has_names_of_its_own(desk: Desk) -> None:
     """A multi-step question has one writer call, for the passages of all its steps."""
     carloads, target = "Weekly carloads of ZZRL", "raise our target to apply EBITDA estimate ZZRL"
     desk.route("multi_step", RAIL)
-    desk.write(claim(FUEL, VOLUMES, numbers=["4%"]), claim(RAISED, TARGET, numbers=["$36.00"]))
+    desk.write(claim(FUEL, VOLUMES), claim(RAISED, TARGET))
     named = []
     for steps in ((carloads, target), (target, carloads)):
         desk.reply("planner", plan(*steps))

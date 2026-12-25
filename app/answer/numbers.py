@@ -346,8 +346,8 @@ def number_fault(
 ) -> str | None:
     """What fails check 2, or None. `text` still has its fact slots; `passages` are the cited.
 
-    The list `numbers` of a claim does not decide the check: a number that the writer did not
-    list is as right as one that it listed, when a cited passage states it.
+    A claim lists no numbers: code finds every number of the sentence here, and a number is
+    right when a cited passage states it.
     """
     text = SLOT.sub(_BLANK, text)
     stated = [

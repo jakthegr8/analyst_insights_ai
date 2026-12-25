@@ -10,7 +10,7 @@ lookups of S4. Design: [retrieval.md](../retrieval.md), sections 1a, 5 and 6.
 |---|---|---|---|
 | 1 | Policy snapshot is fresh | `checks` | Code |
 | 2 | Personal-data check on the question. Findings are replaced; a finding ends the turn | | Code, model |
-| 3 | In parallel: prompt attack check and router. A topic search with no scope runs the check alone and asks no router | `routing` | Models |
+| 3 | In parallel: prompt attack check and router. A topic search with no scope runs the check alone and asks no router. A question with a scope starts the read of the passage file of its report beside them | `routing` | Models |
 | 4 | Companies are found with the matching rule. Restricted check | | Code |
 | 5 | The router output is validated. The path is chosen | | Code |
 | 6 | Lookups, or one hybrid query, the status filter and the evidence gate | `lookup`, `searching` | Code, search |
@@ -150,7 +150,8 @@ sentence checks use strong matches only.
 
 Code SHALL find the companies of the question with the matching rule, in the question and in
 the router's standalone question. If one of them is restricted, the turn SHALL decline with the
-reason "Restricted" before any search or lookup. The router prompt SHALL never hold the
+reason "Restricted" before any search or lookup. The read of the passage file beside the router
+is neither: it decides nothing and shows nothing. The router prompt SHALL never hold the
 restricted list. A company is restricted when the clock is inside the period of one of its rows
 of the restricted list: from `effective_from`, included, to `effective_to`, not included.
 
@@ -334,6 +335,17 @@ with "No evidence".
   the turn record holds its filter and its hits, only when the gate of the first query fails
 - **AND** a query that does not count is stopped, and a fault of it is not recorded
 
+#### Scenario: A plan finds evidence in the last 12 months and in older reports
+
+- **WHEN** the router gives `time_intent: current`, one search step of a plan rests on the query
+  without the clause, and another search step finds its evidence in the last 12 months
+- **THEN** the answer holds no notice `older_evidence`, whatever the order of the two steps: the
+  notice says that the sources are older, and that is not true for each of them
+- **AND** each sentence and each passage of a report that is older than the 12 months has the
+  label `older_evidence`
+- **AND** when the ranker gives no score in a step, the passages of that step alone are shown,
+  and the notice follows that step alone
+
 ### Requirement: Code sends the source line before the writer starts
 
 When evidence exists, code SHALL send the event `source_line` before the writer is called. The
@@ -357,6 +369,11 @@ order of the prompt) in the place of its key, and a claim names its passages by 
 length of the reply is most of the time of the call. Code SHALL give each name its key again when
 it reads the claim, before any check, so a check, a source and the turn record hold keys; any
 other word in the place of a name, also the key of a passage, names a passage that was not sent.
+
+A claim holds its text, its passages, its facts and its view, and nothing more: each more field
+makes the reply longer, and the length of the reply is most of the time of the call. A turn
+record that was written until writer prompt 4 holds a list `numbers` in each claim. No code read
+that list. Code SHALL still load such a record, and it drops the list.
 
 The facts card is the list of the `fact` items of the turn, as JSON. Code builds it from the
 lookups and the report boxes, puts it into the writer prompt and stores it in `turn.facts`.
@@ -402,7 +419,13 @@ built after the filters of the turn. This is not the answer cache that NFR-042 f
 - **WHEN** the writer gets 3 passages
 - **THEN** its prompt names them `p1`, `p2` and `p3`, and holds no key of a passage
 - **AND** for a claim that names `p2`, the checks, the source and the turn record hold the key of
-  the second passage, also in the list `numbers`
+  the second passage
+
+#### Scenario: A turn record with the old list of numbers
+
+- **WHEN** code loads a turn record whose claim holds the list `numbers`
+- **THEN** the record loads, and its claim holds no such list
+- **AND** a reply of the writer that holds the list is not valid
 
 #### Scenario: A name that the prompt did not give
 
@@ -544,9 +567,8 @@ For check 2, code SHALL read each number of the sentence and of the cited passag
 a scale and a unit with the table below, and SHALL compare them exactly. It reads the passage
 from `answer_text`, never from `text`: the search text holds a header with dates and a page
 number that code wrote. Every number that code finds in the sentence SHALL be stated by a cited
-passage, or be the value of a cited fact. A rating name is checked in the same way. The claim's
-list `numbers` is kept in the turn record. It does not decide the check: a number that the writer
-did not list passes when a cited passage states it.
+passage, or be the value of a cited fact. A rating name is checked in the same way. A claim
+holds no list of its numbers: code finds them in the sentence.
 
 | Written | Read as |
 |---|---|
@@ -630,10 +652,9 @@ equal. The writer may change the scale. It may not round.
 - **THEN** the number check passes
 - **AND** "August 2024" is dropped, and so is "December 2025" from a passage that says "December"
 
-#### Scenario: A number that the writer did not list
+#### Scenario: A number that only another passage states
 
-- **WHEN** a sentence says "it rose 6.2%", a cited passage says so, and the claim's `numbers` is
-  empty
+- **WHEN** a sentence says "it rose 6.2%", and a cited passage says so
 - **THEN** the number check passes
 - **AND** the same sentence is dropped when only a passage that the claim does not cite says so
 
@@ -802,6 +823,70 @@ memory of a process is measured.`
   report then runs for a user whose role may not read it
 - **THEN** that turn declines, shows no text of the file, and reads no passage file
 
+### Requirement: A question on a report asks the router, and reads the passage file beside it
+
+A turn with `scope.document_id` and a question SHALL ask the router, as the requirement "The
+screen sets the scope, the router does not" gives it. The report is known without the router, but
+four things are not. The router types the question, so a request for advice declines. It writes
+the standalone question, and the restricted check reads that question. It lists the company of a
+weak match. It names a summary, or a rating or a price target, that the report itself answers.
+No other step gives these, so code SHALL not leave the router out for such a turn.
+
+The router does not choose the report of such a turn. So code SHALL start to read the passage
+file of that report when it asks the router, after the personal-data check, and SHALL not wait
+for the router first. The read SHALL start only for a report that the rules of `getReport` in
+[11-lookups.md](11-lookups.md) give to the user at that moment. A report that the user may not
+read is not read, and a restricted one is not read. A file that is kept is not read again.
+
+The read SHALL decide nothing and show nothing. No word of the file is used before the prompt
+attack check, the restricted check and the type of the router have let the turn go on. The rules
+of `getReport` SHALL be applied again after the router, and the passages are screened as at every
+turn. A turn that declines before it needs the file uses nothing of it. A fault of the read SHALL
+end only a turn that needs the file, with the decline `service_problem`.
+
+`shortcut: only the read of the file runs beside the router. So only the first question on a
+report in a process gains, and the routing step stays on every question. Leave the router out
+only when another check declines a request for advice and another step writes the standalone
+question.`
+
+#### Scenario: The passage file is read while the router is asked
+
+- **WHEN** a user asks the first question on a report whose passage file is not kept
+- **THEN** the fake models record a personal-data call, a shield call and a router call
+- **AND** the passage file is read before the router replies, and it is read once
+- **AND** the timings of the turn hold `load`, and a second question reads no passage file
+
+#### Scenario: Advice asked on a report declines after the read
+
+- **WHEN** a user asks a report a question that the router types `sensitive`
+- **THEN** the turn declines with `out_of_scope` on path H
+- **AND** no writer is called, and the turn shows no text and no source of the file
+
+#### Scenario: Personal data in a question on a report
+
+- **WHEN** a question on a report holds a card number
+- **THEN** the turn declines with the text `decline.personal_data`
+- **AND** no router is called, and no passage file is read
+
+#### Scenario: A restricted company named in a question on a report
+
+- **WHEN** a question on a report that the user may read names a restricted company
+- **THEN** the turn declines with `restricted`, and `control.restricted_hits` holds `question`
+- **AND** no writer and no search is called, and the turn shows no text of the file
+
+#### Scenario: A report that the user may not read is not read ahead
+
+- **WHEN** a question names a report that the role of the user may not read, or a restricted
+  report
+- **THEN** the router is asked, the turn declines, and no passage file is read
+
+#### Scenario: A passage file that cannot be read ahead
+
+- **WHEN** the passage file of the report is missing
+- **THEN** a question on the report declines with `service_problem`
+- **AND** a request for advice on that report declines with `out_of_scope` all the same
+- **AND** when the file is there again, the next question reads it and is answered
+
 ### Requirement: Finding reports needs no writer
 
 Paths C1 and C2 SHALL return blocks of the kind `report_hit` and call no writer. Path C2 of a
@@ -892,11 +977,24 @@ unavailable, code SHALL leave the generated summaries out and show the top 5 of 
   the last 12 months fails, and the ranker gives no score to the hits of the query without that
   clause
 - **THEN** the user sees the notice `passage_only`, then the notice `older_evidence`, then up to
-  5 passages, each of a report that is older than the 12 months
+  5 passages, each of a report that is older than the 12 months and with the label
+  `older_evidence`
 - **AND** when no such hit is older than the 12 months, the search gives no passage, as when
   both gates fail: a turn with no other evidence declines with `no_evidence`
 - **AND** when the ranker gives no score to a hit of the query with that clause, its hits are
   the passages, and this search adds no notice `older_evidence`
+
+#### Scenario: A question on the current view while the writer is down
+
+- **WHEN** the router gives `time_intent: current`, the answer rests on the query without the
+  clause for the last 12 months, and the writer or the support check is unavailable, or the
+  setting `passage_only` is true
+- **THEN** the user sees the notice `passage_only`, then the notice `older_evidence`, then up to
+  5 passages, each of a report that is older than the 12 months, with the label `older_evidence`
+- **AND** a hit of the last 12 months that is under the gate and over the drop mark is not shown
+  under this notice
+- **AND** when no passage is older than the 12 months, and no sentence was released, the turn
+  declines with `no_evidence`
 
 ### Requirement: Fixed replies need no evidence
 

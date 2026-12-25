@@ -46,18 +46,14 @@ def user(role: Role = "analyst", analyst_key: str | None = "an_01") -> User:
 
 
 def claim(text: str, *passage_ids: str, **values: Any) -> dict[str, Any]:
-    """A claim of the writer. `numbers=["39%"]` lists them for the first passage.
+    """A claim of the writer.
 
     A passage is named by its key: the writer of the Desk gives the short name in its place.
     """
-    numbers = [
-        {"as_written": number, "passage_id": passage_ids[0]} for number in values.pop("numbers", ())
-    ]
     return {
         "text": text,
         "passage_ids": list(passage_ids),
         "fact_ids": [],
-        "numbers": numbers,
         "view": "firm" if passage_ids else None,
         **values,
     }
@@ -140,15 +136,8 @@ class Desk:
             async with aclosing(stream_items(role, system, user, schema)) as items:
                 async for item in items:
                     if item.data is not None:
-                        numbers = [
-                            number | {"passage_id": name(number["passage_id"])}
-                            for number in item.data["numbers"]
-                        ]
                         passage_ids = [name(key) for key in item.data["passage_ids"]]
-                        item = StreamItem(
-                            {**item.data, "passage_ids": passage_ids, "numbers": numbers},
-                            item.usage,
-                        )
+                        item = StreamItem({**item.data, "passage_ids": passage_ids}, item.usage)
                     yield item
 
         return writer

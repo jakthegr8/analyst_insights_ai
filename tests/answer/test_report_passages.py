@@ -1,5 +1,6 @@
 """The passage file of a report: read once for each process, and screened at every turn."""
 
+import asyncio
 import copy
 import json
 from dataclasses import replace
@@ -17,7 +18,7 @@ from tests.answer.conftest import BANK, Desk, Result, claim, user
 RAIL_FILE = "RPT000123/v1.json"
 SUMMARY = "RPT000123_v1_0002"
 CATALOGUE, RESTRICTED = "catalog/documents.jsonl", "restricted.jsonl"
-FUEL = claim("Fuel costs fell 4%.", "RPT000123_v1_0003", numbers=["4%"])
+FUEL = claim("Fuel costs fell 4%.", "RPT000123_v1_0003")
 
 
 @pytest.fixture
@@ -242,3 +243,105 @@ async def test_the_kept_passage_files_of_two_file_stores_are_apart(
         await store.put("passages", RAIL_FILE, content)
         set_ports(replace(desk.ports, files=store))
         assert (await pipeline._passage_file(row)).token_count == tokens
+
+
+# --- The read beside the router ---------------------------------------------------------
+
+
+@pytest.fixture
+def read_at_the_router(
+    desk: Desk, passage_reads: list[str], monkeypatch: pytest.MonkeyPatch
+) -> list[list[str]]:
+    """The passage files that were read when the router replied, for each router call."""
+    structured = desk.fakes.structured
+    seen: list[list[str]] = []
+
+    async def slow_router(role: str, *prompt: Any) -> Any:
+        if role == "router":
+            for _ in range(20):  # the router is a call to a service: other steps run meanwhile
+                await asyncio.sleep(0)
+            seen.append(list(passage_reads))
+        return await structured(role, *prompt)
+
+    monkeypatch.setattr(desk.fakes, "structured", slow_router)
+    return seen
+
+
+def calls(desk: Desk) -> list[str]:
+    return [name for name, _ in desk.fakes.calls]
+
+
+async def test_the_passage_file_is_read_while_the_router_is_asked(
+    desk: Desk, passage_reads: list[str], read_at_the_router: list[list[str]]
+) -> None:
+    desk.write(FUEL)
+    for _ in range(2):
+        result = await desk.ask("What did fuel cost?", report="RPT000123")
+        assert (result.shown.path, result.shown.status) == ("I", "answered")
+        assert calls(desk)[:3] == ["personal_data", "shield", "router"]
+        assert result.outcome.router and "load" in result.outcome.timings_ms
+    # The file was there before the first reply of the router, and the second turn read none.
+    assert read_at_the_router == [[RAIL_FILE], [RAIL_FILE]]
+    assert passage_reads == [RAIL_FILE]
+
+
+async def test_advice_asked_on_a_report_declines_after_the_read(
+    desk: Desk, passage_reads: list[str], read_at_the_router: list[list[str]]
+) -> None:
+    desk.route("sensitive")
+    desk.write(FUEL)
+    result = await desk.ask("Should I buy it?", report="RPT000123")
+    assert result.shown.path == "H"
+    assert result.decline == ("out_of_scope", texts.text("decline.out_of_scope"))
+    assert not result.shown.blocks and not result.shown.sources and not result.outcome.passages
+    assert not desk.called("writer") and "load" not in result.outcome.timings_ms
+    assert read_at_the_router == [[RAIL_FILE]]
+
+
+async def test_personal_data_in_a_question_on_a_report(
+    desk: Desk, passage_reads: list[str]
+) -> None:
+    result = await desk.ask("Is 4111 1111 1111 1111 in it?", report="RPT000123")
+    assert result.decline == ("out_of_scope", texts.text("decline.personal_data"))
+    assert calls(desk) == ["personal_data"] and not passage_reads
+
+
+async def test_a_restricted_company_named_in_a_question_on_a_report(
+    desk: Desk, passage_reads: list[str]
+) -> None:
+    desk.write(FUEL)
+    result = await desk.ask("How does it compare with ZZBK?", report="RPT000123")
+    assert result.decline == ("restricted", texts.text("decline.restricted", tickers="ZZBK"))
+    assert result.outcome.control.restricted_hits == ["question"]
+    assert not result.shown.blocks and not result.shown.sources and not result.outcome.passages
+    assert not desk.called("writer") and not desk.search.calls
+
+
+@pytest.mark.parametrize(
+    ("role", "report", "reason"),
+    [("sales", "RPT000601", "no_evidence"), ("analyst", "RPT000301", "restricted")],
+)
+async def test_a_report_that_the_user_may_not_read_is_not_read_ahead(
+    desk: Desk, passage_reads: list[str], role: Any, report: str, reason: str
+) -> None:
+    desk.user = user(role)
+    result = await desk.ask("What are the risks?", report=report)
+    assert result.decline == (reason, texts.text("decline.restricted_report"))
+    assert desk.called("router") and not passage_reads
+
+
+async def test_a_passage_file_that_cannot_be_read_ahead(
+    desk: Desk, stored: bytes, passage_reads: list[str], read_at_the_router: list[list[str]]
+) -> None:
+    await change_row(desk, version=2)  # the store has no file of version 2
+    desk.write(FUEL)
+    result = await desk.ask("What did fuel cost?", report="RPT000123")
+    assert (result.decline[0], result.outcome.fault) == ("service_problem", "FileMissing")
+    # A turn that needs no file ends as it does with a file.
+    desk.route("sensitive")
+    result = await desk.ask("Should I buy it?", report="RPT000123")
+    assert (result.decline[0], result.outcome.fault) == ("out_of_scope", None)
+    await put(desk, written(stored, version=2), version=2)
+    desk.route()
+    assert (await desk.ask("What did fuel cost?", report="RPT000123")).shown.status == "answered"
+    assert passage_reads == ["RPT000123/v2.json"] * 3

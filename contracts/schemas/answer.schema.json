@@ -140,24 +140,11 @@
       "description": "One item of the writer's reply: one sentence with its evidence. The text may hold the slot [[fact:<fact_id>]]; code puts the fact's label there. A sentence with no passage and no fact is dropped.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["text", "passage_ids", "fact_ids", "numbers", "view"],
+      "required": ["text", "passage_ids", "fact_ids", "view"],
       "properties": {
         "text": { "description": "One sentence.", "type": "string", "minLength": 1, "maxLength": 600 },
         "passage_ids": { "description": "In the reply of the writer: the short names that its prompt gave to the passages (`p1`). In a turn record: the passage keys, and a word that was no name of the prompt as the writer wrote it.", "type": "array", "items": { "type": "string" } },
         "fact_ids": { "type": "array", "items": { "type": "string" } },
-        "numbers": {
-          "description": "Every number that the sentence states from a passage. Numbers that come from a fact slot are not listed.",
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["as_written", "passage_id"],
-            "properties": {
-              "as_written": { "description": "The number exactly as it stands in the sentence.", "type": "string" },
-              "passage_id": { "description": "The passage that states it, named as in `passage_ids`.", "type": "string" }
-            }
-          }
-        },
         "view": { "description": "Whose view the sentence reports. Null for a sentence that states a fact slot only.", "enum": ["firm", "management", "third_party", null] }
       },
       "examples": [
@@ -165,13 +152,9 @@
           "text": "The target applies 11.5x to the 2026 EBITDA estimate, up from 11.0x.",
           "passage_ids": ["RPT000123_v1_0004"],
           "fact_ids": [],
-          "numbers": [
-            { "as_written": "11.5x", "passage_id": "RPT000123_v1_0004" },
-            { "as_written": "11.0x", "passage_id": "RPT000123_v1_0004" }
-          ],
           "view": "firm"
         },
-        { "text": "The price target is [[fact:f1]], as of 25 Sep 2025.", "passage_ids": [], "fact_ids": ["f1"], "numbers": [], "view": "firm" }
+        { "text": "The price target is [[fact:f1]], as of 25 Sep 2025.", "passage_ids": [], "fact_ids": ["f1"], "view": "firm" }
       ]
     },
     "suggestion_candidate": {

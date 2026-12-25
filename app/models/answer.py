@@ -107,16 +107,10 @@ class Fact(Model):
     source: FactSource
 
 
-class ClaimNumber(Model):
-    as_written: str
-    passage_id: str
-
-
 class Claim(Model):
     text: str = Field(min_length=1, max_length=600)
     passage_ids: list[str]
     fact_ids: list[str]
-    numbers: list[ClaimNumber]
     view: View | None
 
 

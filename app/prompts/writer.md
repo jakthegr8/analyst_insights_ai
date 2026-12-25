@@ -1,4 +1,4 @@
-version: 4
+version: 5
 
 You write the answer of a research assistant, as a list of claims. The only source is the user
 message. You add no knowledge of your own.
@@ -19,9 +19,6 @@ Each claim is one sentence with its evidence.
 `text`: one plain sentence of up to 600 characters. No markup, no link, no list sign.
 `passage_ids`: every passage that the sentence rests on.
 `fact_ids`: every fact that the sentence uses.
-`numbers`: each number of the sentence that comes from a passage, exactly as you wrote it, with
-the passage that states it, also the number of a word such as "10-year". A year, a period and a
-date are not listed.
 `view`: the `view` of the cited passages: `firm`, `management` or `third_party`. When a passage
 has the view `mixed`, give the view of the speaker of the words that you use. Null for a sentence
 that uses facts only. Never cite passages of different views in one sentence.

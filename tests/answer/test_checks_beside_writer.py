@@ -23,19 +23,19 @@ QUESTION = "How did weekly carloads of ZZRL move in September?"  # the search fi
 REPORT = "RPT000123"
 VOLUMES, PRICING = "RPT000123_v1_0003", "RPT000123_v1_0005"  # the second names ZZPL as well
 CLAIMS = [
-    claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"]),
-    claim("Staff costs rose 2%.", VOLUMES, numbers=["2%"]),
+    claim("Fuel costs fell 4%.", VOLUMES),
+    claim("Staff costs rose 2%.", VOLUMES),
     claim("Bulk freight led the recovery.", VOLUMES),
-    claim("Grain carloads rose 11.4%.", VOLUMES, numbers=["11.4%"]),
-    claim("Fertiliser carloads rose 8.3%.", VOLUMES, numbers=["8.3%"]),
-    claim("Intermodal volumes fell 1.5%.", VOLUMES, numbers=["1.5%"]),
-    claim("The operating margin rose to 39%.", VOLUMES, numbers=["39%"]),
-    claim("Carloads rose 6.2% on a year earlier.", VOLUMES, numbers=["6.2%"]),
+    claim("Grain carloads rose 11.4%.", VOLUMES),
+    claim("Fertiliser carloads rose 8.3%.", VOLUMES),
+    claim("Intermodal volumes fell 1.5%.", VOLUMES),
+    claim("The operating margin rose to 39%.", VOLUMES),
+    claim("Carloads rose 6.2% on a year earlier.", VOLUMES),
     claim("Two customers moved freight to road haulage.", VOLUMES),
 ]
 FIRST, SECOND, THIRD, FOURTH = CLAIMS[:4]
 ONE, TWO, THREE, FOUR = (one["text"] for one in CLAIMS[:4])
-WRONG = claim("The margin rose to 41%.", VOLUMES, numbers=["41%"])
+WRONG = claim("The margin rose to 41%.", VOLUMES)
 NAMES = claim("Rates matter for Sample Bank Co. too.", VOLUMES)
 CRUDE = claim("Crude oil by rail stays a small business for the company.", PRICING)
 

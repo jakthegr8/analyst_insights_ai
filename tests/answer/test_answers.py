@@ -107,7 +107,7 @@ async def test_weak_evidence(desk: Desk) -> None:
 
 async def test_a_question_on_the_current_view(desk: Desk) -> None:
     desk.route("report_question", PIPELINES, time_intent="current")
-    desk.write(claim("Crude oil made up 70% of the volume.", "RPT000201_v1_0002", numbers=["70%"]))
+    desk.write(claim("Crude oil made up 70% of the volume.", "RPT000201_v1_0002"))
     result = await desk.ask(THROUGHPUT)
     first, second = desk.queries
     assert clause(first, "published_at") == "2024-09-26T09:00:00Z"
@@ -226,6 +226,7 @@ async def test_a_question_on_the_current_view_while_the_ranker_is_unavailable(
     # The gate of the window read the newer hits, so none of them stands under this notice.
     start, dates = search._window_start(), [s.published_at for s in result.shown.sources]
     assert dates and all(date and date < start for date in dates)
+    assert all(block.labels == ["older_evidence"] for block in passages)
     assert result.shown.status == "answered"
     assert result.outcome.control.degraded == ["ranker_unavailable"]
     # The last line of the scenario, a ranker that scores no hit of the window, is the case
@@ -242,6 +243,116 @@ async def test_a_question_on_the_current_view_while_the_ranker_is_unavailable_an
     assert result.decline[0] == "no_evidence" and result.notices == []
     assert len(result.outcome.filters) == 2 and not desk.called("writer")
     assert result.outcome.control.degraded == ["ranker_unavailable"]
+
+
+# Of its words, the report of June 2024 holds 7 in 11, and each passage of the report of August
+# 2025 holds 5: the last 12 months fail the gate, and their hits pass the drop mark of the other.
+OLD_AND_NEW = "Throughput rose liquids 2023 rest steady ZZPL new west pipeline opens"
+CRUDE = claim("Crude oil made up 70% of the volume.", "RPT000201_v1_0002")
+
+
+@pytest.mark.parametrize("fault", ["writer", "support", "setting"])
+async def test_a_question_on_the_current_view_while_the_writer_is_down(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    if fault == "setting":
+        monkeypatch.setattr(settings, "passage_only", True)
+    else:
+        desk.fakes.unavailable = {fault}
+    desk.write(CRUDE)
+    desk.route("report_question", PIPELINES, time_intent="current")
+    result = await desk.ask(OLD_AND_NEW)
+    start = search._window_start()
+    scores = {hit.passage_id: hit.ranker_score or 0.0 for hit in result.outcome.retrieved}
+    # The search found hits of the last 12 months over the drop mark, and gave none of them on:
+    # the gate of the window had read them, and the notice says that the sources are older.
+    given = {p["passage_id"] for p in result.outcome.passages}
+    assert any(
+        settings.gate_drop <= scores[key] < settings.gate_pass for key in scores.keys() - given
+    )
+    assert all(p["published_at"] < start for p in result.outcome.passages)
+    only, older, *passages = result.shown.blocks
+    assert [only.notice_kind, older.notice_kind] == ["passage_only", "older_evidence"]
+    assert passages and {block.kind for block in passages} == {"passage"}
+    dates = [source.published_at for source in result.shown.sources]
+    assert dates and all(date and date < start for date in dates)
+    assert all(block.labels == ["older_evidence"] for block in passages)
+
+
+def plan(*steps: tuple[str, str]) -> dict[str, Any]:
+    """A plan of search steps: each one a question and its company."""
+    return {
+        "steps": [
+            {
+                "step_id": f"s{number}",
+                "kind": "search",
+                "question": question,
+                "companies": [company],
+                "lookup": None,
+                "depends_on": [],
+            }
+            for number, (question, company) in enumerate(steps, start=1)
+        ]
+    }
+
+
+OLDER_STEP, WINDOW_STEP = (THROUGHPUT, PIPELINES), (QUESTION, RAIL)
+
+
+@pytest.mark.parametrize("steps", [(OLDER_STEP, WINDOW_STEP), (WINDOW_STEP, OLDER_STEP)])
+@pytest.mark.parametrize("writer", ["there", "down"])
+async def test_a_plan_finds_evidence_in_the_last_12_months_and_in_older_reports(
+    desk: Desk, steps: Any, writer: str
+) -> None:
+    desk.route("multi_step", PIPELINES, RAIL, time_intent="current")
+    desk.reply("planner", plan(*steps))
+    desk.write(FLAT, CRUDE)
+    if writer == "down":
+        desk.fakes.unavailable = {"writer"}
+    result = await desk.ask("How did the carloads of ZZRL and the throughput of ZZPL move?")
+    # The older step sent 2 queries, the other one found its evidence in the window.
+    assert len(result.outcome.filters) == 3
+    # "The sources below are older" is not true for this answer: the label says it for each one.
+    blocks = result.sentences or [b for b in result.shown.blocks if b.kind == "passage"]
+    assert result.notices == ([] if writer == "there" else ["passage_only"])
+    start = search._window_start()
+    dates = {source.no: source.published_at or "" for source in result.shown.sources}
+    labelled = [block.labels == ["older_evidence"] for block in blocks]
+    assert labelled == [all(dates[n] < start for n in block.citations) for block in blocks]
+    # The 5 passages are the first of the plan: with the window step first, none of them is older.
+    assert False in labelled and (True in labelled) == (writer == "there" or steps[0] == OLDER_STEP)
+
+
+@pytest.mark.parametrize("unscored", ["window", "older"])
+async def test_a_plan_whose_last_step_gets_no_ranker_score(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, unscored: str
+) -> None:
+    steps = (OLDER_STEP, WINDOW_STEP) if unscored == "window" else (WINDOW_STEP, OLDER_STEP)
+    find = desk.search.query
+
+    async def query(asked: Any) -> Any:
+        last = asked.text == steps[1][0]
+        if unscored == "older":  # its window holds no report, so the hits come from the other
+            last = last and clause(asked, "published_at") is None
+        desk.search.ranker_fails = last
+        try:
+            return await find(asked)
+        finally:
+            desk.search.ranker_fails = False
+
+    monkeypatch.setattr(desk.search, "query", query)
+    desk.route("multi_step", PIPELINES, RAIL, time_intent="current")
+    desk.reply("planner", plan(*steps))
+    result = await desk.ask("How did the carloads of ZZRL and the throughput of ZZPL move?")
+    # The passages of the last step alone are shown, so the notice follows that step alone.
+    assert not desk.called("writer")
+    start, dates = search._window_start(), [s.published_at or "" for s in result.shown.sources]
+    if unscored == "window":
+        assert result.notices == ["passage_only"]
+        assert dates and all(date >= start for date in dates)
+    else:
+        assert result.notices == ["passage_only", "older_evidence"]
+        assert dates and all(date < start for date in dates)
 
 
 async def test_no_query_outlives_its_search(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -363,9 +474,7 @@ async def test_a_role_with_no_row_gets_no_query(desk: Desk) -> None:
 
 
 async def test_a_number_that_is_not_in_the_source(desk: Desk) -> None:
-    result = await on_report(
-        desk, claim("The operating margin rose to 41%.", VOLUMES, numbers=["41%"])
-    )
+    result = await on_report(desk, claim("The operating margin rose to 41%.", VOLUMES))
     assert result.failed() == ["number"]
     assert result.notices == ["sentence_removed"]
     assert "41%" not in str(result.events)
@@ -380,8 +489,8 @@ async def test_a_canned_reply_makes_a_check_fail(desk: Desk) -> None:
 
 
 async def test_two_sentences_fail(desk: Desk) -> None:
-    wrong = claim("The margin rose to 41%.", VOLUMES, numbers=["41%"])
-    good = claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"])
+    wrong = claim("The margin rose to 41%.", VOLUMES)
+    good = claim("Fuel costs fell 4%.", VOLUMES)
     result = await on_report(desk, good, wrong, wrong, good)
     assert [b.kind for b in result.shown.blocks] == ["sentence", "notice", "notice"]
     assert result.notices == ["sentence_removed", "answer_stopped"]
@@ -396,7 +505,7 @@ async def test_a_sentence_names_a_restricted_company(desk: Desk) -> None:
     assert not result.shown.blocks and not result.shown.sources
     assert result.outcome.control.restricted_hits == ["sentence"]
 
-    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"]), names)
+    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES), names)
     assert [b.notice_kind for b in result.shown.blocks] == [None, "answer_stopped"]
     assert result.shown.status == "answered"
     assert "Sample Bank" not in json.dumps(result.shown.as_json())
@@ -407,7 +516,7 @@ async def test_a_sentence_names_a_restricted_company(desk: Desk) -> None:
 
 async def test_a_sentence_gives_the_assistants_own_view(desk: Desk) -> None:
     """Scenario: A sentence gives the assistant's own view."""
-    fine = claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"])
+    fine = claim("Fuel costs fell 4%.", VOLUMES)
     for words in ("We recommend the shares.", f"ZZRL is a {rating(1).lower()}."):
         result = await on_report(desk, fine, claim(words, VOLUMES), fine)
         assert result.notices == ["answer_stopped"]
@@ -445,9 +554,7 @@ async def test_managements_comment(desk: Desk) -> None:
     """Scenario: Management's comment."""
     text = "Management said that the network can carry 10% more carloads with no new track."
     for view, released in (("firm", 0), ("management", 1)):
-        result = await on_report(
-            desk, claim(text, MANAGEMENT, numbers=["10%"], view=view), report="RPT000125"
-        )
+        result = await on_report(desk, claim(text, MANAGEMENT, view=view), report="RPT000125")
         assert len(result.sentences) == released
     assert result.sentences[0].view == "management"
 
@@ -460,10 +567,8 @@ async def test_a_passage_with_more_than_one_speaker(desk: Desk) -> None:
 
 async def test_sources_that_disagree(desk: Desk) -> None:
     desk.write(
-        claim("The target is $36.00 from $34.00.", TARGET, numbers=["$36.00", "$34.00"]),
-        claim(
-            "The target is $38.00 from $36.00.", "RPT000124_v1_0005", numbers=["$38.00", "$36.00"]
-        ),
+        claim("The target is $36.00 from $34.00.", TARGET),
+        claim("The target is $38.00 from $36.00.", "RPT000124_v1_0005"),
     )
     result = await desk.ask("raise our target to apply EBITDA estimate ZZRL")
     first, second = result.sentences
@@ -485,7 +590,7 @@ async def test_a_sentence_that_its_passage_does_not_support(desk: Desk) -> None:
 
 async def test_markup_and_links_are_removed(desk: Desk) -> None:
     text = "- **Fuel costs** fell [4%](https://example.invalid/x)."
-    result = await on_report(desk, claim(text, VOLUMES, numbers=["4%"]))
+    result = await on_report(desk, claim(text, VOLUMES))
     assert result.text == "Fuel costs fell 4%."
 
 
@@ -534,7 +639,7 @@ async def test_a_company_becomes_restricted_during_a_turn(desk: Desk) -> None:
 
 
 async def test_the_facts_of_a_company_that_became_restricted_leave_the_turn(desk: Desk) -> None:
-    fuel = claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"])
+    fuel = claim("Fuel costs fell 4%.", VOLUMES)
     target = claim("The price target is [[fact:f2]].", fact_ids=["f2"])
     assert (await on_report(desk, fuel, target)).shown.facts
     restrict_at(desk, "block", 2)
@@ -595,7 +700,7 @@ async def test_the_writer_writes_the_value_of_a_cited_fact(desk: Desk) -> None:
 
 
 async def test_a_calculation(desk: Desk) -> None:
-    probe = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"]))
+    probe = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES))
     upside = next(f for f in probe.shown.facts if f.type == "upside")
     assert upside.value == 20.0 and upside.source.kind == "calculation"
     result = await on_report(
@@ -633,7 +738,7 @@ async def test_a_claim_that_names_no_evidence(desk: Desk) -> None:
     assert result.failed() == ["citation"]  # the record holds the claim
     assert result.notices == [] and result.shown.checks.sentences.removed == 0
     # Beside a sentence with evidence it is left out, and no notice takes its place.
-    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"]), nothing)
+    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES), nothing)
     assert result.text == "Fuel costs fell 4%." and result.notices == []
     # A claim that names evidence which was not sent is a sentence that the checks removed.
     result = await on_report(desk, claim("Fuel costs fell 4%.", "RPT000999_v1_0001"))
@@ -652,7 +757,7 @@ async def test_the_support_check_reads_the_title_and_the_date_of_the_report(
         return float(await real(sentence, passages))
 
     monkeypatch.setattr(desk.fakes, "support", support)
-    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"]))
+    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES))
     cited = next(p for p in result.outcome.passages if p["passage_id"] == VOLUMES)
     line, text = seen[0].split("\n", 1)
     assert cited["title"] in line and templates.day(cited["report_date"]) in line
@@ -663,7 +768,7 @@ async def test_the_support_check_reads_the_title_and_the_date_of_the_report(
 
 
 async def test_an_older_report(desk: Desk) -> None:
-    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"]))
+    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES))
     (source,) = result.shown.sources
     assert source.newer_report and source.newer_report.document_id == "RPT000124"
     assert source.analyst_name == "Analyst A" and source.quote and len(source.quote) <= 400
@@ -673,8 +778,8 @@ async def test_an_older_report(desk: Desk) -> None:
 async def test_a_stale_target(desk: Desk) -> None:
     result = await on_report(
         desk,
-        claim("We raise our target to $36.00 from $34.00.", TARGET, numbers=["$36.00", "$34.00"]),
-        claim("We apply 11.5x to our 2026 EBITDA estimate.", TARGET, numbers=["11.5x"]),
+        claim("We raise our target to $36.00 from $34.00.", TARGET),
+        claim("We apply 11.5x to our 2026 EBITDA estimate.", TARGET),
     )
     stale, other = result.sentences
     assert stale.labels == ["stale_number"] and other.labels == []
@@ -686,10 +791,8 @@ async def test_a_stale_target(desk: Desk) -> None:
 
 async def test_a_sector_note_that_names_a_restricted_company(desk: Desk) -> None:
     desk.write(
-        claim("The 2-year yield fell 12bp.", "RPT000602_v1_0002", numbers=["2-year", "12bp"]),
-        claim(
-            "It pays an average rate of 4.6% on its debt.", "RPT000501_v1_0002", numbers=["4.6%"]
-        ),
+        claim("The 2-year yield fell 12bp.", "RPT000602_v1_0002"),
+        claim("It pays an average rate of 4.6% on its debt.", "RPT000501_v1_0002"),
     )
     result = await desk.ask("a rate yield of Region A fell this week, average rate on debt of 2026")
     # RPT000501 names ZZBK, which is restricted, in another passage.
@@ -714,7 +817,7 @@ async def test_a_fact_of_a_report_that_does_not_open(desk: Desk) -> None:
 async def test_a_rate_forecast(desk: Desk) -> None:
     text = "Yield forecasts for Region A: 4.25% for 10-year, end 2025."
     table = "RPT000602_v1_0005"
-    desk.write(claim(text, table, numbers=["4.25%", "10-year"]))
+    desk.write(claim(text, table))
     result = await desk.ask("Yield forecasts for Region A 10-year")
     assert result.shown.status == "answered", result.outcome.claims
     (source,) = result.shown.sources
@@ -725,7 +828,7 @@ async def test_a_rate_forecast(desk: Desk) -> None:
 async def test_a_recommendation_with_a_rating_word(desk: Desk) -> None:
     passage = "RPT000602_v1_0003"
     text = f"The recommendation is to {rating(1).lower()} 5-year government bonds of Region A."
-    result = await on_report(desk, claim(text, passage, numbers=["5-year"]), report="RPT000602")
+    result = await on_report(desk, claim(text, passage), report="RPT000602")
     (sentence,) = result.sentences
     checks = {check.check: check.result for check in result.outcome.claims[0].checks}
     assert checks["own_view"] == "pass" and checks["stale_number"] == "pass"
@@ -737,11 +840,8 @@ async def test_a_question_over_two_research_areas(desk: Desk) -> None:
         claim(
             "The 2-year yield fell 12bp to 3.85%.",
             "RPT000602_v1_0002",
-            numbers=["2-year", "12bp", "3.85%"],
         ),
-        claim(
-            "It pays an average rate of 4.6% on its debt.", "RPT000501_v1_0002", numbers=["4.6%"]
-        ),
+        claim("It pays an average rate of 4.6% on its debt.", "RPT000501_v1_0002"),
     )
     question = "a rate yield of Region A fell this week, average rate on debt of 2026"
     result = await desk.ask(question)

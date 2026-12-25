@@ -12,7 +12,7 @@ from tests.answer.conftest import HOLDINGS, PIPELINES, RAIL, SCALE, Desk, claim,
 
 VOLUMES = "RPT000123_v1_0003"
 RESTRICTED = "restricted.jsonl"
-FUEL = claim("Fuel costs fell 4%.", VOLUMES, numbers=["4%"])
+FUEL = claim("Fuel costs fell 4%.", VOLUMES)
 
 
 def step(number: int, **values: Any) -> dict[str, Any]:

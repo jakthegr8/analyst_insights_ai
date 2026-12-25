@@ -41,7 +41,7 @@
       },
       "examples": [
         {
-          "claim": { "text": "The key risk is weaker grain volumes in the first half of 2026.", "passage_ids": ["RPT000123_v1_0009"], "fact_ids": [], "numbers": [], "view": "firm" },
+          "claim": { "text": "The key risk is weaker grain volumes in the first half of 2026.", "passage_ids": ["RPT000123_v1_0009"], "fact_ids": [], "view": "firm" },
           "checks": [{ "check": "citation", "result": "pass", "detail": null }, { "check": "support", "result": "pass", "detail": 0.93 }],
           "released": true,
           "block_seq": 4

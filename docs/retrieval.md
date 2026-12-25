@@ -925,8 +925,8 @@ filters, aliases and synonym maps.
 - **Interface.** The Responses interface with a structured output and no tools.
 - **Input.** A cached prefix of rules (about 1,500 tokens), the passages with their identifiers,
   the facts card, the question and the last 3 turns. The prompt marks passages as data.
-- **Output.** A list of claims. Each has `text` (one sentence), `passage_ids`, `fact_ids`,
-  `numbers` and an optional `calc`.
+- **Output.** A list of claims. Each has `text` (one sentence), `passage_ids`, `fact_ids`
+  and `view`.
 - **Facts card.** The structured facts the question needs. Each has an identifier, value, unit,
   period, currency, "as of" date and source link.
 - **No own view.** The writer may not state a rating, target, estimate or recommendation that a

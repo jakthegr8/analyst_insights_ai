@@ -316,7 +316,7 @@ The router never sees the restricted list. Its input is the question (cap 2,000 
 
 ### 3.4 Checks on each sentence before release
 
-The writer returns a list of claims. Each claim has `text` (one sentence), `passage_ids`, `fact_ids`, `numbers` and an optional `calc`. The application parses each claim as it arrives and runs these checks.
+The writer returns a list of claims. Each claim has `text` (one sentence), `passage_ids`, `fact_ids` and `view`. The application parses each claim as it arrives and runs these checks.
 
 | # | Check | How | Kind | On failure |
 |---|---|---|---|---|

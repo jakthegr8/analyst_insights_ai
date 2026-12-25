@@ -3,6 +3,7 @@
 Every block leaves through `release_block`, after its checks (decision D-07).
 """
 
+import asyncio
 import logging
 import uuid
 from collections.abc import Iterator, Mapping, Sequence
@@ -31,7 +32,7 @@ from app.models.answer import (
     View,
 )
 from app.models.input import Company
-from app.models.loading import CatalogDocument, ReportBox, ReviewItem
+from app.models.loading import CatalogDocument, PassageFile, ReportBox, ReviewItem
 from app.policy import snapshot as policy
 from app.ports import ports
 from app.turns import release
@@ -90,7 +91,10 @@ class Answer:
         self.company_keys: list[str] = []  # the companies of the turn
         self.checks: Checks | None = None
         self.older_than: str | None = None  # set when the answer rests on the older evidence
+        self.in_window = False  # set when a search found its evidence in the last months
         self.vectors: dict[str, list[float]] = {}  # a text to its embedding: asked for once
+        # The report of the scope and the read of its passage file, started beside the router.
+        self.read_ahead: tuple[CatalogDocument, asyncio.Future[PassageFile]] | None = None
         self._waiting: list[NoticeKind] = []  # notices that go out with the first block
         self._sources: dict[tuple[str, bool], int] = {}
         self._current: dict[str, StatedValues | None] = {}
@@ -472,6 +476,11 @@ class Answer:
         if notice not in self._waiting:
             self._waiting.append(notice)
 
+    def start_without(self, notice: NoticeKind) -> None:
+        """Take back a notice that still waits: it would be false for what comes."""
+        if notice in self._waiting:
+            self._waiting.remove(notice)
+
     async def release(
         self,
         kind: Literal["sentence", "passage", "report_hit", "notice"],
@@ -570,6 +579,14 @@ class Answer:
 
     async def show_passages(self, passages: Sequence[Passage]) -> None:
         """The answer when no sentence can be written: up to 5 passages with their sources."""
+        older = self.older_than or ""
+        if older and (
+            "older_evidence" in self._waiting
+            or any(block.notice_kind == "older_evidence" for block in self.shown.blocks)
+        ):
+            # The notice says that the sources are older. The query without the window also gives
+            # hits of the last months that passed the drop mark: they do not stand under it.
+            passages = [passage for passage in passages if passage["published_at"] < older]
         self.start_with("passage_only")
         sent = 0
         for passage in passages[:5]:
@@ -581,12 +598,15 @@ class Answer:
                 or not self.screened(text)
             ):
                 continue
+            labels: Labels = ["mixed_attribution"] if passage["view"] == "mixed" else []
+            if older and passage["published_at"] < older:
+                labels.append("older_evidence")
             await self.release(
                 "passage",
                 text,
                 citations=[await self.cite_passage(passage, self.question)],
                 view=None if passage["view"] == "mixed" else passage["view"],
-                labels=["mixed_attribution"] if passage["view"] == "mixed" else None,
+                labels=labels,
             )
             sent += 1
         if not sent and not self.released:

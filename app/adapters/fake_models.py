@@ -55,28 +55,6 @@ _SENTENCE_END = re.compile(
     r"\s*\n\s*|(?<=[.!?])(?<!\bCo\.)(?<!\bInc\.)(?<!\bLtd\.)(?<!\bCorp\.)\s+(?=[A-Z0-9$\"“])"
 )
 
-# What docs/specs/06-answering.md reads as a number. A period or a date is found first, so that
-# its digits are not taken for a number.
-_MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
-_NUMBER = re.compile(
-    rf"""(?<![\w.])(?:
-        (?: \d{{4}}-\d\d-\d\d
-          | \d{{1,2}}\ {_MONTH}\ \d{{4}}
-          | {_MONTH}\ \d{{1,2}},\ \d{{4}}
-          | (?:FY|Q[1-4]|[1-4]Q|H[12]|[12]H)\ ?\d{{2,4}}E?\b
-          | (?:19|20)\d\dE?(?![\w%]|[.,]\d)
-        )
-        | (?P<number>
-            (?:US)?\$?
-            (?:\d{{1,3}}(?:[,\ ]\d{{3}})+(?!\d)|\d+)(?:\.\d+)?
-            (?:\ ?(?:million|billion|mn|bn|m)\b)?
-            (?:\ ?%|\ ?(?:percentage\ points?|percent|per\ cent|points?|pp
-                         |bps?|basis[\ -]points?|USD|x)\b)?
-          )
-    )""",
-    re.X,
-)
-
 # Kind, sentence form, and the fact types that the question asks for.
 _SUGGESTIONS: tuple[tuple[str, str, list[str]], ...] = (
     ("deepen", "What drives the published view on {}?", []),
@@ -96,10 +74,6 @@ def _tokens(text: str) -> int:
 
 def _sentences(text: str) -> list[str]:
     return [sentence for sentence in _SENTENCE_END.split(text.strip()) if sentence]
-
-
-def _numbers(sentence: str) -> list[str]:
-    return [found["number"] for found in _NUMBER.finditer(sentence) if found["number"]]
 
 
 def _passes_check_digit(digits: str) -> bool:
@@ -216,7 +190,6 @@ def _writer(prompt: Mapping[str, Any]) -> list[dict[str, Any]]:
                 "text": text,
                 "passage_ids": [key],
                 "fact_ids": [],
-                "numbers": [{"as_written": number, "passage_id": key} for number in _numbers(text)],
                 "view": "firm" if passage["view"] == "mixed" else passage["view"],
             }
         )

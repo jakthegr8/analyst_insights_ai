@@ -38,9 +38,7 @@ def router(question: str, *companies: str) -> RouterOutput:
 def claim(text: str, *, released: bool) -> ClaimResult:
     result: Any = "pass" if released else "fail"
     return ClaimResult(
-        claim=Claim(
-            text=text, passage_ids=["RPT000123_v1_0001"], fact_ids=[], numbers=[], view="firm"
-        ),
+        claim=Claim(text=text, passage_ids=["RPT000123_v1_0001"], fact_ids=[], view="firm"),
         checks=[CheckResult(check="number", result=result, detail=None)],
         released=released,
         block_seq=1 if released else None,
@@ -104,6 +102,19 @@ def test_a_removed_sentence(web: Any, loaded: Any, run_as: Any) -> None:
     assert record["claims"][0]["claim"]["text"] == "Margin rose to 41%."
     assert record["claims"][0]["checks"][0]["result"] == "fail"
     assert "41%" not in str(record["shown"])
+
+
+def test_a_turn_record_with_the_old_list_of_numbers() -> None:
+    """Scenario: A turn record with the old list of numbers."""
+    now = claim("Fuel costs fell 4%.", released=True)
+    old = now.as_json()
+    old["claim"]["numbers"] = [{"as_written": "4%", "passage_id": "RPT000123_v1_0001"}]
+    assert ClaimResult.model_validate(old) == now
+    assert "numbers" in old["claim"]  # what was passed in is not changed
+    with pytest.raises(ValueError):  # the writer may not give the list: its reply is no record
+        Claim.model_validate(old["claim"])
+    with pytest.raises(ValueError):  # and no other unknown field is let through
+        ClaimResult.model_validate(now.as_json() | {"claim": now.claim.as_json() | {"calc": None}})
 
 
 def test_a_question_with_a_blocked_number(web: Any, loaded: Any, run_as: Any) -> None:

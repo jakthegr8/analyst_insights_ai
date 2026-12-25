@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.models.answer import Claim, DeclineReason, Plan, RouterOutput, Turn
 from app.models.base import DateTime, Model, Role, Sha256, Side, Uuid
@@ -38,6 +38,17 @@ class ClaimResult(Model):
     checks: list[CheckResult]
     released: bool
     block_seq: int | None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _without_numbers(cls, data: Any) -> Any:
+        # Until writer prompt 4 a claim held a list `numbers`, which no code read. A record of
+        # that time still loads; the list is dropped.
+        claim = data.get("claim") if isinstance(data, dict) else None
+        if isinstance(claim, dict) and "numbers" in claim:
+            kept = {key: value for key, value in claim.items() if key != "numbers"}
+            return {**data, "claim": kept}
+        return data
 
 
 class FromSuggestion(Model):
