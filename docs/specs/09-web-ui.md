@@ -608,6 +608,14 @@ viewer shows "Loading the report…" over an empty box.
 file name, type, reason, research area, sector, industry, region, analyst and dates. "By topic"
 SHALL send a turn with the action `topic_search`.
 
+A topic search whose reply holds `passage` blocks lists no report: the ranker gave no score
+([06-answering.md](06-answering.md)). The screen draws no passage, so it SHALL then show "The
+search cannot rank the reports at the moment. Try again later." in place of the notice
+`passage_only` and of "No report matches.".
+
+`shortcut: the passages of such a reply are not shown here, so the user gets no result until the
+ranker is back. List their reports, without a relevance, when users meet this state.`
+
 The topic field SHALL offer the last 8 topics that this user searched in this browser, the
 newest first, and those that hold the typed text when the field has text. A topic that the user
 takes is searched at once. The browser keeps the list for each user apart, and the "Clear recent
@@ -669,6 +677,12 @@ the scroll position, drop such a value and show that text when users report one 
 
 - **WHEN** a search returns nothing
 - **THEN** the screen shows "No report matches." and keeps the filters
+
+#### Scenario: The reports of a topic cannot be ranked
+
+- **WHEN** the reply to a topic search holds the notice `passage_only` and passages
+- **THEN** the screen shows "The search cannot rank the reports at the moment. Try again later."
+- **AND** it shows neither that notice nor "No report matches."
 
 #### Scenario: Back to the report search
 

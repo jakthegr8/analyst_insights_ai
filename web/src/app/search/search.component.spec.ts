@@ -7,7 +7,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterModule } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import { ReportList, ReportListItem } from '../core/api.types';
+import { Block, ReportList, ReportListItem } from '../core/api.types';
 import { PagerModule } from '../core/pager.component';
 import { SessionService } from '../core/session.service';
 import { ShownTurn, TurnRunnerService } from '../core/turn-runner.service';
@@ -17,6 +17,7 @@ import {
   RAIL,
   RAIL_ITEM,
   RATES_ITEM,
+  SENTENCE,
   TURN,
 } from '../shared/report-viewer/sample-replies';
 import {
@@ -357,6 +358,38 @@ describe('SearchComponent', () => {
     expect(page(fixture).text('topic-empty')).toBe('No report matches.');
     expect((page(fixture).all('topic')[0] as HTMLInputElement).value).toBe('tea');
     expect(page(fixture).text('by-topic')).not.toContain('Passages that score');
+  }));
+
+  it('The reports of a topic cannot be ranked', fakeAsync(() => {
+    // What the server sends when the ranker gives no score: its notice, then passages.
+    const notice: Block = {
+      ...SENTENCE,
+      kind: 'notice',
+      text: 'The assistant cannot write an answer at the moment. These passages match.',
+      citations: [],
+      view: null,
+      notice_kind: 'passage_only',
+    };
+    const passage: Block = { ...SENTENCE, seq: 2, kind: 'passage' };
+    const older: Block = { ...notice, text: 'Older than a year.', notice_kind: 'older_evidence' };
+    doubles.runner.run.and.returnValues(
+      of({ ...TURN, origin: 'search', blocks: [notice, passage] }),
+      of({ ...TURN, origin: 'search', blocks: [older, { ...HIT, seq: 2 }] }),
+    );
+    open();
+    findTopic('rail');
+    expect(page(fixture).text('topic-unranked')).toBe(
+      'The search cannot rank the reports at the moment. Try again later.',
+    );
+    // This screen draws no passage: it does not speak of passages, and reports do match.
+    expect(page(fixture).has('topic-notice')).toBeFalse();
+    expect(page(fixture).has('topic-empty')).toBeFalse();
+    expect(page(fixture).has('report-hit')).toBeFalse();
+    // Any other notice of the server is shown, with the reports.
+    findTopic('rail');
+    expect(page(fixture).text('topic-notice')).toBe('Older than a year.');
+    expect(page(fixture).has('topic-unranked')).toBeFalse();
+    expect(page(fixture).all('report-hit').length).toBe(1);
   }));
 
   it('shows the reason of any other decline, and a turn that failed', fakeAsync(() => {

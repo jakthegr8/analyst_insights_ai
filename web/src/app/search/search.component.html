@@ -278,6 +278,10 @@
           <p data-testid="topic-failed">The assistant cannot answer at the moment.</p>
         } @else if (turn.decline && turn.decline.reason !== 'no_evidence') {
           <p data-testid="topic-declined">{{ turn.decline.text }}</p>
+        } @else if (unranked) {
+          <p data-testid="topic-unranked">
+            The search cannot rank the reports at the moment. Try again later.
+          </p>
         } @else if (!found.busy && !hits.length) {
           <p data-testid="topic-empty">No report matches.</p>
         }

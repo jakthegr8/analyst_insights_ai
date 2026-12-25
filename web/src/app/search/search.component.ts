@@ -114,8 +114,17 @@ export class SearchComponent implements OnInit, OnDestroy {
     return (this.found.turn?.blocks ?? []).flatMap((block) => block.report_hit ?? []);
   }
 
+  /** The notices of the server, but for `passage_only`: it speaks of passages, and this screen
+   * lists reports. */
   get notices(): Block[] {
-    return (this.found.turn?.blocks ?? []).filter((block) => block.kind === 'notice');
+    return (this.found.turn?.blocks ?? []).filter(
+      (block) => block.kind === 'notice' && block.notice_kind !== 'passage_only',
+    );
+  }
+
+  /** True when the server sent passages and no report: the ranker gave no score. */
+  get unranked(): boolean {
+    return (this.found.turn?.blocks ?? []).some((block) => block.kind === 'passage');
   }
 
   /** The recent topics that hold the typed text. The topic of the field itself is not offered. */
