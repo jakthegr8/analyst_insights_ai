@@ -110,13 +110,15 @@ readable by its owner only. With `--plan` it shows what would change and changes
 no option it:
 
 1. builds the package: the front end, the list of the libraries from `uv.lock` with their
-   hashes, `app/` and `contracts/`. A build that fails changes nothing in Azure;
+   hashes, `app/` and `contracts/`, and a mark: the file `package-mark.txt` of the front end,
+   with a value that no other package holds. A build that fails changes nothing in Azure;
 2. shows the changes of the Azure resources, and makes them after the engineer says yes;
 3. sends the package with the Azure sign-in of the engineer. The platform installs the libraries.
-   The script then stops the web application and starts it again: no process of an earlier
-   package is left to answer the check of step 4;
-4. waits until `/healthz` answers, for at most 20 minutes, and ends with an error when it does
-   not. A start reads every list and every record of a turn from the storage
+   The script then stops the web application and starts it again. An earlier package can come
+   up once more all the same, while the platform still installs the libraries of this one;
+4. waits until the web application serves the mark of this package and `/healthz` answers, for
+   at most 20 minutes, and ends with an error when it does not. An answer of an earlier package
+   does not end the wait. A start reads every list and every record of a turn from the storage
    ([08-turns-and-records.md](08-turns-and-records.md)), so it grows with use: the platform
    waits 30 minutes for it.
 
@@ -125,7 +127,15 @@ An option that it does not know stops it before any call. So does a missing sett
 #### Scenario: A second deployment
 
 - **WHEN** the script has sent the package to a web application that runs an earlier package
-- **THEN** it stops the web application and starts it again before it asks `/healthz`
+- **THEN** it stops the web application and starts it again before it asks for the mark and
+  for `/healthz`
+
+#### Scenario: The earlier package still answers
+
+- **WHEN** `/healthz` answers after the start, and the web application does not serve the mark
+  of this package yet
+- **THEN** the script waits, and it says that the application answers only when the mark is
+  served
 
 #### Scenario: A mistyped option of the deploy script
 

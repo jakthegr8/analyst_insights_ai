@@ -45,7 +45,12 @@ trap 'rm -rf "$WORK"' EXIT
 (cd "$ROOT/web" && npm ci --no-audit --no-fund --loglevel=error && npm run --silent build)
 (cd "$ROOT" && uv export --quiet --locked --no-dev --output-file "$WORK/requirements.txt" &&
   zip -qr "$WORK/app.zip" app contracts web/dist/web/browser -x '*/__pycache__/*')
-(cd "$WORK" && zip -q app.zip requirements.txt)
+# The mark of this package: a file of the front end that no other package holds. The check at
+# the end asks for it.
+MARK="$RANDOM-$RANDOM-$RANDOM"
+mkdir -p "$WORK/web/dist/web/browser"
+echo "$MARK" >"$WORK/web/dist/web/browser/package-mark.txt"
+(cd "$WORK" && zip -q app.zip requirements.txt web/dist/web/browser/package-mark.txt)
 
 (umask 077 && tf apply -var-file="$SETTINGS") # shows the plan and asks before it changes anything
 
@@ -54,19 +59,21 @@ GROUP="$(tf output -raw resource_group)"
 APP="$(tf output -raw app_name)"
 az webapp deploy --resource-group "$GROUP" --name "$APP" \
   --src-path "$WORK/app.zip" --type zip --track-status false --only-show-errors --output none
-# The process of an earlier package can answer while the platform starts the new one. Stop it:
-# then only the code of this package answers the check below.
+# The process of an earlier package can answer while the platform starts the new one. Stop it.
+# The earlier package can come up once more all the same, when the platform still installs the
+# libraries of this one (seen on 2026-12-25, for 2 minutes): the check below asks for the mark.
 az webapp stop --resource-group "$GROUP" --name "$APP" --only-show-errors --output none
 az webapp start --resource-group "$GROUP" --name "$APP" --only-show-errors --output none
 
 # A start reads every list and every record of a turn from the storage: it grows with use.
 URL="$(tf output -raw app_url)"
 for _ in $(seq 120); do
-  if curl --fail --silent --max-time 10 --output /dev/null "$URL/healthz"; then
+  if [ "$(curl --fail --silent --max-time 10 "$URL/package-mark.txt")" = "$MARK" ] &&
+    curl --fail --silent --max-time 10 --output /dev/null "$URL/healthz"; then
     echo "The application answers: $URL"
     exit
   fi
   sleep 10
 done
-echo "No answer from $URL/healthz after 20 minutes. Read the log: docs/deployment.md, section 6." >&2
+echo "$URL does not serve this package after 20 minutes. Read the log: docs/deployment.md, section 6." >&2
 exit 1

@@ -93,22 +93,61 @@ def test_no_settings_file(tmp_path: Path) -> None:
     assert done.returncode == 1 and b"terraform.tfvars" in done.stderr
 
 
-def test_a_second_deployment(tmp_path: Path) -> None:
-    """Scenario: A second deployment. Each tool is a stand-in that records its call."""
+def _stand_ins(tmp_path: Path, served: str) -> tuple[Path, Path]:
+    """A folder of tools that record their calls, and the file of the calls.
+
+    `zip` keeps the mark of the package. `curl` answers a request for the mark with the shell
+    text `served`, which may use `$MARK_FILE` and `$CALLS`.
+    """
     tools, calls = tmp_path / "tools", tmp_path / "calls"
     tools.mkdir()
-    for name in ("az", "terraform", "npm", "uv", "zip", "curl"):
-        (tools / name).write_text('#!/bin/sh\necho "$(basename "$0") $*" >> "$CALLS"\n')
+    record = '#!/bin/sh\necho "$(basename "$0") $*" >> "$CALLS"\n'
+    mark = "web/dist/web/browser/package-mark.txt"
+    bodies = {
+        "zip": f'{record}if [ -f {mark} ]; then cp {mark} "$CALLS.mark"; fi\n',
+        "curl": f'{record}MARK_FILE="$CALLS.mark"\n'
+        f'case "$*" in *package-mark.txt) {served} ;; esac\n',
+    }
+    for name in ("az", "terraform", "npm", "uv", "zip", "curl", "sleep"):
+        (tools / name).write_text(bodies.get(name, record))
         (tools / name).chmod(0o755)
     (tmp_path / "terraform.tfvars").write_text("")
+    return tools, calls
+
+
+def test_a_second_deployment(tmp_path: Path) -> None:
+    """Scenario: A second deployment. Each tool is a stand-in that records its call."""
+    tools, calls = _stand_ins(tmp_path, served='cat "$MARK_FILE"')
     done = _deploy(folder=tmp_path, PATH=f"{tools}:/usr/bin:/bin", CALLS=str(calls))
     assert done.returncode == 0, done.stderr
     assert b"The application answers" in done.stdout
-    steps = [" ".join(call.split()[:3]) for call in calls.read_text().splitlines()]
+    lines = calls.read_text().splitlines()
+    steps = [" ".join(call.split()[:3]) for call in lines]
     after_the_plan = steps[steps.index("terraform -chdir=" + str(AZURE / "terraform") + " apply") :]
     assert [step for step in after_the_plan if step.startswith(("az", "curl"))] == [
         "az webapp deploy",
         "az webapp stop",
         "az webapp start",
         "curl --fail --silent",
+        "curl --fail --silent",
     ]
+    asked = [call.rsplit("/", 1)[-1] for call in lines if call.startswith("curl")]
+    assert asked == ["package-mark.txt", "healthz"]
+    assert re.fullmatch(r"\d+-\d+-\d+\n", Path(f"{calls}.mark").read_text())
+
+
+def test_the_earlier_package_still_answers(tmp_path: Path) -> None:
+    """Twice the web application serves the mark of another package, or none: no end yet."""
+    # The first request finds no mark, the second one a mark of an earlier package.
+    served = (
+        'n=$(grep -c "^curl .*package-mark" "$CALLS"); '
+        'if [ "$n" = 2 ]; then echo 1-2-3; elif [ "$n" -gt 2 ]; then cat "$MARK_FILE"; fi'
+    )
+    tools, calls = _stand_ins(tmp_path, served=served)
+    done = _deploy(folder=tmp_path, PATH=f"{tools}:/usr/bin:/bin", CALLS=str(calls))
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.count(b"The application answers") == 1
+    waits = [call.split()[0] for call in calls.read_text().splitlines()]
+    waits = [name for name in waits if name in ("curl", "sleep")]
+    # A health check is made only when the mark is the one of this package.
+    assert waits == ["curl", "sleep", "curl", "sleep", "curl", "curl"]

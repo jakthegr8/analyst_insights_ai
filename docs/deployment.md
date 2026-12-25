@@ -81,8 +81,8 @@ The script:
 1. builds the package: the front end, the list of the Python libraries and the code;
 2. shows the changes of the Azure resources and asks. Type `yes` to make them;
 3. sends the package. Azure installs the libraries. The script then stops the application and
-   starts it again, so that only the new code can answer;
-4. waits until the application answers, and prints its address.
+   starts it again;
+4. waits until the application serves this package and answers, and prints its address.
 
 A first run creates the search service and the model deployments, which are slow: allow 15
 minutes or more. A run that created only the web application took 7 minutes: 3 for the package
