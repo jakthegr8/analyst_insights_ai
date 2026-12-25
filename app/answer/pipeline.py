@@ -332,6 +332,9 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
     ]
     version, system = system_prompt("router")
     a.outcome.prompts["router"] = version
+    if a.request.scope:  # else "this report" reads as a question about the assistant
+        a.outcome.prompts["router_report"], on_report = system_prompt("router_report")
+        system = f"{system}\n\n{on_report}"
     user = json.dumps(
         {
             "question": question,

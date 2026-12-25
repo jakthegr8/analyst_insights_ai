@@ -1,10 +1,12 @@
 """The checks on the question, the companies of the turn, and the router."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
 from app import texts
+from app.prompts import system_prompt
 from app.settings import settings
 from tests.answer.conftest import BANK, HOLDINGS, PIPELINES, RAIL, Desk, claim, rating, user
 from tests.conftest import TestClock
@@ -191,6 +193,28 @@ async def test_small_talk_gets_the_fixed_reply(desk: Desk) -> None:
     result = await desk.ask("hello")
     assert result.shown.status == "answered"
     assert [block.text for block in result.shown.blocks] == [texts.text("reply.small_talk")]
+
+
+async def test_the_router_knows_that_a_report_is_open(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: list[str] = []
+    asked = desk.fakes.structured
+
+    async def structured(role: Any, system: str, *rest: Any, **more: Any) -> Any:
+        if role == "router":
+            given.append(system)
+        return await asked(role, system, *rest, **more)
+
+    monkeypatch.setattr(desk.fakes, "structured", structured)
+    question = "What are the main points of this report?"
+    on_report = await desk.ask(question, report="RPT000123")
+    alone = await desk.ask(question)
+    router, added = system_prompt("router"), system_prompt("router_report")
+    assert given == [f"{router[1]}\n\n{added[1]}", router[1]]
+    assert on_report.outcome.prompts["router_report"] == added[0]
+    assert on_report.outcome.prompts["router"] == alone.outcome.prompts["router"] == router[0]
+    assert "router_report" not in alone.outcome.prompts
 
 
 async def test_an_unexpected_fault_in_a_check(

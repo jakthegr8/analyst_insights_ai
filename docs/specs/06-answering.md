@@ -243,6 +243,11 @@ no scope SHALL run path C2. The router SHALL not change either. A scope that nam
 report, or one that the user may not read, never reaches `run_turn`: `createTurn` replies 404,
 as [08-turns-and-records.md](08-turns-and-records.md) gives it.
 
+For a turn with a scope the
+system prompt of the router SHALL end with the text of `router_report`, which says that a report is
+open: "What are the main points of this report?" reads as a question about the assistant to a
+router that knows of no report. A turn with no scope SHALL get the prompt of the router alone.
+
 The action of the screen decides the path of a topic search, so the router SHALL not be asked for it
 at all. This holds for a topic search with no scope, which is what the search screen sends. A turn
 with the action `topic_search` and a scope is a question on one report: the router SHALL be asked
@@ -258,6 +263,13 @@ company does not decline the turn: the query and the gate still leave out every 
 or names that company. The turn SHALL not count as degraded, and `control.degraded` SHALL not hold
 `router_unavailable`: the router was not asked, so it did not fail. The turn record SHALL hold no
 router output, and no prompt version, model or token use of the router.
+
+#### Scenario: The router knows that a report is open
+
+- **WHEN** a user asks "What are the main points of this report?" on a report, with no earlier turn
+- **THEN** the system prompt of the router ends with the text of `router_report`, and the turn
+  record holds the version of both prompts
+- **AND** the same question with no scope gets the prompt of the router alone
 
 #### Scenario: A topic search asks no router
 
