@@ -31,6 +31,16 @@ export class SessionService {
     return this.current.value?.report_count ?? null;
   }
 
+  /** "Good morning, Analyst A", by the clock of the user's own time zone. */
+  get greeting(): string {
+    const name = this.current.value?.user.display_name;
+    if (!name) return '';
+    const hour = new Date().getHours();
+    // After midnight it is still "Good evening": "Good night" says goodbye.
+    const part = hour < 5 || hour >= 17 ? 'evening' : hour < 12 ? 'morning' : 'afternoon';
+    return `Good ${part}, ${name}`;
+  }
+
   /** Reads the session from the server. Gives `null` when nobody is signed in. */
   load(): Observable<SessionState | null> {
     return this.api.getSession().pipe(

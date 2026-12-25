@@ -56,6 +56,11 @@ export class SearchComponent implements OnInit, OnDestroy {
   /** The topics that this user searched in this browser, the newest first. */
   recent: string[] = this.readRecent();
 
+  /** How often the user asked for another list, page or topic: the view goes to what came. */
+  listMoves = 0;
+  searches = 0;
+  hitMoves = 0;
+
   /** The filters of the list that is shown: the page buttons keep to them. */
   private applied: Applied = {};
   private page = 1;
@@ -150,10 +155,16 @@ export class SearchComponent implements OnInit, OnDestroy {
         ([, value]) => value,
       ),
     ) as Applied;
-    this.show(1);
+    this.turnTo(1);
   }
 
-  show(page: number): void {
+  /** The user asks for rows: the view goes to them when they are here. */
+  turnTo(page: number): void {
+    this.listMoves += 1;
+    this.show(page);
+  }
+
+  private show(page: number): void {
     this.page = page;
     this.load();
   }
@@ -190,6 +201,8 @@ export class SearchComponent implements OnInit, OnDestroy {
     this.recent = [question, ...others].slice(0, RECENT);
     keep(this.recentKey, JSON.stringify(this.recent));
     this.hitPages.go(1);
+    this.searches += 1;
+    this.hitMoves += 1;
     // No follow-up shows under the results, so none is asked for.
     this.found.start({ origin: 'search', action: 'topic_search', question, suggestions: false });
   }

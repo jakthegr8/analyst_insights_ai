@@ -8,6 +8,7 @@ import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 
 import { ApiErrorCode, ReportDetail, StarterList } from '../core/api.types';
+import { InViewModule } from '../core/in-view.directive';
 import { TurnRunnerService } from '../core/turn-runner.service';
 import { ReportViewerComponent, StartedFile } from '../shared/report-viewer/report-viewer.component';
 import { PIPELINES, REPORT, SOURCE, TURN } from '../shared/report-viewer/sample-replies';
@@ -64,7 +65,7 @@ describe('ReportComponent', () => {
     query = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       declarations: [ReportComponent, StubViewerComponent, ...ANSWER_STUBS],
-      imports: [RouterModule.forRoot([])],
+      imports: [InViewModule, RouterModule.forRoot([])],
       providers: [
         ...doubles.providers,
         { provide: ActivatedRoute, useValue: { paramMap: path, queryParamMap: query } },
@@ -500,7 +501,7 @@ describe('ReportComponent with the turn runner', () => {
     doubles.api.getReport.and.returnValue(of({ ...REPORT, has_summary: false, summary: null }));
     TestBed.configureTestingModule({
       declarations: [ReportComponent, StubViewerComponent, ...ANSWER_STUBS],
-      imports: [RouterModule.forRoot([])],
+      imports: [InViewModule, RouterModule.forRoot([])],
       providers: [
         // The runner itself: with the suggestions on, it sends a request as the screen made it.
         ...doubles.providers.filter(({ provide }) => provide !== TurnRunnerService),
@@ -547,7 +548,7 @@ describe('ReportComponent with its viewer', () => {
     doubles.files.get.and.returnValue(file);
     TestBed.configureTestingModule({
       declarations: [ReportComponent, ReportViewerComponent, ...ANSWER_STUBS],
-      imports: [RouterModule.forRoot([])],
+      imports: [InViewModule, RouterModule.forRoot([])],
       providers: [
         ...doubles.providers,
         { provide: NgxExtendedPdfViewerService, useValue: {} },

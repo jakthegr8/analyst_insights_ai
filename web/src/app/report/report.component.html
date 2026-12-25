@@ -100,7 +100,7 @@
             </div>
           </div>
 
-          <div id="summary-body" [hidden]="!summaryShown">
+          <div id="summary-body" aiaInView follow [hidden]="!summaryShown">
             @if (length === 'short' && report.summary; as summary) {
               @if (summary.source === 'analyst') {
                 <p class="note" data-testid="summary-source">Analyst summary</p>
@@ -175,10 +175,10 @@
             (ask)="ask($event)"
           ></aia-ask-box>
           @if (asked.refused) {
-            <p role="alert" data-testid="ask-refused">{{ asked.refused }}</p>
+            <p role="alert" aiaInView="refused" data-testid="ask-refused">{{ asked.refused }}</p>
           }
           @if (asked.turn; as turn) {
-            <div class="band answer">
+            <div class="band answer" [aiaInView]="turn.turn_id" follow>
               <p class="note">Question. Scope: this report</p>
               <p class="question" data-testid="asked-question">{{ turn.question }}</p>
               <aia-turn

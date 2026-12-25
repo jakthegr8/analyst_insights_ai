@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
+import { InViewModule } from '../../core/in-view.directive';
 import { PagerModule } from '../../core/pager.component';
 import { AskBoxComponent } from './ask-box.component';
 import { ChecksComponent } from './checks.component';
@@ -29,8 +30,8 @@ const PARTS = [
  */
 @NgModule({
   declarations: PARTS,
-  imports: [CommonModule, FormsModule],
-  // The page buttons of a list: every screen with a list has them.
-  exports: [...PARTS, PagerModule],
+  imports: [CommonModule, FormsModule, InViewModule],
+  // The page buttons of a list, and the part that keeps a change in view: every screen has them.
+  exports: [...PARTS, InViewModule, PagerModule],
 })
 export class AnswerModule {}

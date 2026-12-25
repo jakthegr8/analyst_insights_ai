@@ -1,5 +1,6 @@
 <section data-screen="ask">
   <div class="band">
+    <p class="greeting" data-testid="greeting">{{ session.greeting }}</p>
     <h1>Ask the research</h1>
     <p>Answers come only from published reports. Every fact carries its source.</p>
     <aia-ask-box
@@ -25,7 +26,7 @@
     </div>
   </div>
 
-  <p class="message" role="alert" data-testid="message">{{ talk.message }}</p>
+  <p class="message" role="alert" [aiaInView]="talk.message" data-testid="message">{{ talk.message }}</p>
   @if (talk.retry; as again) {
     <div class="load-failed" role="alert" data-testid="load-failed">
       <p>{{ talk.retryText }}</p>
@@ -41,7 +42,7 @@
         </p>
       }
       @for (turn of talk.turns; track turn.turn_id) {
-        <div class="turn">
+        <div class="turn" [aiaInView]="$first ? turn.turn_id : null" follow>
           <p class="kicker">Question</p>
           <h2 data-testid="asked">
             {{ turn.question ?? 'Summary of the report ' + turn.scope?.document_id }}

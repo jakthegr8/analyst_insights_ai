@@ -102,6 +102,17 @@ Every screen after sign-in SHALL show the navigation (Ask, Reports, Coverage and
 user's display name with the side, and a sign-out control. The classic view has them in the header.
 The chat view has them in the side bar.
 
+The ask screen of the classic view and the empty chat screen SHALL greet the user by the display
+name, above the title: "Good morning" from 05:00, "Good afternoon" from 12:00 and "Good evening"
+from 17:00. The greeting goes by the clock of the browser, in the time zone of the user. It is the
+one text that does: every date and time that a screen shows is in UTC.
+
+#### Scenario: The user is greeted by name
+
+- **WHEN** a signed-in user opens the ask screen or the empty chat screen at 18:30 in their time
+  zone
+- **THEN** the screen shows "Good evening," and the display name
+
 #### Scenario: Sign-out
 
 - **WHEN** the user chooses sign-out
@@ -869,6 +880,51 @@ ticker, sector, rating, target, previous target, last report and analyst.
 - **WHEN** the list is shown
 - **THEN** the footer gives the date of the coverage list from `as_of`
 
+### Requirement: The view goes to what changed
+
+A change that the user asked for SHALL be in view when it is on the screen. The view moves only as
+far as it must: a part that is in view already moves nothing.
+
+- A new question goes into view on every screen with a question box, also when the user asked it
+  from another place: "Ask again", a company of a clarification, a follow-up.
+- While an answer grows, the view follows its end, on `#/chat`, `#/ask`, the report screen and the
+  coverage screen, and in a summary. The suggestions that come after the answer count as its end.
+- The view follows only a user whose view is at the end of the answer. A user who scrolled up
+  keeps the place, and the view follows again when the user is back at the end.
+- Text that comes in one piece and is higher than the view shows from its first line.
+- Another page of the report list, of the topic results or of the coverage list shows from its
+  first row. So does the result of a search, when it is out of view.
+- The feedback form of an answer, and the text that a question was refused, go into view.
+
+An earlier conversation that opens shows its newest question, and the first load of a screen moves
+nothing.
+
+#### Scenario: An answer grows past the lower end of the window
+
+- **WHEN** the answer of a running turn grows past the lower end of the view
+- **THEN** each new sentence is in view, and at the end the suggestions are
+
+#### Scenario: The user scrolled up while an answer grows
+
+- **WHEN** the user scrolls up in an answer that still grows
+- **THEN** the text that the user reads stays where it is
+- **AND** the view follows the answer again when the user scrolls back to its end
+
+#### Scenario: An answer comes in one piece
+
+- **WHEN** an answer that is higher than the view comes at once
+- **THEN** its first sentence is in view
+
+#### Scenario: A question is asked again from an earlier turn
+
+- **WHEN** the user asks again under an earlier turn, or chooses a follow-up at the end of a page
+- **THEN** the new question is in view
+
+#### Scenario: Another page of a list
+
+- **WHEN** the user chooses "Next" under a list
+- **THEN** the first row of the new page is in view
+
 ### Requirement: Every date and time on a screen is in UTC
 
 The application SHALL show each date and each time in UTC, whatever the time zone of the
@@ -1258,8 +1314,8 @@ panel as it can scroll the thread.
 
 - **WHEN** the user asks a question on `#/chat`
 - **THEN** the question shows at the end of the thread, and the answer under it, block by block
-- **AND** the question stands at the upper end of the thread, and stays there while the answer
-  grows: the user reads the answer from its start
+- **AND** the question stands at the upper end of the thread, and the view follows the answer when
+  it grows past the lower end
 - **AND** the same holds when an earlier conversation opens: its newest question stands at the
   upper end
 - **AND** the panel shows the sources and the checks of this turn

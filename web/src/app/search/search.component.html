@@ -183,7 +183,13 @@
       </p>
       @if (list.items.length) {
         <!-- A narrow window scrolls the table sideways: the keyboard can do it too. -->
-        <div class="table-frame" role="region" aria-label="Report table" tabindex="0">
+        <div
+          class="table-frame"
+          [aiaInView]="busy ? null : listMoves"
+          role="region"
+          aria-label="Report table"
+          tabindex="0"
+        >
           <table data-testid="reports">
             <thead>
               <tr>
@@ -215,7 +221,7 @@
         [page]="list.page"
         [pages]="pages"
         [busy]="busy"
-        (pageChange)="show($event)"
+        (pageChange)="turnTo($event)"
       ></aia-pager>
     } @else {
       <p class="aia-wait" role="status">Loading…</p>
@@ -263,7 +269,7 @@
       }
     </form>
 
-    <div aria-live="polite">
+    <div aria-live="polite" [aiaInView]="searches">
       @if (found.busy) {
         <p class="note aia-wait" data-testid="topic-busy">Searching the reports…</p>
       }
@@ -289,7 +295,7 @@
     </div>
 
     @if (hits.length) {
-      <ul class="hits">
+      <ul class="hits" [aiaInView]="found.busy ? null : hitMoves">
         @for (hit of hitPages.of(hits); track $index) {
           <li class="hit aia-rise" data-testid="report-hit">
             <div class="hit-text">
@@ -325,7 +331,7 @@
         label="Pages of the topic results"
         [page]="hitPages.page(hits)"
         [pages]="hitPages.count(hits)"
-        (pageChange)="hitPages.go($event)"
+        (pageChange)="hitPages.go($event); hitMoves = hitMoves + 1"
       ></aia-pager>
       <p class="note">Passages that score below 2.0 of 4 are not shown.</p>
     }

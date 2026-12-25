@@ -203,7 +203,7 @@
       <p class="problem" role="alert" data-testid="turn-problem">{{ problem }}</p>
     </div>
     @if (asking) {
-      <form class="reasons" data-testid="feedback-form" (ngSubmit)="down()">
+      <form class="reasons" aiaInView="open" data-testid="feedback-form" (ngSubmit)="down()">
         <label [for]="'reason-' + turn.turn_id">What is wrong? (optional)</label>
         <select
           name="reason"

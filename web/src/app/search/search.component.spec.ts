@@ -8,6 +8,7 @@ import { RouterModule } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { Block, ReportList, ReportListItem } from '../core/api.types';
+import { InViewModule } from '../core/in-view.directive';
 import { PagerModule } from '../core/pager.component';
 import { SessionService } from '../core/session.service';
 import { SuggestionsService } from '../core/suggestions.service';
@@ -89,6 +90,7 @@ describe('SearchComponent', () => {
         FormsModule,
         MatAutocompleteModule,
         NoopAnimationsModule,
+        InViewModule,
         PagerModule,
         RouterModule.forRoot([]),
       ],

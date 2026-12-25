@@ -315,6 +315,11 @@ aia-suggestions {
   color: var(--aia-muted);
 }
 
+.hello .greeting {
+  margin-bottom: -12px;
+  color: var(--aia-brand);
+}
+
 .hello h2 {
   margin-top: 20px;
   font-size: 14px;

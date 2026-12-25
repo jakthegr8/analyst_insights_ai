@@ -120,7 +120,7 @@
         }
 
         @if (talk.turns.length) {
-          <!-- A new question stands at the upper end, and the answer grows under it. -->
+          <!-- A new question stands at the upper end. The answer grows under it, and the view follows. -->
           <div
             #scroller
             class="thread"
@@ -131,7 +131,7 @@
           >
             <div class="column">
               @for (turn of thread; track turn.turn_id) {
-                <article class="turn" [attr.data-turn]="turn.turn_id">
+                <article class="turn" aiaInView follow [attr.data-turn]="turn.turn_id">
                   @if (turn.scope; as scope) {
                     <p class="about" [attr.title]="scope.document_id">
                       On the report {{ reportName(scope.document_id) }}
@@ -207,6 +207,7 @@
                   [(ngModel)]="frame.motion"
                 />
               </label>
+              <p class="greeting" data-testid="greeting">{{ session.greeting }}</p>
               <h1>Ask the research</h1>
               <p>Answers come only from published reports. Every fact carries its source.</p>
               @if (talk.starters.length) {

@@ -12,10 +12,10 @@
       (ask)="ask($event)"
     ></aia-ask-box>
     @if (asked.refused) {
-      <p role="alert" data-testid="ask-refused">{{ asked.refused }}</p>
+      <p role="alert" aiaInView="refused" data-testid="ask-refused">{{ asked.refused }}</p>
     }
     @if (asked.turn; as turn) {
-      <div class="band answer" data-testid="coverage-answer">
+      <div class="band answer" [aiaInView]="turn.turn_id" follow data-testid="coverage-answer">
         <p class="question" data-testid="asked-question">{{ turn.question }}</p>
         <aia-turn
           [turn]="turn"
@@ -37,6 +37,7 @@
         <aia-suggestions
           [items]="turn.suggestions"
           [ended]="turn.status !== 'running'"
+          [turn_id]="turn.status === 'answered' ? turn.turn_id : null"
           (pick)="ask($event)"
         ></aia-suggestions>
       </div>
@@ -142,7 +143,13 @@
       </p>
       @if (list.rows.length) {
         <!-- A narrow window scrolls the table sideways: the keyboard can do it too. -->
-        <div class="table-frame" role="region" aria-label="Coverage table" tabindex="0">
+        <div
+          class="table-frame"
+          [aiaInView]="listMoves"
+          role="region"
+          aria-label="Coverage table"
+          tabindex="0"
+        >
           <table data-testid="coverage">
             <thead>
               <tr>
@@ -195,7 +202,7 @@
           [page]="pages.page(list.rows)"
           [pages]="pages.count(list.rows)"
           [busy]="busy"
-          (pageChange)="pages.go($event)"
+          (pageChange)="pages.go($event); listMoves = listMoves + 1"
         ></aia-pager>
       }
       <p class="note" data-testid="coverage-footer">

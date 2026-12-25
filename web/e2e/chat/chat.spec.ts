@@ -51,9 +51,6 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
   await expect(panel.getByTestId('source-report').first().locator('.title')).toBeVisible();
   await expect(panel.getByTestId('checks-summary')).toContainText('sentences passed');
   await expect(turn.getByTestId('view-line')).toContainText('firm view');
-  // The question stands at the upper end of the thread: the user reads the answer from its start.
-  await expect(turn.getByTestId('asked')).toBeInViewport({ ratio: 1 });
-  expect(await page.getByTestId('thread').evaluate((thread) => thread.scrollTop)).toBe(0);
   await expect(page).toHaveTitle(`${ANSWERED} · Analyst Insights AI`);
   await expect(page.getByTestId('question')).toBeFocused();
   await expect(turn.getByTestId('turn-panel')).toHaveText('Sources and checks');
@@ -334,8 +331,7 @@ test('The chat view on a window of middle width: the panel stands beside the thr
       });
     // 28 pixels of room above the turn, give or take the rounding of a part of a pixel.
     const atTheTop = async () => Math.abs((await offset()) - 28) <= 2;
-    expect(await atTheTop()).toBe(true);
-    // The same holds when the conversation opens again.
+    // The view followed the answer. When the conversation opens again, it shows from its question.
     await page.reload();
     await expect(second.getByTestId('saved')).toBeVisible();
     await expect.poll(atTheTop).toBe(true);

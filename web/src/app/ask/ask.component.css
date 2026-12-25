@@ -22,6 +22,10 @@ h1 {
   line-height: 1.5;
 }
 
+.band .greeting {
+  margin: 0 0 4px;
+}
+
 .scope {
   display: flex;
   flex-wrap: wrap;

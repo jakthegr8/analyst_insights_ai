@@ -35,6 +35,8 @@ export class CoverageComponent implements OnInit, OnDestroy {
   list: CoverageList | null = null;
   /** The table shows 25 rows a page. The count line and the rating mix are of the whole list. */
   readonly pages = new Pages(25);
+  /** How often the user turned the page: the view goes to the first row. */
+  listMoves = 0;
   busy = false;
   failed = false;
 
