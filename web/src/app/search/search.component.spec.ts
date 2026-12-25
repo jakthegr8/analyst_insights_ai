@@ -10,6 +10,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { Block, ReportList, ReportListItem } from '../core/api.types';
 import { PagerModule } from '../core/pager.component';
 import { SessionService } from '../core/session.service';
+import { SuggestionsService } from '../core/suggestions.service';
 import { ShownTurn, TurnRunnerService } from '../core/turn-runner.service';
 import {
   FACETS,
@@ -406,7 +407,7 @@ describe('SearchComponent', () => {
   }));
 
   it('A summary asks for no follow-up: a topic search asks for none either', fakeAsync(() => {
-    localStorage.setItem('aia.suggestions', 'on');
+    TestBed.overrideProvider(SuggestionsService, { useValue: { on: true } });
     // The runner itself: with the suggestions on, it sends a request as the screen made it.
     TestBed.overrideProvider(TurnRunnerService, { useFactory: () => new TurnRunnerService() });
     open();

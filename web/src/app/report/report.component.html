@@ -202,6 +202,7 @@
               <aia-suggestions
                 [items]="turn.suggestions"
                 [ended]="turn.status !== 'running'"
+                [turn_id]="turn.status === 'answered' ? turn.turn_id : null"
                 (pick)="ask($event)"
               ></aia-suggestions>
             </div>

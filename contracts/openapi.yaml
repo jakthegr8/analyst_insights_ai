@@ -204,6 +204,33 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Invalid" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /api/turns/{turn_id}/suggestions:
+    post:
+      tags: [turns]
+      operationId: suggestLater
+      summary: >
+        The follow-up suggestions of an ended turn that was asked without
+        them. The turn record does not change.
+      parameters:
+        - { $ref: "#/components/parameters/TurnId" }
+      responses:
+        "200":
+          description: The suggestions, the best first. Empty for a turn that is not answered.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 3
+                    items: { $ref: "schemas/answer.schema.json#/$defs/suggestion" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /api/turns/{turn_id}/copy:
     post:
       tags: [turns]

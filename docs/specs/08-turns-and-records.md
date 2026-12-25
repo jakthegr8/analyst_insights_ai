@@ -166,6 +166,7 @@ writes the lines of its own module. The platform that runs the application keeps
 | `sign_in` | A sign-in try ended | The result (`ok`, `sign_in_failed`, `locked` or `rate_limited`), and `user_key` when the account exists. Never the name that was typed |
 | `session_end` | A session ended | `user_key`, and the cause: sign-out, time, lock or restart |
 | `turn` | A turn ended | `turn_id`, `user_key`, the path, `answered` or the decline reason, `duration_ms` |
+| `suggestions` | A call for later suggestions ended ([07-suggestions.md](07-suggestions.md)) | `turn_id`, `user_key`, the count, `cost_usd`, `duration_ms` |
 | `policy` | The snapshot was built again, or became stale | The time of the snapshot, the number of restricted companies, the `event_id` of the policy event |
 | `admin` | A command-line tool wrote an admin event | `event_id` and the action. Never the name after `--by` |
 | `spend_cap` | The cost of the day reached the cap | The cap and the sum of the day |
@@ -209,8 +210,9 @@ of each interface.
 ### Requirement: Feedback and copy are events
 
 `POST /api/turns/{turn_id}/feedback` and `POST /api/turns/{turn_id}/copy` SHALL each write one
-`event_record` with `overwrite=False`. They SHALL change no turn record. Together they are
-limited to 30 a minute for each user: the reply is then 429 `rate_limited`. The comment of a
+`event_record` with `overwrite=False`. They SHALL change no turn record. Together, and with
+the calls for later suggestions ([07-suggestions.md](07-suggestions.md)), they are limited to 30 a
+minute for each user: the reply is then 429 `rate_limited`. The comment of a
 feedback passes the personal-data check as a question does, and each finding is stored as
 `[removed]`.
 

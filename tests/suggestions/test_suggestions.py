@@ -169,6 +169,105 @@ def test_the_suggestions_are_off(web: Any, loaded: Any, ports: Any, run_as: Any)
     assert len(web.ask_and_wait().suggestions) == 3
 
 
+def later(web: Any, turn_id: str, user: Any = P01) -> Any:
+    return web.post(f"/api/turns/{turn_id}/suggestions", headers=as_user(user))
+
+
+def test_suggestions_for_an_answer_that_has_ended(
+    web: Any, loaded: Any, ports: Any, run_as: Any, reply_with: Any, log_lines: Any
+) -> None:
+    """Scenario: Suggestions for an answer that has ended."""
+    cited = passage(1)
+    run_as(answers(ON_RAIL, change=cites(cited), passages=[cited]))
+    turn = web.ask_and_wait(suggestions=False)
+    before = records(loaded, "turns")
+    reply_with(candidate("compare", "Which ports gained freight?"))
+    ports.models.calls.clear()
+    items = later(web, turn.turn_id).json()["items"]
+    assert items[0]["text"] == "Which ports gained freight?"
+    assert 2 <= len(items) <= 3
+    (prompt,) = suggester_calls(ports)  # the passages come from the sources of the record
+    assert [one["passage_id"] for one in prompt["passages"]] == ["p1"]
+    assert prompt["answer"] == [ON_RAIL]
+    assert records(loaded, "turns") == before
+    assert engine.from_click(items[0]["suggestion_id"], items[0]["text"])
+    (line,) = [one for one in log_lines if one["event"] == "suggestions"]
+    assert line["count"] == len(items)
+
+    # A turn that was shown with suggestions gives those, with no new call.
+    shown = web.ask_and_wait("How are the volumes?").suggestions
+    ports.models.calls.clear()
+    turn_id = next(
+        r["turn_id"] for r in records(loaded, "turns").values() if r["shown"]["suggestions"]
+    )
+    assert later(web, turn_id).json()["items"] == [one.as_json() for one in shown]
+    assert not suggester_calls(ports)
+
+
+def test_later_suggestions_of_a_list_of_reports(web: Any, run_as: Any) -> None:
+    run_as(answers(change=listed("RPT000123", "RPT000202")))
+    turn = web.ask_and_wait(suggestions=False)
+    assert len(later(web, turn.turn_id).json()["items"]) == 2
+
+
+def test_fewer_than_two_suggestions(web: Any, ports: Any, run_as: Any, monkeypatch: Any) -> None:
+    """Scenario: Fewer than two suggestions."""
+    monkeypatch.setattr(settings, "suggestions_least", 2)
+    ports.models.calls.clear()
+
+    def points(document_id: str) -> str:
+        return f'What are the key points of the report "Title of {document_id}"?'
+
+    def small_talk(shown: Any) -> None:
+        shown.path = "H"
+
+    run_as(answers(change=lambda shown: shown.blocks.clear()))  # it lists nothing
+    first = web.ask_and_wait("Which reports came out today?")
+    assert texts_of(first) == [points("RPT000123"), points("RPT000601")]  # the newest two
+    assert not {"suggester", "embed"} & {name for name, _ in ports.models.calls}
+    # A question of the conversation is not repeated. RPT000301 is restricted.
+    again = web.ask_and_wait(points("RPT000123"), conversation_id=first.conversation_id)
+    assert texts_of(again) == [points("RPT000601"), points("RPT000202")]
+    run_as(answers(change=listed("RPT000202")))  # one of its own comes first
+    assert texts_of(web.ask_and_wait("Which ports?")) == [points("RPT000202"), points("RPT000123")]
+    run_as(answers("Hello.", change=small_talk))
+    assert len(web.ask_and_wait("Hi").suggestions) >= 2
+
+
+def test_a_question_on_one_report(web: Any, run_as: Any, monkeypatch: Any) -> None:
+    """Scenario: A question on one report."""
+    monkeypatch.setattr(settings, "suggestions_least", 2)
+    run_as(answers(change=lambda shown: shown.blocks.clear()))
+    assert web.ask_and_wait(scope={"document_id": "RPT000601"}).suggestions == []
+
+
+async def _restrict_rail(files: Any) -> None:
+    from app.policy import snapshot
+
+    row = {"company_key": "ZZRL:XZZA", "effective_from": "2020-01-01T00:00:00Z"}
+    old = [json.loads(line) for line in (await files.get("facts", "restricted.jsonl")).splitlines()]
+    await put_rows(files, "restricted.jsonl", [*old, {**old[0], **row, "effective_to": None}])
+    await snapshot.refresh()
+
+
+def test_suggestions_for_a_turn_that_may_not_be_shown_any_more(
+    web: Any, loaded: Any, ports: Any, run_as: Any, monkeypatch: Any
+) -> None:
+    """Scenario: Suggestions for a turn that may not be shown any more."""
+    from app.turns import limits
+
+    run_as(answers(ON_RAIL, **WITH_PASSAGE))
+    turn_id = web.ask_and_wait(suggestions=False).turn_id
+    assert later(web, turn_id, P02).status_code == 404
+    assert later(web, "0" * 36).status_code == 404
+    with monkeypatch.context() as patch:  # the cost of the day is spent
+        patch.setattr(limits, "spent_today", lambda: settings.cost_cap_usd_per_day)
+        assert later(web, turn_id).json() == {"items": []}
+    web.portal.call(_restrict_rail, loaded)
+    assert later(web, turn_id).json() == {"items": []}
+    assert not suggester_calls(ports)
+
+
 def test_a_passage_only_answer(web: Any, ports: Any, run_as: Any) -> None:
     """Scenario: A passage-only answer. No model wrote it: code makes the questions."""
 

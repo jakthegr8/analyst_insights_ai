@@ -130,8 +130,8 @@ test('A first visit has the suggestions off: the request says so, and the switch
   await expect(part.getByTestId('suggestions-state')).toHaveText('Suggestions are off.');
   await expect(part.locator('.chips button')).toHaveCount(0);
 
-  // The turn holds no suggestion: the row stays, so that the focus does not go away. It shows
-  // the note on speed first, which dissolves after 6 seconds, and then the line in its place.
+  // The answer was asked without suggestions: the server makes some now, and they stay when the
+  // note on speed dissolves after 6 seconds.
   await control.click();
   await expect(control).toBeChecked();
   await expect(control).toBeFocused();
@@ -140,13 +140,10 @@ test('A first visit has the suggestions off: the request says so, and the switch
     'Suggestions are on. An answer can take a little longer to finish.',
   );
   await expect(note).toHaveRole('status');
-  await expect(part.getByTestId('suggestions-state')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('aia.suggestions'))).toBe('on');
-  await expect(part.getByTestId('suggestions-state')).toHaveText(
-    'Suggestions are on. The next answer shows them.',
-    { timeout: 10_000 },
-  );
-  await expect(note).toHaveCount(0);
+  await expect(part.locator('.chips button').first()).toBeVisible();
+  await expect(note).toHaveCount(0, { timeout: 10_000 });
+  await expect(part.locator('.chips button').first()).toBeVisible();
   await expect(control).toBeFocused();
 });
 

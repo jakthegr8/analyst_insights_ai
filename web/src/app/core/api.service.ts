@@ -76,6 +76,13 @@ export class ApiService {
     return `/api/turns/${encodeURIComponent(turnId)}/events`;
   }
 
+  suggestLater(turnId: string): Observable<StarterList> {
+    return this.http.post<StarterList>(
+      `/api/turns/${encodeURIComponent(turnId)}/suggestions`,
+      null,
+    );
+  }
+
   sendFeedback(turnId: string, body: FeedbackRequest): Observable<void> {
     return this.http.post<void>(`/api/turns/${encodeURIComponent(turnId)}/feedback`, body);
   }

@@ -312,9 +312,15 @@ When the user turns the switch on, the part SHALL show the note "Suggestions are
 can take a little longer to finish." near the switch. The note is a status for a screen reader.
 It dissolves by itself after about 6 seconds, and with reduced motion it goes away in one step.
 It stands under the chips, so no chip moves when it goes. Under a turn with no suggestion the
-note shows first, and the line "Suggestions are on. The next answer shows them." takes its place:
+note shows first, and the line "Suggestions are on. This answer has none." takes its place:
 the two start with the same sentence and never show together. A choice "on" that the browser
 kept shows no note when the page loads: the note is for the moment of the change.
+
+While the switch is on, an answered turn with no suggestion gets some: the part calls
+`suggestLater` for the turn it stands under ([07-suggestions.md](07-suggestions.md)), shows
+"Looking for suggestions…" until the reply comes, and then the chips. So the switch works for the
+answer on the screen and for an opened conversation too. The page keeps the reply until the
+session ends.
 
 While the switch is off:
 
@@ -327,8 +333,8 @@ While the switch is off:
   while the turn runs.
 
 While the switch is on, the part shows the chips of a turn that has some, and nothing for a
-turn with none. One case is different: the user turns the switch on under a turn with no
-suggestion. The row then stays with the line "Suggestions are on. The next answer shows them.",
+turn that gets none. One case is different: the user turns the switch on under a turn that gets
+no suggestion. The row then stays with the line "Suggestions are on. This answer has none.",
 so that the switch and the keyboard focus do not go away. A summary that the summary panel of
 the report screen asks for, and a topic search, hold `suggestions: false` also while the switch
 is on: no chip shows under them, and the turn ends sooner.
@@ -380,8 +386,14 @@ decoration: it has no name, and a screen reader says the text alone.
 
 #### Scenario: The user turns the suggestions on again
 
-- **WHEN** the switch is off and the user turns it on under a turn with no suggestion
-- **THEN** the row stays with the line "Suggestions are on. The next answer shows them."
+- **WHEN** the switch is off and the user turns it on under a turn that gets no suggestion
+- **THEN** the row stays with the line "Suggestions are on. This answer has none."
+
+#### Scenario: The user turns the suggestions on under an answer
+
+- **WHEN** the user turns the switch on under an answer that was asked without suggestions, or
+  opens a conversation with the switch on
+- **THEN** `suggestLater` is called once for that turn, and its suggestions show as chips
 
 ### Requirement: An answer can be copied with its label
 

@@ -132,18 +132,43 @@ async def suggest(context: TurnContext, turn: TurnOutcome) -> list[Suggestion]:
     shown, request = context.turn.shown, context.request
     if shown.status != "answered":
         return []
-    if shown.path == "H":  # small talk rests on no passage: the starters of the screen show
-        document_id = request.scope.document_id if request.scope else None
-        if request.origin == "report" or request.origin == "coverage":
-            return await starters(context.user, request.origin, document_id)
-        return await starters(context.user, "ask", document_id)
     try:
-        return await _follow_ups(context, turn)
+        if shown.path == "H":  # small talk rests on no passage: the starters of the screen show
+            document_id = request.scope.document_id if request.scope else None
+            screen = request.origin if request.origin in ("report", "coverage") else "ask"
+            found = await starters(context.user, screen, document_id)
+        else:
+            found = await _follow_ups(context, turn)
+        return found if request.scope else await _filled(found, context, turn)
     except (Unavailable, SnapshotStale):
         return []
     except Exception as fault:
         store.log_fault(fault, shown.turn_id)
         return []
+
+
+async def _filled(
+    found: list[Suggestion], context: TurnContext, turn: TurnOutcome
+) -> list[Suggestion]:
+    """`found`, and after it the key points of the newest reports up to `suggestions_least`.
+
+    Not for a question on one report: the next question has that report as its scope.
+    """
+    if len(found) >= settings.suggestions_least:
+        return found
+    snapshot, role, shown = current_snapshot(), context.user.role, context.turn.shown
+    passes = _wording_filter(snapshot, turn)
+    earlier = [entry.question for entry in store.conversation(shown.conversation_id)]
+    known = {_plain(text) for text in (shown.question, *earlier, *(s.text for s in found)) if text}
+    filled = list(found)
+    for report in (await lookups.report_list(snapshot, role, page_size=10)).items:
+        if len(filled) >= settings.suggestions_least:
+            break
+        if title := _only_title(snapshot, role, report.document_id):
+            text = texts.text("follow_up.report_points", report=title)
+            if _plain(text) not in known and passes(text):
+                filled.append(_suggestion("deepen", text))
+    return filled
 
 
 async def _follow_ups(context: TurnContext, turn: TurnOutcome) -> list[Suggestion]:

@@ -23,7 +23,7 @@ from app.auth.guards import require_user
 from app.facts import lookups
 from app.facts.companies import find_companies
 from app.models.answer import Turn
-from app.models.api import FeedbackRequest, TurnAccepted, TurnRequest, User
+from app.models.api import FeedbackRequest, StarterList, TurnAccepted, TurnRequest, User
 from app.models.records import EventRecord, Feedback
 from app.policy.snapshot import current_snapshot
 from app.ports import ports
@@ -162,6 +162,19 @@ async def stream_turn(
         return StreamingResponse(events, media_type="text/event-stream")
     done = runner.as_event(1, "done", json.dumps(turn.as_json(), ensure_ascii=False))
     return StreamingResponse(iter([done]), media_type="text/event-stream")
+
+
+@router.post(
+    "/{turn_id}/suggestions",
+    operation_id="suggestLater",
+    responses={**NOT_SIGNED_IN, **FORBIDDEN, **NOT_FOUND, **RATE_LIMITED},
+)
+async def suggest_later(turn_id: TurnId, user: User = Depends(require_user)) -> StarterList:
+    entry = store.entry(turn_id)
+    if entry is None or entry.user_key != user.user_key:
+        raise ApiError(404, "not_found")
+    _limited(limits.take_event(user.user_key))
+    return StarterList(items=await runner.suggest_later(user, entry))
 
 
 @router.post(

@@ -155,6 +155,7 @@ class Settings(BaseSettings):
     suggestion_score_floor: float = 0.05  # a candidate under it is weak and is not shown
     suggestion_wait_s: float = 3.0
     suggestions_shown: int = 3
+    suggestions_least: int = 2  # with fewer, the newest reports fill the places
     typeahead_min_chars: int = 2
     typeahead_max_results: int = 10
 

@@ -17,10 +17,10 @@ from app import __version__, clock, texts
 from app.answer import pipeline
 from app.answer.pipeline import TurnContext, TurnOutcome
 from app.log import log
-from app.models.answer import Decline, Turn
+from app.models.answer import Decline, Suggestion, Turn
 from app.models.api import Error, ErrorDetail, TurnRequest, User
 from app.models.records import Control, TurnRecord, Versions
-from app.policy.snapshot import SnapshotStale
+from app.policy.snapshot import SnapshotStale, current_lists
 from app.ports import ports
 from app.records import history, store
 from app.settings import OWN_VIEW_PATTERNS, OWN_VIEW_RATING_FORMS, settings
@@ -240,6 +240,62 @@ async def _answer(context: TurnContext) -> TurnOutcome:
 
 def _ms(since: datetime) -> int:
     return round((clock.now() - since).total_seconds() * 1000)
+
+
+# --- Suggestions for an answer that has ended ---------------------------------------------
+
+
+async def suggest_later(user: User, entry: store.Entry) -> list[Suggestion]:
+    """The follow-ups of a recorded turn: those it was shown with, otherwise new ones.
+
+    The record is written once and stays as it is. A click on one of them is in the record of
+    the turn that it starts. The passages are read from the sources of the turn: a quote is
+    shorter than the text that the suggester reads in a running turn.
+    """
+    record = await store.read_record(entry.path)
+    shown = history.screen(record.shown, record.router)
+    if shown.suggestions or limits.spent_today() >= settings.cost_cap_usd_per_day:
+        return shown.suggestions
+    began = clock.now()
+    companies = {row.document_id: row.company_keys for row in current_lists().catalogue}
+    outcome = TurnOutcome(
+        decline_reason=None,
+        control=record.control,
+        router=record.router,
+        passages=[
+            {
+                "passage_id": source.passage_id,
+                "document_id": source.document_id,
+                "title": source.title,
+                "report_date": source.published_at,
+                "answer_text": source.quote,
+                "company_keys": companies.get(source.document_id or "", []),
+            }
+            for source in shown.sources
+            if source.kind == "passage"
+        ],
+    )
+
+    async def no_stream(name: str, data: Mapping[str, Any]) -> None:
+        pass
+
+    context = TurnContext(
+        turn=LiveTurn(shown=shown, emit=no_stream),
+        user=user,
+        request=TurnRequest(origin=shown.origin, scope=shown.scope),
+    )
+    items = await engine.suggest(context, outcome)
+    cost = cost_usd(outcome)
+    limits.add_cost(began, cost)
+    log(
+        "suggestions",
+        turn_id=shown.turn_id,
+        user_key=user.user_key,
+        count=len(items),
+        cost_usd=round(cost, 6),
+        duration_ms=_ms(began),
+    )
+    return items
 
 
 # --- The record --------------------------------------------------------------------------

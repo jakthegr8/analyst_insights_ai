@@ -168,6 +168,48 @@ describe('aia-suggestions: the switch', () => {
     expect(part('suggestions')).toBeNull();
   });
 
+  const later = (turn = 't1') =>
+    TestBed.inject(HttpTestingController).expectOne(`/api/turns/${turn}/suggestions`);
+
+  it('The user turns the suggestions on under an answer: it gets some, and one call is made', () => {
+    show({ items: [], turn_id: 't1' });
+    TestBed.inject(HttpTestingController).expectNone('/api/turns/t1/suggestions');
+    flip();
+    expect(state()).toBe('Looking for suggestions…');
+    later().flush({ items: [suggestion] });
+    fixture.detectChanges();
+    expect(chips()).toEqual([suggestion.text]);
+    expect(state()).toBeUndefined();
+    flip();
+    expect(chips()).toEqual([]);
+    flip(); // The page kept them.
+    expect(chips()).toEqual([suggestion.text]);
+    TestBed.inject(HttpTestingController).verify();
+  });
+
+  it('A conversation opens with the switch on: its answer gets suggestions', () => {
+    keepOn();
+    show({ items: [], turn_id: 't1' });
+    fixture.componentRef.setInput('turn_id', 't2'); // another conversation, before the reply
+    fixture.detectChanges();
+    expect(later('t1').cancelled).toBeTrue();
+    later('t2').flush({ items: [suggestion] });
+    fixture.detectChanges();
+    expect(chips()).toEqual([suggestion.text]);
+    fixture.componentRef.setInput('turn_id', null); // a new question runs
+    fixture.componentRef.setInput('ended', false);
+    fixture.detectChanges();
+    expect(part('suggestions')).toBeNull();
+  });
+
+  it('The call for suggestions fails: the part shows none, and no error', () => {
+    keepOn();
+    show({ items: [], turn_id: 't1' });
+    later().flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(part('suggestions')).toBeNull();
+  });
+
   it('The user turns the suggestions on again', () => {
     localStorage.setItem('aia.suggestions', 'off');
     show({ items: [] });
@@ -180,7 +222,7 @@ describe('aia-suggestions: the switch', () => {
     expect(state()).toBeUndefined();
     fade();
     expect(note()).toBeUndefined();
-    expect(state()).toBe('Suggestions are on. The next answer shows them.');
+    expect(state()).toBe('Suggestions are on. This answer has none.');
     expect(box().checked).toBeTrue();
   });
 });

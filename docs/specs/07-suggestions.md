@@ -94,6 +94,26 @@ and the search screen sends a topic search (the action `topic_search`), with
 of those two screens. The server follows the field of the request for every action, and a
 summary that a typed question asks for follows the choice of the user.
 
+The user can turn the follow-ups on under an answer that was asked without them. The screen then
+calls `POST /api/turns/{turn_id}/suggestions` (`suggestLater`). The server SHALL make the
+suggestions of that turn by the rules of this specification, from its record: the sources of the
+turn, with their quotes, are the passages. A turn that was shown with suggestions gives those. A
+turn that may not be shown any more, and a turn that is not answered, give none. The turn record
+does not change; the log holds the count and the cost, and the cost counts for the day. When the
+cost of the day is spent, the list is empty. The call counts with the feedback and copy events
+for the limit of 30 a minute. A turn of another user, and a turn with no record, give 404.
+
+#### Scenario: Suggestions for an answer that has ended
+
+- **WHEN** a turn was asked with `suggestions` false and the user calls `suggestLater`
+- **THEN** the reply holds up to 3 suggestions, and a click on one is recorded with its kind
+- **AND** the turn record is unchanged
+
+#### Scenario: Suggestions for a turn that may not be shown any more
+
+- **WHEN** the company of the turn became restricted, or the turn is of another user
+- **THEN** no suggester call is made: the list is empty for the first, and the second gives 404
+
 #### Scenario: The suggestions are off
 
 - **WHEN** a turn is sent with `suggestions` false and releases a sentence block
@@ -179,6 +199,26 @@ conversation holds that word, with letter case ignored: the user asked about the
 - **WHEN** an answered turn names no company, and cites and lists no report
 - **THEN** code makes no candidate by rule
 
+### Requirement: An answer has a couple of suggestions
+
+When an answered turn has fewer than 2 suggestions, code SHALL fill the places up to 2 with the
+question on the key points of a report: the newest reports first that the user may read, each
+with a title that no other such report has. This holds for a small-talk reply too. The filled
+questions stand after the others. They pass the filters 1 and 2 of the next requirement, and
+none repeats a question of the conversation. A turn whose scope is one report gets none: the
+next question there is on that report only.
+
+#### Scenario: Fewer than two suggestions
+
+- **WHEN** an answered turn with no scope has no suggestion or one
+- **THEN** questions on the key points of the newest reports fill the places up to 2
+- **AND** no question of the conversation is repeated
+
+#### Scenario: A question on one report
+
+- **WHEN** a turn has a report as its scope and no suggestion
+- **THEN** no question on another report is shown
+
 ### Requirement: Code filters the candidates
 
 Code SHALL drop a candidate of the model that fails one of these filters, in this order.
@@ -202,7 +242,8 @@ Code SHALL drop a candidate of the model that fails one of these filters, in thi
 
 #### Scenario: Nothing passes
 
-- **WHEN** no candidate of the model passes the filters, and code can make none by rule
+- **WHEN** no candidate of the model passes the filters, code can make none by rule, and no
+  report can fill the places
 - **THEN** the stream holds no `suggestions` event
 
 ### Requirement: Code ranks the candidates and shows the best three

@@ -1,4 +1,4 @@
-@if (choice.on ? items.length || (ended && turnedOn) : ended) {
+@if (choice.on ? shown.length || finding || (ended && turnedOn) : ended) {
   <section data-testid="suggestions">
     <div class="head">
       @if (choice.on) {
@@ -18,9 +18,9 @@
         />
       </label>
     </div>
-    @if (choice.on && items.length) {
+    @if (choice.on && shown.length) {
       <ul class="chips">
-        @for (item of items; track item.suggestion_id) {
+        @for (item of shown; track item.suggestion_id) {
           <li>
             <button type="button" (click)="pick.emit(item)">
               <svg
@@ -40,10 +40,12 @@
           </li>
         }
       </ul>
+    } @else if (finding) {
+      <p class="state" role="status" data-testid="suggestions-state">Looking for suggestions…</p>
     } @else if (choice.on && !note) {
       <!-- After the note, which says the same first sentence: the two never show together. -->
       <p class="state" data-testid="suggestions-state">
-        Suggestions are on. The next answer shows them.
+        Suggestions are on. This answer has none.
       </p>
     }
     <!-- Under the chips: no chip moves when the note goes. -->

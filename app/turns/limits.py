@@ -14,7 +14,7 @@ from app import clock
 from app.log import log
 from app.settings import settings
 
-EVENTS_PER_MINUTE = 30  # feedback and copy together, for each user
+EVENTS_PER_MINUTE = 30  # feedback, copy and later suggestions together, for each user
 _MINUTE = timedelta(minutes=1)
 
 _accepted: dict[str, list[datetime]] = {}  # user key to the times of the accepted turns
@@ -56,7 +56,7 @@ def _wait_s(times: list[datetime], per_minute: int, now: datetime) -> int | None
 
 
 def take_event(user_key: str) -> int | None:
-    """Count one feedback or copy. None when it is accepted, otherwise the seconds to wait."""
+    """Count one event. None when it is accepted, otherwise the seconds to wait."""
     now = clock.now()
     times = _events[user_key] = [t for t in _events.get(user_key, []) if t > now - _MINUTE]
     wait_s = _wait_s(times, EVENTS_PER_MINUTE, now)

@@ -180,7 +180,7 @@ of [specs/01-input.md](specs/01-input.md) and changes nothing.
 | Passage size | 400 to 800 tokens; cap 1,024; overlap 12% where a section is cut |
 | Chart description; generated summary | Up to 150 tokens; up to 500 tokens |
 | Embedding | 1,024 dimensions |
-| Suggestions | 3 to 4 candidates; the suggester reads the cited passages, or the first 3 when none is cited, and 600 characters of each, under short names; similarity 0.85 is a duplicate; a score under 0.05 is weak; wait 3 seconds; show up to 3 |
+| Suggestions | 3 to 4 candidates; the suggester reads the cited passages, or the first 3 when none is cited, and 600 characters of each, under short names; similarity 0.85 is a duplicate; a score under 0.05 is weak; wait 3 seconds; at least 2, filled with the newest reports; show up to 3 |
 | Type-ahead | From 2 characters; up to 10 results |
 | Policy snapshot | Check every 10 seconds; stale after 60 seconds |
 | Session | Ends after 8 hours, or after 30 minutes without a request |
@@ -264,8 +264,8 @@ chat view, and they do not change.
 | Route | Module | Artboard | Reads | Sends |
 |---|---|---|---|---|
 | `#/sign-in` | `SignInModule` | 1 Sign in | `getSession` | `signIn`, `changePassword` |
-| `#/ask` | `AskModule` | 2 Ask and answer | `listStarters`, `searchCompanies`, `listConversations`, `getConversation`, `streamTurn` | `createTurn`, `sendFeedback`, `recordCopy` |
-| `#/reports/:document_id` | `ReportModule` | 3 Report: summary and questions | `getReport`, `getReportFile`, `listStarters`, `streamTurn` | `createTurn` |
+| `#/ask` | `AskModule` | 2 Ask and answer | `listStarters`, `searchCompanies`, `listConversations`, `getConversation`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy` |
+| `#/reports/:document_id` | `ReportModule` | 3 Report: summary and questions | `getReport`, `getReportFile`, `listStarters`, `streamTurn` | `createTurn`, `suggestLater` |
 | `#/reports` | `SearchModule` | 4 Report search | `getReportFacets`, `listReports`, `searchCompanies`, `getTurn`, `streamTurn` | `createTurn` |
 | `#/coverage` | `CoverageModule` | 5 Coverage and ratings | `getCoverage`, `getMyList`, `listStarters`, `streamTurn` | `createTurn`, `putMyList` |
 | `#/chat` | `ChatModule` | Chat mockup, option A: A1 to A3, A5, A7 to A11 | The same as `#/ask` | The same as `#/ask`, with the `origin` value `ask` |
