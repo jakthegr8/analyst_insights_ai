@@ -1,6 +1,8 @@
 import {
   Component,
+  ElementRef,
   EventEmitter,
+  HostListener,
   inject,
   Input,
   NgZone,
@@ -8,6 +10,7 @@ import {
   OnDestroy,
   Output,
   SimpleChanges,
+  ViewChild,
 } from '@angular/core';
 import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
 import { Observable, ReplaySubject, Subscription } from 'rxjs';
@@ -73,6 +76,11 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
   pageCount = 0;
   /** The cited text was found. Text of a table or over two pages is not in the file as quoted. */
   marked = false;
+  /** The viewer fills the window, as a dialog. */
+  full = false;
+
+  @ViewChild('box', { static: true }) private box!: ElementRef<HTMLDialogElement>;
+  @ViewChild('sizeButton', { static: true }) private sizeButton!: ElementRef<HTMLButtonElement>;
 
   private loading = Subscription.EMPTY;
   private marking?: ReturnType<typeof setTimeout>;
@@ -118,6 +126,27 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
     // Before the pages are loaded the library reports page 1, whatever page was asked for.
     // A page button at the end of the report is `aria-disabled`: its press asks for no page.
     if (page && page <= this.pageCount && page !== this.page) this.pageChange.emit(page);
+  }
+
+  openFull(): void {
+    const box = this.box.nativeElement;
+    box.open = false; // an open box cannot become a dialog
+    box.showModal();
+    this.full = true;
+  }
+
+  /**
+   * The button, Escape, and the `close` event of a dialog that the browser closed by itself.
+   * Escape has a listener of its own: the PDF library stops the key before the browser acts on it.
+   */
+  @HostListener('document:keydown.escape')
+  leaveFull(): void {
+    if (!this.full) return;
+    this.full = false;
+    const box = this.box.nativeElement;
+    if (box.open) box.close();
+    box.open = true;
+    this.sizeButton.nativeElement.focus({ preventScroll: true });
   }
 
   /** The library reports the matches outside the zone of Angular: the note shows at once. */

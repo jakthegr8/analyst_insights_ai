@@ -557,6 +557,18 @@ The report viewer SHALL start the code of its PDF library as soon as it is on th
 the file is there: the code loads while the file is on its way. Until the pages are loaded, the
 viewer shows "Loading the report…" over an empty box.
 
+The viewer SHALL show the page over its whole width, with no side bar of the PDF library, also
+when the report file itself asks for one.
+
+The viewer SHALL have two sizes: in its column, and in the full window as a dialog. The button
+"Full window" opens the dialog. "Close full window" and Escape close it. The change of size SHALL
+keep the page and the marked text, and SHALL not ask for the file again.
+
+The summary panel SHALL have a button "Hide summary", and "Show summary" when it is hidden. A
+hidden summary gives its room to the report viewer: the column with the "Ask about this report"
+panel gets narrower and the PDF gets wider. The choice stays when another report opens, until the
+user leaves the screen.
+
 #### Scenario: The file is asked for with the report
 
 - **WHEN** the screen opens a report
@@ -568,6 +580,25 @@ viewer shows "Loading the report…" over an empty box.
 - **WHEN** the screen opens a report
 - **THEN** `listStarters` is called before `getReport` replies
 - **AND** the question box shows the starter questions when the report is there
+
+#### Scenario: A report file that asks for a side bar
+
+- **WHEN** the user opens a report whose file asks the viewer to show its outline or its page
+  pictures
+- **THEN** no side bar is open, and the page has the whole width of the viewer
+
+#### Scenario: The full window
+
+- **WHEN** the user presses "Full window", moves to another page and presses Escape
+- **THEN** the report fills the window until then, and after it the viewer is in its column again,
+  at that page
+
+#### Scenario: Hide the summary
+
+- **WHEN** the user presses "Hide summary"
+- **THEN** the text of the summary is hidden, the question box stays, and the PDF gets wider at the
+  same page
+- **AND** "Show summary" brings the summary back, and no turn is sent
 
 #### Scenario: The file comes after the viewer
 

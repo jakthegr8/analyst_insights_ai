@@ -1,10 +1,32 @@
-<div data-testid="report-viewer">
-  <h2 class="heading">
-    Report view
-    @if (pageCount) {
-      <span data-testid="viewer-page" aria-live="polite">· page {{ page }} of {{ pageCount }}</span>
-    }
-  </h2>
+<!-- One viewer for both sizes: in the page it is an open box, in the full window the same box is a
+     dialog of the browser. So the page, the mark and the loaded file stay. -->
+<dialog
+  #box
+  open
+  data-testid="report-viewer"
+  aria-labelledby="viewer-heading"
+  [attr.role]="full ? null : 'group'"
+  (close)="leaveFull()"
+>
+  <div class="head">
+    <h2 id="viewer-heading" class="heading">
+      Report view
+      @if (pageCount) {
+        <span data-testid="viewer-page" aria-live="polite"
+          >· page {{ page }} of {{ pageCount }}</span
+        >
+      }
+    </h2>
+    <button
+      #sizeButton
+      type="button"
+      class="page-button"
+      data-testid="viewer-full"
+      (click)="full ? leaveFull() : openFull()"
+    >
+      {{ full ? 'Close full window' : 'Full window' }}
+    </button>
+  </div>
   @if (failed) {
     <div role="alert" data-testid="viewer-failed">
       <p>This could not be loaded.</p>
@@ -31,12 +53,13 @@
         (pagesLoaded)="loaded($event.pagesCount)"
         (pdfLoadingFailed)="failed = true"
         (updateFindMatchesCount)="found($event.total)"
-        height="640px"
-        zoom="page-width"
+        [height]="full ? 'calc(100vh - 134px)' : '640px'"
+        [zoom]="full ? 'auto' : 'page-width'"
         theme="light"
         language="en-US"
         [textLayer]="true"
         [showToolbar]="false"
+        [sidebarVisible]="false"
         [showBorders]="false"
         [enableDragAndDrop]="false"
         [ignoreKeyboard]="true"
@@ -68,4 +91,4 @@
       }
     </div>
   }
-</div>
+</dialog>

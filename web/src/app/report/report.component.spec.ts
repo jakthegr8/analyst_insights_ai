@@ -173,6 +173,20 @@ describe('ReportComponent', () => {
     expect(doubles.runner.run).toHaveBeenCalledTimes(1);
   });
 
+  it('The summary: the user hides it and shows it again, and no turn is sent', () => {
+    open();
+    const body = () => fixture.nativeElement.querySelector('#summary-body') as HTMLElement;
+    const toggle = () => page(fixture).all('summary-toggle')[0];
+    page(fixture).click('summary-toggle');
+    expect(body().hidden).toBeTrue();
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(page(fixture).has('report-ask')).toBeTrue();
+    page(fixture).click('summary-toggle');
+    expect(body().hidden).toBeFalse();
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(doubles.runner.run).not.toHaveBeenCalled();
+  });
+
   it('A page link: of the summary, of a key fact and of an answer moves the viewer', () => {
     open();
     page(fixture).all('summary-page')[1].click();

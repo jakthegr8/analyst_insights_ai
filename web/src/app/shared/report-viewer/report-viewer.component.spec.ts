@@ -22,6 +22,7 @@ class StubPdfComponent {
   @Input() language = '';
   @Input() textLayer = false;
   @Input() showToolbar = true;
+  @Input() sidebarVisible?: boolean;
   @Input() showBorders = true;
   @Input() enableDragAndDrop = true;
   @Input() ignoreKeyboard = false;
@@ -89,6 +90,39 @@ describe('ReportViewerComponent', () => {
     page(fixture).click('viewer-next');
     page(fixture).click('viewer-previous');
     expect(pages).toEqual([4, 4, 2]);
+  });
+
+  it('fills the window and goes back, with the same viewer and file', () => {
+    open({ page: 3 });
+    pagesLoaded();
+    const box = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    const before = library();
+    expect(before.sidebarVisible).toBeFalse();
+    page(fixture).click('viewer-full');
+    expect(box.matches(':modal')).toBeTrue();
+    expect(page(fixture).text('viewer-full')).toBe('Close full window');
+
+    page(fixture).click('viewer-full');
+    expect(box.matches(':modal')).toBeFalse();
+    expect(box.open).toBeTrue();
+    expect(page(fixture).text('viewer-full')).toBe('Full window');
+
+    // Escape, and a browser that closes the dialog without asking.
+    for (const end of [
+      () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+      () => {
+        box.close();
+        box.dispatchEvent(new Event('close'));
+      },
+    ]) {
+      page(fixture).click('viewer-full');
+      end();
+      fixture.detectChanges();
+      expect(box.matches(':modal')).toBeFalse();
+      expect(box.open).toBeTrue();
+    }
+    expect(library()).toBe(before);
+    expect(doubles.files.get).toHaveBeenCalledTimes(1);
   });
 
   it('goes to the last page when the wanted page is after it', () => {

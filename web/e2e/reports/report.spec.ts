@@ -123,6 +123,77 @@ test('The file comes after the viewer: the report still opens at the page of the
   await expect(pdfPage(page, 4)).toContainText('2024-12');
 });
 
+test('A report file that asks for a side bar: the page has the whole width of the viewer', async ({
+  page,
+}) => {
+  // Some report files tell the viewer to open with their outline beside the page.
+  await page.route('**/api/reports/RPT000125/file', async (route) => {
+    const response = await route.fetch();
+    const file = (await response.body()).toString('latin1');
+    const asking = file.replace(/\/Type\s*\/Catalog/, '$& /PageMode /UseOutlines');
+    expect(asking).not.toBe(file);
+    await route.fulfill({ response, body: Buffer.from(asking, 'latin1') });
+  });
+
+  await open(page, '/reports/RPT000125');
+  await expect(page.getByTestId('viewer-page')).toHaveText('· page 1 of 4');
+  await expect(pdfPage(page, 1).locator('canvas')).toBeVisible();
+  // The side bar opens in the step that ends the load: give it the time to come.
+  await page.waitForTimeout(500);
+  await expect(page.locator('#viewsManager')).toBeHidden();
+  const viewer = (await page.locator('ngx-extended-pdf-viewer').boundingBox())!;
+  const sheet = (await pdfPage(page, 1).boundingBox())!;
+  expect(sheet.x).toBeGreaterThanOrEqual(viewer.x);
+  expect(sheet.x + sheet.width).toBeLessThanOrEqual(viewer.x + viewer.width);
+  expect(sheet.width).toBeGreaterThan(viewer.width * 0.9);
+});
+
+test('The full window: the report fills the window and comes back at the same page', async ({
+  page,
+}) => {
+  await open(page, '/reports/RPT000125?page=3');
+  await expect(page.getByTestId('viewer-page')).toHaveText('· page 3 of 4');
+  const viewer = page.locator('ngx-extended-pdf-viewer');
+  const small = (await viewer.boundingBox())!;
+
+  await page.getByTestId('viewer-full').click();
+  await expect(page.getByRole('dialog', { name: /^Report view/ })).toBeVisible();
+  const { width, height } = page.viewportSize()!;
+  const large = (await viewer.boundingBox())!;
+  expect(large.width).toBeGreaterThan(width * 0.9);
+  expect(large.height).toBeGreaterThan(height * 0.7);
+  // Every control is in the window: the dialog itself needs no scroll.
+  await expect(page.getByTestId('viewer-next')).toBeInViewport({ ratio: 1 });
+  await expect(pdfPage(page, 3)).toBeInViewport();
+  await expect(page.getByTestId('viewer-page')).toHaveText('· page 3 of 4');
+  await page.getByTestId('viewer-next').click();
+  await expect(page.getByTestId('viewer-page')).toHaveText('· page 4 of 4');
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('viewer-full')).toHaveText('Full window');
+  await expect(page.getByTestId('viewer-full')).toBeFocused();
+  await expect(page.getByTestId('viewer-page')).toHaveText('· page 4 of 4');
+  await expect(pdfPage(page, 4)).toBeInViewport();
+  expect((await viewer.boundingBox())!.width).toBeCloseTo(small.width, 0);
+});
+
+test('Hide the summary: the report gets its room, at the same page', async ({ page }) => {
+  await open(page, '/reports/RPT000125?page=3');
+  await expect(page.getByTestId('viewer-page')).toHaveText('· page 3 of 4');
+  const sheetWidth = async () => (await pdfPage(page, 3).boundingBox())!.width;
+  const before = await sheetWidth();
+
+  await page.getByRole('button', { name: 'Hide summary' }).click();
+  await expect(page.getByTestId('summary-text')).toBeHidden();
+  await expect(page.getByTestId('report-ask')).toBeVisible();
+  await expect.poll(sheetWidth).toBeGreaterThan(before * 1.2);
+  await expect(page.getByTestId('viewer-page')).toHaveText('· page 3 of 4');
+
+  await page.getByRole('button', { name: 'Show summary' }).click();
+  await expect(page.getByTestId('summary-text')).toBeVisible();
+  await expect.poll(sheetWidth).toBeCloseTo(before, 0);
+});
+
 test('A page link: a citation of an answer opens its page with the cited text marked', async ({
   page,
 }) => {
@@ -213,8 +284,10 @@ test('Keyboard only: the page buttons and the PDF are reached and work', async (
   await open(page, '/reports/RPT000124');
   await expect(page.getByTestId('viewer-page')).toHaveText('· page 1 of 2');
   await expect(pdfPage(page, 2).locator('.textLayer')).toContainText('Valuation');
-  // From the last key fact, Tab goes through the pages of the PDF, which come into sight.
+  // From the size button, Tab goes through the pages of the PDF, which come into sight.
   await page.getByTestId('key-fact').last().getByRole('button').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('viewer-full')).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(page.getByTestId('viewer-page')).toHaveText('· page 2 of 2');

@@ -51,6 +51,8 @@ export class ReportComponent implements OnInit, OnDestroy {
   startedFile: StartedFile | null = null;
 
   length: 'short' | 'long' = 'short';
+  /** Hidden, the summary gives its room to the report. The choice stays for the next report. */
+  summaryShown = true;
   readonly summaries = { short: new TurnPlace(), long: new TurnPlace() };
   readonly asked = new TurnPlace();
   activeSource: number | null = null;
@@ -147,6 +149,12 @@ export class ReportComponent implements OnInit, OnDestroy {
     if (length === 'long' && !place.busy && (!place.turn || place.turn.status === 'failed')) {
       this.summarise('long');
     }
+  }
+
+  toggleSummary(): void {
+    this.summaryShown = !this.summaryShown;
+    // The PDF library fits the page to its width again only when the window says "resize".
+    setTimeout(() => window.dispatchEvent(new Event('resize')));
   }
 
   summarise(length: 'short' | 'long'): void {

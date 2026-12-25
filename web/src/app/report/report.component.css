@@ -32,6 +32,20 @@
   min-width: 0;
 }
 
+.wide-report .reading {
+  flex: 1 1 340px;
+}
+
+.wide-report .viewing {
+  flex: 2.4 1 600px;
+}
+
+.summary-name {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
 .summary-head {
   display: flex;
   flex-wrap: wrap;
