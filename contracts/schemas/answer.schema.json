@@ -28,7 +28,9 @@
         "standalone_question": { "description": "The question rewritten so that it needs no earlier turn.", "type": "string", "minLength": 1, "maxLength": 2000 },
         "lookup": { "description": "Mandatory for the type coverage_fact.", "enum": ["current_rating", "rating_history", "price_target", "coverage_list", "count_by_rating", "highest_upside", "estimate", null] },
         "list_owner": { "description": "Whose coverage list a count or a screen runs on.", "enum": ["me", "named_analyst", "firm", null] },
-        "analyst_ref": { "description": "An analyst the question names, as written.", "type": ["string", "null"] }
+        "analyst_ref": { "description": "An analyst the question names, as written.", "type": ["string", "null"] },
+        "sectors": { "description": "The sectors or industries that the question limits the coverage list to, as the prompt names them. Empty when it names none.", "type": "array", "items": { "type": "string" } },
+        "ratings": { "description": "The ratings that the question limits the coverage list to, as the prompt names them. Empty when it names none.", "type": "array", "items": { "type": "string" } }
       },
       "examples": [
         {
@@ -43,7 +45,9 @@
           "standalone_question": "What is the price target on Sample Rail Co. and what drives it?",
           "lookup": null,
           "list_owner": null,
-          "analyst_ref": null
+          "analyst_ref": null,
+          "sectors": [],
+          "ratings": []
         }
       ]
     },

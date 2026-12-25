@@ -43,7 +43,18 @@ async def test_the_writer_prompt_names_its_input_in_the_order_of_the_user_prompt
 ) -> None:
     named = re.findall(r"^- `(\w+)`:", system_prompt("writer")[1], re.M)
     sent = list(json.loads(await writer_prompt(desk, "What are the risks?")))
-    assert named == sent == ["passages", "facts", "task", "question", "companies"]
+    assert (
+        named
+        == sent
+        == [
+            "passages",
+            "facts",
+            "task",
+            "question",
+            "companies",
+            "already_said",
+        ]
+    )
 
 
 async def test_each_role_counts_its_cached_input_tokens(

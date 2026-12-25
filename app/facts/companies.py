@@ -15,6 +15,15 @@ from app.policy.snapshot import SnapshotStale, current_lists, was_read
 _WORD = re.compile(r"\w+")
 _SUFFIX = re.compile(r"[,\s]+(co|inc|ltd|corp)\.?$", re.IGNORECASE)
 
+# Tickers of 3 letters or more that are also plain words. Not in capitals, each is the word: a
+# question holds one far more often than it means the company.
+# shortcut: a fixed list, add a word when a turn record shows it taken for a company.
+_PLAIN_WORDS = frozenset(
+    "all and any are big can car cost day dow fast for free fun gold has key life live love low "
+    "main net new next nice now oil one open ore out pay pet plan play post real run "
+    "see shop side sun tap team the tip top toy true two use vet war way well you".split()
+)
+
 
 @dataclass(frozen=True)
 class CompanyMention:
@@ -107,6 +116,8 @@ def find_companies(text: str) -> list[CompanyMention]:
         if form.kind == "ticker":
             upper = text[start:end] == text[start:end].upper()
             if end - start > 2:
+                if not upper and text[start:end].lower() in _PLAIN_WORDS:
+                    continue
                 keys = strong if upper else weak
             elif not upper:
                 continue

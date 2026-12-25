@@ -8,7 +8,7 @@ from typing import Any, Literal
 from app import texts
 from app.answer.checks import Verdict, check_again, check_claim
 from app.answer.numbers import SLOT
-from app.answer.state import Answer, Declined, Finished, Labels, Passage
+from app.answer.state import Answer, Declined, Finished, Labels, Passage, section
 from app.models.answer import Claim, Offer
 from app.models.records import ClaimResult
 from app.ports import ports
@@ -49,7 +49,8 @@ def _prompt(a: Answer, task: Task, passages: Sequence[Passage], names: Mapping[s
     return json.dumps(
         {
             "passages": [
-                {field: p[field] for field in _FOR_THE_WRITER} | {"passage_id": name}
+                {field: p[field] for field in _FOR_THE_WRITER}
+                | {"passage_id": name, "section": section(p)}
                 for name, p in zip(names, passages, strict=True)
             ],
             "facts": [fact.as_json() for fact in a.shown.facts],
@@ -58,6 +59,7 @@ def _prompt(a: Answer, task: Task, passages: Sequence[Passage], names: Mapping[s
             "companies": [
                 {"company_key": key, "name": a.company_name(key)} for key in a.company_keys
             ],
+            "already_said": [b.text for b in a.shown.blocks if b.kind == "sentence"],
         },
         ensure_ascii=False,
     )
@@ -105,7 +107,7 @@ async def write(
             close = getattr(stream, "aclose", None)
             if close:
                 await close()
-    if not claims:
+    if not claims and not a.released:
         raise no_evidence(a, in_report=in_report)
     if not a.released:
         raise Declined("no_evidence", texts.text("decline.nothing_passed"))

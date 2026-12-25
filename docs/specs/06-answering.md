@@ -123,7 +123,7 @@ match counts only in a question, and only when the router output lists that comp
 | A ticker of 3 or more characters | A whole token in upper case. A token ends at any character that is not a letter, a digit or an underscore, or at the end of the text: `ZZRL's` and `ZZRL:` match. `zzrl` and `ZZRLX` do not match | Strong |
 | A ticker of 1 or 2 characters | A whole token in upper case, and the same text holds the name or an alias of that company, or the token stands directly after `$` or in brackets | Strong |
 | A name or an alias | The whole phrase at word boundaries, case ignored. A last word "Co.", "Inc.", "Ltd." or "Corp." may be missing | Strong |
-| A ticker of 3 or more characters in another case | A whole token, case ignored | Weak |
+| A ticker of 3 or more characters in another case | A whole token, case ignored. Not a plain word such as "are", "key" or "well": code has the list, and such a word is no match | Weak |
 | A ticker of 1 or 2 characters without the support above | A whole token in upper case | Weak |
 
 A ticker that two rows of the company list share gives both company keys. The loader and the
@@ -135,6 +135,11 @@ sentence checks use strong matches only.
   output does not list that company
 - **THEN** the company is not in the turn
 - **AND** the turn does not decline with `restricted` when that company is restricted
+
+#### Scenario: A plain word of a question
+
+- **WHEN** the company list has the ticker `ARE`, and a question holds "What are the main risks?"
+- **THEN** no company is found in it, and "What is the target of ARE?" finds the company
 
 #### Scenario: A ticker in lower case
 
@@ -608,9 +613,15 @@ holds no list of its numbers: code finds them in the sentence.
 | `11.5x` | 11.5, multiple |
 | `1.2 million`, `1.2m`, `1.2M`, `1.2MM`, `1.2mn`, `1.2 billion`, `1.2bn`, `1.2B`, `1.2tn`, `400K` | The value times the scale: 1,200,000, 1,200,000,000, 1,200,000,000,000 and 400,000. A scale letter stands on the number with no space. Other letters on a number are a unit that code does not convert: `265MW`. The same letters one space after the number are the same unit: `265 MW` |
 | `(12.3)` in a table cell | −12.3 |
-| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In `USD m2` and `USD m/m` they are none. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
-| `2026`, `FY26`, `2026E`, `Q3 2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025 |
+| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In `USD m2` and `USD m/m` they are none. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
+| `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025 |
 | "one" to "ten" in words, and the number of a list item | Not checked |
+
+A percentage that no passage states passes in one case: the sentence calls it an upside or a
+downside, and it is (target ÷ price − 1) × 100, to one decimal place, of two amounts of the same
+sentence that cited passages state. Code does the calculation again, tells the support check so,
+and the sentence gets the label `calculated`. "Fiscal year 2026" is the period FY2026. A table under
+a heading with a unit, such as "Summary (USD MN)", also states its cells without that unit.
 
 Two numbers are equal when their units are equal and their values, with the scale applied, are
 equal. The writer may change the scale. It may not round.
@@ -702,6 +713,18 @@ equal. The writer may change the scale. It may not round.
 - **THEN** the number check passes
 - **AND** the same sentence is dropped when only a passage that the claim does not cite says so
 
+### Requirement: A question on risks reads the part on risks
+
+For a question that holds the word "risk", the writer SHALL also get up to 3 passages of the best
+report that stand directly under a heading on risks, when the search did not find them. The writer
+and the support check get the heading of every passage. A claim that calls something a risk passes
+the support check only when its passage calls it so or stands under such a heading.
+
+#### Scenario: A short part on risks
+
+- **WHEN** the best report has a part "Risks" that the search did not return
+- **THEN** the writer gets that part as well, with its heading in `section`
+
 ### Requirement: Coverage facts are answered by code
 
 On path F, code SHALL answer from `app/facts/lookups.py` with sentences from templates. No model
@@ -716,6 +739,31 @@ research gets no coverage fact: [13-users-and-entitlements.md](13-users-and-enti
 | `count_by_rating` | The count per rating on a list: one fact of the type `count` per rating, with its `rating_code`, and one fact `total_rated`. A rating with `rated` false is not in "total rated" |
 | `highest_upside` | The row with the highest upside, by the same formula, with the price and its date. A row with no price or no target is left out |
 | `estimate` | The fixed decline `decline.estimate` |
+
+A list, a count or a ranking SHALL keep the sectors, industries and ratings that the question
+names. The router gives them in `sectors` and `ratings`, from the names that its prompt holds, and
+the sentence names them after the list: "the coverage list (Railways, Hold)". A count gives every
+rating of the group. A name that is on neither list ends the turn with `needs_clarification` and
+the names that exist. A filter with no company left ends it with `no_evidence`. With a rating
+filter, the answer names no restricted company: its rating would show.
+
+On path A, a question on the rating or the price target in force now SHALL start with the sentence
+of the coverage list, with its date, written by code. When the best report found
+states other values, a second sentence gives those with the date of the report and the label
+`stale_number`. The writer gets both in `already_said`. On path
+B, a lookup of the rating or the target of a company that the coverage list does not have SHALL be a
+search of the reports for them.
+
+#### Scenario: A list by sector and rating
+
+- **WHEN** a user asks "which railways are rated Hold?"
+- **THEN** the answer lists the companies of the industry Railways with that rating and no other
+
+#### Scenario: A target of an older report
+
+- **WHEN** a user asks for the target of a company and what drives it, and the newest report states
+  another target than the coverage list
+- **THEN** the first sentence gives the rating and the target of the coverage list, with its date
 
 Premise check: for `current_rating` and `price_target`, code looks in the question for a name
 or an alias of a rating of the rating scale, and for a money amount. When the question states

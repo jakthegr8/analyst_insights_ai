@@ -127,7 +127,11 @@ class Desk:
             def name(key: str) -> str:
                 stored = self.search._passages.get(key)
                 for passage in sent if stored else ():
-                    if all(stored[k] == v for k, v in passage.items() if k != "passage_id"):
+                    if all(
+                        stored[k] == v
+                        for k, v in passage.items()
+                        if k in stored and k != "passage_id"
+                    ):
                         self.named[key] = passage["passage_id"]
                         return self.named[key]
                 return key

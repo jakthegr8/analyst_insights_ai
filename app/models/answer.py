@@ -60,6 +60,8 @@ class RouterOutput(Model):
     lookup: Lookup | Literal["estimate"] | None
     list_owner: Literal["me", "named_analyst", "firm"] | None
     analyst_ref: str | None
+    sectors: list[str] = []
+    ratings: list[str] = []
 
 
 class PlanStep(Model):

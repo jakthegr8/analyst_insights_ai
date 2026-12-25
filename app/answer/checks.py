@@ -7,8 +7,8 @@ from decimal import Decimal
 from typing import Literal
 
 from app.answer import templates
-from app.answer.numbers import SLOT, find_numbers, number_fault
-from app.answer.state import Answer, Labels, Passage
+from app.answer.numbers import SLOT, calculated_upsides, find_numbers, number_fault
+from app.answer.state import Answer, Labels, Passage, section
 from app.answer.words import phrase, plain
 from app.facts import companies as matching
 from app.models.answer import Claim, Fact
@@ -119,7 +119,9 @@ def _citation_fault(text: str, unknown: Sequence[str], v: Verdict) -> str | None
 def _value_fault(text: str, v: Verdict) -> str | None:
     """Check 2. A rating is a value too: the writer gives it as a slot or from a passage."""
     cited = {passage["passage_id"]: passage for passage in v.passages}
-    if fault := number_fault(text, cited, v.facts):
+    if fault := number_fault(
+        text, {key: {**p, "section": section(p)} for key, p in cited.items()}, v.facts
+    ):
         return fault
     bare = SLOT.sub("", text)
     for word in _rating_words(bare, ignore_case=not v.passages):
@@ -169,8 +171,11 @@ async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
 def _report_line(passage: Passage) -> str:
     """What the writer knows of the report of a passage, as the first line of the evidence."""
     currency = passage["report_currency"]
-    return f'[Report "{passage["title"]}" of {templates.day(passage["report_date"])}' + (
-        f", report currency {currency}]" if currency else "]"
+    heading = section(passage)
+    return (
+        f'[Report "{passage["title"]}" of {templates.day(passage["report_date"])}'
+        + (f", report currency {currency}" if currency else "")
+        + (f', section "{heading}"]' if heading else "]")
     )
 
 
@@ -213,7 +218,13 @@ async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
     # Facts alone are evidence too: code gave the value, and the writer the words around it.
     facts = [_fact_line(a, fact) for fact in v.facts]
     passages = [f"{_report_line(passage)}\n{passage['answer_text']}" for passage in v.passages]
-    score = await ports().models.support(v.text, [*passages, *facts])
+    sums = [
+        f"[Code calculated {value} as target / price - 1 from the two amounts of the claim.]"
+        for value in calculated_upsides(v.text)
+    ]
+    if sums and v.passages:
+        v.labels.append("calculated")
+    score = await ports().models.support(v.text, [*passages, *facts, *sums])
     v.note("support", score, failed=score < settings.support_pass)
 
 

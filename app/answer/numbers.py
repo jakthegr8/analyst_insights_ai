@@ -7,7 +7,7 @@ a passage are read by the same code, so that what the table does not have is une
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.models.answer import Fact
@@ -111,15 +111,18 @@ _MONTH_NAMES = (
 )
 _MONTH = rf"(?:{'|'.join(_MONTHS)})[a-z]*\.?"
 _YEAR = r"(?:19|20)\d\d"
+# Actual, estimate or forecast: `FY2026F`, `2025(A)`.
+_STATUS = r"(?:[AEF]|\([AEF]\))?"
 _PERIOD = re.compile(
     rf"""(?<![\w.,$€£¥])(?:
         (?P<iso>{_YEAR}-\d\d-\d\d)(?!\d)
       | (?P<day>\d{{1,2}})\ (?P<day_month>{_MONTH})\ (?P<day_year>\d{{4}})(?!\d)
       | (?P<us_month>{_MONTH})\ (?P<us_day>\d{{1,2}}),\ (?P<us_year>\d{{4}})(?!\d)
       | (?P<month>{_MONTH}),?\ (?P<month_year>{_YEAR})(?!\d)
-      | (?P<part>Q[1-4]|[1-4]Q|H[12]|[12]H|FY)\ ?(?:FY)?(?P<part_year>\d{{4}}|\d{{2}})E?(?!\w)
+      | (?P<part>Q[1-4]|[1-4]Q|H[12]|[12]H|FY|(?i:fiscal(?:\ year)?))\ ?(?:FY)?
+          (?P<part_year>\d{{4}}|\d{{2}}){_STATUS}(?!\w)
       | (?P<span>{_YEAR}[-–/]\d\d)(?![\w%]|\.\d)
-      | (?P<year>{_YEAR})E?(?![\w%]|[.,]\d|\s?(?:%|(?i:{_WORD_UNITS})(?!\w)))
+      | (?P<year>{_YEAR}){_STATUS}(?![\w%]|[.,]\d|\s?(?:%|(?i:{_WORD_UNITS})(?!\w)))
     )""",
     re.X,
 )
@@ -185,6 +188,8 @@ def _period(found: re.Match[str]) -> Period:
         return ("month", int(found["month_year"]), _month(found["month"]))
     if part := found["part"]:
         year = found["part_year"]
+        if part.lower().startswith("fiscal"):
+            part = "FY"
         name = part if part == "FY" else "".join(sorted(part, reverse=True))  # 3Q25 is Q3 2025
         return (name, int(year) if len(year) == 4 else 2000 + int(year))
     if text := found["span"]:
@@ -269,6 +274,7 @@ _LABEL_SCALE = re.compile(
     rf"""(?i:\b(?P<word>thousand|million|billion|trillion)s?\b)
       | \b(?P<thousands>000s)\b
       | (?:\b|{_AFTER_CODE})(?P<short>mn|bn|tr?n)\b
+      | \b(?:{_CODES})\ ?(?P<capitals>MN|BN|MM)\b  # `USD MN`: alone, the letters may be a name
       | (?<=\()(?P<alone>m)\b
       | (?:(?<=[$€£¥])|(?<=[$€£¥]\ )|{_AFTER_CODE}|{_AFTER_CODE_AND_SPACE})
         (?P<letter>[mk])\b(?!/m\b|-o|-\d)  # not `m/m` or `m-o-m`, month on month, and not `W m-1`
@@ -300,7 +306,9 @@ def _label(text: str) -> tuple[str | None, Decimal | None] | None:
         name = _SYMBOLS.get(unit[0], unit[0])
     if not scale:
         return name, None
-    word = scale["word"] or scale["short"] or scale["alone"] or scale["letter"] or "thousand"
+    word = next(
+        filter(None, scale.group("word", "short", "capitals", "alone", "letter")), "thousand"
+    )
     return name, _SCALES[word.lower()]
 
 
@@ -358,14 +366,16 @@ def _table_numbers(title: str, rows: list[list[str]]) -> list[Number]:
     return numbers
 
 
-def passage_numbers(answer_text: str) -> list[Number]:
+def passage_numbers(answer_text: str, heading: str = "") -> list[Number]:
     """Every number of a passage. A line with ` | ` is a row of a table (docs/specs/04-loading.md).
+    `heading` stands over the passage: it is the title of a table that has none of its own, such
+    as "Financial Summary (USD MN)".
 
     shortcut: the passage does not say how many header rows a table has, so the rows before the
     first row of values are the header. Store the count at load if a report breaks this.
     """
     numbers: list[Number] = []
-    title = ""
+    title = heading
     rows: list[list[str]] = []
     for line in [*answer_text.split("\n"), ""]:
         if _is_row(line):
@@ -377,6 +387,37 @@ def passage_numbers(answer_text: str) -> list[Number]:
         if line.strip():
             title = line
             numbers += find_numbers(line)
+    return numbers
+
+
+def calculated_upsides(text: str) -> list[str]:
+    """Each upside of a sentence that is (target / price - 1) of two amounts of that sentence.
+
+    It is the one calculation of the application, done again here. `number_fault` still looks for
+    the two amounts in the passages, and the support check reads which one is the target.
+    """
+    numbers = find_numbers(SLOT.sub(_BLANK, text))
+    amounts = [n.value for n in numbers if n.unit not in ("percent", "bps", "points", "multiple")]
+    ratios = {
+        ((target / price - 1) * 100).quantize(Decimal("0.1"), ROUND_HALF_UP)
+        for target in amounts
+        for price in amounts
+        if price
+    }
+    word = re.search(r"\b(up|down)side\b", text, re.IGNORECASE)
+    sign = -1 if word and word[1].lower() == "down" else 1
+    return [
+        n.text for n in numbers if word and n.unit == "percent" and abs(n.value) * sign in ratios
+    ]
+
+
+def _with_heading(answer_text: str, heading: str) -> list[Number]:
+    """The numbers of a passage. The unit of its heading may be left out: the passage does not
+    show it, so `2,345` and `2,345 million` are both what a table under "(USD MN)" states."""
+    numbers = passage_numbers(answer_text)
+    if heading:
+        titled = passage_numbers(answer_text, heading)
+        numbers += titled + [replace(number, unit=None) for number in titled if number.scale]
     return numbers
 
 
@@ -417,10 +458,13 @@ def number_fault(
         (number, passage["report_currency"])
         for passage in passages.values()
         if passage["number_source"]
-        for number in passage_numbers(passage["answer_text"])
+        for number in _with_heading(passage["answer_text"], passage.get("section", ""))
     ]
+    calculated = calculated_upsides(text)
     for number in find_numbers(text):
-        if not any(number.equals(other, currency) for other, currency in stated):
+        if number.text not in calculated and not any(
+            number.equals(other, currency) for other, currency in stated
+        ):
             return number.text
 
     stated_periods: set[Period] = set()
@@ -437,7 +481,8 @@ def number_fault(
 
     for code in re.findall(rf"\b(?:{_CODES})\b", text):
         if code not in {fact.currency for fact in facts} and not any(
-            code == p["report_currency"] or re.search(rf"\b{code}\b", p["answer_text"])
+            code == p["report_currency"]
+            or re.search(rf"\b{code}(?![A-Za-z])", f"{p.get('section', '')}\n{p['answer_text']}")
             for p in passages.values()
         ):
             return str(code)

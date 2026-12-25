@@ -107,9 +107,9 @@ cached part of the input ([specs/02-interfaces-and-fakes.md](specs/02-interfaces
 
 | Role | Names in the user prompt | Reply |
 |---|---|---|
-| `router` | `question`, `companies`: a list of `{company_key, match}` with `match` `strong` or `weak` | `router_output` of [answer.schema.json](../contracts/schemas/answer.schema.json) |
+| `router` | `question`, `companies`: a list of `{company_key, match}` with `match` `strong` or `weak`, `sectors` and `ratings`: the names that a list question may be limited to | `router_output` of [answer.schema.json](../contracts/schemas/answer.schema.json) |
 | `planner` | `question`, `companies`: a list of `{company_key}` | `plan` of the same file |
-| `writer` | `passages`: a list of `{passage_id, answer_text, view}`, best first | Items: `claim` of the same file |
+| `writer` | `passages`: a list of `{passage_id, answer_text, view, section}`, best first, and `already_said`: the sentences that code released before | Items: `claim` of the same file |
 | `suggester` | `companies`: a list of `{name}`, `passages`: a list of `{passage_id}` | `{"candidates": [suggestion_candidate]}` |
 | `describer` | For a table: `rows`, `header_rows`. For a chart: `caption` | `{"text": "..."}` |
 | `summariser` | `text` | `{"text": "..."}` |

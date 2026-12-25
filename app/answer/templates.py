@@ -15,6 +15,22 @@ LISTS = {
 }
 
 
+def filtered(listed: str, words: Sequence[str]) -> str:
+    """`the coverage list (Railways, Hold)`: the list with the filters of the question."""
+    return f"{listed} ({', '.join(words)})" if words else listed
+
+
+def no_company(listed: str) -> str:
+    return f"No company of {listed} can be shown."
+
+
+def unknown_filter(known: Sequence[str]) -> str:
+    return (
+        "The coverage list has no such sector, industry or rating. "
+        f"It can be filtered by: {', '.join(known)}."
+    )
+
+
 def day(text: str) -> str:
     """`2025-09-25` or a time as `25 Sep 2025`."""
     moment = date.fromisoformat(text[:10])

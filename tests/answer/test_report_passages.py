@@ -345,3 +345,26 @@ async def test_a_passage_file_that_cannot_be_read_ahead(
     desk.route()
     assert (await desk.ask("What did fuel cost?", report="RPT000123")).shown.status == "answered"
     assert passage_reads == ["RPT000123/v2.json"] * 3
+
+
+async def test_a_question_on_risks_reads_the_part_on_risks(desk: Desk) -> None:
+    """Scenario: A short part on risks. The search does not find it, and the writer gets it."""
+    path = "RPT000125/v1.json"  # the best report for these questions
+    file = json.loads(await desk.ports.files.get("passages", path))
+    part = copy.deepcopy(next(p for p in file["passages"] if p["index_doc"]["number_source"]))
+    part |= {"seq": 99, "section_path": ["Risks"]}
+    part["index_doc"] |= {
+        "passage_id": "RPT000125_v1_0099",
+        "content_type": "prose",
+        "answer_text": "A late harvest may hurt volumes.",
+    }
+    file["passages"].append(part)
+    await desk.change_passages("RPT000125", passages=file["passages"])
+    desk.write(FUEL)
+    for question, read in (
+        ("How did weekly carloads of ZZRL move, and what is the risk?", True),
+        ("How did weekly carloads of ZZRL move?", False),
+    ):
+        await desk.ask(question)
+        prompt = desk.called("writer")[0]
+        assert ("A late harvest may hurt volumes." in prompt) is read

@@ -52,6 +52,20 @@ async def test_a_ticker_that_is_also_a_common_word(files: FileStore) -> None:
     assert found("a word like zzbk in a sentence") == [("zzbk", (BANK,), "weak")]
 
 
+async def test_a_plain_word_is_no_ticker(files: FileStore) -> None:
+    """Scenario: A plain word of a question. In capitals the ticker still counts."""
+    row = {
+        **(await rows_of(files, "companies.jsonl"))[0],
+        "ticker": "ARE",
+        "company_key": "ARE:XZZA",
+    }
+    row |= {"name": "Sample Estates Co.", "aliases": []}
+    await put_rows(files, "companies.jsonl", [*await rows_of(files, "companies.jsonl"), row])
+    await snapshot.refresh()
+    assert found("What are the main risks? Are they new?") == []
+    assert found("What is the target of ARE?") == [("ARE", ("ARE:XZZA",), "strong")]
+
+
 async def test_a_ticker_in_lower_case(files: FileStore) -> None:
     assert found("what is our rating on zzrl?") == [("zzrl", (RAIL,), "weak")]
 

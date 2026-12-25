@@ -138,6 +138,72 @@ async def test_a_screen_for_the_highest_upside(desk: Desk) -> None:
     assert "ZZBK" not in json.dumps(result.shown.as_json())
 
 
+async def test_the_filters_of_a_list_question(desk: Desk) -> None:
+    """Scenario: A list by sector and rating."""
+    firm: dict[str, Any] = {"list_owner": "firm"}
+    desk.route(
+        "coverage_fact", lookup="coverage_list", sectors=["railways"], ratings=[rating(2)], **firm
+    )
+    result = await desk.ask("Which railways are rated Hold?")
+    assert f"the coverage list (Railways, {rating(2)}): 1," in result.text
+    assert "ZZRH" in result.text and "ZZRL" not in result.text and "ZZPL" not in result.text
+
+    desk.route("coverage_fact", lookup="count_by_rating", sectors=["Railways"], **firm)
+    result = await desk.ask("How many railways do we rate?")
+    assert "Total rated on the coverage list (Railways): 2" in result.text
+    assert "restricted" not in result.text  # the restricted company is a bank
+
+    desk.route("coverage_fact", lookup="highest_upside", sectors=["Pipelines"], **firm)
+    result = await desk.ask("Which pipeline name has the highest upside?")
+    assert "ZZPL" in result.text and "4.0%" in result.text
+
+
+async def test_a_filter_with_no_company_or_no_such_group(desk: Desk) -> None:
+    """A filter is never left out in silence, and a rating filter names no restricted company."""
+    lookup: dict[str, Any] = {"lookup": "coverage_list", "list_owner": "firm"}
+    desk.route("coverage_fact", sectors=["Pipelines"], ratings=[rating(1)], **lookup)
+    result = await desk.ask("Which pipelines are rated Buy?")
+    assert result.decline[0] == "no_evidence" and f"(Pipelines, {rating(1)})" in result.decline[1]
+    desk.route("coverage_fact", sectors=["Airlines"], **lookup)
+    result = await desk.ask("Which airlines do we cover?")
+    assert result.decline[0] == "needs_clarification" and "Railways" in result.decline[1]
+    assert "Banks" not in result.decline[1]  # only a restricted company is in it
+
+
+async def test_a_plan_with_a_lookup_on_a_company_that_is_not_covered(desk: Desk) -> None:
+    """The coverage list does not have it, so the reports are searched for the values."""
+    desk.route("multi_step")
+    lookup: dict[str, Any] = {"kind": "lookup", "question": None, "lookup": "current_rating"}
+    desk.reply("planner", {"steps": [step(1, companies=["Other Co.", "Third Co."], **lookup)]})
+    desk.write()
+    await desk.ask("Compare the ratings of Other Co. and Third Co.")
+    texts_sent = [one.text for one in desk.queries]
+    assert texts_sent == [
+        f"Rating and price target of {name}" for name in ("Other Co.", "Third Co.")
+    ]
+
+
+async def test_the_value_in_force_leads(desk: Desk) -> None:
+    """Scenario: A target of an older report."""
+    desk.route("report_question", RAIL, metric="price target", time_intent="current")
+    desk.write(FUEL)
+    result = await desk.ask("What is the target on ZZRL and what drives it?")
+    assert "is $38.00, as of 26 Sep 2025" in result.sentences[0].text
+    assert json.loads(desk.called("writer")[0])["already_said"] == [
+        sentence.text for sentence in result.sentences[:2]
+    ]
+    assert "states the rating" in result.sentences[1].text and "$36.00" in result.sentences[1].text
+    assert result.sentences[1].labels == ["stale_number"]
+    # The writer has nothing to add: the value in force stands.
+    desk.write()
+    assert (await desk.ask("What is the target on ZZRL and what drives it?")).sentences
+    # A question on the risks to the target does not ask for the target.
+    desk.route("report_question", RAIL, metric="risks to the price target", time_intent="current")
+    desk.write(FUEL)
+    result = await desk.ask("What are the risks to the target on ZZRL?")
+    assert "38.00" not in result.text
+
+
 async def test_my_names_without_a_list(desk: Desk) -> None:
     """Scenario: "My names" without a list."""
     desk.user = user(analyst_key=None)

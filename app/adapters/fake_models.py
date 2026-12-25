@@ -118,6 +118,8 @@ def _router(prompt: Mapping[str, Any]) -> dict[str, Any]:
         "lookup": None,
         "list_owner": None,
         "analyst_ref": None,
+        "sectors": [],
+        "ratings": [],
     }
 
 

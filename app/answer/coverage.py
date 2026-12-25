@@ -6,7 +6,7 @@ from typing import Any
 from app import clock, texts
 from app.answer import templates
 from app.answer.numbers import find_numbers
-from app.answer.state import Answer, Declined, Labels, declined
+from app.answer.state import Answer, Declined, declined
 from app.answer.words import phrase
 from app.facts import lookups
 from app.models.answer import Fact, RouterOutput
@@ -27,6 +27,24 @@ def analyst(router: RouterOutput) -> tuple[str, str]:
     return found[0]
 
 
+def _filters(a: Answer, router: RouterOutput) -> tuple[list[str], list[str]]:
+    """The sectors or industries and the rating codes that the question names, as the lists write
+    them. Declines on a name that is on neither: an answer without it would be another answer."""
+    groups = {name.casefold(): name for name in lookups.coverage_groups(a.snapshot)}
+    scale = policy.current_lists().ratings
+    codes = {
+        name.casefold(): one.code for one in scale for name in (one.code, *one.aliases, one.name)
+    }
+    try:
+        return (
+            [groups[name.strip().casefold()] for name in router.sectors],
+            [codes[name.strip().casefold()] for name in router.ratings],
+        )
+    except KeyError:
+        known = [*groups.values(), *(one.name for one in scale)]
+        raise Declined("needs_clarification", templates.unknown_filter(known)) from None
+
+
 async def _list_facts(a: Answer, lookup: str, router: RouterOutput) -> tuple[list[Fact], Any, str]:
     """The facts of a lookup on a list, what was left out of it, and the name of the list."""
     owner = router.list_owner or "firm"
@@ -35,20 +53,34 @@ async def _list_facts(a: Answer, lookup: str, router: RouterOutput) -> tuple[lis
     if owner == "me" and user.analyst_key is None:
         if not await lookups.my_company_keys(snapshot, user.role, user):
             raise Declined("needs_clarification", templates.MY_NAMES_EMPTY)
+    groups, ratings = _filters(a, router)
     listed = templates.LISTS[owner].format(analyst=name)
-    if lookup == "count_by_rating":
+    if lookup == "count_by_rating":  # it counts every rating, so a rating is no filter of it
         found = await lookups.count_by_rating(
-            snapshot, user.role, user, list_owner=owner, analyst_key=key
+            snapshot, user.role, user, list_owner=owner, analyst_key=key, groups=groups
         )
-        return a.add_facts(found.facts), found.left_out, listed
+        return a.add_facts(found.facts), found.left_out, templates.filtered(listed, groups)
+    listed = templates.filtered(listed, [*groups, *(a.rating_name(code) or "" for code in ratings)])
     if lookup == "highest_upside":
         found = await lookups.highest_upside(
-            snapshot, user.role, user, list_owner=owner, analyst_key=key
+            snapshot,
+            user.role,
+            user,
+            list_owner=owner,
+            analyst_key=key,
+            groups=groups,
+            ratings=ratings,
         )
         return a.add_facts(found.facts), [], listed
 
     coverage = await lookups.coverage_rows(
-        snapshot, user.role, user, analyst=key, mine=owner == "me"
+        snapshot,
+        user.role,
+        user,
+        analyst=key,
+        mine=owner == "me",
+        groups=groups,
+        ratings=ratings,
     )
     facts: list[Fact] = []
     for row in coverage.rows:
@@ -130,6 +162,8 @@ async def answer(a: Answer, router: RouterOutput) -> None:
                     await _current(a, key, facts)
         else:
             facts, left_out, listed = await _list_facts(a, str(lookup), router)
+            if not facts and (router.sectors or router.ratings):
+                raise Declined("no_evidence", templates.no_company(listed))
             if lookup == "count_by_rating":
                 await _counts(a, facts, left_out, listed)
             elif lookup == "highest_upside":
@@ -273,6 +307,54 @@ async def _in_force(a: Answer, key: str) -> dict[str, Fact]:
     return {name: facts[name] for name in ("rating", "price_target") if name in facts}
 
 
+async def lead_with_current(a: Answer, router: RouterOutput) -> bool:
+    """The first sentence of an answer from the reports to a question on the rating or the target
+    in force now: a report may state an older one, and the reader must see which one counts.
+    False when the question does not ask for it."""
+    asked = f"{router.metric or ''}\n{a.question}".casefold()
+    if router.time_intent != "current" or not a.reads_equity() or "risk" in asked:
+        return False
+    metric = asked.partition("\n")[0]
+    if "rating" in metric or "target" in metric:
+        for key in a.company_keys:
+            await _say_in_force(a, a.company_name(key), await _in_force(a, key))
+    return bool(a.released)
+
+
+async def say_what_report_stated(a: Answer, row: CatalogDocument) -> None:
+    """The rating and the target of the box of a report, when they are no longer in force."""
+    by_type = _by_type(a.box_facts(row))
+    stated = [by_type[name] for name in ("rating", "price_target") if name in by_type]
+    if stated and stated[0].company_key in a.company_keys:
+        await _say_stated(a, row, stated, only_if_old=True)
+
+
+async def _say_stated(
+    a: Answer, row: CatalogDocument, stated: Sequence[Fact], *, only_if_old: bool = False
+) -> bool:
+    """One sentence on what the box states. True when the coverage list has other values now."""
+    by_type = _by_type(stated)
+    rating, target = by_type.get("rating"), by_type.get("price_target")
+    key = stated[0].company_key
+    now = await a.current(key)
+    differs = now is not None and (
+        (rating.label if rating else None, target.value if target else None)
+        != (now.rating_name, now.price_target)
+    )
+    if differs or not only_if_old:
+        await a.code_sentence(
+            templates.stated(
+                a.company_name(key) if key else row.title,
+                rating.label if rating else None,
+                target.label if target else None,
+                stated[0].as_of,
+            ),
+            stated,
+            labels=["stale_number"] if differs else [],
+        )
+    return differs
+
+
 async def _say_in_force(a: Answer, company: str, now: dict[str, Fact]) -> None:
     rating, target = now.get("rating"), now.get("price_target")
     if now:
@@ -367,28 +449,13 @@ async def answer_in_report(a: Answer, row: CatalogDocument, *, with_current: boo
     stated = [fact for fact in (rating, target) if fact]
     if not stated:
         return False
+    differs = await _say_stated(a, row, stated)
     key = stated[0].company_key
     now = await a.current(key)
-    differs = now is not None and (
-        (rating.label if rating else None, target.value if target else None)
-        != (now.rating_name, now.price_target)
-    )
-    labels: Labels = ["stale_number"] if differs else []
-    company = a.company_name(key) if key else row.title
-    await a.code_sentence(
-        templates.stated(
-            company,
-            rating.label if rating else None,
-            target.label if target else None,
-            stated[0].as_of,
-        ),
-        stated,
-        labels=labels,
-    )
     stale_target = now is not None and target is not None and target.value != now.price_target
     await _horizon_and_upside(a, by_type, stale_target=stale_target)
     if differs and key and with_current:
-        await _say_in_force(a, company, await _in_force(a, key))
+        await _say_in_force(a, a.company_name(key), await _in_force(a, key))
     return bool(a.released)
 
 

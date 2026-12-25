@@ -79,6 +79,14 @@ def declined(reason: DeclineReason, offer: Offer | None = None) -> Declined:
     return Declined(reason, texts.text(f"decline.{reason}"), offer)
 
 
+def section(passage: Passage) -> str:
+    """The heading that a passage stands under, or an empty text. Only the header line that the
+    loader writes over the text of a passage has it (`_passage` of app/loading/load.py)."""
+    header = str(passage.get("text") or "").partition("\n")[0]
+    after = header.partition(f" | {passage['doc_kind']} | ")[2]
+    return after.rpartition(" | ")[0].rpartition(" > ")[2]
+
+
 class Answer:
     def __init__(self, context: "TurnContext", emit: Emit, outcome: "TurnOutcome") -> None:
         self.user = context.user

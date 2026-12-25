@@ -103,6 +103,30 @@ def test_a_month_with_the_year_of_the_report() -> None:
     assert fault("The deal closed in Sep 2025.", "It closed in Sept.") is None
 
 
+def test_an_upside_that_code_can_calculate_again() -> None:
+    table = "Share Price (USD) | 40.00\nTarget Price (USD) | 50.00"
+    assert (
+        fault("The target is USD 50.00 and the price USD 40.00, an upside of 25.0%.", table) is None
+    )
+    for wrong in (
+        "The target is USD 50.00 and the price USD 40.00, an upside of 26.0%.",
+        "The target is USD 50.00 and the price USD 40.00, a downside of 25.0%.",
+        "The target is USD 50.00, an upside of 25.0%.",
+        "The target is USD 60.00 and the price USD 48.00, an upside of 25.0%.",
+        "The target of USD 50.00 is 25.0% over USD 40.00.",
+    ):
+        assert fault(wrong, table) is not None
+
+
+def test_the_heading_over_a_table_gives_its_unit() -> None:
+    table = {"answer_text": "FY Dec | FY2026F\nSales | 2,345", "section": "Summary (USD MN)"}
+    passage = {**table, "report_currency": None, "number_source": True}
+    passages = {"p1": {**passage, "report_date": "2025-07-22"}}
+    for right in ("2,345 million USD", "2,345 million", "2,345"):
+        assert number_fault(f"Sales are {right}.", passages, []) is None
+    assert number_fault("Sales are 2,345 billion USD.", passages, []) is not None
+
+
 @pytest.mark.parametrize(
     ("sentence", "passage"),
     [
@@ -112,6 +136,11 @@ def test_a_month_with_the_year_of_the_report() -> None:
         ("The multiple is 11.5x.", "we apply 11.5x"),
         ("The change was -12.3%.", "Table 1: Change (%)\nRow | 2025\nCoal | (12.3)"),
         ("It has 1 234 cars.", "1,234 cars"),
+        ("Sales are 2,345 in fiscal year 2026.", "FY Dec | FY2026F\nSales | 2,345"),
+        ("The target is USD 60 (before: USD 50).", "a revised target of USD60 (Prev USD50)"),
+        ("Sales are 2,345 in FY2026.", "FY Dec | FY2025A | FY2026F\nSales | 2,100 | 2,345"),
+        ("Sales are 2,345 in FY26F.", "FY Dec | FY2025(A) | FY2026(F)\nSales | 2,100 | 2,345"),
+        ("Sales are 2,345 in 2026.", "Item | 2025A | 2026F\nSales | 2,100 | 2,345"),
         ("In the past 12 months it rose 6.2%.", "It rose 6.2% in the past 12 months."),
     ],
 )

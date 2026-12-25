@@ -327,6 +327,10 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
             ],
             "history": earlier,
             "today": clock.now().date().isoformat(),
+            "sectors": lookups.coverage_groups(a.snapshot) if a.reads_equity() else [],
+            "ratings": [
+                name for one in policy.current_lists().ratings for name in (one.name, *one.aliases)
+            ],
         },
         ensure_ascii=False,
     )
@@ -360,6 +364,7 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
     return router
 
 
+_RISK_PASSAGES = 3
 _IN_BRACKETS = re.compile(r"\s*\(([^()]{2,60})\)")
 
 
@@ -462,6 +467,8 @@ async def _source_line(a: Answer, passages: Sequence[Passage]) -> None:
 
 
 async def _path_a(a: Answer, router: RouterOutput | None) -> None:
+    # Before the search: a notice that the reports are older is not said of the coverage list.
+    led = router is not None and await coverage.lead_with_current(a, router)
     try:
         passages = await evidence(
             a,
@@ -477,10 +484,41 @@ async def _path_a(a: Answer, router: RouterOutput | None) -> None:
         await a.show_passages(down.passages)
         return
     if not passages:
-        raise declined("no_evidence")
+        if not led:
+            raise declined("no_evidence")
+        await _source_line(a, passages)
+        return
+    passages = await _with_risks(a, a.question, passages)
     await _source_line(a, passages)
+    if led and (row := a.live_report(passages[0]["document_id"])):
+        await coverage.say_what_report_stated(a, row)
     if not await write(a, "answer", passages):
         await a.show_passages(passages)
+
+
+_RISK = re.compile(r"\brisks?\b", re.IGNORECASE)
+
+
+async def _with_risks(a: Answer, question: str, passages: list[Passage]) -> list[Passage]:
+    """For a question on risks, also what the best report says under its heading on risks.
+
+    Such a part is often short and names no company, so the search ranks it low or not at all,
+    and the writer would take another sentence of the report for its key risk.
+    """
+    row = a.live_report(passages[0]["document_id"]) if passages else None
+    if row is None or not _RISK.search(question):
+        return passages
+    _, entries = await _load(a, row)
+    known = {passage["passage_id"] for passage in passages}
+    risks = [
+        _as_found(entry)
+        for entry in _of_the_report(entries)
+        if entry.section_path
+        and _RISK.search(entry.section_path[-1])
+        and entry.index_doc.content_type != "disclosure"
+        and entry.index_doc.passage_id not in known
+    ]
+    return [*passages, *risks[:_RISK_PASSAGES]]
 
 
 async def _path_b(a: Answer, router: RouterOutput | None) -> None:
@@ -492,24 +530,31 @@ async def _path_b(a: Answer, router: RouterOutput | None) -> None:
     for step in plan.steps:
         # A plan names no company that the question does not name.
         keys = [key for key in step.companies if key in a.company_keys]
+        questions = [step.question or a.question]
         if step.kind == "lookup" and step.lookup:
-            await a.status("lookup")
-            await coverage.step_facts(a, step.lookup, keys or a.company_keys, router)
-            continue
-        try:
-            found = await evidence(
-                a,
-                step.question or a.question,
-                keys,
-                settings.writer_passages_plan_step,
-                current=router.time_intent == "current",
-            )
-        except RankerDown as down:
-            await _source_line(a, down.passages[:5])
-            await a.show_passages(down.passages)
-            return
-        for passage in found:
-            passages.setdefault(passage["passage_id"], passage)
+            of_company = step.lookup in ("current_rating", "price_target", "rating_history")
+            if not of_company or keys or (a.company_keys and not step.companies):
+                await a.status("lookup")
+                await coverage.step_facts(a, step.lookup, keys or a.company_keys, router)
+                continue
+            # The coverage list has none of these companies, and a report may state the values.
+            named = step.companies[: settings.plan_max_steps]
+            questions = [f"Rating and price target of {name}" for name in named] or questions
+        for question in questions:
+            try:
+                found = await evidence(
+                    a,
+                    question,
+                    keys,
+                    settings.writer_passages_plan_step,
+                    current=router.time_intent == "current",
+                )
+            except RankerDown as down:
+                await _source_line(a, down.passages[:5])
+                await a.show_passages(down.passages)
+                return
+            for passage in await _with_risks(a, question, found):
+                passages.setdefault(passage["passage_id"], passage)
     if not passages and not a.shown.facts:
         raise declined("no_evidence")
     await _source_line(a, list(passages.values()))

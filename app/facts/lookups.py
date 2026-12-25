@@ -10,7 +10,7 @@ import contextlib
 import json
 import re
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
@@ -335,8 +335,13 @@ async def coverage_rows(
     rating: str | None = None,
     analyst: str | None = None,
     mine: bool = False,
+    groups: Collection[str] = (),
+    ratings: Collection[str] = (),
 ) -> CoverageList:
-    """The coverage list as `getCoverage` returns it."""
+    """The coverage list as `getCoverage` returns it.
+
+    `groups` and `ratings` are the filters of a question: see `_in_groups`, and rating codes.
+    """
     lists = current_lists()
     as_of = max((row.as_of for row in lists.coverage), default="")
     if not _reads_equity(snapshot, role):
@@ -346,7 +351,10 @@ async def coverage_rows(
     restricted = snapshot.restricted_keys()
     # A filter must not give away the rating or the analyst of a restricted company.
     shows_restricted = (
-        rating is None and analyst is None and not (mine and user.analyst_key is not None)
+        rating is None
+        and not ratings
+        and analyst is None
+        and not (mine and user.analyst_key is not None)
     )
     kept = await my_company_keys(snapshot, role, user) if mine else []
     listed = _listed(snapshot, role)
@@ -359,6 +367,8 @@ async def coverage_rows(
         company = _company(key)
         row_sector = company.sector if company else None
         if sector is not None and row_sector != sector:
+            continue
+        if not _in_groups(row, groups):
             continue
         if mine and user.analyst_key is not None and row.analyst_key != user.analyst_key:
             continue
@@ -379,6 +389,8 @@ async def coverage_rows(
                 rows.append(CoverageListRow.model_validate(shown))
             continue
         if rating is not None and row.rating_code != rating:
+            continue
+        if ratings and row.rating_code not in ratings:
             continue
         if analyst is not None and row.analyst_key != analyst:
             continue
@@ -424,8 +436,27 @@ async def coverage_rows(
     )
 
 
+def coverage_groups(snapshot: Snapshot) -> list[str]:
+    """The sectors and the industries of the coverage list, without its restricted companies."""
+    restricted = snapshot.restricted_keys()
+    rows = [row for row in current_lists().coverage if row.company_key not in restricted]
+    companies = [company for row in rows if (company := _company(row.company_key))]
+    return _a_to_z([*(one.sector for one in companies), *(row.industry for row in rows)])
+
+
+def _in_groups(row: CoverageRow, groups: Collection[str]) -> bool:
+    """Whether the sector or the industry of the row is one of the groups. Always without one."""
+    company = _company(row.company_key)
+    return not groups or row.industry in groups or (company and company.sector) in groups
+
+
 async def _rows_of(
-    snapshot: Snapshot, role: Role, user: User, list_owner: ListOwner, analyst_key: str | None
+    snapshot: Snapshot,
+    role: Role,
+    user: User,
+    list_owner: ListOwner,
+    analyst_key: str | None,
+    groups: Collection[str],
 ) -> list[CoverageRow]:
     """One row for each company of the list of the user, of a named analyst or of the firm."""
     if not _reads_equity(snapshot, role):
@@ -437,7 +468,7 @@ async def _rows_of(
     elif list_owner != "firm":
         owner = user.analyst_key if list_owner == "me" else analyst_key
         rows = [row for row in rows if row.analyst_key == owner]
-    return list(_current_rows(rows).values())
+    return [row for row in _current_rows(rows).values() if _in_groups(row, groups)]
 
 
 async def count_by_rating(
@@ -447,12 +478,13 @@ async def count_by_rating(
     *,
     list_owner: ListOwner,
     analyst_key: str | None = None,
+    groups: Collection[str] = (),
 ) -> FactsAnswer:
     """One fact `count` per rating of the scale, also for 0, and one fact `total_rated`.
 
     No fact when the list has no row.
     """
-    rows = await _rows_of(snapshot, role, user, list_owner, analyst_key)
+    rows = await _rows_of(snapshot, role, user, list_owner, analyst_key, groups)
     if not rows:
         return FactsAnswer([])
     restricted = snapshot.restricted_keys()
@@ -476,6 +508,8 @@ async def highest_upside(
     *,
     list_owner: ListOwner,
     analyst_key: str | None = None,
+    groups: Collection[str] = (),
+    ratings: Collection[str] = (),
 ) -> FactsAnswer:
     """The row of the list with the highest upside. Never a restricted company.
 
@@ -484,8 +518,10 @@ async def highest_upside(
     restricted = snapshot.restricted_keys()
     upsides = [
         (upside, row)
-        for row in await _rows_of(snapshot, role, user, list_owner, analyst_key)
-        if row.company_key not in restricted and (upside := _upside(row)) is not None
+        for row in await _rows_of(snapshot, role, user, list_owner, analyst_key, groups)
+        if row.company_key not in restricted
+        and (not ratings or row.rating_code in ratings)
+        and (upside := _upside(row)) is not None
     ]
     facts = _Facts()
     if upsides:
