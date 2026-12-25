@@ -329,7 +329,7 @@ with "No evidence".
 - **WHEN** the router gives `time_intent: current`
 - **THEN** the query holds a clause for the last 12 months
 - **AND** when the gate fails, one more query runs without that clause, and an answer from it
-  starts with the notice `older_evidence`
+  holds the notice `older_evidence` before its first sentence or passage
 - **AND** the two queries may be sent at the same time: the query without the clause counts, and
   the turn record holds its filter and its hits, only when the gate of the first query fails
 - **AND** a query that does not count is stopped, and a fault of it is not recorded
@@ -819,6 +819,18 @@ unavailable, code SHALL leave the generated summaries out and show the top 5 of 
 - **THEN** the user sees the notice `passage_only` and up to 5 passages, and none of them is a
   generated summary
 - **AND** the turn record holds the generated summary among the hits of the query
+
+#### Scenario: A question on the current view while the ranker is unavailable
+
+- **WHEN** the router gives `time_intent: current`, the gate of the query with the clause for
+  the last 12 months fails, and the ranker gives no score to the hits of the query without that
+  clause
+- **THEN** the user sees the notice `passage_only`, then the notice `older_evidence`, then up to
+  5 passages, each of a report that is older than the 12 months
+- **AND** when no such hit is older than the 12 months, the search gives no passage, as when
+  both gates fail: a turn with no other evidence declines with `no_evidence`
+- **AND** when the ranker gives no score to a hit of the query with that clause, its hits are
+  the passages, and this search adds no notice `older_evidence`
 
 ### Requirement: Fixed replies need no evidence
 

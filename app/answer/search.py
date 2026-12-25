@@ -196,6 +196,12 @@ def _record_gate(a: Answer, found: int, kept: Sequence[SearchHit], top: float | 
     )
 
 
+def _rests_on_older(a: Answer, window_start: str | None) -> None:
+    """What the user gets comes from the query without the window: the notice goes before it."""
+    a.older_than = window_start
+    a.start_with("older_evidence")
+
+
 async def evidence(
     a: Answer,
     question: str,
@@ -241,11 +247,22 @@ async def evidence(
         for published_from, clauses, reply in zip(windows, filters, sent, strict=True):
             if reply is not sent[0]:  # the stream names every query that counts
                 await a.status("searching")
-            hits, found = await _read(a, reply, clauses)
+            older = current and published_from is None
+            try:
+                hits, found = await _read(a, reply, clauses)
+            except RankerDown as down:
+                if older:
+                    # Its hits are shown as passages, and no score says which one is good. The
+                    # gate of the window has read the newer ones, and it did not pass.
+                    start = windows[0]
+                    down.passages = [p for p in down.passages if p["published_at"] < start]
+                    if not down.passages:
+                        return []
+                    _rests_on_older(a, start)
+                raise
             if kept := gate(a, hits, found, drop_under=settings.gate_drop):
-                if current and published_from is None:
-                    a.older_than = windows[0]
-                    a.start_with("older_evidence")
+                if older:
+                    _rests_on_older(a, windows[0])
                 return [hit.passage for hit in kept[:limit]]
         return []
     finally:

@@ -190,6 +190,60 @@ async def test_a_fault_of_the_query_on_the_last_12_months(
         assert result.outcome.control.degraded == ["ranker_unavailable"]
 
 
+def score_the_window_only(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The ranker scores the hits of the query on the last 12 months, and of no other query."""
+    find = desk.search.query
+
+    async def query(asked: Any) -> Any:
+        desk.search.ranker_fails = clause(asked, "published_at") is None
+        try:
+            return await find(asked)
+        finally:
+            desk.search.ranker_fails = False
+
+    monkeypatch.setattr(desk.search, "query", query)
+
+
+@pytest.mark.parametrize("last_12_months", ["no report", "weak evidence"])
+async def test_a_question_on_the_current_view_while_the_ranker_is_unavailable(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, last_12_months: str
+) -> None:
+    if last_12_months == "no report":
+        # The window starts now, so it holds no report, and the ranker scores no query.
+        monkeypatch.setattr(settings, "current_view_months", 0)
+        desk.search.ranker_fails = True
+    else:
+        # The gate fails on the last 12 months, and the hits of the other query get no score.
+        score_the_window_only(desk, monkeypatch)
+    desk.route("report_question", PIPELINES, time_intent="current")
+    result = await desk.ask(THROUGHPUT)
+    # The passages are hits of the query without the window, so they get the notice of an answer
+    # from it. The two notices come in the order of a turn whose writer is down.
+    assert len(result.outcome.filters) == 2 and not desk.called("writer")
+    only, older, *passages = result.shown.blocks
+    assert [only.notice_kind, older.notice_kind] == ["passage_only", "older_evidence"]
+    assert 1 <= len(passages) <= 5 and {block.kind for block in passages} == {"passage"}
+    # The gate of the window read the newer hits, so none of them stands under this notice.
+    start, dates = search._window_start(), [s.published_at for s in result.shown.sources]
+    assert dates and all(date and date < start for date in dates)
+    assert result.shown.status == "answered"
+    assert result.outcome.control.degraded == ["ranker_unavailable"]
+    # The last line of the scenario, a ranker that scores no hit of the window, is the case
+    # "ranker" of test_a_fault_of_the_query_on_the_last_12_months.
+
+
+async def test_a_question_on_the_current_view_while_the_ranker_is_unavailable_and_no_hit_is_older(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    score_the_window_only(desk, monkeypatch)
+    # Every report on this company is of the last 12 months, and the gate fails on them.
+    desk.route("report_question", RAIL, time_intent="current")
+    result = await desk.ask("ZZRL carloads xa xb xc xd")
+    assert result.decline[0] == "no_evidence" and result.notices == []
+    assert len(result.outcome.filters) == 2 and not desk.called("writer")
+    assert result.outcome.control.degraded == ["ranker_unavailable"]
+
+
 async def test_no_query_outlives_its_search(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     every, both = False, asyncio.Event()
 
