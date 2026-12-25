@@ -4,15 +4,19 @@ A research assistant: a Python server (FastAPI) and an Angular front end. This i
 concept that runs on invented sample data. The specifications are in `docs/specs/`, and the
 contracts that every part keeps to are in `docs/contracts.md` and `contracts/`.
 
-## Demo video
+## Demo videos
 
-A narrated walk through the design, 17 minutes, with subtitles: the architecture, the Azure
-resources, how a report is loaded, search, the answer checks, the web app, measured
-performance, cost, security and tests. Its figures are those of 25 December 2026.
+Two narrated videos, with subtitles. Their figures are those of 25 December 2026.
 
-[![The first picture of the demo video: Analyst Insights AI, technical view](docs/demo-video.jpg)](https://github.com/jakthegr8/analyst_insights_ai/releases/tag/demo-video-1)
+- Business view, 12 minutes: the problem, the app in use, seven workflows, why an answer can
+  be trusted, and the status. The app demo in it runs on public research reports. The
+  repository holds invented sample data only.
+- Technical view, 17 minutes: the architecture, the Azure resources, how a report is loaded,
+  search, the answer checks, the web app, measured performance, cost, security and tests.
 
-The video file is on the
+[![The first picture of the technical view: Analyst Insights AI](docs/demo-video.jpg)](https://github.com/jakthegr8/analyst_insights_ai/releases/tag/demo-video-1)
+
+Both video files are on the
 [release page](https://github.com/jakthegr8/analyst_insights_ai/releases/tag/demo-video-1).
 
 ## Install
