@@ -14,12 +14,27 @@ from pathlib import Path
 
 from app import __version__, prompts
 from app.log import configure, log
+from app.models.input import Company
 from app.policy.lists import LIST_FILES, Failure, Row, read_list, unknown_companies
 from app.settings import settings
 
 _COMPANIES = "companies"
 # A row of these lists names a company of the company list.
 _NAME_A_COMPANY = ("coverage", "restricted")
+
+
+def _without_a_name(rows: list[Row], companies: list[Company]) -> list[Failure]:
+    """The restricted rows on a company that the screen cannot find by a name in a text."""
+    unnamed = {
+        one.company_key
+        for one in companies
+        if not one.aliases and one.name in (one.ticker, f"{one.ticker} ({one.exchange})")
+    }
+    return [
+        Failure(row.line, "company_key: the company list has only the ticker, no name")
+        for row in rows
+        if row.value.company_key in unnamed
+    ]
 
 
 def check(folder: Path) -> bool:
@@ -44,6 +59,8 @@ def check(folder: Path) -> bool:
             failures[name].append(Failure(1, f"company_key: no {paths[_COMPANIES]} to compare"))
         elif name in rows and not failures[_COMPANIES]:
             failures[name] += unknown_companies(rows[name], companies)
+            if name == "restricted":
+                failures[name] += _without_a_name(rows[name], companies)
 
     for name, path in paths.items():
         if name not in rows:

@@ -18,6 +18,7 @@ from typing import Any, Literal, get_args
 from weakref import WeakKeyDictionary
 
 from app import clock
+from app.facts.companies import find_companies
 from app.models.answer import Fact, FactSource
 from app.models.api import (
     AnalystOption,
@@ -131,7 +132,13 @@ def names_restricted(
 
 
 def _names_one_of(row: CatalogDocument, company_keys: frozenset[str]) -> bool:
-    return names_restricted(company_keys, [*row.named_company_keys, *row.company_keys], row.tickers)
+    """By the title as well: a name that entered the company list after the load is in no key."""
+    return names_restricted(
+        company_keys, [*row.named_company_keys, *row.company_keys], row.tickers
+    ) or any(
+        mention.strength == "strong" and not company_keys.isdisjoint(mention.company_keys)
+        for mention in find_companies(row.title)
+    )
 
 
 def _listed(snapshot: Snapshot, role: Role) -> list[CatalogDocument]:

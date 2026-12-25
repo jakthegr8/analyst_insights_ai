@@ -163,8 +163,12 @@ class Answer:
         return not self.snapshot.restricted_keys().isdisjoint(company_keys)
 
     def passage_is_restricted(self, passage: Passage) -> bool:
+        """By the keys that the loader gave it, and by its words: a name that entered the company
+        list after the load is in no key."""
         restricted = self.snapshot.restricted_keys()
-        return lookups.names_restricted(restricted, passage["company_keys"], passage["tickers"])
+        return lookups.names_restricted(
+            restricted, passage["company_keys"], passage["tickers"]
+        ) or self.names_restricted(f"{passage['text']}\n|\n{passage['answer_text']}")
 
     def names_restricted(self, text: str) -> bool:
         """Check 6: the matching rule finds a restricted company in the text."""

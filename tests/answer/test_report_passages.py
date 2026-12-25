@@ -368,3 +368,23 @@ async def test_a_question_on_risks_reads_the_part_on_risks(desk: Desk) -> None:
         await desk.ask(question)
         prompt = desk.called("writer")[0]
         assert ("A late harvest may hurt volumes." in prompt) is read
+
+
+async def test_a_name_that_entered_the_company_list_after_the_load(desk: Desk) -> None:
+    """The stored passages have no key of the company. The screen reads their words."""
+    question = "How did weekly carloads of ZZRL move?"
+    desk.write(FUEL)
+    before = await desk.ask(question)
+    word = next(p for p in before.outcome.passages if p["passage_id"] == FUEL["passage_ids"][0])
+
+    def named(rows: list[Any]) -> list[Any]:
+        return [
+            row | {"aliases": ["fuel costs"]} if row["company_key"] == BANK else row for row in rows
+        ]
+
+    assert "fuel costs" in word["answer_text"].lower() and BANK not in word["company_keys"]
+    await desk.change("companies.jsonl", named)
+    after = await desk.ask(question)
+    sent = [passage["answer_text"].lower() for passage in after.outcome.passages]
+    assert not any("fuel costs" in text for text in sent)
+    assert "passages" in after.outcome.control.restricted_hits

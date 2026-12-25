@@ -130,6 +130,13 @@ target from `facts/ref/rating_scale.json`. No code, prompt or test SHALL hold a 
 - **THEN** the loader stores no rating for the report
 - **AND** it opens a review item
 
+### Requirement: A restricted company has a name
+
+The restricted screen finds a company by the words of the company list. A company of the restricted
+list whose `name` is no more than its ticker, such as "ZZBK (XZZA)", and that has no alias is found
+by its ticker only: a report with its name in plain words would pass. `app.cli.check_lists` SHALL
+fail a restricted row on such a company.
+
 ### Requirement: The company list is the only source of company identity
 
 The application SHALL resolve a company only through `facts/companies.jsonl`, with the matching

@@ -575,6 +575,12 @@ block or the hit is not sent, the suggestion is dropped. The record lists the hi
 - **WHEN** the quote of a source holds the name of a restricted company
 - **THEN** the source is sent with a null quote
 
+#### Scenario: A passage that the load did not mark
+
+- **WHEN** a passage holds the name of a restricted company, and none of its `company_keys` is that
+  company, because the name entered the company list after the load
+- **THEN** the passage is used for no answer, as if the load had marked it
+
 #### Scenario: A quote
 
 - **WHEN** a claim holds words in quotation marks that differ by one character from the passage

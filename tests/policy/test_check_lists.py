@@ -88,3 +88,14 @@ def test_each_kind_of_failure_has_its_line_and_no_content(folder: Path, capsys: 
 def test_a_folder_with_no_list(folder: Path, tmp_path: Path) -> None:
     (tmp_path / "empty").mkdir()
     assert check_lists.main([str(tmp_path / "empty")]) == 1
+
+
+def test_a_restricted_company_with_only_a_ticker(folder: Path, capsys: Capture) -> None:
+    """No text would be found to name it. An alias is enough."""
+    file = folder / "companies.jsonl"
+    rows = [json.loads(line) for line in file.read_text().splitlines()]
+    bank = next(row for row in rows if row["company_key"] == "ZZBK:XZZA")
+    for aliases, faults in (([], 1), (["Sample Bank"], 0)):
+        bank |= {"name": "ZZBK (XZZA)", "aliases": aliases}
+        file.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        assert len(failures(folder, capsys)) == faults

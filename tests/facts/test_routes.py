@@ -36,6 +36,7 @@ from tests.facts.catalogue import (
 from tests.facts.conftest import ANALYST, KEEPER, Site
 
 RESTRICTED, ENTITLEMENTS = "restricted.jsonl", "entitlements.jsonl"
+COMPANIES = "companies.jsonl"
 
 
 def ids(site: Site, **query: Any) -> list[str]:
@@ -89,6 +90,19 @@ def test_a_sector_note_that_names_a_restricted_company(site: Site) -> None:
         reply = site.get(path)
         failed(reply, 403, "restricted")
         assert "Region" not in reply.text and "%PDF" not in reply.text
+
+
+def test_a_title_with_a_name_that_entered_the_list_after_the_load(site: Site) -> None:
+    """The catalogue row has no key of the company: the title closes the report."""
+    title = site.get("/api/reports/RPT000602").json()["title"]
+    rows = [json.loads(line) for line in site.run(site.files.get, "facts", COMPANIES).splitlines()]
+    row = {"company_key": PIPELINES, "effective_from": "2025-01-01T00:00:00Z", "effective_to": None}
+    site.run(put_rows, site.files, RESTRICTED, [row])
+    assert "RPT000602" in ids(site)
+    named = [r | {"aliases": [title]} if r["company_key"] == PIPELINES else r for r in rows]
+    site.run(put_rows, site.files, COMPANIES, named)
+    assert "RPT000602" not in ids(site)
+    failed(site.get("/api/reports/RPT000602"), 403, "restricted")
 
 
 def test_a_ficc_report_that_names_a_restricted_company(site: Site) -> None:

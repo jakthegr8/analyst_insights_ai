@@ -381,7 +381,8 @@ a restricted report.
 calls. That is fine for the sample reports. Before the first load on paid services, tag again
 from the stored parsed text instead, with no parser and no model call.` Until the run after a
 change of the company list, the screen by ticker of [11-lookups.md](11-lookups.md) covers the
-company of a report, and a company that a report only names in its text is not yet found.
+company of a report, and the screen of an answer reads the words of each passage. A report that
+only names a company in its text can still be opened until that run.
 
 `view` follows from the sentences of the `answer_text` and the two term lists of
 [contracts.md](../contracts.md), section 7. A table and a chart take the rule on their caption

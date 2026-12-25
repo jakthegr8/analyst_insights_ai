@@ -530,16 +530,14 @@ async def test_no_sentence_is_released(desk: Desk) -> None:
     assert result.shown.facts == []
 
 
-async def test_a_quote_of_a_source_names_a_restricted_company(
-    desk: Desk, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_a_quote_of_a_source_names_a_restricted_company(desk: Desk) -> None:
     # A passage that the load did not tag with the company that it names.
     passage = desk.search._passages[TRAFFIC]
     passage["answer_text"] = "Sample Bank Co. lends to it. " + passage["answer_text"]
     desk.write(FLAT)
     result = await desk.ask(QUESTION)
-    assert result.text == FLAT["text"]
-    assert result.shown.sources[0].quote is None
+    assert not result.sentences and not result.shown.sources
+    assert "Sample Bank" not in str(result.shown)
     assert "passages" in result.outcome.control.restricted_hits
 
 
@@ -821,7 +819,17 @@ async def test_a_fact_of_a_report_whose_title_names_a_restricted_company(
 
     monkeypatch.setattr(desk.fakes, "support", support)
     await desk.change("catalog/documents.jsonl", renamed)
-    await on_report(desk, claim("The price target is [[fact:f2]].", fact_ids=["f2"]))
+    # The report itself is closed. Its box is still a fact on its own company.
+    desk.route("multi_step", RAIL)
+    lookup: dict[str, Any] = {
+        "kind": "lookup",
+        "question": None,
+        "lookup": "rating_history",
+        "depends_on": [],
+    }
+    desk.reply("planner", {"steps": [{"step_id": "s1", "companies": [RAIL], **lookup}]})
+    desk.write(claim("The price target was [[fact:f4]].", fact_ids=["f4"]))
+    await desk.ask("How did the target on ZZRL change, and why?")
     ((line),) = seen
     assert "Sample Bank" not in line and "as stated in the report of 25 Sep 2025" in line
 
