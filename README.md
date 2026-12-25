@@ -4,6 +4,17 @@ A research assistant: a Python server (FastAPI) and an Angular front end. This i
 concept that runs on invented sample data. The specifications are in `docs/specs/`, and the
 contracts that every part keeps to are in `docs/contracts.md` and `contracts/`.
 
+## Demo video
+
+A narrated walk through the design, 17 minutes, with subtitles: the architecture, the Azure
+resources, how a report is loaded, search, the answer checks, the web app, measured
+performance, cost, security and tests. Its figures are those of 25 December 2026.
+
+[![The first picture of the demo video: Analyst Insights AI, technical view](docs/demo-video.jpg)](https://github.com/jakthegr8/analyst_insights_ai/releases/tag/demo-video-1)
+
+The video file is on the
+[release page](https://github.com/jakthegr8/analyst_insights_ai/releases/tag/demo-video-1).
+
 ## Install
 
 You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.12), Node 20 or 22 with npm
