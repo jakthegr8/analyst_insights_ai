@@ -229,6 +229,7 @@ class Usage:
     model_version: str
     input_tokens: int
     output_tokens: int
+    cached_input_tokens: int = 0  # the part of `input_tokens` that came from the prompt cache
 
 
 @dataclass(frozen=True)

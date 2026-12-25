@@ -14,6 +14,7 @@ from app.models.base import Role
 from app.models.loading import CatalogDocument
 from app.policy.snapshot import current_snapshot
 from app.ports import Ports, ports, set_ports
+from contracts.ports import Unavailable
 from tests.conftest import TestClock
 from tests.contract.schemas import check_api
 from tests.facts.catalogue import (
@@ -421,6 +422,12 @@ def test_a_withdrawn_report(site: Site) -> None:
     assert "RPT000123" not in ids(site)
 
 
+def file_of(site: Site, number: str, tag: str = "") -> Any:
+    """The reply of `getReportFile`. With a tag: to a page that holds a file with that tag."""
+    headers = {"If-None-Match": tag} if tag else {}
+    return site.client.get(f"/api/reports/{number}/file", headers=headers)
+
+
 def test_the_report_file(site: Site) -> None:
     reply = site.get("/api/reports/RPT000123/file")
     assert reply.content.startswith(b"%PDF")
@@ -428,6 +435,7 @@ def test_the_report_file(site: Site) -> None:
     assert reply.headers["content-disposition"] == "inline"
     assert reply.headers["x-content-type-options"] == "nosniff"
     assert reply.headers["cache-control"] == "no-store"
+    assert reply.headers["etag"] == f'"{hashlib.sha256(reply.content).hexdigest()}"'
     site.run(put_rows, site.files, CATALOGUE, [document("RPT999999")])
     failed(site.get("/api/reports/RPT999999/file"), 404, "not_found")
 
@@ -437,9 +445,12 @@ def test_a_file_that_was_replaced_and_not_loaded(site: Site) -> None:
         restricted = await site.files.get("raw", "reports/RPT000301.pdf")
         await site.files.put("raw", "reports/RPT000124.pdf", restricted, overwrite=True)
 
-    assert site.get("/api/reports/RPT000124/file").status_code == 200
+    loaded = site.get("/api/reports/RPT000124/file")
+    assert loaded.status_code == 200
     site.run(replace)
     failed(site.get("/api/reports/RPT000124/file"), 404, "not_found")
+    # A page that holds the file that was loaded shows that file: the other bytes reach nobody.
+    assert file_of(site, "RPT000124", loaded.headers["etag"]).status_code == 304
 
 
 @pytest.fixture
@@ -458,6 +469,62 @@ def test_a_path_in_the_identifier(site: Site) -> None:
     for number in ("..%2Fmetadata", "RPT000123.pdf", "RPT%20000123"):
         failed(site.get(f"/api/reports/{number}/file"), 404, "not_found")
     failed(site.get("/api/reports/RPT000301/file"), 403, "restricted")
+
+
+def test_a_request_with_the_tag_of_the_file(site: Site, request: pytest.FixtureRequest) -> None:
+    tag = file_of(site, "RPT000123").headers["etag"]
+    request.getfixturevalue("no_raw_read")  # from here a read of the file fails the request
+    # As a browser can send it: alone, as a weak tag, and in a list.
+    for sent in (tag, f"W/{tag}", f'"0", {tag}', f'W/"0",W/{tag}'):
+        reply = file_of(site, "RPT000123", sent)
+        assert (reply.status_code, reply.content) == (304, b""), sent
+        assert (reply.headers["etag"], reply.headers["cache-control"]) == (tag, "no-store")
+        # It passed the envelope of every request, and the compression left it as it is.
+        assert len(reply.headers["x-request-id"]) == 32
+        assert reply.headers["x-content-type-options"] == "nosniff"
+        assert "content-encoding" not in reply.headers
+
+
+def test_a_tag_of_a_report_that_the_user_may_no_longer_read(
+    site: Site, clock: TestClock, request: pytest.FixtureRequest
+) -> None:
+    numbers = ("RPT000123", "RPT000124", "RPT000202")
+    tags = {number: file_of(site, number).headers["etag"] for number in numbers}
+    path = "metadata/publishing.jsonl"
+    rows = site.run(rows_of, site.files, path, "raw")
+    site.run(put_rows, site.files, path, [rows[0] | {"withdrawn": True}, *rows[1:]], "raw")
+    clock.advance(days=1)  # Sample Pipelines Co. is restricted now, and RPT000202 is on it
+    site.run(site.files.stat, "facts", RESTRICTED)
+    request.getfixturevalue("no_raw_read")  # from here a read of the file fails the request
+
+    for number, status, error in (
+        ("RPT000123", 404, "not_found"),
+        ("RPT000202", 403, "restricted"),
+    ):
+        reply = file_of(site, number, tags[number])  # withdrawn, and restricted
+        failed(reply, status, error)
+        assert "etag" not in reply.headers  # a refusal does not say that the tag was right
+    assert file_of(site, "RPT000124", tags["RPT000124"]).status_code == 304
+    grant(site, "trading", ["ficc"])
+    failed(file_of(site, "RPT000124", tags["RPT000124"]), 404, "not_found")
+
+
+def test_a_tag_of_another_file(site: Site) -> None:
+    first = file_of(site, "RPT000124")
+    tag = first.headers["etag"]
+    # The tag of another report, any tag, and the hash with no quotes: none names this file.
+    for sent in (file_of(site, "RPT000123").headers["etag"], "*", tag.strip('"')):
+        reply = file_of(site, "RPT000124", sent)
+        assert (reply.status_code, reply.content) == (200, first.content), sent
+        assert reply.headers["etag"] == tag
+
+    content = b"%PDF loaded again"
+    loaded = hashlib.sha256(content).hexdigest()
+    site.run(site.files.put, "raw", "reports/RPT000124.pdf", content, overwrite=True)
+    site.run(change, site.files, CATALOGUE, "RPT000124", file_hash=loaded)
+    reply = file_of(site, "RPT000124", tag)
+    assert (reply.status_code, reply.content) == (200, content)
+    assert reply.headers["etag"] == f'"{loaded}"'
 
 
 # --- What a role may read ---------------------------------------------------------
@@ -565,8 +632,7 @@ def test_the_filter_on_my_names(site: Site, clock: TestClock) -> None:
     assert (tickers(reply), reply["restricted_count"]) == (["ZZRL", "ZZRH"], 0)
     site.user = KEEPER
     assert coverage(site, mine=True)["rows"] == []
-    content = json.dumps({"company_keys": [BANK, RAIL]}).encode()
-    site.run(site.files.put, "facts", f"user_lists/{KEEPER.user_key}.json", content)
+    assert put(site, [BANK, RAIL]).status_code == 200
     reply = coverage(site, mine=True)
     assert (tickers(reply), reply["restricted_count"]) == (["ZZBK", "ZZRL"], 1)
 
@@ -678,6 +744,36 @@ def put(site: Site, keys: list[str]) -> Any:
     return site.client.put("/api/my-list", json={"company_keys": keys})
 
 
+KEPT = lookups.user_list_path(KEEPER)
+
+
+def my_names(site: Site) -> list[str]:
+    reply = site.get("/api/my-list")
+    assert reply.status_code == 200
+    return [one["ticker"] for one in reply.json()["companies"]]
+
+
+def put_file(site: Site, company_keys: Any) -> None:
+    """A list file that this run of the application did not write: it is there at the start."""
+    content = json.dumps({"company_keys": company_keys}).encode()
+    site.run(site.files.put, "facts", KEPT, content, overwrite=True)
+
+
+@pytest.fixture
+def list_reads(site: Site, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The paths of the list files of users that the test reads, in their order."""
+    get = site.files.get
+    paths: list[str] = []
+
+    async def counted(area: Any, path: str) -> bytes:
+        if path.startswith("user_lists/"):
+            paths.append(path)
+        return await get(area, path)
+
+    monkeypatch.setattr(site.files, "get", counted)
+    return paths
+
+
 def test_a_linked_account_tries_to_change_its_list(site: Site) -> None:
     reply = site.get("/api/my-list").json()
     check_api("MyList", reply)
@@ -714,6 +810,130 @@ def test_another_users_list(site: Site) -> None:
     assert site.get("/api/my-list", user_key=KEEPER.user_key).json()["companies"] == []
     other = {"company_keys": [], "user_key": KEEPER.user_key}
     failed(site.client.put("/api/my-list", json=other), 422, "invalid_request")
+    # Each of the two kept lists goes to its own user.
+    assert put(site, [BANK]).status_code == 200
+    assert my_names(site) == ["ZZBK"]
+    site.user = KEEPER
+    assert my_names(site) == ["ZZRL"]
+
+
+def test_the_list_of_a_user_is_read_once(site: Site, list_reads: list[str]) -> None:
+    site.user = KEEPER
+    put_file(site, [RAIL])
+    for _ in range(2):
+        assert my_names(site) == ["ZZRL"]
+    # The other uses: the filter of the coverage list, and the starters with their lookup.
+    assert tickers(coverage(site, mine=True)) == ["ZZRL"]
+    assert site.get("/api/starters", screen="coverage").json()["items"]
+    assert list_reads == [KEPT]
+
+
+def test_a_user_without_a_list_file(site: Site, list_reads: list[str]) -> None:
+    site.user = KEEPER
+    for _ in range(2):
+        assert site.get("/api/my-list").json() == {"editable": True, "companies": []}
+    assert coverage(site, mine=True)["rows"] == []
+    assert list_reads == [KEPT]
+    assert site.run(site.files.list, "facts", "user_lists/") == []
+
+
+def test_a_changed_list_is_used_at_once(site: Site, list_reads: list[str]) -> None:
+    site.user = KEEPER
+    put_file(site, [RAIL])
+    assert my_names(site) == ["ZZRL"]
+    for company_keys, shown in (([BANK, RAIL], ["ZZBK", "ZZRL"]), ([], []), ([RAIL], ["ZZRL"])):
+        assert put(site, company_keys).status_code == 200
+        assert my_names(site) == shown
+        assert tickers(coverage(site, mine=True)) == shown
+    assert list_reads == [KEPT]  # the read before the first change, and none after a change
+    assert json.loads(site.run(site.files.get, "facts", KEPT)) == {"company_keys": [RAIL]}
+
+
+def test_a_list_that_could_not_be_stored(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    site.user = KEEPER
+    assert put(site, [RAIL]).status_code == 200
+
+    async def refuse(*_: Any, **__: Any) -> None:
+        raise Unavailable("The file store did not answer.")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(site.files, "put", refuse)
+        failed(put(site, [BANK]), 500, "service_problem")
+    assert my_names(site) == ["ZZRL"]
+
+
+def test_a_save_whose_reply_was_lost(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    site.user = KEEPER
+    assert put(site, [RAIL]).status_code == 200
+    stored = site.files.put
+
+    async def lost(*args: Any, **values: Any) -> None:
+        await stored(*args, **values)
+        raise Unavailable("The reply of the file store was lost.")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(site.files, "put", lost)
+        failed(put(site, [BANK]), 500, "service_problem")
+    # The store holds the new list, so the next use reads it and does not give the old one.
+    assert my_names(site) == ["ZZBK"]
+
+
+def test_a_company_of_a_kept_list_becomes_restricted(
+    site: Site, clock: TestClock, list_reads: list[str]
+) -> None:
+    def starters_on_it() -> list[str]:
+        texts = [one["text"] for one in site.get("/api/starters", screen="ask").json()["items"]]
+        assert texts
+        return [text for text in texts if "ZZPL" in text or "Pipelines" in text]
+
+    site.user = KEEPER
+    assert put(site, [PIPELINES, RAIL]).status_code == 200
+    reply = coverage(site, mine=True)
+    assert (tickers(reply), reply["restricted_count"]) == (["ZZPL", "ZZRL"], 0)
+    assert [row["rating_code"] for row in reply["rows"]] == [code(2), code(1)]
+    assert starters_on_it()
+    clock.set(clock.moment.replace(day=27))  # Sample Pipelines Co. is restricted now
+    site.run(site.files.stat, "facts", RESTRICTED)
+    reply = coverage(site, mine=True)
+    assert (tickers(reply), reply["restricted_count"]) == (["ZZPL", "ZZRL"], 1)
+    assert [row["rating_code"] for row in reply["rows"]] == [None, code(1)]
+    assert not starters_on_it()
+
+    # The same list, and a role that may not read equity research.
+    row = {"role": "trading", "research_areas": ["economics"], "doc_kinds": None}
+    site.run(put_rows, site.files, ENTITLEMENTS, [row])
+    site.user = KEEPER.model_copy(update={"role": "trading"})
+    assert coverage(site, mine=True)["rows"] == []
+    assert my_names(site) == ["ZZPL", "ZZRL"]  # listed like any other company, with no mark
+    assert list_reads == []  # the kept list at every use, and the rules of that moment on it
+
+
+def test_the_oldest_kept_list_goes_first(
+    site: Site, list_reads: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert lookups._USER_LISTS_KEPT == 1024  # the number of docs/specs/11-lookups.md
+    monkeypatch.setattr(lookups, "_USER_LISTS_KEPT", 2)
+    users = [KEEPER.model_copy(update={"user_key": f"u_sample0p0{n}"}) for n in (2, 3, 4)]
+    for user in (users[0], users[1], users[2], users[1], users[0]):
+        site.user = user
+        assert my_names(site) == []
+    # The second user was kept when the third came, and the first, the oldest, was not.
+    read = [users[0], users[1], users[2], users[0]]
+    assert list_reads == [lookups.user_list_path(user) for user in read]
+    # A changed list keeps its place: the older list of the third user does not go for it.
+    assert put(site, [RAIL]).status_code == 200
+    site.user = users[2]
+    assert my_names(site) == []
+    assert len(list_reads) == len(read)
+
+
+def test_a_list_file_that_is_not_valid_is_not_kept(site: Site, list_reads: list[str]) -> None:
+    site.user = KEEPER
+    put_file(site, RAIL)  # one key, and no list of keys
+    failed(site.get("/api/my-list"), 500, "service_problem")
+    put_file(site, [RAIL])
+    assert my_names(site) == ["ZZRL"]
+    assert list_reads == [KEPT, KEPT]
 
 
 def typed(site: Site, text: str) -> list[str]:

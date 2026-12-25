@@ -402,16 +402,36 @@ paths:
       tags: [reports]
       operationId: getReportFile
       summary: The PDF of one live report, for the viewer.
+      description: >
+        A request with the header `If-None-Match` comes from a page that holds
+        the file already. When the header names the `ETag` of the file, the
+        reply is 304 and the page shows its copy. The rules for 403 and 404
+        come first, with or without the header.
       parameters:
         - { $ref: "#/components/parameters/DocumentId" }
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
       responses:
         "200":
           description: >
             The PDF of the live version, with `Content-Disposition: inline`
             and `X-Content-Type-Options: nosniff`.
+          headers:
+            ETag:
+              description: The SHA-256 of the file that was loaded, in quotes.
+              schema: { type: string }
           content:
             application/pdf:
               schema: { type: string, format: binary }
+        "304":
+          description: >
+            The file is the one that `If-None-Match` names. No body.
+          headers:
+            ETag:
+              description: The tag of the 200 reply.
+              schema: { type: string }
         "401": { $ref: "#/components/responses/NotSignedIn" }
         "403":
           description: >

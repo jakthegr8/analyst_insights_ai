@@ -747,8 +747,8 @@ async def test_a_list_with_no_price_and_target(web: Any, loaded: Any) -> None:
     assert starters(web, "coverage") == [UPSIDE]
     # A user who keeps no list: no company, so no upside.
     assert starters(web, "coverage", user=P02) == []
-    path = f"user_lists/{P02.user_key}.json"
-    await loaded.put("facts", path, json.dumps({"company_keys": ["ZZRL:XZZA"]}).encode())
+    kept = {"company_keys": ["ZZRL:XZZA"]}
+    assert web.put("/api/my-list", json=kept, headers=as_user(P02)).status_code == 200
     assert UPSIDE in starters(web, "coverage", user=P02)
 
 

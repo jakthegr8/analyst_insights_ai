@@ -29,6 +29,7 @@ def _check_usage(usage: Usage | None) -> None:
     assert usage is not None
     assert usage.model and usage.model_version
     assert usage.input_tokens > 0 and usage.output_tokens > 0
+    assert 0 <= usage.cached_input_tokens <= usage.input_tokens  # a part of the input
 
 
 async def test_an_embedding_has_1024_numbers_and_keeps_the_order(models: Models) -> None:

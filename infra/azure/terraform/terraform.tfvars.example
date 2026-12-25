@@ -10,10 +10,14 @@ allowed_ips = ["203.0.113.7/32"]
 # them: the daily cost limit counts with them. These are the list prices of the default
 # deployments in Sweden Central on 2026-12-24. Read the prices of your region and your models
 # at https://prices.azure.com/api/retail/prices: a price there is for 1,000 tokens.
+# `cached_input` is optional: the price of an input token that the service read from its prompt
+# cache. Without it, such a token counts at the price of `input`. The values here are the meters
+# "gpt 4.1 mini cached Inp regnl Tokens" and "gpt 4o 1120 cached Inp regnl Tokens" of the same
+# source for Sweden Central, read on 2026-12-25.
 model_prices_usd_per_token = {
-  chat-small  = { input = 0.000000484, output = 0.000001936 }
-  chat-load   = { input = 0.000000484, output = 0.000001936 }
-  chat-writer = { input = 0.000003025, output = 0.0000121 }
+  chat-small  = { input = 0.000000484, output = 0.000001936, cached_input = 0.000000121 }
+  chat-load   = { input = 0.000000484, output = 0.000001936, cached_input = 0.000000121 }
+  chat-writer = { input = 0.000003025, output = 0.0000121, cached_input = 0.000001513 }
   embedding   = { input = 0.000000158, output = 0 }
 }
 

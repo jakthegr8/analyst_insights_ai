@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -114,9 +114,14 @@ export class ApiService {
     return this.http.get<ReportDetail>(`/api/reports/${encodeURIComponent(documentId)}`);
   }
 
-  /** The PDF of a report. */
-  getReportFile(documentId: string): Observable<Blob> {
+  /**
+   * The PDF of a report. With the tag of a file that the page holds, the server replies 304 for
+   * that file: `HttpClient` gives a 304 as an error.
+   */
+  getReportFile(documentId: string, ifNoneMatch?: string): Observable<HttpResponse<Blob>> {
     return this.http.get(`/api/reports/${encodeURIComponent(documentId)}/file`, {
+      headers: ifNoneMatch ? { 'If-None-Match': ifNoneMatch } : {},
+      observe: 'response',
       responseType: 'blob',
     });
   }

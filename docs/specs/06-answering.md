@@ -361,6 +361,14 @@ other word in the place of a name, also the key of a passage, names a passage th
 The facts card is the list of the `fact` items of the turn, as JSON. Code builds it from the
 lookups and the report boxes, puts it into the writer prompt and stores it in `turn.facts`.
 
+The user prompt of the writer SHALL hold its parts in this order: the passages, the facts card,
+the task, the question, the companies. What repeats stands first. Two turns on one version of a
+report that send the same passages send the same start of the prompt, and the model service
+reads a start that it has seen a short time before from its cache, at a lower price and in less
+time. The file of the prompt names the parts in the same order. That cache holds the reading of
+a start of a prompt, and no reply: the service writes every reply anew, from a prompt that code
+built after the filters of the turn. This is not the answer cache that NFR-042 forbids.
+
 #### Scenario: A value from a lookup
 
 - **WHEN** a claim gives a rating or a price target of the facts card
@@ -400,6 +408,13 @@ lookups and the report boxes, puts it into the writer prompt and stores it in `t
 
 - **WHEN** a claim names `p9` after 3 passages were sent, or names a passage by its key
 - **THEN** the claim fails check 1, as a claim does that cites a passage that was not sent
+
+#### Scenario: Two questions on one report
+
+- **WHEN** two different questions are asked on one version of a report, and the writer gets the
+  same passages for both
+- **THEN** the two writer prompts are equal from the first character to the end of the passages
+- **AND** a summary of that report that the writer writes starts with the same text
 
 #### Scenario: A calculation
 
@@ -735,6 +750,57 @@ It sends `summary_short` only when the user asks for a summary of a report that 
 - **THEN** the writer gets the top passages of each section
 - **AND** the answer starts with the notice `partial_summary`, and each block has the label
   `partial`
+
+### Requirement: The passage file of a report is read once, and screened at every turn
+
+The paths D, E and I SHALL keep a passage file that they have read in the memory of the
+process, so the passage file of a report version is read and checked once and not at every turn
+on that report. The key of a kept file is the `document_id`, the `version` and the `load_job_id`
+of the catalogue row. The loader writes a passage file again only under a new version or in a
+new run, so a report that is loaded again is read again. A file is kept with every passage that
+the store holds, and without the vectors, which no turn reads.
+
+A kept file SHALL decide nothing about what a turn may show. The rules of `getReport` in
+[11-lookups.md](11-lookups.md) for a report that the user may not read, and for a restricted
+one, SHALL be applied at every turn, before a kept file is used. The passages whose
+`company_keys` hold a restricted company SHALL be left out at every turn, by the restricted list
+of that moment.
+
+At most 32 files are kept, and the oldest goes first. A file that is missing or not valid is not
+kept: the turn ends with the decline `service_problem`, and the next turn reads again. No text
+that a model wrote for a turn is kept: this is not the answer cache that NFR-042 forbids.
+
+`shortcut: a passage file that is changed by hand in the store, and not by the loader, is not
+noticed: the kept file is used until the application starts again or the report is loaded
+again. Each process keeps its own files. The number 32 is a first value: set it again when the
+memory of a process is measured.`
+
+#### Scenario: A second turn on a report reads no passage file
+
+- **WHEN** a user asks for the stored summary of a report, then asks a question on it, then asks
+  for a longer summary
+- **THEN** the first turn reads the passage file of the report, and the later turns read none
+- **AND** a later turn gets the same passages as an earlier one, and its timings hold `load`
+
+#### Scenario: A report that was loaded again is read again
+
+- **WHEN** the catalogue row of a report gets a new `load_job_id`, or a new `version`
+- **THEN** the next turn on the report reads the passage file again, and uses what it holds now
+
+#### Scenario: A company that was restricted after the file was kept
+
+- **WHEN** the passage file of a report is kept, and then a company that the report names
+  becomes restricted
+- **THEN** the next turn on the report declines with `restricted`, and shows no text of the file
+- **AND** a turn that had accepted the report before the restriction started leaves out the
+  passages on that company
+- **AND** when the restriction ends, a turn gets those passages again from the kept file
+
+#### Scenario: A kept file of a report that another user may not read
+
+- **WHEN** the passage file of a report is kept after the turn of one user, and a turn on that
+  report then runs for a user whose role may not read it
+- **THEN** that turn declines, shows no text of the file, and reads no passage file
 
 ### Requirement: Finding reports needs no writer
 

@@ -62,7 +62,7 @@ describe('ReportViewerComponent', () => {
 
   beforeEach(() => {
     doubles = serviceDoubles();
-    doubles.api.getReportFile.and.returnValue(of(file));
+    doubles.files.get.and.returnValue(of(file));
     pdf = jasmine.createSpyObj<NgxExtendedPdfViewerService>('pdf', ['find']);
     TestBed.configureTestingModule({
       declarations: [ReportViewerComponent, StubPdfComponent],
@@ -72,7 +72,7 @@ describe('ReportViewerComponent', () => {
 
   it('opens the file of the report at the page, with no inline script', () => {
     open({ page: 3 });
-    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
+    expect(doubles.files.get).toHaveBeenCalledOnceWith('RPT000123');
     expect(library().src).toBe(file);
     expect(library().page).toBe(3);
     expect(library().useInlineScripts).toBeFalse();
@@ -145,10 +145,10 @@ describe('ReportViewerComponent', () => {
   });
 
   it('A call fails: the file cannot be loaded, and the user tries again', () => {
-    doubles.api.getReportFile.and.returnValue(throwError(() => new Error('500')));
+    doubles.files.get.and.returnValue(throwError(() => new Error('500')));
     open();
     expect(page(fixture).text('viewer-failed')).toContain('This could not be loaded.');
-    doubles.api.getReportFile.and.returnValue(of(file));
+    doubles.files.get.and.returnValue(of(file));
     page(fixture).all('viewer-failed')[0].querySelector('button')!.click();
     fixture.detectChanges();
     expect(library().src).toBe(file);
@@ -156,7 +156,7 @@ describe('ReportViewerComponent', () => {
 
   it('is on the page before the file, with no document: its code loads meanwhile', () => {
     const request = new Subject<Blob>();
-    doubles.api.getReportFile.and.returnValue(request);
+    doubles.files.get.and.returnValue(request);
     open({ page: 3 });
     expect(library().src).toBeUndefined();
     expect(library().page).toBe(3);
@@ -172,7 +172,7 @@ describe('ReportViewerComponent', () => {
 
   it('Another report in the same part: a new viewer of the library, with no earlier file', () => {
     const second = new Subject<Blob>();
-    doubles.api.getReportFile.and.returnValues(of(file), second);
+    doubles.files.get.and.returnValues(of(file), second);
     open();
     pagesLoaded();
     const first = library();
@@ -198,23 +198,23 @@ describe('ReportViewerComponent', () => {
     request.complete();
     fixture.detectChanges();
     expect(library().src).toBe(file);
-    expect(doubles.api.getReportFile).not.toHaveBeenCalled();
+    expect(doubles.files.get).not.toHaveBeenCalled();
   });
 
   it('A call fails: a started request failed before the viewer came, and the user tries again', () => {
     open({ startedFile: new StartedFile('RPT000123', throwError(() => new Error('500'))) });
     expect(page(fixture).text('viewer-failed')).toContain('This could not be loaded.');
-    expect(doubles.api.getReportFile).not.toHaveBeenCalled();
+    expect(doubles.files.get).not.toHaveBeenCalled();
     page(fixture).all('viewer-failed')[0].querySelector('button')!.click();
     fixture.detectChanges();
-    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
+    expect(doubles.files.get).toHaveBeenCalledOnceWith('RPT000123');
     expect(library().src).toBe(file);
   });
 
   it('asks for the file itself when the started request is of another report', () => {
     const other = new Subject<Blob>();
     open({ startedFile: new StartedFile('RPT000124', other) });
-    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
+    expect(doubles.files.get).toHaveBeenCalledOnceWith('RPT000123');
     other.next(new Blob(['%PDF other']));
     fixture.detectChanges();
     expect(library().src).toBe(file);

@@ -242,6 +242,11 @@ ways from run to run. `shortcut: a reasoning model refuses a temperature, so a d
 fails at its first call. Make the temperature a setting of the deployment when such a model is
 used.`
 
+The cached input tokens of `Usage` SHALL be `prompt_tokens_details.cached_tokens` of the usage
+that the service reports, for a call of `structured` and for a stream, and 0 when the service
+reports no such number. The service caches the start of a prompt by itself: the adapter sends no
+parameter for it.
+
 #### Scenario: An embedding
 
 - **WHEN** `embed` is called with two texts
@@ -262,6 +267,13 @@ used.`
 - **THEN** the adapter gives each item when its whole object arrived and is valid against the
   item schema
 - **AND** the last item holds `data=None` and the usage of the call
+
+#### Scenario: The service reports cached tokens
+
+- **WHEN** the usage of a call holds `prompt_tokens_details.cached_tokens`, for `structured` or
+  at the end of a stream
+- **THEN** the usage that the adapter returns holds that number as its cached input tokens
+- **AND** it holds 0 when the service gives no details, or no number in them
 
 ### Requirement: The support check returns a score from one call
 
@@ -299,12 +311,20 @@ count characters of the text as Python counts them.
 
 When `adapters` names a models adapter that is not a fake, `app/main.py` SHALL refuse to start
 when a deployment of `azure_deployments` has no entry in `model_prices_usd_per_token`, or an
-entry with no `input` or no `output` price. The daily cost cap counts a missing price as 0.
+entry with no `input` or no `output` price. The daily cost cap counts a missing price as 0. An
+entry MAY also hold a `cached_input` price
+([08-turns-and-records.md](08-turns-and-records.md)): the start accepts an entry with it and an
+entry without it.
 
 #### Scenario: A deployment with no price
 
 - **WHEN** the settings name the deployment `chat-small` for the writer and hold no price for it
 - **THEN** the start fails, and the error names the deployment
+
+#### Scenario: A price with a cached value
+
+- **WHEN** the price of `chat-small` holds `input`, `output` and `cached_input`
+- **THEN** the application starts, as it does with a price of `input` and `output` only
 
 ## Known limits
 

@@ -5,6 +5,7 @@ import { NEVER } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { Checks, FeedbackRequest, Source, Suggestion, Turn } from '../../core/api.types';
+import { ReportFilesService } from '../../core/report-files.service';
 import { TurnRunnerService } from '../../core/turn-runner.service';
 import { AskEvent } from '../answer/ask-box.component';
 import { SourcesComponent } from '../answer/sources.component';
@@ -84,7 +85,6 @@ export const ANSWER_STUBS = [
 export function serviceDoubles() {
   const api = jasmine.createSpyObj<ApiService>('ApiService', {
     getReport: NEVER,
-    getReportFile: NEVER,
     listStarters: NEVER,
     getReportFacets: NEVER,
     listReports: NEVER,
@@ -101,13 +101,15 @@ export function serviceDoubles() {
     run: NEVER,
     follow: NEVER,
   });
+  const files = jasmine.createSpyObj<ReportFilesService>('ReportFilesService', { get: NEVER });
   const loader = jasmine.createSpyObj<NgxUiLoaderService>('NgxUiLoaderService', ['start', 'stop']);
   const providers = [
     { provide: ApiService, useValue: api },
+    { provide: ReportFilesService, useValue: files },
     { provide: TurnRunnerService, useValue: runner },
     { provide: NgxUiLoaderService, useValue: loader },
   ];
-  return { api, runner, loader, providers };
+  return { api, files, runner, loader, providers };
 }
 
 /** The elements of a test identifier, and their text with single spaces. */

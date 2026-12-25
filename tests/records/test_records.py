@@ -11,7 +11,7 @@ from app.models.answer import Claim, RouterOutput, Source, Turn
 from app.models.records import CheckResult, ClaimResult, ClauseModel, EventRecord, Retrieved
 from app.records import store
 from app.turns.release import Emit
-from contracts.ports import FileExists
+from contracts.ports import FileExists, Usage
 from tests.contract.schemas import check, check_api
 from tests.turns.support import P01, P02, answers, as_user, block, declines, put_rows, records
 
@@ -140,6 +140,26 @@ def test_a_turn_on_the_fakes(web: Any, loaded: Any, run_as: Any) -> None:
     assert record["tokens"]["writer"] == {"input": 120, "output": 30}
     assert record["tokens"]["suggester"]["input"] > 0  # as the fake suggester reported it
     assert record["versions"]["models"] == {"writer": "fake 1", "suggester": "fake 1"}
+
+
+def test_cached_input_tokens_reach_the_record(
+    web: Any, loaded: Any, run_as: Any, ports: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: Cached input tokens reach the record."""
+    tokens = {"writer": {"input": 1_356, "output": 30, "cached": 1_152}}
+    run_as(answers(models={"writer": "fake 1"}, tokens=tokens, passages=FULL["passages"]))
+    web.ask_and_wait()
+    (record,) = records(loaded, "turns").values()
+    check("records", "turn_record", record)
+    assert record["tokens"]["writer"] == tokens["writer"]
+    # The suggester is called for the turn. The fake reports no cached token.
+    assert record["tokens"]["suggester"]["cached"] == 0
+    # A model service that read a part of the prompt of the suggester from its cache.
+    reported = Usage("fake", "1", 1_356, 9, cached_input_tokens=1_152)
+    monkeypatch.setattr(ports.models, "_usage", lambda *_: reported)
+    web.ask_and_wait(headers=as_user(P02))
+    record = next(r for r in records(loaded, "turns").values() if r["user_key"] == P02.user_key)
+    assert record["tokens"]["suggester"] == {"input": 1_356, "output": 9, "cached": 1_152}
 
 
 async def test_a_record_is_never_changed(loaded: Any, web: Any, run_as: Any) -> None:

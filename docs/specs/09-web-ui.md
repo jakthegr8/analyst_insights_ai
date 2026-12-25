@@ -39,9 +39,10 @@ S7 builds these. S8 uses them and changes none.
 | `aia-sources` | `sources`, `active` | `openReport`, `choose` (the number of a source), `leave` (Escape on a source) | The source list, one box for each report: its title, kind, date and analyst, a row for each passage with number, pages and quote, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
 | `aia-checks` | `checks` | | The five lines of "Checks on this turn", each with one line that says what the check does. `checkSummary` gives the result in one line |
 | `aia-suggestions` | `items`, `ended` (false while the turn runs) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions". The look of the switch is the class `aia-switch` of `styles.css` |
-| `aia-report-viewer` (S8) | `document_id`, `page`, `highlight`, `startedFile` (not required: a request for the file that the screen started before the viewer was on the page) | `pageChange` | The PDF from `getReportFile`, opened at a page. It takes the reply of `startedFile` once, for its first load of that report, and calls `getReportFile` itself for every other load and for "Try again" |
+| `aia-report-viewer` (S8) | `document_id`, `page`, `highlight`, `startedFile` (not required: a request for the file that the screen started before the viewer was on the page) | `pageChange` | The PDF of the report, opened at a page. It takes the reply of `startedFile` once, for its first load of that report, and asks `ReportFilesService` itself for every other load and for "Try again" |
 | `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, stop, ask again, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, the wait after too many questions, and the conversation in the address. `#/ask` and `#/chat` use it |
 | `ConversationListService` | | The conversations of the user | Reads `listConversations` once for all readers, and forgets the list at sign-out |
+| `ReportFilesService` | `document_id` | The file of the report | The one caller of `getReportFile`. It asks the server at every use, and keeps the files that it got in the memory of the page: the requirement on the report screen has the rules |
 
 ## Requirements
 
@@ -515,8 +516,27 @@ The screen SHALL ask for the file with `getReportFile` at the same moment as `ge
 file loads while the screen waits for the report. The viewer takes that request once, for its
 first load of the report. The screen SHALL cancel the request, and drop a reply that has come,
 when `getReport` fails, when another report opens and when the screen closes. Each open of a
-report SHALL ask for the file again: the screen keeps no file, because a report can be withdrawn
-or restricted in between.
+report SHALL ask the server for the file again, because a report can be withdrawn or restricted
+in between: the server decides at each open ([11-lookups.md](11-lookups.md)).
+
+The page SHALL keep the files that it got, so a second open of a report in one page session
+transfers no file: in December 2026 a file of 526 kB took 0.46 s on the deployed application.
+The request for a file that the page holds carries the `ETag` of that file in `If-None-Match`.
+On a reply 304 the viewer shows the kept file. On a reply 200 the viewer shows the file of the
+reply, and the page keeps it in place of the other. The page SHALL drop the kept file of a
+report when the request ends in any other way: a reply 403 or 404, a fault, or a request that
+the screen cancelled before its reply. So a file is shown a second time only after the server
+allowed that open.
+
+The files are kept in the memory of the page only: a reload of the page drops them. The cache
+of the browser keeps no file, because every API reply carries `no-store`
+([03-accounts-and-sessions.md](03-accounts-and-sessions.md)), and the page writes none to a
+storage of the browser. The page keeps the files of 5 reports at most, and 64 MB together at
+most: the file that was used longest ago goes first. A file of more than 64 MB is not kept, and
+neither is a file with no `ETag`. The page SHALL drop every kept file when the user signs out,
+when the session ends and when another user signs in. A kept file is the file of the report
+itself, as the server sent it, and no text that a model wrote for a turn: this is not the
+answer cache that NFR-042 forbids.
 
 The screen SHALL ask for the starter questions with `listStarters` at that moment too: the call
 needs the number of the report only. The question box shows them when the report is there. The
@@ -551,6 +571,36 @@ viewer shows "Loading the report…" over an empty box.
 - **WHEN** the user opens a second report while the file of the first one loads
 - **THEN** the request of the first report is cancelled, and the viewer never shows its file
 - **AND** the screen asks for the file of the second report
+
+#### Scenario: A report is opened a second time
+
+- **WHEN** the user opens a report that the page showed before, in the same page session
+- **THEN** the request for the file carries the `ETag` of the kept file, and the server replies
+  304 with no body
+- **AND** the viewer shows the kept file
+- **AND** when the server sends a file, the viewer shows that file, and the page keeps it in
+  place of the other
+
+#### Scenario: A kept file of a report that was withdrawn
+
+- **WHEN** the page holds the file of a report, and the report was withdrawn or restricted
+  after that
+- **THEN** the server replies 404 or 403 to the request with the tag, and the page drops the
+  file
+- **AND** the page drops it too when the request fails, or is cancelled before its reply
+
+#### Scenario: More files than the page keeps
+
+- **WHEN** the page holds the files of 5 reports and gets a sixth, or the kept files pass
+  64 MB together
+- **THEN** the page drops the file that was used longest ago
+- **AND** a file of more than 64 MB is not kept
+
+#### Scenario: The kept files go at sign-out
+
+- **WHEN** the user signs out, the session ends, or another user signs in
+- **THEN** the page holds no file, and a file that is on its way is not kept
+- **AND** the next open of a report gets the whole file
 
 #### Scenario: The summary
 

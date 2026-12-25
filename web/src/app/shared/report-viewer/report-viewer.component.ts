@@ -12,7 +12,7 @@ import {
 import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
 import { Observable, ReplaySubject, Subscription } from 'rxjs';
 
-import { ApiService } from '../../core/api.service';
+import { ReportFilesService } from '../../core/report-files.service';
 
 /**
  * A request for the file of a report that a screen starts before the viewer is on the page.
@@ -55,7 +55,7 @@ export class StartedFile {
   styleUrls: ['./screen.css', './report-viewer.component.css'],
 })
 export class ReportViewerComponent implements OnChanges, OnDestroy {
-  private readonly api = inject(ApiService);
+  private readonly files = inject(ReportFilesService);
   private readonly pdf = inject(NgxExtendedPdfViewerService);
   private readonly zone = inject(NgZone);
 
@@ -96,9 +96,9 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
     this.failed = false;
     this.pageCount = 0;
     // A started request serves the first load of its report only: "Try again" and a load of
-    // another report ask for the file again, so no file is shown a second time.
+    // another report ask the server again, which decides each time that a file is shown.
     const reply =
-      this.startedFile?.take(this.document_id) ?? this.api.getReportFile(this.document_id);
+      this.startedFile?.take(this.document_id) ?? this.files.get(this.document_id);
     this.loading = reply.subscribe({
       next: (file) => (this.file = file),
       error: () => (this.failed = true),

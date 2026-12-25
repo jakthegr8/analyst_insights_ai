@@ -228,13 +228,18 @@ def _ms(since: datetime) -> int:
 
 
 def cost_usd(outcome: TurnOutcome) -> float:
-    """Tokens times the price of the model of each role. A model with no price costs 0."""
+    """Tokens times the price of the model of each role. A model with no price costs 0.
+    A cached input token costs the price of `cached_input` when the model has one."""
     total = 0.0
     for role, tokens in outcome.tokens.items():
         model = outcome.models.get(role, "").rsplit(" ", 1)[0]  # "<name> <version>"
         prices = settings.model_prices_usd_per_token.get(model, {})
-        total += tokens["input"] * prices.get("input", 0) + tokens["output"] * prices.get(
-            "output", 0
+        input_price = prices.get("input", 0)
+        cached = tokens.get("cached", 0)
+        total += (
+            (tokens["input"] - cached) * input_price
+            + cached * prices.get("cached_input", input_price)
+            + tokens["output"] * prices.get("output", 0)
         )
     return total
 

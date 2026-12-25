@@ -276,6 +276,19 @@ shared store before a second instance runs.`
 The record SHALL hold the tokens per role and a cost in US dollars: tokens times the price of
 each model in the settings. A model with no price in the settings costs 0.
 
+The tokens of a role are `input`, `output` and `cached`. `cached` is the part of `input` that
+the model service read from its prompt cache. A record from before this rule holds no `cached`:
+code that reads the tokens of a record SHALL count a missing `cached` as 0.
+
+The price of a model holds `input` and `output`, and MAY hold `cached_input`. With
+`cached_input`, the cost of a role SHALL be (`input` − `cached`) × the `input` price + `cached` ×
+the `cached_input` price + `output` × the `output` price. Without it, a cached token costs the
+`input` price.
+
+`shortcut: a token that the service writes to its prompt cache costs the input price here. The
+models in use bill no more for it. Count the written tokens, with a price of their own, when a
+deployment gets a model that bills its cache writes.`
+
 `shortcut: the writer gives its tokens as the last item of its stream. An answer that stops
 before that item is used holds no writer tokens, so its cost is too low. Let the adapter report
 them if stops become common.`
@@ -284,6 +297,19 @@ them if stops become common.`
 
 - **WHEN** a turn runs on the fake models
 - **THEN** `cost_usd` is 0 and the token counts are those that the fake reported
+
+#### Scenario: A cached start has its own price
+
+- **WHEN** a role used 1,356 input tokens, 1,152 of them cached, and its model has a
+  `cached_input` price
+- **THEN** the cost counts 204 tokens at the `input` price and 1,152 tokens at the
+  `cached_input` price
+
+#### Scenario: A price with no cached value
+
+- **WHEN** the model of that role has no `cached_input` price
+- **THEN** the cost counts all 1,356 input tokens at the `input` price
+- **AND** tokens with no `cached`, as an earlier record holds them, cost the same
 
 ### Requirement: The cost of a day has a cap
 

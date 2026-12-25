@@ -8,7 +8,7 @@ import pytest
 
 from app.settings import settings
 from app.turns import limits, runner
-from tests.turns.support import P02, answers, as_user, records
+from tests.turns.support import P02, answers, as_user, outcome, records
 
 HOURS_TO_MIDNIGHT = 15  # the fixed clock stands at 09:00 UTC
 
@@ -55,6 +55,37 @@ def test_the_limit_of_a_day(clock: Any, monkeypatch: pytest.MonkeyPatch) -> None
     assert limits.take_turn("u_1") == HOURS_TO_MIDNIGHT * 3600 - 6 * 60
     clock.advance(hours=HOURS_TO_MIDNIGHT)
     assert limits.take_turn("u_1") is None
+
+
+FULL_PRICE = 1_356 * 4e-07 + 100 * 1.6e-06  # every input token at the price of the input
+
+
+def cost_of(tokens: dict[str, int], cached_input: float | None = None) -> float:
+    """The cost of one router call. The model has a price for cached input when one is given."""
+    prices = settings.model_prices_usd_per_token
+    prices["priced model"] = {"input": 4e-07, "output": 1.6e-06}
+    if cached_input is not None:
+        prices["priced model"]["cached_input"] = cached_input
+    used = outcome(models={"router": "priced model 2025-01"}, tokens={"router": tokens})
+    return runner.cost_usd(used)
+
+
+def test_a_cached_start_has_its_own_price() -> None:
+    """Scenario: A cached start has its own price."""
+    tokens = {"input": 1_356, "output": 100, "cached": 1_152}
+    cost = cost_of(tokens, cached_input=1e-07)
+    assert cost == pytest.approx(204 * 4e-07 + 1_152 * 1e-07 + 100 * 1.6e-06)
+    assert cost < FULL_PRICE
+    # No token was cached: the price of the cached input counts for nothing.
+    assert cost_of(tokens | {"cached": 0}, cached_input=1e-07) == pytest.approx(FULL_PRICE)
+
+
+def test_a_price_with_no_cached_value() -> None:
+    """Scenario: A price with no cached value."""
+    assert cost_of({"input": 1_356, "output": 100, "cached": 1_152}) == pytest.approx(FULL_PRICE)
+    # As an earlier record holds the tokens: with no count of the cached ones.
+    for cached_input in (None, 1e-07):
+        assert cost_of({"input": 1_356, "output": 100}, cached_input) == pytest.approx(FULL_PRICE)
 
 
 def test_the_cap_is_reached(web: Any, loaded: Any, run_as: Any, log_lines: Any) -> None:

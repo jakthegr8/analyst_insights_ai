@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Response
 
 from app.api.errors import FORBIDDEN, INVALID, NOT_FOUND, NOT_SIGNED_IN, RESTRICTED, ApiError
 from app.auth.guards import require_user
@@ -20,6 +20,9 @@ from contracts.ports import FileMissing
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
 DocumentId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_\-]{1,64}$")]
+_FILE_TAG = {
+    "ETag": {"description": "The SHA-256 of the file, in quotes.", "schema": {"type": "string"}}
+}
 
 
 @contextmanager
@@ -91,16 +94,29 @@ async def get_report(document_id: DocumentId, user: User = Depends(require_user)
     responses={
         200: {
             "description": "The PDF of the live version.",
+            "headers": _FILE_TAG,
             "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+        },
+        304: {
+            "description": "The file is the one that `If-None-Match` names. No body.",
+            "headers": _FILE_TAG,
         },
         **NOT_SIGNED_IN,
         **RESTRICTED,
         **NOT_FOUND,
     },
 )
-async def get_report_file(document_id: DocumentId, user: User = Depends(require_user)) -> Response:
+async def get_report_file(
+    document_id: DocumentId,
+    if_none_match: Annotated[str | None, Header(alias="If-None-Match")] = None,
+    user: User = Depends(require_user),
+) -> Response:
     with _as_replies():
         report = lookups.readable_report(current_snapshot(), user.role, document_id)
+    tag = f'"{report.file_hash}"'
+    # A page that names this tag holds the file that was loaded: the store is not read for it.
+    if any(name.strip().removeprefix("W/") == tag for name in (if_none_match or "").split(",")):
+        return Response(status_code=304, headers={"ETag": tag, "Cache-Control": "no-store"})
     try:
         content = await ports().files.get("raw", f"reports/{report.document_id}.pdf")
     except FileMissing as error:
@@ -117,5 +133,6 @@ async def get_report_file(document_id: DocumentId, user: User = Depends(require_
             "Content-Disposition": "inline",
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "no-store",
+            "ETag": tag,
         },
     )

@@ -231,7 +231,12 @@ def _usage(deployment: str, model: str, usage: CompletionUsage | None) -> Usage:
     reports for the call: the name of the model with its version."""
     if usage is None:
         raise Unavailable(f"{_SERVICE} gave no token counts for the call")
-    return Usage(deployment, model, usage.prompt_tokens, usage.completion_tokens)
+    # shortcut: a write to the prompt cache is not counted: the models in use bill none. Read
+    # `cache_write_tokens` as well when a deployment gets a model that bills its cache writes.
+    details = usage.prompt_tokens_details
+    cached = (details.cached_tokens if details else 0) or 0  # the service may leave either out
+    cached = min(max(cached, 0), usage.prompt_tokens)  # a part of the input: never a cost under 0
+    return Usage(deployment, model, usage.prompt_tokens, usage.completion_tokens, cached)
 
 
 async def read_items(

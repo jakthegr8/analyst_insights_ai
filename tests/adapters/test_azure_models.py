@@ -508,6 +508,42 @@ async def test_a_stream_that_breaks_is_a_fault(models: AzureModels, no_network: 
         [item async for item in models.stream_items("writer", "Write.", "{}", ANSWER["claim"])]
 
 
+# --- Cached tokens -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("details", "cached"),
+    [
+        ({"cached_tokens": 1152, "audio_tokens": 0}, 1152),
+        ({"cached_tokens": 0}, 0),
+        ({"cached_tokens": None}, 0),
+        ({"cached_tokens": 5000}, 1356),  # never more than the input
+        ({}, 0),
+        (None, 0),  # the service gives no details
+    ],
+)
+async def test_the_service_reports_cached_tokens(
+    models: AzureModels, no_network: Wire, details: dict[str, Any] | None, cached: int
+) -> None:
+    """Scenario: The service reports cached tokens."""
+    usage: dict[str, Any] = {"prompt_tokens": 1356, "completion_tokens": 9, "total_tokens": 1365}
+    if details is not None:
+        usage["prompt_tokens_details"] = details
+    no_network.replies = [(200, _completion({"text": "A chart of carloads."}) | {"usage": usage})]
+    reply = await models.structured("describer", "Describe.", "{}", enrich._REPLY)
+    assert reply.usage == Usage("chat-describer", MODEL, 1356, 9, cached_input_tokens=cached)
+
+    stream = [*_recorded('{"items":[]}', usage=False), _chunk(usage=usage)]
+    no_network.replies = [(200, _sse(stream))]
+    items = [
+        item
+        async for item in models.stream_items("writer", "Write.", "{}", Claim.model_json_schema())
+    ]
+    assert items[-1].usage == Usage("chat-writer", MODEL, 1356, 9, cached_input_tokens=cached)
+    # The service caches the start of a prompt by itself: no call asks for it.
+    assert not any("cache" in name for request in (0, 1) for name in no_network.body(request))
+
+
 # --- Embeddings and tokens -----------------------------------------------------------------
 
 

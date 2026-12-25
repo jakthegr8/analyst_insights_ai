@@ -100,7 +100,10 @@ Full text: [ports.py](../contracts/ports.py). Requirements and the behaviour of 
 Prompts. The instructions of a call are its system prompt: a file in `app/prompts/` with a
 version. The user prompt is one JSON object that holds the data of the call and nothing else,
 written with `json.dumps(..., ensure_ascii=False)`. The fakes read the names below; a prompt may
-hold more.
+hold more. The user prompt of the writer starts with `passages`: what repeats between calls
+stands first, and the model service reads it from its prompt cache
+([specs/06-answering.md](specs/06-answering.md)). Each call returns its token counts with the
+cached part of the input ([specs/02-interfaces-and-fakes.md](specs/02-interfaces-and-fakes.md)).
 
 | Role | Names in the user prompt | Reply |
 |---|---|---|

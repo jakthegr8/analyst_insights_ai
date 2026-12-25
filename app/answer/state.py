@@ -179,9 +179,10 @@ class Answer:
 
     def used(self, role: str, usage: Usage) -> None:
         self.outcome.models[role] = f"{usage.model} {usage.model_version}"
-        tokens = self.outcome.tokens.setdefault(role, {"input": 0, "output": 0})
+        tokens = self.outcome.tokens.setdefault(role, {"input": 0, "output": 0, "cached": 0})
         tokens["input"] += usage.input_tokens
         tokens["output"] += usage.output_tokens
+        tokens["cached"] += usage.cached_input_tokens
 
     @contextmanager
     def timed(self, step: str) -> Iterator[None]:

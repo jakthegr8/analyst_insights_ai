@@ -107,10 +107,20 @@ model deployments and the price of each deployment. The setting `app_settings` a
 `AIA_` settings. The output `settings` gives the same values as `export` lines for a run on the
 machine of an engineer.
 
+A price holds `input` and `output`, and MAY hold `cached_input`
+([08-turns-and-records.md](08-turns-and-records.md)). A price value that is left out SHALL NOT
+reach the application: Terraform holds it as null, and the application refuses a null price.
+
 #### Scenario: The web application answers over HTTP/2
 
 - **WHEN** the Terraform files are read
 - **THEN** HTTP/2 is on for the web application
+
+#### Scenario: A price that leaves the cached value out
+
+- **WHEN** the Terraform files are read
+- **THEN** the price of a deployment takes `cached_input` as an optional value
+- **AND** the price setting of the application is made without the values that are null
 
 ### Requirement: One command deploys
 
@@ -160,7 +170,8 @@ An option that it does not know stops it before any call. So does a missing sett
 ## Known limits
 
 - One instance and one process. A second instance or a second worker process would each hold its
-  own sessions and its own limits. A restart, and so every deployment, signs everyone out.
+  own sessions, its own limits and its own "my names" lists: a list that was saved on one would
+  stay old on the other ([11-lookups.md](11-lookups.md)). A restart, and so every deployment, signs everyone out.
   A deployment also stops the application for the time of one start.
 - The front end of App Service sends every request from one address. The limit of sign-in tries
   for one address ([03-accounts-and-sessions.md](03-accounts-and-sessions.md)) then counts all

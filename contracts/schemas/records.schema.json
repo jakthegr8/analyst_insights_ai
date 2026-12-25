@@ -120,7 +120,7 @@
           }
         },
         "timings_ms": { "description": "Step name to milliseconds. Always holds `total`.", "type": "object", "required": ["total"] },
-        "tokens": { "description": "Role to input and output tokens.", "type": "object" },
+        "tokens": { "description": "Role to its tokens: `input`, `output` and `cached`, the part of `input` that the model service read from its prompt cache. An earlier record holds no `cached`.", "type": "object" },
         "cost_usd": { "type": "number", "minimum": 0 }
       },
       "examples": [

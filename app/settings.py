@@ -176,7 +176,10 @@ class Settings(BaseSettings):
     turns_per_day: int = 500
     cost_cap_usd_per_day: float = 20.0
     # Model name to US dollars for one token. A model with no price costs 0.
-    model_prices_usd_per_token: dict[str, dict[Literal["input", "output"], float]] = {}
+    # `cached_input` is optional: without it, a cached input token costs the price of `input`.
+    model_prices_usd_per_token: dict[
+        str, dict[Literal["input", "output", "cached_input"], float]
+    ] = {}
     records_retention_years: int = 7
     turn_events_kept_s: int = 10 * 60
     stream_quiet_comment_s: int = 15

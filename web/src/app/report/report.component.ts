@@ -8,6 +8,7 @@ import { Subscription } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
 import { ApiError, KeyFact, ReportDetail, Source, Suggestion } from '../core/api.types';
+import { ReportFilesService } from '../core/report-files.service';
 import { ViewService } from '../core/view.service';
 import { AskEvent } from '../shared/answer/ask-box.component';
 import { SourcesComponent } from '../shared/answer/sources.component';
@@ -23,6 +24,7 @@ import { TurnPlace } from '../shared/report-viewer/turn-place';
 })
 export class ReportComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly files = inject(ReportFilesService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
@@ -110,7 +112,7 @@ export class ReportComponent implements OnInit, OnDestroy {
     this.loader.start('report');
     // The file is asked for now, and not when the viewer is on the page: that is after the reply
     // of `getReport`. Each open asks again: a report can be withdrawn or restricted in between.
-    this.startedFile = new StartedFile(this.documentId, this.api.getReportFile(this.documentId));
+    this.startedFile = new StartedFile(this.documentId, this.files.get(this.documentId));
     // The starter questions need the number of the report only, so they are asked for now too.
     this.loadStarters();
     this.loading = this.api.getReport(this.documentId).subscribe({

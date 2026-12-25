@@ -75,6 +75,18 @@ def test_the_model_deployments_stay_in_the_region() -> None:
     assert len(small) == 2 and sum(small) <= 200
 
 
+def test_a_price_that_leaves_the_cached_value_out() -> None:
+    """Scenario: A price that leaves the cached value out."""
+    variables = (AZURE / "terraform" / "variables.tf").read_text()
+    start = variables.index('variable "model_prices_usd_per_token"')
+    price = variables[start : variables.index('variable "name"')]
+    assert "{ input = number, output = number, cached_input = optional(number) }" in price
+    # Terraform gives null for a value that is left out, and the application takes no null.
+    assert "AIA_MODEL_PRICES_USD_PER_TOKEN = jsonencode(local.prices)" in MAIN
+    (prices,) = re.findall(r"^  prices = \{\n.*?^  \}$", MAIN, re.S | re.M)
+    assert "in var.model_prices_usd_per_token" in prices and "if value != null" in prices
+
+
 def test_a_second_environment_starts_from_the_same_checkout() -> None:
     """The checkout keeps the state path of the environment that ran last. Without
     `-reconfigure` the start of Terraform refuses another path, or offers to move the state."""

@@ -282,7 +282,11 @@ async def _by_model(
     )
     usage = reply.usage
     turn.models["suggester"] = f"{usage.model} {usage.model_version}"
-    turn.tokens["suggester"] = {"input": usage.input_tokens, "output": usage.output_tokens}
+    turn.tokens["suggester"] = {
+        "input": usage.input_tokens,
+        "output": usage.output_tokens,
+        "cached": usage.cached_input_tokens,
+    }
 
     left = []
     for candidate in _Reply.model_validate(reply.data).candidates[

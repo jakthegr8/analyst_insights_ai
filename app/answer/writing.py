@@ -45,17 +45,18 @@ def no_evidence(a: Answer, *, in_report: bool) -> Declined:
 
 
 def _prompt(a: Answer, task: Task, passages: Sequence[Passage], names: Mapping[str, str]) -> str:
+    # What repeats stands first: the service reads a start that it has seen from its cache.
     return json.dumps(
         {
+            "passages": [
+                {field: p[field] for field in _FOR_THE_WRITER} | {"passage_id": name}
+                for name, p in zip(names, passages, strict=True)
+            ],
+            "facts": [fact.as_json() for fact in a.shown.facts],
             "task": task,
             "question": a.question or None,
             "companies": [
                 {"company_key": key, "name": a.company_name(key)} for key in a.company_keys
-            ],
-            "facts": [fact.as_json() for fact in a.shown.facts],
-            "passages": [
-                {field: p[field] for field in _FOR_THE_WRITER} | {"passage_id": name}
-                for name, p in zip(names, passages, strict=True)
             ],
         },
         ensure_ascii=False,

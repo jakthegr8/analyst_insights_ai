@@ -271,6 +271,7 @@ async def test_the_usage_names_the_fake_and_counts_its_tokens(fake: FakeModels) 
         prompt
     )
     assert usage.output_tokens == await fake.count_tokens('{"text": "Figure 1"}')
+    assert usage.cached_input_tokens == 0  # the fake has no prompt cache
     last: StreamItem | None = None
     async for item in fake.stream_items("writer", "s", json.dumps({"passages": []}), {}):
         last = item

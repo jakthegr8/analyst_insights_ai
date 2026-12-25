@@ -300,9 +300,9 @@ describe('ReportComponent', () => {
     const detail = new Subject<ReportDetail>();
     const file = new Subject<Blob>();
     doubles.api.getReport.and.returnValue(detail);
-    doubles.api.getReportFile.and.returnValue(file);
+    doubles.files.get.and.returnValue(file);
     show();
-    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
+    expect(doubles.files.get).toHaveBeenCalledOnceWith('RPT000123');
     expect(file.observed).toBeTrue();
     expect(viewer()).toBeUndefined();
 
@@ -315,20 +315,20 @@ describe('ReportComponent', () => {
     started.take('RPT000123')!.subscribe((blob) => taken.push(blob));
     expect(taken).toEqual([PDF]);
     expect(started.take('RPT000123')).toBeNull();
-    expect(doubles.api.getReportFile).toHaveBeenCalledTimes(1);
+    expect(doubles.files.get).toHaveBeenCalledTimes(1);
   });
 
   it('Another report opens before the file arrived: the first file is never shown', () => {
     const first = new Subject<Blob>();
     const second = new Subject<Blob>();
-    doubles.api.getReportFile.and.returnValues(first, second, first);
+    doubles.files.get.and.returnValues(first, second, first);
     open();
     doubles.api.getReport.and.returnValue(of({ ...REPORT, document_id: 'RPT000124' }));
     path.next(convertToParamMap({ document_id: 'RPT000124' }));
     fixture.detectChanges();
     expect(first.observed).toBeFalse();
     expect(viewer().document_id).toBe('RPT000124');
-    expect(doubles.api.getReportFile.calls.mostRecent().args).toEqual(['RPT000124']);
+    expect(doubles.files.get.calls.mostRecent().args).toEqual(['RPT000124']);
 
     const taken: Blob[] = [];
     const started = viewer().startedFile!;
@@ -340,7 +340,7 @@ describe('ReportComponent', () => {
 
     // A second open of the first report asks for its file again.
     path.next(convertToParamMap({ document_id: 'RPT000123' }));
-    expect(doubles.api.getReportFile.calls.allArgs()).toEqual([
+    expect(doubles.files.get.calls.allArgs()).toEqual([
       ['RPT000123'],
       ['RPT000124'],
       ['RPT000123'],
@@ -351,7 +351,7 @@ describe('ReportComponent', () => {
   it('A restricted report: the file request is cancelled, also when the report failed', () => {
     for (const reply of [refuse(403, 'restricted'), refuse(500, 'service_problem')]) {
       const file = new Subject<Blob>();
-      doubles.api.getReportFile.and.returnValue(file);
+      doubles.files.get.and.returnValue(file);
       doubles.api.getReport.and.returnValue(reply);
       show();
       expect(file.observed).toBeFalse();
@@ -362,7 +362,7 @@ describe('ReportComponent', () => {
 
   it('cancels the file request when the screen closes', () => {
     const file = new Subject<Blob>();
-    doubles.api.getReportFile.and.returnValue(file);
+    doubles.files.get.and.returnValue(file);
     open();
     expect(file.observed).toBeTrue();
     fixture.destroy();
@@ -530,7 +530,7 @@ describe('ReportComponent with its viewer', () => {
     const detail = new Subject<ReportDetail>();
     const file = new Subject<Blob>();
     doubles.api.getReport.and.returnValue(detail);
-    doubles.api.getReportFile.and.returnValue(file);
+    doubles.files.get.and.returnValue(file);
     TestBed.configureTestingModule({
       declarations: [ReportComponent, ReportViewerComponent, ...ANSWER_STUBS],
       imports: [RouterModule.forRoot([])],
@@ -560,6 +560,6 @@ describe('ReportComponent with its viewer', () => {
       HTMLElement & { src?: Blob }
     >('ngx-extended-pdf-viewer');
     expect(library?.src).toBe(PDF);
-    expect(doubles.api.getReportFile).toHaveBeenCalledOnceWith('RPT000123');
+    expect(doubles.files.get).toHaveBeenCalledOnceWith('RPT000123');
   });
 });

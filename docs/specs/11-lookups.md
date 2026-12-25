@@ -155,8 +155,9 @@ row. The loader writes a passage file again only under a new version or in a new
 report that is loaded again is read again. The rules for 404 and 403 SHALL be applied at every
 request, before a kept summary is used. At most 256 summaries are kept, and the oldest goes
 first. A summary that could not be read, because the file is missing or does not hold the
-passage, is not kept. Nothing else of a report is kept, and no text that a model wrote for a
-turn: this is not the answer cache that NFR-042 forbids.
+passage, is not kept. `getReport` keeps nothing else of a report. The turns on one report keep
+its passage file, by the rules of [06-answering.md](06-answering.md). No text that a model wrote
+for a turn is kept: this is not the answer cache that NFR-042 forbids.
 
 `shortcut: a passage file that is changed by hand in the store, and not by the loader, is not
 noticed: the kept summary is given until the application starts again or the report is loaded
@@ -211,14 +212,51 @@ again. Each process keeps its own summaries.`
 `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. The rules for 404 and 403 are
 those of `getReport`, and they are applied before a byte is read.
 
-`shortcut: the route sends the file that is in raw at that moment. Between a replaced file and
-its load, the viewer can show pages that the passages do not match. Run the loader directly
-after a file is replaced.`
+The reply SHALL carry `ETag`: the SHA-256 of the file that was loaded, in quotes. It is the
+`file_hash` of the catalogue row. A page that holds the file sends that tag in `If-None-Match`
+([09-web-ui.md](09-web-ui.md)). A request that names the tag SHALL get 304 with no body, with
+the same `ETag` and `Cache-Control: no-store`. The page then shows the file that it holds. The
+tag can stand alone, in a list with commas, or as a weak tag `W/"..."`. `*` names no file. The
+rules for 404 and 403 SHALL be applied at every request, before the tag is read: a request
+with a tag is refused as one with none. A 304 rests on the hash of the loaded file alone: no
+byte of the file in raw is read for it. The browser keeps no reply of the route: every reply
+carries `no-store`, the 304 too.
+
+`shortcut: the route sends only the bytes that were loaded. A file that is replaced in raw
+cannot be opened until it is loaded: the reply is 404. A page that holds the loaded file gets
+304 in that time, and shows the file that it holds. Run the loader directly after a file is
+replaced.`
 
 #### Scenario: A path in the identifier
 
 - **WHEN** the `document_id` of the request does not match its pattern
 - **THEN** the reply is 404, and no file is read
+
+#### Scenario: A request with the tag of the file
+
+- **WHEN** a request has the `ETag` of an earlier reply in `If-None-Match`: alone, as a weak
+  tag, or in a list
+- **THEN** the reply is 304 with no body, with that `ETag` and `Cache-Control: no-store`
+- **AND** no byte of the file is read
+
+#### Scenario: A tag of a report that the user may no longer read
+
+- **WHEN** a request has the tag of a report that was withdrawn or became restricted after the
+  earlier reply, or of a report that the role of the user may not read
+- **THEN** the reply is 404 `not_found` or 403 `restricted`, as for a request with no tag
+- **AND** no byte of the file is read
+
+#### Scenario: A tag of another file
+
+- **WHEN** the tag of the request is not that of the loaded file: it is the tag of another
+  report, or `*`, or the tag of the file before a new load
+- **THEN** the reply is 200 with the file and its `ETag`
+
+#### Scenario: A file that was replaced and not loaded
+
+- **WHEN** the file of a live report is replaced in raw, and the loader has not run
+- **THEN** `getReportFile` replies 404 `not_found`
+- **AND** a request with the tag of the loaded file gets 304
 
 ### Requirement: The coverage list never shows a restricted value
 
@@ -260,6 +298,20 @@ not exist.
 
 `putMyList` SHALL store the list as given, with a company key that is given twice kept once.
 
+The application SHALL keep the company keys of the list of a user in the memory of the process,
+so the file of a user is read once and not at every use: by `getMyList`, by the filter `mine` of
+`getCoverage`, by a lookup of a turn on "my names" and by the suggestions. The key of a kept list
+is the `user_key` of the session. A user with no file is kept with an empty list. A file that is
+not valid is not kept. `putMyList` SHALL put the new list into the memory after the file store
+has taken it, and never before: after a write that fails, the list of that user is read from the store again at its next use, because the store may hold the new list. At most 1,024 lists are
+kept, and the oldest goes first. A list is a choice of the user and no right: the rules for a
+restricted company and for the role of the user SHALL be applied to its companies at every use,
+after the list is taken from the memory. Only company keys are kept, and nothing of an answer or
+of a search: this is not the answer cache that NFR-042 forbids.
+
+`shortcut: the lists are in memory and this process is their only writer; one instance. Read the
+file again after a time limit before a second instance serves requests.`
+
 #### Scenario: A linked account tries to change its list
 
 - **WHEN** an account linked to an analyst calls `putMyList`
@@ -274,6 +326,34 @@ not exist.
 
 - **WHEN** a user reads or writes "my names"
 - **THEN** the path of the file comes from the `user_key` of the session, never from the request
+- **AND** the kept list of a user is given to that user only
+
+#### Scenario: The list of a user is read once
+
+- **WHEN** a user with a list file uses "my names" a second time
+- **THEN** the second use reads no file, and gives the same list
+
+#### Scenario: A user without a list file
+
+- **WHEN** a user with no list file uses "my names" twice
+- **THEN** the file store is asked for the file once, and both lists are empty
+
+#### Scenario: A changed list is used at once
+
+- **WHEN** `putMyList` has stored a new list
+- **THEN** the next use gives the new list, and reads no file
+
+#### Scenario: A list that could not be stored
+
+- **WHEN** the file store fails at the write of `putMyList`
+- **THEN** the reply is 500 `service_problem`, and the next use gives the list as it was
+
+#### Scenario: A company of a kept list becomes restricted
+
+- **WHEN** the list of a user is kept, and then a company on it becomes restricted
+- **THEN** `getCoverage` with `mine` gives the company as a restricted row, and no starter
+  question names it
+- **AND** a user whose role may not read equity research gets no row of the list
 
 ### Requirement: The type-ahead is the same for every user
 

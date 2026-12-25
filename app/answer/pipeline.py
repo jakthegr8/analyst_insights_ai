@@ -15,6 +15,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from pydantic import ValidationError
 
@@ -49,7 +50,7 @@ from app.prompts import system_prompt
 from app.records.store import log_fault
 from app.settings import settings
 from app.turns.release import Emit, LiveTurn
-from contracts.ports import ShieldResult, StructuredReply, Unavailable
+from contracts.ports import FileStore, ShieldResult, StructuredReply, Unavailable
 
 # The router type to the path (docs/specs/06-answering.md, "Paths").
 _PATHS: dict[str, PathName] = {
@@ -97,7 +98,7 @@ class TurnOutcome:
     prompts: dict[str, str] = field(default_factory=dict)  # prompt name to prompt version
     models: dict[str, str] = field(default_factory=dict)  # role to model name and version
     timings_ms: dict[str, float] = field(default_factory=dict)  # step name to milliseconds
-    tokens: dict[str, dict[str, int]] = field(default_factory=dict)  # role to input and output
+    tokens: dict[str, dict[str, int]] = field(default_factory=dict)  # role to input, output, cached
     fault: str | None = None  # the class of an unexpected fault, and no message of it
 
 
@@ -687,12 +688,52 @@ async def _answer_on_report(a: Answer, router: RouterOutput | None, document_id:
         await _path_i(a, router, row)
 
 
+# Stored text of a report, and no output of a model for a turn: not an answer cache (NFR-042).
+_PASSAGE_FILES: WeakKeyDictionary[FileStore, dict[tuple[str, int, str], PassageFile]] = (
+    WeakKeyDictionary()
+)
+# shortcut: 32 is a guess, and the oldest file goes first even when it is the one asked most,
+# set it from the memory of a process and keep by last use when the turn records show slow
+# `load` steps on reports that many turns ask.
+_PASSAGE_FILES_KEPT = 32
+
+
+async def _passage_file(row: CatalogDocument) -> PassageFile:
+    """The passage file of a report version, read and checked once for each process.
+
+    The key is the document, the version and the load job: the loader writes a passage file
+    again only under a new version or in a new run (`_decide` and `_push` of
+    app/loading/load.py). The files of a file store go with that store, so two stores, and two
+    tests, never share one. A file that is missing or not valid raises, and is not kept.
+
+    Every turn gets the same object, with every passage that the store holds and no vector. So
+    a caller never changes it, and screens it for its own turn.
+    """
+    files = ports().files
+    kept = _PASSAGE_FILES.setdefault(files, {})
+    key = (row.document_id, row.version, row.load_job_id)
+    file = kept.get(key)
+    if file is None:
+        # shortcut: turns that arrive while one of them reads a file each read it, share that
+        # read when the turn records show slow `load` steps of several turns at one moment.
+        content = await files.get("passages", f"{row.document_id}/v{row.version}.json")
+        file = PassageFile.model_validate_json(content)
+        for entry in file.passages:
+            passage = entry.index_doc
+            passage.vector = None  # most of the memory of a file, and no turn reads it
+            if passage.text_exact == passage.text:
+                passage.text_exact = passage.text  # the loader writes the words twice: one copy
+        if len(kept) >= _PASSAGE_FILES_KEPT:
+            del kept[next(iter(kept))]  # the oldest: a dict keeps the order of its entries
+        kept[key] = file
+    return file
+
+
 async def _load(a: Answer, row: CatalogDocument) -> tuple[PassageFile, list[PassageEntry]]:
     """The passage file of a report, and its passages in reading order without those that name a
     restricted company."""
     with a.timed("load"):
-        content = await ports().files.get("passages", f"{row.document_id}/v{row.version}.json")
-        file = PassageFile.model_validate_json(content)
+        file = await _passage_file(row)
     entries = [e for e in file.passages if not a.passage_is_restricted(_as_found(e))]
     if len(entries) < len(file.passages):
         a.hit("passages")

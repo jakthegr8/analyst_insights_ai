@@ -9,8 +9,8 @@ variable "allowed_ips" {
 }
 
 variable "model_prices_usd_per_token" {
-  description = "US dollars for one token, for each deployment name. The application does not start without them: the daily cost limit counts with them."
-  type        = map(object({ input = number, output = number }))
+  description = "US dollars for one token, for each deployment name. The application does not start without them: the daily cost limit counts with them. `cached_input` is optional: the price of an input token that the service read from its prompt cache. Without it, such a token counts at the price of `input`."
+  type        = map(object({ input = number, output = number, cached_input = optional(number) }))
 }
 
 variable "name" {

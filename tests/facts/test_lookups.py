@@ -1,14 +1,21 @@
 """The facts of path F (docs/specs/06-answering.md), from the lists and the report boxes."""
 
+import asyncio
+import json
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
+from app.adapters.fake_files import MemoryFileStore
+from app.api import my_list
 from app.facts import lookups
 from app.models.answer import Fact
+from app.models.api import MyListRequest
 from app.policy import snapshot
 from app.policy.snapshot import current_snapshot
-from contracts.ports import FileStore
+from app.ports import Ports, set_ports
+from contracts.ports import FileInfo, FileMissing, FileStore
 from tests.contract.schemas import check
 from tests.facts.catalogue import BANK, HOLDINGS, PIPELINES, RAIL, ZINC, code, name, put_rows
 from tests.facts.conftest import ANALYST, KEEPER
@@ -127,9 +134,7 @@ async def test_the_lists_of_a_count(files: FileStore) -> None:
     assert await total("named_analyst", analyst_key="an_02") == (0, ["ZZBK"])
     assert await total("named_analyst", analyst_key=None) == (None, [])
     assert await total("me") == (None, [])  # "My names" without a list
-    await files.put(
-        "facts", f"user_lists/{KEEPER.user_key}.json", b'{"company_keys": ["ZZRL:XZZA"]}'
-    )
+    lookups.keep_my_company_keys(KEEPER, [RAIL])  # as `putMyList` does after its write
     assert await total("me") == (1, [])
 
 
@@ -164,3 +169,72 @@ def test_a_restricted_company_is_found_by_its_key_or_its_ticker(
 ) -> None:
     assert lookups.names_restricted(frozenset([BANK]), company_keys, tickers) is named
     assert not lookups.names_restricted(frozenset(), company_keys, tickers)
+
+
+# --- The lists that the users keep, in memory (docs/specs/11-lookups.md) ---------------------
+
+
+async def test_the_kept_lists_of_two_file_stores_are_apart(files: FileStore, ports: Ports) -> None:
+    """The same user in two stores, as in two tests: each store gives its own list."""
+    held = current_snapshot()
+    for company_keys in ([RAIL], [BANK]):
+        store = MemoryFileStore()
+        content = json.dumps({"company_keys": company_keys}).encode()
+        await store.put("facts", lookups.user_list_path(KEEPER), content)
+        set_ports(replace(ports, files=store))
+        assert await lookups.my_company_keys(held, "analyst", KEEPER) == company_keys
+
+
+async def test_a_caller_cannot_change_the_kept_list(files: FileStore) -> None:
+    held = current_snapshot()
+    given = [RAIL]
+    lookups.keep_my_company_keys(KEEPER, given)
+    given.append(BANK)
+    (await lookups.my_company_keys(held, "analyst", KEEPER)).append(PIPELINES)
+    assert await lookups.my_company_keys(held, "analyst", KEEPER) == [RAIL]
+
+
+async def test_a_list_that_is_written_during_a_read_is_not_replaced(
+    files: FileStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The read began before the write: what it finds is older than the list of the write."""
+    held = current_snapshot()
+    began, written = asyncio.Event(), asyncio.Event()
+
+    async def late(area: Any, path: str) -> bytes:
+        began.set()
+        await written.wait()
+        raise FileMissing(path)  # the store as it was when the read began
+
+    monkeypatch.setattr(files, "get", late)
+    reading = asyncio.create_task(lookups.my_company_keys(held, "analyst", KEEPER))
+    await began.wait()
+    lookups.keep_my_company_keys(KEEPER, [RAIL])  # what `putMyList` does after its write
+    written.set()
+    assert await reading == [RAIL]
+    assert await lookups.my_company_keys(held, "analyst", KEEPER) == [RAIL]
+
+
+async def test_two_writes_of_one_user_at_the_same_moment(
+    files: FileStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The store answers the first write late: the kept list is still the list of the store."""
+    put_now = files.put
+
+    async def put_late(area: Any, path: str, data: bytes, *, overwrite: bool = False) -> FileInfo:
+        info = await put_now(area, path, data, overwrite=overwrite)
+        if RAIL.encode() in data:
+            for _ in range(5):  # time for the second write, when nothing makes it wait
+                await asyncio.sleep(0)
+        return info
+
+    monkeypatch.setattr(files, "put", put_late)
+    # A lock of its own: the lock of the module would stay bound to the event loop of this test.
+    monkeypatch.setattr(my_list, "_write_lock", asyncio.Lock())
+    writes = ([RAIL], [BANK])
+    await asyncio.gather(
+        *(my_list.put_my_list(MyListRequest(company_keys=keys), KEEPER) for keys in writes)
+    )
+    stored = await files.get("facts", lookups.user_list_path(KEEPER))
+    assert json.loads(stored) == {"company_keys": [BANK]}
+    assert await lookups.my_company_keys(current_snapshot(), "analyst", KEEPER) == [BANK]

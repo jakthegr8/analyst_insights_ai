@@ -133,6 +133,25 @@ def test_a_deployment_with_no_price_stops_the_start(monkeypatch: pytest.MonkeyPa
             main.build_ports()
 
 
+def test_a_price_with_a_cached_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scenario: A price with a cached value."""
+    from app import main
+    from app.adapters import azure_models
+    from app.settings import settings
+
+    adapters = {**settings.adapters, "files": "fake", "models": "azure"}
+    monkeypatch.setattr(settings, "adapters", adapters)
+    monkeypatch.setattr(settings, "azure_deployments", {"writer": "chat-small"})
+    monkeypatch.setattr(settings, "azure_ai_url", "https://resource.example")
+    # The adapter is not built: the start comes to it only when the prices passed.
+    monkeypatch.setattr(azure_models, "AzureModels", lambda url, deployments: deployments)
+    price = {"input": 4e-07, "output": 1.6e-06}
+    for prices in ({"chat-small": price}, {"chat-small": price | {"cached_input": 1e-07}}):
+        monkeypatch.setattr(settings, "model_prices_usd_per_token", prices)
+        built: Any = main.build_ports().models
+        assert built == {"writer": "chat-small"}
+
+
 class _Answer:
     """What the HTTP library gives for a reply, as far as `AiRest.call` reads it."""
 

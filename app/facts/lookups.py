@@ -771,6 +771,26 @@ def user_list_path(user: User) -> str:
     return f"user_lists/{user.user_key}.json"
 
 
+# Not an answer cache (NFR-042): keys that a user chose, and each caller screens them at every use.
+# shortcut: the lists are in memory and this process is their only writer; one instance. Read the
+# file again after a time limit before a second instance serves requests.
+_USER_LISTS: WeakKeyDictionary[FileStore, dict[str, tuple[str, ...]]] = WeakKeyDictionary()
+_USER_LISTS_KEPT = 1024
+
+
+def forget_my_company_keys(user: User) -> None:
+    """After a save that failed: the store is read again at the next use."""
+    _USER_LISTS.setdefault(ports().files, {}).pop(user.user_key, None)
+
+
+def keep_my_company_keys(user: User, company_keys: Iterable[str]) -> None:
+    """Keep the list that the store holds for the user: after a read, or after the write of it."""
+    kept = _USER_LISTS.setdefault(ports().files, {})
+    if user.user_key not in kept and len(kept) >= _USER_LISTS_KEPT:
+        del kept[next(iter(kept))]  # the oldest: a dict keeps the order of its entries
+    kept[user.user_key] = tuple(company_keys)
+
+
 async def my_company_keys(snapshot: Snapshot, role: Role, user: User) -> list[str]:
     """The "my names" of the user: the linked analyst's companies, or the list the user keeps."""
     if user.analyst_key is not None:
@@ -778,8 +798,18 @@ async def my_company_keys(snapshot: Snapshot, role: Role, user: User) -> list[st
         return list(
             dict.fromkeys(row.company_key for row in rows if row.analyst_key == user.analyst_key)
         )
-    try:
-        content = await ports().files.get("facts", user_list_path(user))
-    except FileMissing:
-        return []
-    return UserList.model_validate_json(content).company_keys
+    kept = _USER_LISTS.setdefault(ports().files, {})
+    if user.user_key not in kept:
+        # shortcut: uses of one user that arrive during this read each read the file as well;
+        # share the read if the first seconds after a start ever show many of them.
+        try:
+            content = await ports().files.get("facts", user_list_path(user))
+        except FileMissing:
+            # Kept as the empty list: a user with no list costs one read too, not one at each use.
+            company_keys: list[str] = []
+        else:
+            company_keys = UserList.model_validate_json(content).company_keys
+        # A list that `putMyList` kept during the read is newer than the file that was read.
+        if user.user_key not in kept:
+            keep_my_company_keys(user, company_keys)
+    return list(kept[user.user_key])

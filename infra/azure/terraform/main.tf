@@ -59,7 +59,13 @@ locals {
     AIA_AZURE_SEARCH_URL           = "https://${azurerm_search_service.main.name}.search.windows.net"
     AIA_AZURE_AI_URL               = "https://${azurerm_cognitive_account.ai.custom_subdomain_name}.cognitiveservices.azure.com"
     AIA_AZURE_DEPLOYMENTS          = jsonencode(var.deployment_of_role)
-    AIA_MODEL_PRICES_USD_PER_TOKEN = jsonencode(var.model_prices_usd_per_token)
+    AIA_MODEL_PRICES_USD_PER_TOKEN = jsonencode(local.prices)
+  }
+
+  # A price value that is left out is null here, and the application refuses a null.
+  prices = {
+    for name, price in var.model_prices_usd_per_token :
+    name => { for kind, value in price : kind => value if value != null }
   }
 }
 

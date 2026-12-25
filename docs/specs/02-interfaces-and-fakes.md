@@ -218,8 +218,18 @@ kept in `fixtures/`.
 Every model call SHALL return the model name, its version and the input and output tokens. The
 fake returns the name `fake`, the version `1` and its own token counts.
 
+A model call SHALL also return its cached input tokens: the part of the input tokens that the
+model service read from its prompt cache. The number is 0 when the service reports none. The
+fake reports none.
+
 #### Scenario: Usage reaches the record
 
 - **WHEN** a turn ends
 - **THEN** the turn record holds the tokens of each role and the model names that the adapter
   reported
+
+#### Scenario: Cached input tokens reach the record
+
+- **WHEN** an adapter reports 1,356 input tokens for a call, and 1,152 of them as cached
+- **THEN** the turn record holds `input` 1,356 and `cached` 1,152 for the role of the call
+- **AND** a turn on the fakes holds `cached` 0 for each role
