@@ -20,7 +20,7 @@ Everything is in one resource group, `rg-<name>`. The default `name` is `aia-poc
 
 | Resource | Size | Use | Cost |
 |---|---|---|---|
-| Storage account, four containers | Hot, locally redundant | The reports, the passages, the lists and the records | By use |
+| Storage account, four containers | Hot, locally redundant, 7 days of soft delete | The reports, the passages, the lists and the records | By use |
 | Foundry resource, four model deployments | Pay as you go | Models, parser, Prompt Shields, personal-data check | By call |
 | Search service | Basic, 1 replica, 1 partition | The index of the passages | By the hour, from the minute it exists |
 | App Service plan | Basic B1, Linux, 1 instance | Runs the web application | By the hour, from the minute it exists |

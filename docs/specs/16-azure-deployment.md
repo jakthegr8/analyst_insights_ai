@@ -18,8 +18,8 @@ The Terraform files of `infra/azure/terraform` describe every Azure resource of 
 ### Requirement: The Terraform files create every service of version C
 
 The files SHALL create, in one resource group of the signed-in subscription: one storage account
-with the four containers and blob versioning, one Foundry resource with the model deployments,
-one search service, and one App Service plan with one web application. The names of the storage
+with the four containers, blob versioning and soft delete, one Foundry resource with the model
+deployments, one search service, and one App Service plan with one web application. The names of the storage
 account, the search service, the Foundry resource and the web application end with a suffix made
 from the subscription, so no file holds the name of an environment. The setting `name` is the
 start of every name: another value makes a second environment in the same subscription.
@@ -38,16 +38,26 @@ summary, with up to 60,000 tokens of the text of the report, and the passages of
 embedded on `embedding`, the deployment that embeds each question. `chat-small` and `chat-load`
 are the same small model, and each takes half of its regional quota. The storage account has one
 lifecycle rule: it removes, after one day, what a live test wrote under `test/`. The files own
-the lifecycle rules of the account.
+the lifecycle rules of the account. A deleted blob, version or container can be restored for 7
+days, and Azure bills it as storage until then.
 
 The storage account and the search service refuse `terraform destroy`: they hold the reports,
 the records and the index.
+
+The platform asks `/healthz` of the web application every minute. There is one instance, so a
+failure moves no request elsewhere: after an hour of failures the platform replaces the instance.
 
 #### Scenario: The model deployments stay in the region
 
 - **WHEN** the Terraform files are read
 - **THEN** every default model deployment is of the kind `Standard`
 - **AND** `chat-small` and `chat-load` together take no more than 200 thousand tokens a minute
+
+#### Scenario: A deleted file and an application that does not answer
+
+- **WHEN** the Terraform files are read
+- **THEN** a deleted blob and a deleted container stay for 7 days
+- **AND** the health check of the web application asks `/healthz`
 
 ### Requirement: Every sign-in is Microsoft Entra ID
 

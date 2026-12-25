@@ -81,6 +81,13 @@ resource "azurerm_storage_account" "main" {
 
   blob_properties {
     versioning_enabled = true # an earlier version of a list or of a record stays
+    # A deleted blob, version or container can be restored for a week.
+    delete_retention_policy {
+      days = 7
+    }
+    container_delete_retention_policy {
+      days = 7
+    }
   }
 
   lifecycle {
@@ -197,6 +204,9 @@ resource "azurerm_linux_web_app" "app" {
     app_command_line = "python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log"
     # The front end of the platform speaks HTTP/2 to the browser, and HTTP/1.1 to the one process.
     http2_enabled = true
+    # The platform asks every minute. It replaces the one instance only after an hour of failures.
+    health_check_path                 = "/healthz"
+    health_check_eviction_time_in_min = 10 # the provider asks for it: one instance is never evicted
 
     application_stack {
       python_version = "3.12"

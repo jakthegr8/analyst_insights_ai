@@ -54,6 +54,14 @@ def test_the_web_application_answers_over_http_2() -> None:
     assert re.search(r"http2_enabled\s*=\s*true", _resource("azurerm_linux_web_app", "app"))
 
 
+def test_a_deleted_file_and_an_application_that_does_not_answer() -> None:
+    storage = _resource("azurerm_storage_account", "main")
+    for policy in ("delete_retention_policy", "container_delete_retention_policy"):
+        assert re.search(rf"^ +{policy} {{\n +days = 7\n", storage, re.M), policy
+    app = _resource("azurerm_linux_web_app", "app")
+    assert re.search(r'health_check_path\s*=\s*"/healthz"', app)
+
+
 def test_the_model_deployments_stay_in_the_region() -> None:
     variables = (AZURE / "terraform" / "variables.tf").read_text()
     start = variables.index('variable "model_deployments"')
