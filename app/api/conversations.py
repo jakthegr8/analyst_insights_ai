@@ -12,6 +12,7 @@ from app.api.errors import FORBIDDEN, NOT_FOUND, NOT_SIGNED_IN, ApiError
 from app.auth.guards import require_user
 from app.models.api import Conversation, ConversationList, ConversationSummary, User
 from app.records import history, store
+from app.turns import runner
 
 router = APIRouter(prefix="/api/conversations", tags=["turns"])
 
@@ -44,7 +45,16 @@ async def get_conversation(
     conversation_id: Annotated[str, Path(pattern=r"^[0-9a-f\-]{36}$")],
     user: User = Depends(require_user),
 ) -> Conversation:
-    turns = store.conversation(conversation_id)
-    if not turns or turns[0].user_key != user.user_key:
+    recorded = store.conversation(conversation_id)
+    held = runner.without_record(conversation_id)
+    if not runner.owns_conversation(user.user_key, conversation_id):
         raise ApiError(404, "not_found")
-    return Conversation(conversation_id=conversation_id, turns=await history.read_turns(turns))
+    # Taken before the wait for the files: a turn that ends in that time is given as it was.
+    unrecorded = [runner.shown_now(turn) for turn in held]
+    for turn in unrecorded:
+        if turn.status == "running":  # its stream gives the content, and screens it at the end
+            turn.blocks, turn.sources, turn.facts, turn.suggestions = [], [], [], []
+            turn.source_line = turn.checks = None
+    turns = await history.read_turns(recorded) + unrecorded
+    turns.sort(key=lambda turn: clock.from_text(turn.created_at))
+    return Conversation(conversation_id=conversation_id, turns=turns)

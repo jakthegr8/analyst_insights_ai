@@ -92,6 +92,8 @@ class Answer:
         self.checks: Checks | None = None
         self.older_than: str | None = None  # set when the answer rests on the older evidence
         self.in_window = False  # set when a search found its evidence in the last months
+        # A fact of a list lookup: what the list says of it, by its identifier.
+        self.list_notes: dict[str, list[str]] = {}
         self.vectors: dict[str, list[float]] = {}  # a text to its embedding: asked for once
         # The report of the scope and the read of its passage file, started beside the router.
         self.read_ahead: tuple[CatalogDocument, asyncio.Future[PassageFile]] | None = None

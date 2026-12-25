@@ -243,7 +243,8 @@ paths:
       operationId: getConversation
       summary: >
         One own conversation with its turns as shown. Each turn is screened
-        again against the restricted list in force now.
+        again against the restricted list in force now. A turn that still runs
+        has the status `running` and no content: `streamTurn` gives it.
       parameters:
         - name: conversation_id
           in: path

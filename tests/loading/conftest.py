@@ -23,6 +23,7 @@ from app.loading import load
 from app.models.loading import LoadJob, LoadOutcome
 from app.policy import snapshot
 from app.ports import Ports, set_ports
+from app.settings import settings
 from contracts.ports import Clause, ParsedDocument, ParsedElement, Unavailable
 
 
@@ -204,5 +205,7 @@ def seams(fixtures_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
     monkeypatch.setattr(snapshot, "startup", nothing)
     monkeypatch.setattr(snapshot, "shutdown", nothing)
     monkeypatch.setattr(snapshot, "current_snapshot", lambda: None)
+    # No application reads the catalogue here, so a run does not wait for one.
+    monkeypatch.setattr(settings, "snapshot_stale_after_s", 0)
     monkeypatch.setattr(prompts, "system_prompt", lambda name: ("1", f"The prompt {name}"))
     yield

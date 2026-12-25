@@ -764,6 +764,77 @@ async def test_the_support_check_reads_the_title_and_the_date_of_the_report(
     assert "report currency USD" in line and text == cited["answer_text"]
 
 
+async def test_the_words_around_a_fact_are_checked(desk: Desk) -> None:
+    """A claim that cites facts only goes to the support model as a claim with a passage does."""
+    invented = "because the firm expects a takeover bid and fraud charges against management"
+    result = await on_report(
+        desk, claim(f"The price target is [[fact:f2]] {invented}.", fact_ids=["f2"])
+    )
+    assert result.failed() == ["support"] and result.sentences == []
+    assert result.decline == ("no_evidence", texts.text("decline.nothing_passed"))
+    assert desk.called("support") == [f"The price target is $36.00 {invented}."]
+    # The view stays null for a claim that cites facts only: no call for a claim that is lost.
+    result = await on_report(
+        desk, claim("The price target is [[fact:f2]].", fact_ids=["f2"], view="firm")
+    )
+    assert result.failed() == ["support"] and desk.called("support") == []
+
+
+async def test_a_sentence_that_states_all_that_the_facts_card_gives(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The company, the unit, the currency and the report are on the card: the check has them."""
+    seen: list[list[str]] = []
+    real = desk.fakes.support
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        seen.append(passages)
+        return float(await real(sentence, passages))
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    text = (
+        "The price target of Sample Rail Co. is [[fact:f2]] per share in the report of 25 Sep 2025."
+    )
+    result = await on_report(desk, claim(text, fact_ids=["f2"]))
+    assert result.failed() == [] and "$36.00 per share" in result.text
+    ((line,),) = seen
+    title = result.shown.sources[0].title
+    assert line == (
+        "The price target of Sample Rail Co. (ZZRL) is $36.00 per share in USD, as stated in the "
+        f'report "{title}" of 25 Sep 2025, as of 25 Sep 2025.'
+    )
+
+
+async def test_a_fact_of_a_report_whose_title_names_a_restricted_company(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The support model gets the date of the report, and not its title."""
+    seen: list[str] = []
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        seen.extend(passages)
+        return 1.0
+
+    def renamed(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        title = {"title": "Sample Rail Co. and Sample Bank Co.: a deal"}
+        return [row | title if row["document_id"] == "RPT000123" else row for row in rows]
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    await desk.change("catalog/documents.jsonl", renamed)
+    await on_report(desk, claim("The price target is [[fact:f2]].", fact_ids=["f2"]))
+    ((line),) = seen
+    assert "Sample Bank" not in line and "as stated in the report of 25 Sep 2025" in line
+
+
+async def test_the_support_check_is_down_for_a_sentence_on_a_fact(desk: Desk) -> None:
+    desk.fakes.unavailable = {"support"}
+    desk.write(claim("The price target is [[fact:f2]].", fact_ids=["f2"]))
+    result = await desk.ask(QUESTION, report="RPT000123")
+    assert result.sentences == [] and result.notices == ["passage_only"]
+    assert any(block.kind == "passage" for block in result.shown.blocks)
+    assert result.outcome.control.degraded == ["support_unavailable"]
+
+
 # --- Sources ---------------------------------------------------------------------------
 
 
@@ -787,6 +858,32 @@ async def test_a_stale_target(desk: Desk) -> None:
     assert source.current and source.current.price_target == 38.0
     assert source.current.as_of == "2025-09-26"
     assert stale.citations != other.citations  # a source never changes after it was sent
+
+
+@pytest.mark.parametrize("amount", ["36.10", "36.50", "1,036.35"])
+async def test_a_stale_target_with_cents(desk: Desk, amount: str) -> None:
+    """A float does not hold 36.10 exactly, and the sentence is stale all the same."""
+
+    def stated(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        for row in rows:
+            if row["document_id"] == "RPT000123":
+                row["box"]["price_target"] = float(amount.replace(",", ""))
+        return rows
+
+    await desk.change("report_box.jsonl", stated)
+    text = f"We raise our target to ${amount} from $34.00."
+    file = json.loads(await desk.ports.files.get("passages", "RPT000123/v1.json"))
+    passages = json.loads(json.dumps(file["passages"]).replace("$36.00", f"${amount}"))
+    await desk.change_passages("RPT000123", passages=passages)
+    held = desk.search._passages[TARGET]
+    desk.search._passages[TARGET] = json.loads(json.dumps(held).replace("$36.00", f"${amount}"))
+    result = await on_report(
+        desk, claim(text, TARGET), claim("We raise our target from $34.00.", TARGET)
+    )
+    stale, other = result.sentences
+    assert stale.labels == ["stale_number"] and other.labels == []
+    source = result.shown.sources[stale.citations[0] - 1]
+    assert source.current and source.current.price_target == 38.0
 
 
 async def test_a_sector_note_that_names_a_restricted_company(desk: Desk) -> None:

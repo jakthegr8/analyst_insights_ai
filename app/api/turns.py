@@ -103,8 +103,7 @@ async def _own_turn(turn_id: str, user: User) -> Turn:
     held = runner.find(turn_id)
     if held is None or held.user_key != user.user_key:
         raise ApiError(404, "not_found")
-    # It runs, or it failed and has no record.
-    return history.screen(held.shown) if held.ended_at else held.shown
+    return runner.shown_now(held)
 
 
 @router.post(

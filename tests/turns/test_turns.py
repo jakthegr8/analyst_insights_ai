@@ -11,7 +11,7 @@ import pytest
 from app import texts
 from app.answer.pipeline import TurnContext, TurnOutcome
 from app.models.api import TurnRequest
-from app.records import store
+from app.records import history, store
 from app.settings import settings
 from app.turns import runner
 from app.turns.release import Emit, release_block
@@ -120,6 +120,127 @@ def test_another_users_turn_while_it_runs(web: Any, run_as: Any) -> None:
         assert web.ask(**body).status_code == 404
     finally:
         gate.set()
+
+
+@pytest.mark.parametrize("earlier", [0, 1])
+def test_a_conversation_is_opened_while_a_turn_runs(web: Any, run_as: Any, earlier: int) -> None:
+    """Scenario: A conversation is opened while a turn runs: its first turn, or a later one."""
+    gate = threading.Event()
+    answered = threading.Event()
+
+    async def waits(context: TurnContext, emit: Emit) -> TurnOutcome:
+        result = await answers()(context, emit)
+        answered.set()  # the answer is complete, and the suggestions and the record are not
+        while not gate.is_set():
+            await asyncio.sleep(0.001)
+        return result
+
+    run_as(answers())
+    recorded = [web.ask_and_wait() for _ in range(earlier)]
+    run_as(waits)
+    accepted = web.ask(conversation_id=recorded[0].conversation_id if recorded else None).json()
+    path = f"/api/conversations/{accepted['conversation_id']}"
+    try:
+        assert answered.wait(5)
+        reply = web.get(path)
+        assert reply.status_code == 200
+        turns = reply.json()["turns"]
+        assert [turn["turn_id"] for turn in turns] == [
+            *(turn.turn_id for turn in recorded),
+            accepted["turn_id"],
+        ]
+        assert [turn["status"] for turn in turns] == ["answered"] * earlier + ["running"]
+        assert turns[-1]["record_saved_at"] is None
+        # The stream gives the content of a running turn. The conversation does not.
+        assert turns[-1]["blocks"] == turns[-1]["sources"] == []
+        turn = web.get(f"/api/turns/{accepted['turn_id']}").json()
+        empty: dict[str, Any] = {"blocks": [], "sources": [], "facts": [], "suggestions": []}
+        assert turn["blocks"]
+        assert turns[-1] == turn | empty | {"source_line": None, "checks": None}
+        assert web.get(path, headers=as_user(P02)).status_code == 404
+    finally:
+        gate.set()
+    ended = web.events(accepted["turn_id"])[-1][2]
+    turns = web.get(path).json()["turns"]
+    assert turns[-1] == ended and len(turns) == earlier + 1  # recorded, and there once
+
+
+def test_the_turns_of_a_conversation_while_an_earlier_one_runs(
+    web: Any, run_as: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In the order they were asked, and `running` until the record is written."""
+    gate, saving = threading.Event(), threading.Event()
+    save = store.save_turn_record
+    held: list[str] = []
+
+    async def slow(record: Any) -> Any:
+        held.append(record.turn_id)
+        if len(held) == 1:
+            saving.set()
+            while not gate.is_set():
+                await asyncio.sleep(0.001)
+        return await save(record)
+
+    monkeypatch.setattr(store, "save_turn_record", slow)
+    run_as(answers())
+    first = web.ask().json()
+    try:
+        assert saving.wait(5)
+        clock.advance(seconds=5)
+        second = web.ask_and_wait(conversation_id=first["conversation_id"])
+        turns = web.get(f"/api/conversations/{first['conversation_id']}").json()["turns"]
+        assert [turn["turn_id"] for turn in turns] == [first["turn_id"], second.turn_id]
+        assert [turn["status"] for turn in turns] == ["running", "answered"]
+        assert turns[0]["record_saved_at"] is None
+    finally:
+        gate.set()
+    web.events(first["turn_id"])
+
+
+def test_a_turn_that_ends_while_its_conversation_is_read(
+    web: Any, run_as: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is given as it was before the read: only its record knows all companies to screen."""
+    gate = threading.Event()
+
+    async def waits(context: TurnContext, emit: Emit) -> TurnOutcome:
+        while not gate.is_set():
+            await asyncio.sleep(0.001)
+        return await answers()(context, emit)
+
+    run_as(answers())
+    recorded = web.ask_and_wait()
+    run_as(waits)
+    turn_id = web.ask(conversation_id=recorded.conversation_id).json()["turn_id"]
+    read = history.read_turns
+
+    async def ends_meanwhile(entries: Any) -> Any:
+        gate.set()
+        while not store.entry(turn_id):
+            await asyncio.sleep(0.001)
+        return await read(entries)
+
+    monkeypatch.setattr(history, "read_turns", ends_meanwhile)
+    turns = web.get(f"/api/conversations/{recorded.conversation_id}").json()["turns"]
+    assert [turn["status"] for turn in turns] == ["answered", "running"]
+    assert turns[-1]["blocks"] == []
+
+
+def test_a_failed_turn_stays_in_its_conversation_for_10_minutes(
+    web: Any, run_as: Any, clock: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fails(record: Any) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(store, "save_turn_record", fails)
+    run_as(answers())
+    accepted = web.ask().json()
+    web.events(accepted["turn_id"])
+    path = f"/api/conversations/{accepted['conversation_id']}"
+    assert [turn["status"] for turn in web.get(path).json()["turns"]] == ["failed"]
+    assert web.get(path, headers=as_user(P02)).status_code == 404
+    clock.advance(seconds=601)
+    assert web.get(path).status_code == 404
 
 
 def test_a_scope_that_names_no_live_report(web: Any, loaded: Any) -> None:

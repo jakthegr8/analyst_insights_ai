@@ -36,7 +36,9 @@ Every adapter builds its index from this table. The core names fields only as th
 The index SHALL hold the passages of live document versions and nothing else. A replaced or
 withdrawn version SHALL be deleted from the index, not filtered out. Between a withdrawal and
 the next load run the index still holds the passages of the report: the status filter of
-[06-answering.md](06-answering.md) drops such a hit before the gate.
+[06-answering.md](06-answering.md) drops such a hit before the gate. The same holds for a replaced
+version from the switch to the new version until its delete
+([04-loading.md](04-loading.md), "A load that stopped can be run again").
 
 #### Scenario: After a new version
 

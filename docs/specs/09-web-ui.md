@@ -216,6 +216,15 @@ SHALL show each block when its event arrives, and nothing that the server did no
   address of a conversation that does not exist, or that belongs to another user, shows an empty
   screen with "This conversation is not available."
 
+#### Scenario: The way back while an answer runs
+
+- **WHEN** an answer runs, the first one of a conversation or a later one, and the user changes the
+  view, reloads the screen, or opens a report from a source and goes back
+- **THEN** the screen shows the conversation with the running turn, and the answer goes on to its end
+- **AND** the ask box is busy until then, and "Stop" works as before
+- **AND** an answer that ended meanwhile shows as ended
+- **AND** a stopped turn that still runs at the server goes on here too
+
 #### Scenario: A company is chosen from the type-ahead
 
 - **WHEN** the user types "what about Sample Ra" and chooses "Sample Rail Co. (ZZRL)"

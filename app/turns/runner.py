@@ -86,6 +86,24 @@ def owns_conversation(user_key: str, conversation_id: str) -> bool:
     )
 
 
+def without_record(conversation_id: str) -> list[RunningTurn]:
+    """The turns of a conversation that run, and those that failed in the last 10 minutes."""
+    find("")  # drops the turns that ended long ago
+    return [
+        turn
+        for turn in _turns.values()
+        if turn.conversation_id == conversation_id and not store.entry(turn.shown.turn_id)
+    ]
+
+
+def shown_now(turn: RunningTurn) -> Turn:
+    """A turn with no record, as it may be shown now."""
+    if turn.ended_at:
+        return history.screen(turn.shown)
+    # The answer is complete before the suggestions and the record are: the turn still runs.
+    return turn.shown.model_copy(update={"status": "running", "record_saved_at": None})
+
+
 def owns_turn(user_key: str, turn_id: str) -> bool:
     found = store.entry(turn_id) or find(turn_id)
     return found is not None and found.user_key == user_key

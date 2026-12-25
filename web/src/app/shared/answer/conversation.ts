@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
-import { finalize, forkJoin, Subscription } from 'rxjs';
+import { finalize, forkJoin, merge, Subscription } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import {
@@ -10,6 +10,7 @@ import {
   FeedbackRequest,
   Source,
   Suggestion,
+  Turn,
   TurnRequest,
 } from '../../core/api.types';
 import { ConversationListService } from '../../core/conversation-list.service';
@@ -177,9 +178,10 @@ export class Conversation {
           this.backToPlace();
           this.reportId = turns.at(-1)?.scope?.document_id ?? null;
           this.oneReport = !!this.reportId;
+          this.follow(turns.filter(({ status }) => status === 'running'));
         },
         error: ({ status }: HttpErrorResponse) => {
-          // An address of another user, of a turn with no record, or no identifier at all.
+          // An address of another user, of a turn that left no record, or no identifier at all.
           if (status === 404 || status === 422) {
             this.clear();
             this.message = 'This conversation is not available.';
@@ -239,7 +241,7 @@ export class Conversation {
         next: (turn) => {
           this.waiting = null;
           if (this.turns.some(({ turn_id }) => turn_id === turn.turn_id)) {
-            this.turns = this.turns.map((old) => (old.turn_id === turn.turn_id ? turn : old));
+            this.replace(turn);
           } else {
             this.turns = [turn, ...this.turns];
             this.keep(turn.conversation_id);
@@ -262,6 +264,25 @@ export class Conversation {
         },
         complete: () => this.refreshConversations(),
       });
+  }
+
+  /**
+   * The turns of an opened conversation that still run at the server go on here. There can be
+   * two: a stopped turn runs on, and the user can ask the next question.
+   */
+  private follow(running: Turn[]): void {
+    if (!running.length) return;
+    this.busy = true;
+    this.run = merge(...running.map((turn) => this.runner.follow(turn)))
+      .pipe(finalize(() => (this.busy = false)))
+      .subscribe({
+        next: (turn) => this.replace(turn),
+        complete: () => this.refreshConversations(),
+      });
+  }
+
+  private replace(turn: ShownTurn): void {
+    this.turns = this.turns.map((old) => (old.turn_id === turn.turn_id ? turn : old));
   }
 
   /** The new conversation joins the list. The old list stays when this call fails. */

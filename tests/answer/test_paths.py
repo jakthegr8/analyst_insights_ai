@@ -391,7 +391,7 @@ async def test_stated_then_and_current_now(desk: Desk) -> None:
     )
     desk.write(
         claim(
-            f"The report of 2025-08-07 states a target of [[fact:{then['fact_id']}]].",
+            f"The target was [[fact:{then['fact_id']}]] in the report of 7 Aug 2025.",
             fact_ids=[then["fact_id"]],
         ),
         claim(
@@ -400,9 +400,77 @@ async def test_stated_then_and_current_now(desk: Desk) -> None:
         ),
     )
     result = await desk.ask("How does the August target of ZZRL compare with today's?")
-    assert "2025-08-07 states a target of $34.00" in result.text
+    assert "was $34.00 in the report of 7 Aug 2025" in result.text
     assert "$38.00, as of 2025-09-26" in result.text
     assert result.sentences[0].labels == ["stale_number"]
+
+
+async def test_a_plan_with_a_lookup_on_a_list(desk: Desk) -> None:
+    """The support check reads what the lookup states and no fact holds: the list, the highest."""
+    desk.route("multi_step", list_owner="firm")
+    lookup: dict[str, Any] = {"kind": "lookup", "question": None, "companies": []}
+    steps = [
+        step(1, lookup="highest_upside", **lookup),
+        step(2, lookup="count_by_rating", **lookup),
+    ]
+    desk.reply("planner", {"steps": steps})
+    desk.write()
+    question = "Which company has the highest upside, and how many are rated?"
+    await desk.ask(question)
+    facts = json.loads(desk.called("writer")[0])["facts"]
+    upside = next(f["fact_id"] for f in facts if f["type"] == "upside")
+    total = next(f["fact_id"] for f in facts if f["type"] == "total_rated")
+    desk.write(
+        claim(
+            f"The company with the highest upside on the coverage list has [[fact:{upside}]].",
+            fact_ids=[upside],
+        ),
+        claim(f"The total rated on the coverage list is [[fact:{total}]].", fact_ids=[total]),
+    )
+    result = await desk.ask(question)
+    assert [one.checks[3].result for one in result.outcome.claims] == ["pass", "pass"]
+    assert len(result.sentences) == 2
+    # With no passage to show in its place, the turn ends as it does when the writer is down.
+    desk.fakes.unavailable = {"support"}
+    result = await desk.ask(question)
+    assert result.decline[0] == "service_problem"
+    assert result.outcome.control.degraded == ["support_unavailable"]
+
+
+async def test_the_fact_lines_of_a_lookup(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """What the support check reads of a value in force, and of a count for one rating."""
+    seen: list[str] = []
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        seen.extend(passages)
+        return 1.0
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    lookup: dict[str, Any] = {"kind": "lookup", "question": None}
+    steps = [
+        step(1, lookup="price_target", companies=[RAIL], **lookup),
+        step(2, lookup="count_by_rating", companies=[], **lookup),
+    ]
+    desk.route("multi_step", RAIL, list_owner="firm")
+    desk.reply("planner", {"steps": steps})
+    desk.write()
+    question = "What is the target on ZZRL, and how many are rated Buy?"
+    await desk.ask(question)
+    facts = json.loads(desk.called("writer")[0])["facts"]
+    ids = [
+        next(f["fact_id"] for f in facts if f["type"] == kind) for kind in ("price_target", "count")
+    ]
+    desk.write(*(claim(f"It is [[fact:{one}]].", fact_ids=[one]) for one in ids))
+    await desk.ask(question)
+    target, count = seen
+    assert "in force now on the coverage list" in target and "Sample Rail Co." in target
+    assert "count of companies rated " in count
+
+
+async def test_a_coverage_answer_asks_no_support_check(desk: Desk) -> None:
+    desk.route("coverage_fact", RAIL, lookup="current_rating")
+    result = await desk.ask("What is the rating of ZZRL?")
+    assert result.sentences and desk.called("support") == []
 
 
 async def test_a_plan_with_five_steps(desk: Desk) -> None:

@@ -103,7 +103,11 @@ async def step_facts(
             found = await getattr(lookups, lookup)(a.snapshot, a.user.role, key)
             a.add_facts(found.facts)
         return
-    await _list_facts(a, lookup, router)
+    facts, _, listed = await _list_facts(a, lookup, router)
+    # The support check reads this: no fact says which list it is of, or that it is the highest.
+    of = "the company with the highest upside on " if lookup == "highest_upside" else ""
+    for fact in facts:
+        a.list_notes.setdefault(fact.fact_id, []).append(f"This is a value of {of}{listed}.")
 
 
 async def answer(a: Answer, router: RouterOutput) -> None:

@@ -52,6 +52,9 @@ from app.settings import settings
 from contracts.ports import Clause, FileMissing, ParsedDocument, ParsedElement
 
 CATALOGUE, REPORT_BOXES = "catalog/documents.jsonl", "report_box.jsonl"
+# In place of the loader version, while the passages of a withdrawn version are deleted: it tells
+# this row from one that a stopped run left and that was never live.
+_WITHDRAWN = "withdrawn"
 _REPORTS = "reports/"
 _DOCUMENT_ID = re.compile(r"[A-Za-z0-9_\-]{1,64}")
 _AS_OF = re.compile(r"\bas of (\d{4}-\d{2}-\d{2})\b", re.I)
@@ -157,6 +160,7 @@ class Loader:
         self.loader_version = f"{settings.loader_version}+{_sha256(companies)[:16]}"
         self.force = force
         self.index_ready = False
+        self._replaced: dict[str, CatalogDocument] = {}  # versions that still have passages
         self._writes = asyncio.Lock()
         self._same_content: dict[tuple[str, str], asyncio.Lock] = {}
         self._model_calls = asyncio.Semaphore(4 * settings.load_concurrency)
@@ -200,6 +204,22 @@ class Loader:
             error = f"{self.step}: {type(fault).__name__}"
         return self._outcome(source, _sha256(data), "failed", error=error)
 
+    async def clear(self, source: Source, outcome: LoadOutcome) -> LoadOutcome:
+        """Take the version that this load replaced out of the index.
+
+        The web application answers from the old version until it reads the catalogue again. After
+        this wait it has read it, or it refuses to answer from a list that is so old.
+        """
+        if not (old := self._replaced.pop(source.document_id, None)):
+            return outcome
+        await asyncio.sleep(settings.snapshot_stale_after_s)
+        try:
+            await self._remove(old, "replaced")
+        except Exception as fault:
+            error = f"remove: {type(fault).__name__}"
+            return self._outcome(source, outcome.file_hash, "failed", error=error)
+        return outcome
+
     def _outcome(self, source: Source, file_hash: str, outcome: str, **values: Any) -> LoadOutcome:
         empty = {"version": None, "duplicate_of": None, "passage_count": None, "error": None}
         return LoadOutcome.model_validate(
@@ -229,8 +249,19 @@ class Loader:
             await self._withdraw(rows)
             version = rows[-1].version if rows else None
             return self._outcome(source, file_hash, "withdrawn", version=version)
+        # A run that stopped, or a delete that failed, after a newer version went live.
+        self.step = "remove"
+        for row in rows[:-1]:
+            if row.status == "loading":
+                await self._remove(row, "replaced")
+        # A withdrawal that failed and is taken back leaves a version that was live. Answers name
+        # its passages, so nothing else gets its number.
+        if rows and rows[-1].status == "loading" and rows[-1].loader_version == _WITHDRAWN:
+            await self._remove(rows[-1], "withdrawn")
+            rows[-1] = rows[-1].model_copy(update={"status": "withdrawn"})
+        self.step = "queue"
         if twin := await self._twin(source, "file_hash", file_hash):
-            return await self._duplicate(source, file_hash, twin)
+            return await self._duplicate(source, file_hash, twin, rows)
 
         # A version that a stopped run left behind is loaded again as the same version.
         unfinished = bool(rows) and rows[-1].status == "loading"
@@ -260,7 +291,7 @@ class Loader:
             raise Failed("no_text")
         text_hash = _sha256(text.encode())
         if twin := await self._twin(source, "text_hash", text_hash):
-            return await self._duplicate(source, file_hash, twin)
+            return await self._duplicate(source, file_hash, twin, rows)
         if live and not must_load and live.text_hash == text_hash:
             await self._save_row(live.model_copy(update={"file_hash": file_hash}))
             return self._outcome(source, file_hash, "unchanged_text", version=live.version)
@@ -293,7 +324,12 @@ class Loader:
                     return row.document_id
         return None
 
-    async def _duplicate(self, source: Source, file_hash: str, twin: str) -> LoadOutcome:
+    async def _duplicate(
+        self, source: Source, file_hash: str, twin: str, rows: list[CatalogDocument]
+    ) -> LoadOutcome:
+        if rows and rows[-1].status == "loading":  # no later run would take it up
+            self.step = "remove"
+            await self._remove(rows[-1], "replaced")
         await self._review("duplicate_content", source, None, {"duplicate_of": twin})
         return self._outcome(source, file_hash, "duplicate_content", duplicate_of=twin)
 
@@ -301,8 +337,12 @@ class Loader:
         self.step = "withdraw"
         for row in rows:
             if row.status in ("live", "loading"):
-                await self._delete_passages(row.document_id, row.version)
-                await self._save_row(row.model_copy(update={"status": "withdrawn"}))
+                # Not live before the delete: a report that comes back after a delete that failed
+                # is then loaded again, and is never `unchanged` with no passages.
+                if row.status == "live":
+                    mark = {"status": "loading", "loader_version": _WITHDRAWN}
+                    await self._save_row(row.model_copy(update=mark))
+                await self._remove(row, "withdrawn")
 
     # --- steps 5 to 9 -------------------------------------------------------------
 
@@ -425,8 +465,9 @@ class Loader:
     ) -> None:
         """The push of step 8, and step 9.
 
-        The row `loading` stands before the first write to the index and until the last delete.
-        So a run that stops at any place in between is taken up by the next one.
+        The index holds passages of a version only while its row is `loading` or `live`. The live
+        version keeps its passages until the new one is live. So a report can be answered at
+        every point, and the next run takes up a run that stops at any place in between.
         """
         self.step = "push"
         search = ports().search
@@ -449,12 +490,12 @@ class Loader:
             await self._review("count_mismatch", source, row.version, detail)
             raise Failed("count_mismatch")
         await self._save_box(row, report_box)
-        if live:
-            await self._delete_passages(live.document_id, live.version)
         await self._save_row(
             row.model_copy(update={"status": "live", "loaded_at": clock.to_text(clock.now())}),
             replaced=live,
         )
+        if live:
+            self._replaced[source.document_id] = live
 
     async def _tag(
         self, source: Source, version: int, parsed: ParsedDocument, page: bytes | None
@@ -635,6 +676,11 @@ class Loader:
 
     # --- the files that the loader writes -------------------------------------------
 
+    async def _remove(self, row: CatalogDocument, status: str) -> None:
+        """Take a version that is no longer live out of the index, then give it its last status."""
+        await self._delete_passages(row.document_id, row.version)
+        await self._save_row(row.model_copy(update={"status": status}))
+
     async def _delete_passages(self, document_id: str, version: int) -> None:
         """Take a version out of the index. Its passage file names every passage it had."""
         try:
@@ -647,10 +693,13 @@ class Loader:
     async def _save_row(
         self, row: CatalogDocument, *, replaced: CatalogDocument | None = None
     ) -> None:
-        """One write of the catalogue: the new row, and the row that it replaces."""
+        """One write of the catalogue: the new row, and the row that it replaces.
+
+        The replaced row is `loading` until its passages are out of the index.
+        """
         changed = {(row.document_id, row.version): row}
         if replaced:
-            old = replaced.model_copy(update={"status": "replaced"})
+            old = replaced.model_copy(update={"status": "loading"})
             changed[old.document_id, old.version] = old
         async with self._writes:  # a write of another report in between would be lost
             rows = [r for r in self.catalogue if (r.document_id, r.version) not in changed]
@@ -719,7 +768,8 @@ async def _load_all(job_id: str, force: Collection[str], outcomes: list[LoadOutc
 
         async def one(source: Source) -> None:
             async with gate:
-                outcomes.append(await loader.load(source))
+                outcome = await loader.load(source)
+            outcomes.append(await loader.clear(source, outcome))  # the next load does not wait
 
         await asyncio.gather(*(one(source) for source in sources))
         place = {source.document_id: number for number, source in enumerate(sources)}

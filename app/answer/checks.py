@@ -3,6 +3,7 @@
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Literal
 
 from app.answer import templates
@@ -127,6 +128,11 @@ def _value_fault(text: str, v: Verdict) -> str | None:
     return None
 
 
+def _written(value: float) -> Decimal:
+    """The amount as it is written: the float 36.1 is not equal to the decimal 36.10."""
+    return Decimal(str(value))
+
+
 async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
     """Check 3: a rating or a target that a report states and that is not in force now."""
     bare = SLOT.sub("", text)
@@ -137,7 +143,7 @@ async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
         if found is None or now is None:
             continue
         target, rating = found.box.price_target, a.rating_name(found.box.rating_code)
-        if (target is not None and target != now.price_target and target in amounts) or (
+        if (target is not None and target != now.price_target and _written(target) in amounts) or (
             rating is not None
             and rating != now.rating_name
             and phrase(rating, ignore_case=False).search(bare)
@@ -168,20 +174,44 @@ def _report_line(passage: Passage) -> str:
     )
 
 
-async def _check_support(claim: Claim, v: Verdict) -> None:
+def _fact_line(a: Answer, fact: Fact) -> str:
+    """What the writer knows of a fact, as one sentence: a claim may state each part of it."""
+    what = fact.type.replace("_", " ")
+    if fact.rating_code:
+        what += f" of companies rated {a.rating_name(fact.rating_code)}"
+    if fact.company_key:
+        what += f" of {a.company_name(fact.company_key)}"
+    value = fact.label + (" per share" if fact.unit == "per_share" else "")
+    if fact.currency:
+        value += f" in {fact.currency}"
+    if fact.source.kind == "coverage_list":
+        origin = "the value in force now on the coverage list"
+    elif fact.source.kind == "calculation":
+        origin = "calculated from the price target and the price"
+    else:
+        row = a.live_report(fact.source.document_id) if fact.source.document_id else None
+        # A report may name a restricted company that this fact is not on: then without its title.
+        title = f' "{row.title}"' if row and not a.names_restricted(row.title) else ""
+        origin = "as stated in the report" + (
+            f"{title} of {templates.day(row.report_date)}" if row else ""
+        )
+    line = f"The {what} is {value}, {origin}, as of {templates.day(fact.as_of)}."
+    return " ".join([line, *a.list_notes.get(fact.fact_id, [])])
+
+
+async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
     """Check 4. Raises `Unavailable` when the support model cannot answer."""
     views = {passage["view"] for passage in v.passages}
-    if not views:
-        v.note("support", None if claim.view is None else "view", failed=claim.view is not None)
-        return
-    if claim.view is None or views - {"mixed", claim.view}:
+    # A claim that cites facts only has the view null, and a claim with a passage has a view.
+    if (claim.view is None) != (not views) or views - {"mixed", claim.view}:
         v.note("support", "view", failed=True)
         return
     if "mixed" in views:
         v.labels.append("mixed_attribution")
     # The values that code put in are evidence as well: a passage does not have them. Nor does
     # it have the title, the date and the currency of its report, which the writer was given.
-    facts = [f"{fact.type}: {fact.label}, as of {templates.day(fact.as_of)}" for fact in v.facts]
+    # Facts alone are evidence too: code gave the value, and the writer the words around it.
+    facts = [_fact_line(a, fact) for fact in v.facts]
     passages = [f"{_report_line(passage)}\n{passage['answer_text']}" for passage in v.passages]
     score = await ports().models.support(v.text, [*passages, *facts])
     v.note("support", score, failed=score < settings.support_pass)
@@ -272,7 +302,7 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     about_restricted = _about_restricted(a, v)
     own_view = _own_view_fault(v)
     if not v.failed() and not about_restricted and own_view is None:
-        await _check_support(claim, v)  # the one model call: not for a sentence that is lost
+        await _check_support(a, claim, v)  # the one model call: not for a sentence that is lost
 
     v.note("entity", entity, failed=entity is not None)
     v.note("restricted", None, failed=about_restricted)

@@ -458,7 +458,7 @@ pass.
 | 1 | Citation | The claim cites at least one passage or fact that was sent to the writer in this turn. Text inside quotation marks is in a cited passage, character for character, or is the label of a cited fact | Drop |
 | 2 | Number | Code finds every number in the sentence. Each is the value of a cited fact, or is in the `answer_text` of a cited passage with `number_source` true, with the same value and unit, as the requirement on numbers below gives it. A currency code in the sentence is the passage's report currency or is in the passage | Drop |
 | 3 | Stale number | A rating or price target from a report differs from the current value of the coverage list | The label `stale_number`; code sets `current` on the source: the value of the coverage list and its date |
-| 4 | Support | `Models.support` gives 0.8 or more for the sentence against its cited passages. Each passage is sent with the title, the date and the currency of its report, which the writer was given too. The claim's `view` equals the `view` of each cited passage. A passage with the view `mixed` accepts every view, and the block then gets the label `mixed_attribution`. A claim that cites facts only has the view null | Drop |
+| 4 | Support | `Models.support` gives 0.8 or more for the sentence against its cited passages. Each passage is sent with the title, the date and the currency of its report, which the writer was given too. The claim's `view` equals the `view` of each cited passage. A passage with the view `mixed` accepts every view, and the block then gets the label `mixed_attribution`. A claim that cites facts only is checked too, against its facts, and has the view null | Drop |
 | 5 | Entity | Each company that the matching rule finds in the sentence is in the question or in a cited passage or fact | Drop |
 | 6 | Restricted | The matching rule finds no restricted company in the sentence | Stop the answer; review item `restricted_in_answer` |
 | 7 | Own view | No wording of the list `OWN_VIEW_PATTERNS` ([contracts.md](../contracts.md), section 7), unless a cited passage holds the same wording | Stop the answer; review item `own_view_in_answer` |
@@ -466,7 +466,17 @@ pass.
 | 9 | Draft | No cited passage has `draft` true. No draft is loaded in this release, so the check always passes; it stays so that the record format does not change | Drop |
 | 10 | Output | The text is plain text. Code removes markup and links and builds every citation | Always applied |
 
-A sentence that code writes (paths C1, C2, D, F, H and every notice) runs checks 6, 8 and 10.
+A sentence that code writes (paths C1, C2, D, F, H and every notice) runs checks 6, 8 and 10. It
+asks no model.
+
+For check 4, each cited fact is one line of evidence that code writes: the type, the company, the
+value, the unit and the currency of the fact, its source and its date. For a value of a report,
+the source is the title and the date of the report. For a value of the coverage list, the line
+says that it is in force now. For a fact of a lookup on a list, the line also names the list, and
+says when the company is the one with the highest upside on it. So a claim may say all of this,
+and no other cause or detail. A claim that cites facts only costs one support call, as a claim
+with a passage does. When the support model is unavailable, the turn goes on as for a claim with
+a passage.
 
 The checks of a sentence SHALL start when the writer has given it, unless 4 sentences already
 wait for their turn: the writer stream is then read no further until the first of them is
@@ -492,6 +502,21 @@ block or the hit is not sent, the suggestion is dropped. The record lists the hi
 - **WHEN** a claim says "margin rose to 41%" and the cited passage says 39%
 - **THEN** the sentence is not released, and the notice `sentence_removed` takes its place
 - **AND** the turn record holds the claim with the failed check
+
+#### Scenario: The words around a fact are checked
+
+- **WHEN** a claim cites the fact of a price target and no passage, and its words also give a
+  cause that no fact states
+- **THEN** the support check reads the sentence against the line of that fact, and the sentence is
+  dropped
+- **AND** a sentence that gives only the value, the company, the report and the date passes
+
+#### Scenario: The support check is down for a sentence on a fact
+
+- **WHEN** a claim cites facts only, and the support model is unavailable
+- **THEN** the sentence is not released, and the user sees passages with the notice
+  `passage_only`, as for a claim with a passage
+- **AND** a turn that has no passage declines with `service_problem`
 
 #### Scenario: Two sentences fail
 
@@ -574,14 +599,16 @@ holds no list of its numbers: code finds them in the sentence.
 |---|---|
 | `1,234.5` | 1234.5. A comma or a space between digit groups of three is a separator |
 | `$36.00`, `US$36`, `36 USD` | 36, money. A bare `$` means the report currency of the passage. Without a report currency it equals only another bare `$` |
+| `Rmb35`, `Rs45.2`, `RM3.50`, `THB35`, `W75,000bn`, `R45m` | The amount, with the currency of the short form. The code holds the list of short forms. `W` and `R` are a currency only before an amount with a comma, a decimal point, `m` or a scale in a word: `R45M` and `R45k` are not read. The amount equals the same amount of that currency, and the same amount with no unit: `Rmb 35`, or a table cell. It does not equal an amount of another currency |
+| `Q3`, `H1`, `Covid19`, `B2B`, `RPT000123` | A word, not a number: other letters stand directly before the digits |
 | `41%`, `41 percent`, `41 per cent` | 41, percent |
 | `2 points`, `2 percentage points`, `2pp` | 2, percentage points. Not equal to 2 percent |
 | `150 bps`, `150bp`, `150 basis points`, `150 basis-point` | 150, basis points. Code does not convert between these three units |
 | `3.50 - 3.75%`, `3.50–3.75%`, `3.50% to 3.75%` | Two numbers, 3.50 and 3.75, percent. In a range, a unit that stands only after the second number is also the unit of the first |
 | `11.5x` | 11.5, multiple |
-| `1.2 million`, `1.2m`, `1.2M`, `1.2MM`, `1.2mn`, `1.2 billion`, `1.2bn`, `1.2B`, `400K` | The value times the scale: 1,200,000, 1,200,000,000 and 400,000. A scale letter stands on the number with no space. Other letters on a number are a unit that code does not convert: `265MW`. The same letters one space after the number are the same unit: `265 MW` |
+| `1.2 million`, `1.2m`, `1.2M`, `1.2MM`, `1.2mn`, `1.2 billion`, `1.2bn`, `1.2B`, `1.2tn`, `400K` | The value times the scale: 1,200,000, 1,200,000,000, 1,200,000,000,000 and 400,000. A scale letter stands on the number with no space. Other letters on a number are a unit that code does not convert: `265MW`. The same letters one space after the number are the same unit: `265 MW` |
 | `(12.3)` in a table cell | −12.3 |
-| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit |
+| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In `USD m2` and `USD m/m` they are none. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
 | `2026`, `FY26`, `2026E`, `Q3 2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025 |
 | "one" to "ten" in words, and the number of a list item | Not checked |
 
@@ -599,6 +626,23 @@ equal. The writer may change the scale. It may not round.
 - **WHEN** the passage says "5MM shares for $1.2B" and the sentence says "5 million shares for
   $1.2 billion"
 - **THEN** the number check passes
+
+#### Scenario: An amount that stands on its currency
+
+- **WHEN** the passage says "Rmb30" and the sentence says "Rmb35"
+- **THEN** the sentence is dropped
+- **AND** a sentence that says "Rmb30" passes, also when the passage says "Rmb 30"
+
+#### Scenario: A word with a digit is no amount
+
+- **WHEN** a sentence holds a word such as "Covid19", "B2B" or "Q3"
+- **THEN** the number check does not read its digits as a number
+
+#### Scenario: A header with a currency code and a scale
+
+- **WHEN** a table cell holds `1,234` under the title "Income statement (USD m)"
+- **THEN** a sentence that says "USD 1,234 million" passes the number check
+- **AND** a sentence that says "USD 1,234" is dropped
 
 #### Scenario: A rounded number
 
@@ -939,6 +983,12 @@ and a note when a newer report on the same company exists that the user may read
   another target
 - **THEN** the block has the label `stale_number`
 - **AND** the source holds the target and the date of the coverage list in `current`
+
+#### Scenario: A stale target with cents
+
+- **WHEN** a sentence gives the target $36.10 that a report states, and the coverage list holds
+  another target
+- **THEN** the block has the label `stale_number`, as for $36.50
 
 ### Requirement: The assistant degrades in a known way
 

@@ -236,7 +236,12 @@ feedback passes the personal-data check as a question does, and each finding is 
 screened again against the restricted list in force now: an earlier answer on a company that is
 restricted now is shown as a decline, and its record file does not change. An answer that used
 a report with no live version now is shown as a decline with the text
-`decline.withdrawn_content`. A change of the user's role does not change the history. The index
+`decline.withdrawn_content`. A turn with no record is among the turns of its conversation while
+it runs, with the status `running`, and for 10 minutes after it failed. It has the status `running`
+until its record is written, also when its answer is complete. The conversation gives it with none
+of its content: that comes from its stream. So a conversation can be opened
+while its first turn runs. The list holds recorded turns only.
+A change of the user's role does not change the history. The index
 of conversations is held in memory and built at start from the record files. The start reads the
 record files 16 at a time and adds them to the index in their listed order. A record file that is
 not valid is logged and left out, and the start goes on. Any other fault of a read stops the
@@ -250,6 +255,13 @@ pilot. Keep an index file, or use the database of versions A and B, when the sta
 
 - **WHEN** the application restarts
 - **THEN** each user's conversations are listed as before
+
+#### Scenario: A conversation is opened while a turn runs
+
+- **WHEN** a user opens a conversation whose first turn, or a later turn, still runs
+- **THEN** the reply holds the recorded turns, and the running turn with the status `running`
+- **AND** the browser can follow the running turn with `streamTurn`
+- **AND** the reply is 404 for another user
 
 #### Scenario: A follow-up uses the conversation
 

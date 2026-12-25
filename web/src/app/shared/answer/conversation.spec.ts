@@ -52,6 +52,7 @@ describe('Conversation', () => {
     // The user turned the follow-ups on: a question then holds no `suggestions` field.
     localStorage.setItem('aia.suggestions', 'on');
     query = new BehaviorSubject(convertToParamMap({}));
+    stream = undefined as never;
     TestBed.configureTestingModule({
       declarations: [ScreenComponent],
       imports: [FormsModule, AnswerModule],
@@ -299,6 +300,83 @@ describe('Conversation', () => {
     http.expectOne(`/api/conversations/${CONVERSATION_ID}`).flush({ turns: [turn(), later] });
     expect([talk.selectedId, talk.activeSource]).toEqual([TURN_ID, 1]);
     history.replaceState(null, '');
+  });
+
+  describe('The way back while an answer runs', () => {
+    const running = (id = TURN_ID) =>
+      turn({ turn_id: id, status: 'running', suggestions: [], record_saved_at: null });
+
+    function reopen(turns: unknown[]): void {
+      query.next(convertToParamMap({ conversation: CONVERSATION_ID }));
+      show();
+      load();
+      http.expectOne(`/api/conversations/${CONVERSATION_ID}`).flush({ turns });
+    }
+
+    for (const earlier of [[], [turn({ turn_id: SECOND_ID })]]) {
+      it(`goes on to its end, after ${earlier.length} earlier turns`, () => {
+        reopen([...earlier, running()]);
+        expect(talk.busy).toBeTrue();
+        expect(talk.message).toBe('');
+        expect(talk.selectedId).toBe(TURN_ID);
+        eventsOf(turn()).forEach((event) => stream.next(event));
+        stream.complete();
+        http.expectOne('/api/conversations').flush({ items: [conversation] });
+        expect(talk.busy).toBeFalse();
+        expect(talk.turns).toEqual([turn(), ...earlier]);
+      });
+    }
+
+    it('keeps the source that the user left for a report', () => {
+      history.replaceState({ place: { turn: TURN_ID, source: 1 } }, '');
+      reopen([running()]);
+      eventsOf(turn())
+        .slice(0, 4)
+        .forEach((event) => stream.next(event));
+      expect([talk.selectedId, talk.activeSource]).toEqual([TURN_ID, 1]);
+      expect(talk.selected?.sources).toEqual([source()]);
+    });
+
+    it('can be stopped, and stops with its screen', () => {
+      reopen([running()]);
+      talk.stopRun();
+      http.expectOne('/api/conversations').flush({ items: [] });
+      expect([talk.busy, stream.observed, talk.turns[0].stopped]).toEqual([false, false, true]);
+      talk.open(CONVERSATION_ID);
+      http.expectOne(`/api/conversations/${CONVERSATION_ID}`).flush({ turns: [running()] });
+      expect(stream.observed).toBeTrue();
+      fixture.destroy();
+      expect(stream.observed).toBeFalse();
+    });
+
+    it('follows a stopped turn that still runs and the turn after it', () => {
+      const streams: Subject<StreamEvent>[] = [];
+      spyOn(TestBed.inject(TurnStreamService), 'open').and.callFake(() => {
+        streams.push(new Subject());
+        return streams[streams.length - 1];
+      });
+      reopen([running(SECOND_ID), running()]);
+      expect(streams.length).toBe(2);
+      streams[0].next({ event: 'done', data: turn({ turn_id: SECOND_ID }) });
+      streams[0].complete();
+      expect(talk.busy).toBeTrue();
+      streams[1].next({ event: 'done', data: turn() });
+      streams[1].complete();
+      http.expectOne('/api/conversations').flush({ items: [] });
+      expect(talk.busy).toBeFalse();
+      expect(talk.turns).toEqual([turn(), turn({ turn_id: SECOND_ID })]);
+    });
+
+    it('opens no stream for ended turns, and a conversation of nobody is not available', () => {
+      reopen([turn()]);
+      expect([talk.busy, stream]).toEqual([false, undefined as never]);
+      talk.open(CONVERSATION_ID);
+      http
+        .expectOne(`/api/conversations/${CONVERSATION_ID}`)
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      expect(talk.message).toBe('This conversation is not available.');
+      expect(talk.turns).toEqual([]);
+    });
   });
 
   it('stops with its screen: a reply that comes later changes nothing', () => {

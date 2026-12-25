@@ -28,6 +28,26 @@ _SYMBOLS = {
     "£": "GBP",
     "¥": "JPY",
 }
+# Short forms of a currency that stand on the number: `Rmb35`. A bare amount can be the same
+# amount, because `Rmb 35` and a table cell are read with no unit.
+# shortcut: an amount after other letters is not read, as `Q3` and `B2B` are not. Add the short
+# form of a currency here when a report uses one that the table does not have.
+_MARKS = {
+    "Rmb": "CNY",
+    "RMB": "CNY",
+    "Rs": "INR",
+    "RM": "MYR",
+    "Rp": "IDR",
+    "TL": "TRY",
+    "SFr": "CHF",
+    "SKr": "SEK",
+    "NKr": "NOK",
+    "DKr": "DKK",
+    **{code: code for code in "THB MYR IDR VND AED SAR ILS CZK HUF CLP".split()},
+}
+# One letter is also the start of a name (`R2`, `W2`): it is a currency only before an amount
+# with a comma, a decimal point or a scale.
+_LETTER_MARKS = {"W": "KRW", "R": "ZAR"}
 _SCALES = {
     "thousand": Decimal(10**3),
     "k": Decimal(10**3),
@@ -39,18 +59,29 @@ _SCALES = {
     "bn": Decimal(10**9),
     "b": Decimal(10**9),
     "trillion": Decimal(10**12),
+    "tn": Decimal(10**12),
+    "trn": Decimal(10**12),
 }
 _WORD_UNITS = (
     r"percentage\ points?|percent|per\ cent|basis[\ -]points?|points?|pp|bps?|x"
-    r"|thousand|million|billion|trillion|mn|bn"
+    r"|thousand|million|billion|trillion|mn|bn|tr?n"
 )
 
 _NUMBER = re.compile(
     rf"""
-    (?P<sign>(?<![\w.)%])[-−](?=[\d.$€£¥]))?
-    (?<!\w)(?P<currency>[A-Z]{{0,2}}\$|[€£¥]|(?:{_CODES})\ ?(?=\d))?
+    (?P<sign>(?<![\w.)%])[-−](?=[\d.$€£¥]|(?:{"|".join((*_MARKS, *_LETTER_MARKS))})\d))?
+    (?<!\w)(?:
+        (?P<currency>[A-Z]{{0,2}}\$|[€£¥]|(?:{_CODES})\ ?(?=\d))
+      | (?P<mark>(?:{"|".join(_MARKS)})(?=\d)
+          | [{"".join(_LETTER_MARKS)}](?=
+                \d{{1,3}}(?:,\d{{3}})+(?!\d)
+              | \d+\.\d
+              | \d+(?:m|\s?(?:million|billion|trillion|mn|bn|tr?n))(?!\w)
+            )
+        )
+    )?
     (?P<digits>(?:\d{{1,3}}(?:[,\u0020\u00a0\u202f]\d{{3}})+(?!\d)|\d+)(?:\.\d+)?|\.\d+)
-    (?P<scale>(?:MM|[mMkKB])(?!\w)|\s?(?i:thousand|million|billion|trillion|mn|bn)(?!\w))?
+    (?P<scale>(?:MM|[mMkKB])(?!\w)|\s?(?i:thousand|million|billion|trillion|mn|bn|tr?n)(?!\w))?
     (?:
         (?P<points>\s?(?:%[\ -]?points?|(?i:percentage\ points?|points?|pp))(?!\w))
       | (?P<percent>\s?(?:%|(?i:percent|per\ cent)(?!\w)))
@@ -111,6 +142,7 @@ class Number:
     unit_after: bool = False
     # The word after a number with no unit, one space on: `265 MW` is the `265MW` of a passage.
     word_after: str | None = None
+    mark: str | None = None  # the currency of a short form on the number, when `unit` is None
 
     @property
     def value(self) -> Decimal:
@@ -118,10 +150,16 @@ class Number:
 
     def equals(self, other: "Number", report_currency: str | None) -> bool:
         def unit(number: Number) -> str | None:
+            if report_currency == "CNY" and "¥" in number.text:
+                return "CNY"  # the sign of the yen is also that of the yuan
             return report_currency or "$" if number.unit == "$" else number.unit
 
-        if self.value != other.value:
+        if self.value != other.value or (self.mark and other.mark and self.mark != other.mark):
             return False
+        if (self.unit is None and self.mark == unit(other)) or (
+            other.unit is None and other.mark == unit(self)
+        ):
+            return True
         spaced = (self.unit is None and self.word_after == other.unit) or (
             other.unit is None and other.word_after == self.unit
         )
@@ -202,6 +240,7 @@ def find_numbers(text: str, *, with_periods: bool = True) -> list[Number]:
                 end=found.end(),
                 unit_after=unit_after,
                 word_after=word[1] if word else None,
+                mark=(_MARKS | _LETTER_MARKS).get(found["mark"] or ""),
             )
         )
     # In a range, what stands only after the second number is also said of the first.
@@ -214,23 +253,38 @@ def find_numbers(text: str, *, with_periods: bool = True) -> list[Number]:
     return numbers
 
 
-_AFTER_CODE = "|".join(f"(?<={code})" for code in _CODE_LIST)
+_AFTER_CODE = "|".join(rf"(?<=\b{code})" for code in (*_CODE_LIST, *_MARKS, *_LETTER_MARKS))
+_AFTER_CODE_AND_SPACE = _AFTER_CODE.replace(")", r"[\ \u00a0])")
 _LABEL_UNIT = re.compile(
     rf"""
     (?P<points>(?i:percentage\ points|\bpp\b))
   | (?P<percent>(?<!\d)(?<!\d\ )%|(?i:(?<!\d\ )\bper\ ?cent\b))
   | (?P<bps>(?i:\bbps?\b|\bbasis\ points\b))
   | (?P<multiple>\(x\))
-  | (?P<money>[A-Z]{{0,2}}\$(?!\s?\d)|[€£¥](?!\s?\d)|\b(?:{_CODES})(?=(?:m|mn|bn)?\b))
+  | (?P<money>[A-Z]{{0,2}}\$(?!\s?\d)|[€£¥](?!\s?\d)|\b(?:{_CODES})(?=(?:m|k|mn|bn|tr?n)?\b))
     """,
     re.X,
 )
 _LABEL_SCALE = re.compile(
     rf"""(?i:\b(?P<word>thousand|million|billion|trillion)s?\b)
       | \b(?P<thousands>000s)\b
-      | (?:\b|{_AFTER_CODE})(?P<short>mn|bn)\b
-      | (?:(?<=[$€£¥(])|(?<=[$€£¥]\ )|{_AFTER_CODE})(?P<m>m)\b
+      | (?:\b|{_AFTER_CODE})(?P<short>mn|bn|tr?n)\b
+      | (?<=\()(?P<alone>m)\b
+      | (?:(?<=[$€£¥])|(?<=[$€£¥]\ )|{_AFTER_CODE}|{_AFTER_CODE_AND_SPACE})
+        (?P<letter>[mk])\b(?!/m\b|-o|-\d)  # not `m/m` or `m-o-m`, month on month, and not `W m-1`
     """,
+    re.X,
+)
+
+
+# Rows of a table that the scale of its title is not about: "USD m" is not said of an EPS.
+# shortcut: a closed list of names; add the row of a report whose correct sentences are dropped.
+_PER_SHARE = re.compile(r"\b(?:EPS|DPS|BVPS|NAVPS|CFPS|(?i:per\ (?:\w+\ )?share))\b|(?i:/share\b)")
+_NO_MONEY = re.compile(
+    r"""\b(?:P/\w+|PER?|PEG|EV/\w+|RO(?:E|A|IC|CE)|(?i:ratio))\b
+      | /\ ?(?:EBITDA|EBIT|(?i:equity|sales))\b
+      | ^(?i:number\ of|no\.?\ of|(?:average\ )?(?:employees|headcount)\b|shares$)
+      | \b(?i:shares\ (?:outstanding|in\ issue))\b""",
     re.X,
 )
 
@@ -246,7 +300,7 @@ def _label(text: str) -> tuple[str | None, Decimal | None] | None:
         name = _SYMBOLS.get(unit[0], unit[0])
     if not scale:
         return name, None
-    word = scale["word"] or scale["short"] or scale["m"] or "thousand"
+    word = scale["word"] or scale["short"] or scale["alone"] or scale["letter"] or "thousand"
     return name, _SCALES[word.lower()]
 
 
@@ -263,13 +317,22 @@ def _is_value(cell: str) -> bool:
     return bool(numbers) and not re.search(r"\w", rest)
 
 
-def _cell_numbers(cell: str, labels: Iterable[str]) -> list[Number]:
+def _title_label(row: str, titles: Iterable[str]) -> tuple[str | None, Decimal | None] | None:
+    """What the title of a table says of the cells of this row, or None."""
+    given = next((label for text in titles if (label := _label(text))), None)
+    if not given or _NO_MONEY.search(row):
+        return None
+    return (given[0], None) if _PER_SHARE.search(row) else given
+
+
+def _cell_numbers(cell: str, labels: Iterable[str], row: str, titles: list[str]) -> list[Number]:
     inside = re.fullmatch(r"\((.*)\)", cell)
     # In a row of values, four digits that look like a year may be a value.
     numbers = find_numbers(
         inside[1] if inside else cell, with_periods=not re.fullmatch(r"\d{4}", cell)
     )
     given = next((label for text in labels if (label := _label(text))), None)
+    given = given or _title_label(row, titles)
     read = []
     for number in numbers:
         if inside:
@@ -291,7 +354,7 @@ def _table_numbers(title: str, rows: list[list[str]]) -> list[Number]:
         numbers += find_numbers(row[0])
         for column, cell in enumerate(row[1:], start=1):
             above = [line[column] for line in reversed(header) if column < len(line)]
-            numbers += _cell_numbers(cell, [*above, row[0], title, *corner])
+            numbers += _cell_numbers(cell, [*above, row[0]], row[0], [title, *corner])
     return numbers
 
 

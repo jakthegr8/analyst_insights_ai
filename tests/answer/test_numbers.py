@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from app.answer.numbers import number_fault
+from app.answer.numbers import find_numbers, number_fault
 
 
 def fault(sentence: str, answer_text: str, **passage: Any) -> str | None:
@@ -133,6 +133,145 @@ def test_the_same_number_in_another_form(sentence: str, passage: str) -> None:
 )
 def test_a_number_that_is_not_equal(sentence: str, passage: str) -> None:
     assert fault(sentence, passage) is not None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passage"),
+    [
+        ("The target is Rmb35.", "Our target is Rmb30."),
+        ("The target is RM3.50.", "Our target is RM3.60."),
+        ("EPS is Rs45.2.", "EPS of Rs54.2"),
+        ("The target is Rs500.", "Our target is Rs450."),
+        ("Sales were W75,000bn.", "sales of W57,000bn"),
+        ("Sales were R45m.", "sales of R54m"),
+        ("The target is THB35.", "Our target is THB30."),
+        ("The target is Rmb35.", "Our target is Rs35."),
+        ("The target is Rmb35.", "Our target is $35."),
+    ],
+)
+def test_an_amount_that_stands_on_its_currency(sentence: str, passage: str) -> None:
+    assert fault(sentence, passage) is not None
+    assert fault(passage, passage) is None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passage"),
+    [
+        ("The target is Rmb35.", "Our target is Rmb 35."),
+        ("The target is Rmb 35.", "Our target is Rmb35."),
+        ("The target is 35 yuan.", "Our target is Rmb35."),
+        ("The target is Rmb35.", "Our target is CNY35."),
+        ("Sales were W75 trillion.", "sales of W75,000bn"),
+        ("Sales were Rmb30bn to Rmb35bn.", "sales of Rmb30-35bn"),
+        ("EPS is Rs45.2.", "Table 1: Results (Rs)\nItem | 2025\nEPS | 45.2"),
+        ("Sales were Rmb35 million.", "Results (Rmb m)\nItem | 2025\nSales | 35"),
+        ("Sales were R500 million.", "Results (Rm)\nItem | 2025\nSales | 500"),
+        ("Sales were Rs500 million.", "Results (Rs mn)\nItem | 2025\nSales | 500"),
+        ("Sales were Rp12 trillion.", "Sales of Rp12tn"),
+        ("Sales were W12 trillion.", "sales of W12tn"),
+        ("Sales were THB12 trillion.", "sales of THB12trn"),
+        ("Net profit was -Rmb35m.", "Results (Rmb m)\nItem | 2025\nNet profit | (35)"),
+    ],
+)
+def test_the_same_amount_with_a_short_form(sentence: str, passage: str) -> None:
+    assert fault(sentence, passage) is None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passage"),
+    [
+        ("Sales were W15tn.", "sales of W12tn"),
+        ("Net profit was Rmb35m.", "Net profit was -Rmb35m."),
+    ],
+)
+def test_a_wrong_amount_with_a_short_form(sentence: str, passage: str) -> None:
+    assert fault(sentence, passage) is not None
+
+
+def test_the_sign_of_the_yen_in_a_report_in_yuan() -> None:
+    sentence, passage = "The target is Rmb35.", "Our target is \u00a535."
+    assert fault(sentence, passage, report_currency="CNY") is None
+    assert fault(sentence, passage, report_currency="JPY") is not None
+
+
+@pytest.mark.parametrize("title", ["Income statement (USD m)", "USD m except per share", "$m"])
+def test_a_title_in_millions_and_rows_that_are_not(title: str) -> None:
+    table = (
+        f"{title}\nItem | 2024 | 2025E\nRevenue | 1,234 | 3,620\nEPS | 3.62 | 4.10\n"
+        "Dividend per share | 1.20 | 1.35\nP/E | 12.5 | 11.0\nNet debt/EBITDA | 2.1 | 1.9\n"
+        "Employees | 5,400 | 5,600\nShares outstanding | 210 | 205\nStaff costs | 88 | 90"
+    )
+    right = (
+        "Revenue was USD 1,234 million.", "EPS was USD 3.62.", "EPS was $3.62.",
+        "The dividend was USD 1.20.", "The P/E is 12.5.", "Net debt is 2.1 times EBITDA.",
+        "It has 5,400 employees.", "It has 210 shares.", "Staff costs were USD 88 million.",
+    )  # fmt: skip
+    assert [text for text in right if fault(text, table, report_currency="USD")] == []
+    wrong = ("Revenue was USD 1,234.", "EPS was USD 3.62 million.", "Staff costs were USD 88.")
+    assert all(fault(text, table, report_currency="USD") for text in wrong)
+
+
+@pytest.mark.parametrize(
+    "word",
+    "Q3 H1 1H 5G 4G Covid19 COVID-19 B2B B2C G7 G20 CO2 A320 B737 K8 M25 W2 R2 R12 R134a MP3 E85 "
+    "COP28 PM10 ZZ35 ZZRL1 RPT000123 RPT000123_v1_0003 S&P500 ARM64 FTSE100 TIER1 rs1234 FY25 "
+    "4Q25 Q3FY25 3Q25E".split(),
+)
+def test_a_word_with_a_digit_is_no_amount(word: str) -> None:
+    """These words are read as before the short forms of a currency were: no amount in them."""
+    assert [n.text for n in find_numbers(word)] == {
+        "1H": ["1H"], "5G": ["5G"], "4G": ["4G"], "COVID-19": ["19"]
+    }.get(word, [])  # fmt: skip
+    if word not in ("1H", "5G", "4G", "COVID-19", "FY25", "4Q25", "Q3FY25", "3Q25E"):
+        assert fault(f"Demand for {word} rose.", "Demand rose.") is None
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "USD m",
+        "(USD m)",
+        "Income statement (USD m)",
+        "EUR m",
+        "USDm",
+        "$ m",
+        "$m",
+        "USD mn",
+        "CHF m,",
+    ],
+)
+def test_a_header_with_a_currency_code_and_a_scale(header: str) -> None:
+    table = f"{header}\nItem | 2024 | 2025E\nRevenue | 1,234 | 3,620"
+    code = "EUR" if "EUR" in header else "CHF" if "CHF" in header else "USD"
+    assert fault(f"Revenue was {code} 1,234 million.", table) is None
+    assert fault(f"Revenue was {code} 1.234 billion.", table) is None
+    assert fault(f"Revenue was {code} 1,234.", table) is not None
+
+
+@pytest.mark.parametrize("header", ["USD k", "USDk", "$ k", "(USD k)"])
+def test_a_header_in_thousands(header: str) -> None:
+    table = f"{header}\nItem | 2024 | 2025E\nRevenue | 1,234 | 3,620"
+    assert fault("Revenue was USD 1.234 million.", table) is None
+    assert fault("Revenue was USD 1,234.", table) is not None
+
+
+@pytest.mark.parametrize(
+    "header",
+    ["USD", "USD margin", "USD market value", "USD kilo", "USD m2", "USD m\u00b2", "USD per m",
+     "Change in USD m/m", "USD m-o-m", "USD, m", "USD M&A"],
+)  # fmt: skip
+def test_a_header_with_another_word_is_no_scale(header: str) -> None:
+    table = f"{header}\nItem | 2024 | 2025E\nPrice | 1,234 | 3,620"
+    assert fault("The price was USD 1,234.", table) is None
+    assert fault("The price was USD 1,234 million.", table) is not None
+
+
+@pytest.mark.parametrize(
+    "header", ["Length (km)", "Length, m2", "Thermal conductivity (W m-1)", "(k)"]
+)
+def test_a_header_with_metres_or_a_note_is_no_scale(header: str) -> None:
+    table = f"{header}\nItem | 2024 | 2025E\nLine | 1,234 | 3,620"
+    assert fault("The value was 1,234.", table) is None
 
 
 def test_a_number_that_only_another_passage_states() -> None:

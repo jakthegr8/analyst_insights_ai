@@ -19,7 +19,7 @@ application. It uses the same four interfaces.
 | 6 Split | Passages by section, tables whole, a header written by code. Each passage gets its companies and its view | No |
 | 7 Enrich | A description for each table and chart; one summary where the analyst wrote none | Yes |
 | 8 Embed and push | Embeds header plus search text; writes the passage file; upserts to the index | Embedding |
-| 9 Verify | Counts the passages in the index; sets the version live; removes the replaced version | No |
+| 9 Verify | Counts the passages in the index; sets the version live; then removes the passages of the replaced version | No |
 
 ## Requirements
 
@@ -37,7 +37,7 @@ job. It SHALL take the first row of the second table that fits.
 
 | Case | Test | Decided in | Outcome | Work done |
 |---|---|---|---|---|
-| Withdrawn | The publishing record has `withdrawn: true` | Step 1 | `withdrawn` | The passages of a live version are deleted from the index, and its status is `withdrawn`. A report never seen is not loaded |
+| Withdrawn | The publishing record has `withdrawn: true` | Step 1 | `withdrawn` | The version is no longer live, its passages are deleted from the index, and its status is `withdrawn`. A report never seen is not loaded |
 | Same content, other identifier | `file_hash` or `text_hash` equals that of a live version of another `document_id` | Step 2 by bytes; step 4 by text | `duplicate_content` | Not loaded. `duplicate_of` names the other report. A review item is opened |
 | A report never seen | No catalogue row | Step 2 | `loaded` | Steps 3 to 9 for version 1 |
 | A forced load | The option `--force <document_id>` names the report, or `loader_version` differs from that of the live version: the setting was raised, or the company list changed | Step 2 | `new_version` | Steps 3 to 9 for version n+1 |
@@ -45,7 +45,7 @@ job. It SHALL take the first row of the second table that fits.
 | Changed metadata | `metadata_hash` differs: the publishing record or the web page changed | Step 2 | `new_version` | Steps 3 to 9 for version n+1 |
 | Same report, new bytes, same text | `text_hash` equals that of the live version | Step 4 | `unchanged_text` | Parse only. The catalogue row gets the new `file_hash` |
 | Same report, changed text | `text_hash` differs | Step 4 | `new_version` | Steps 3 to 9 for version n+1 |
-| Any step fails | | | `failed` | The live version, if any, stays as it was |
+| Any step fails | | | `failed` | The live version, if any, stays as it was. When only the removal of the replaced version fails, the new version is live, and the error starts with `remove:` |
 
 #### Scenario: The same PDF is loaded twice
 
@@ -106,12 +106,59 @@ job. It SHALL take the first row of the second table that fits.
 Every write of the loader SHALL be safe to repeat. Passage keys follow from the document, the
 version and the sequence number. A version is `live` only after the verify step.
 
+At every point of a load that replaces a version, the index SHALL hold every passage of the
+version that the catalogue gives as live. So the loader SHALL replace a version in this order:
+
+1. The passages of the new version are in the index, and the verify step passed.
+2. One write of the catalogue makes the new version `live` and the old version `loading`.
+3. The loader waits for `snapshot_stale_after_s`, and loads other reports meanwhile. The web
+   application answers from the old version until it reads the catalogue again. After this time
+   it has read it, or it refuses to answer from an old list.
+4. The passages of the old version are deleted. Then its status is `replaced`.
+
+The status `loading` means: the version is not live, and the index can hold passages of it. When
+a run finds an older version with this status, it SHALL first delete its passages and set it to
+`replaced`. This needs no parse and no model call. It does the same with the last version when
+the report is now a duplicate. A version that a failed withdrawal left is removed too, and the
+report is loaded as the next version: nothing gets the number of a version that was live. Until then the status filter of
+[06-answering.md](06-answering.md) drops these passages, but they take places in the results of a
+search. A withdrawal has the same order: `loading`, then the delete, then `withdrawn`.
+
 #### Scenario: A run stops after the push
 
 - **WHEN** a run stops between step 8 and step 9, and the loader runs again
 - **THEN** the report is loaded again as the same version with the same passage keys
 - **AND** the index holds each passage once
 - **AND** no answer used the version before it was live
+
+#### Scenario: The delete of the replaced version fails
+
+- **WHEN** version 2 passed the verify step, and the delete of the passages of version 1 raises,
+  with or without an effect in the index
+- **THEN** version 2 is `live` with all of its passages, version 1 is `loading`, and the outcome
+  is `failed` with the error `remove: Unavailable`
+- **AND** the next run deletes the passages of version 1, sets it to `replaced`, and gives the
+  outcome `unchanged` with no parse and no model call
+
+#### Scenario: A run stops while a version is replaced
+
+- **WHEN** a run that loads version 2 stops between any two writes
+- **THEN** the index holds every passage of the version that is `live`
+- **AND** after the next run the index holds the passages of the live version and no other
+
+#### Scenario: The application still reads the earlier catalogue
+
+- **WHEN** version 2 is `live` and `snapshot_stale_after_s` has not passed since
+- **THEN** the index still holds every passage of version 1
+- **AND** the run loads the next report in that time
+
+#### Scenario: A withdrawal that fails is taken back
+
+- **WHEN** the delete of a withdrawn report raises, and the publishing record is then again as it
+  was before the withdrawal
+- **THEN** the next run loads the report again as the next version, and does not give `unchanged`
+- **AND** when the same content is live under another identifier by then, the outcome is
+  `duplicate_content`, and the index holds no passage of the report
 
 #### Scenario: The count does not match
 

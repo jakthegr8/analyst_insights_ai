@@ -17,6 +17,10 @@ from tests.loading.conftest import World, reworded
 REPORTS = 10
 
 
+class Stopped(BaseException):
+    """The process ends: no handler of the loader runs."""
+
+
 async def test_the_same_pdf_is_loaded_twice(world: World) -> None:
     first = await world.run()
     assert {o.outcome for o in first.values()} == {"loaded"} and len(first) == REPORTS
@@ -232,9 +236,6 @@ async def test_a_run_loads_several_reports_at_the_same_time(
 async def test_a_run_stops_after_the_push(
     world: World, monkeypatch: pytest.MonkeyPatch, clock: Any
 ) -> None:
-    class Stopped(BaseException):
-        """The process ends: no handler of the loader runs."""
-
     async def stop(document_id: str, version: int) -> int:
         raise Stopped
 
@@ -310,25 +311,229 @@ async def test_one_file_fails(world: World) -> None:
     # That the tool exits with a non-zero code: tests/loading/test_tools.py.
 
 
-async def test_the_index_fails_while_a_version_is_replaced(
-    world: World, monkeypatch: pytest.MonkeyPatch
+async def whole(world: World, version: int) -> bool:
+    """The index holds every passage of this version of the report."""
+    return await world.count("RPT000123", version) == len(
+        await world.passages("RPT000123", version)
+    )
+
+
+@pytest.mark.parametrize("taken", [True, False])
+async def test_the_delete_of_the_replaced_version_fails(
+    world: World, monkeypatch: pytest.MonkeyPatch, taken: bool
 ) -> None:
-    """A delete that fails leaves the live version live, and the next run takes the load up."""
+    """`taken`: the service did the delete, and only its reply was lost."""
     await world.only("RPT000123")
     await world.run()
+    await world.edit("RPT000123", reworded("39%", "38%"))
     delete = world.search.delete
+
+    async def fails(ids: list[str]) -> None:
+        if taken:
+            await delete(ids)
+        raise Unavailable("switched off")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(world.search, "delete", fails)
+        outcome = (await world.run())["RPT000123"]
+        assert (outcome.outcome, outcome.error) == ("failed", "remove: Unavailable")
+        rows = await world.catalogue("RPT000123")
+        assert [row["status"] for row in rows] == ["loading", "live"]
+        assert await whole(world, 2)
+        # The next run tries again, and says so when it fails again.
+        assert (await world.run())["RPT000123"].error == "remove: Unavailable"
+
+    world.forget_calls()
+    assert (await world.run())["RPT000123"].outcome == "unchanged"
+    assert not world.parser.calls and not world.models.calls
+    rows = await world.catalogue("RPT000123")
+    assert [row["status"] for row in rows] == ["replaced", "live"]
+    assert await world.count("RPT000123", 1) == 0 and await whole(world, 2)
+    world.forget_calls()
+    assert (await world.run())["RPT000123"].outcome == "unchanged" and world.no_calls()
+
+
+async def test_a_run_stops_while_a_version_is_replaced(
+    world: World, monkeypatch: pytest.MonkeyPatch, clock: Any
+) -> None:
+    """The process stops before each write to the index or the catalogue, one after the other."""
+    await world.only("RPT000123")
+    await world.run()
+    version, stops = 1, 0
+    while True:
+        left = stops
+
+        def stopping(call: Any) -> Any:
+            async def stop_or_call(*args: Any, **values: Any) -> Any:
+                nonlocal left
+                if args[0] == "facts" and args[1] != load.CATALOGUE:
+                    return await call(*args, **values)
+                if left == 0:
+                    raise Stopped
+                left -= 1
+                return await call(*args, **values)
+
+            return stop_or_call
+
+        with monkeypatch.context() as patch:
+            patch.setattr(world.search, "upsert", stopping(world.search.upsert))
+            patch.setattr(world.search, "delete", stopping(world.search.delete))
+            patch.setattr(world.files, "put", stopping(world.files.put))
+            try:
+                await world.run(force=["RPT000123"])
+                stopped = False
+            except Stopped:
+                stopped = True
+        (live,) = [r for r in await world.catalogue("RPT000123") if r["status"] == "live"]
+        assert await whole(world, live["version"]), f"stopped before write {stops}"
+        if not stopped:
+            break
+
+        clock.advance(minutes=6)
+        await world.run()
+        rows = await world.catalogue("RPT000123")
+        assert {row["status"] for row in rows[:-1]} <= {"replaced"}
+        assert rows[-1]["status"] == "live" and rows[-1]["version"] >= version
+        version = rows[-1]["version"]
+        assert world.indexed() == {
+            p["passage_id"] for p in await world.passages("RPT000123", version)
+        }
+        stops += 1
+    assert stops >= 6
+
+
+async def test_the_application_still_reads_the_earlier_catalogue(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The old passages stay until the application has read which version is live."""
+    await world.only("RPT000123")
+    await world.run()
+    waits = []
+    real_sleep = asyncio.sleep
+
+    async def sleep(seconds: float) -> None:
+        if seconds != 7:
+            await real_sleep(seconds)
+        else:
+            rows = await world.catalogue("RPT000123")
+            assert [row["status"] for row in rows] == ["loading", "live"]
+            assert await whole(world, 1) and await whole(world, 2)
+            waits.append(seconds)
+
+    monkeypatch.setattr(settings, "snapshot_stale_after_s", 7)
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    assert (await world.run(force=["RPT000123"]))["RPT000123"].outcome == "new_version"
+    assert waits == [7]
+    assert await world.count("RPT000123", 1) == 0
+
+
+async def test_a_withdrawal_that_fails_is_taken_back(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The record is again as it was: the report is loaded again and not `unchanged`."""
+    await world.only("RPT000123")
+    await world.run()
+    before = await world.files.get("raw", "metadata/publishing.jsonl")
+    await world.set_record("RPT000123", withdrawn=True)
+    delete = world.search.delete
+
+    async def lost_reply(ids: list[str]) -> None:
+        await delete(ids)
+        raise Unavailable("switched off")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(world.search, "delete", lost_reply)
+        assert (await world.run())["RPT000123"].error == "withdraw: Unavailable"
+    await world.files.put("raw", "metadata/publishing.jsonl", before, overwrite=True)
+    assert (await world.run())["RPT000123"].outcome == "new_version"
+    rows = await world.catalogue("RPT000123")
+    assert [row["status"] for row in rows] == ["withdrawn", "live"] and await whole(world, 2)
+
+
+async def fail_to_withdraw(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A withdrawal whose delete fails, and then the record is again as it was."""
+    before = await world.files.get("raw", "metadata/publishing.jsonl")
+    await world.set_record("RPT000123", withdrawn=True)
 
     async def fails(ids: list[str]) -> None:
         raise Unavailable("switched off")
 
     with monkeypatch.context() as patch:
         patch.setattr(world.search, "delete", fails)
-        assert (await world.run(force=["RPT000123"]))["RPT000123"].error == "verify: Unavailable"
-    assert world.search.delete == delete
+        assert (await world.run())["RPT000123"].error == "withdraw: Unavailable"
+    await world.files.put("raw", "metadata/publishing.jsonl", before, overwrite=True)
+
+
+async def test_a_withdrawal_that_fails_is_taken_back_with_a_new_text(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Answers name the passages of version 1: other text never gets their identifiers."""
+    await world.only("RPT000123")
+    await world.run()
+    first = await world.passage_file("RPT000123")
+    await fail_to_withdraw(world, monkeypatch)
+    await world.edit("RPT000123", reworded("39%", "38%"))
+    outcome = (await world.run())["RPT000123"]
+    assert (outcome.outcome, outcome.version) == ("new_version", 2)
+    assert await world.passage_file("RPT000123") == first
     rows = await world.catalogue("RPT000123")
-    assert [row["status"] for row in rows] == ["live", "loading"]
-    assert (await world.run())["RPT000123"].outcome == "new_version"
-    assert await world.count("RPT000123", 1) == 0
+    assert [row["status"] for row in rows] == ["withdrawn", "live"]
+    assert await world.count("RPT000123", 1) == 0 and await whole(world, 2)
+
+
+async def test_a_withdrawal_that_fails_is_taken_back_and_a_duplicate_is_live(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await world.only("RPT000123")
+    await world.run()
+    await fail_to_withdraw(world, monkeypatch)
+    await world.put_pdf("RPT000999", await world.pdf("RPT000123"))
+    pdf = await world.pdf("RPT000123")
+    await world.only("RPT000999")
+    assert (await world.run())["RPT000999"].outcome == "loaded"
+    await world.put_pdf("RPT000123", pdf)
+    assert (await world.run())["RPT000123"].outcome == "duplicate_content"
+    (row,) = await world.catalogue("RPT000123")
+    assert row["status"] == "withdrawn" and await world.count("RPT000123", 1) == 0
+
+
+async def test_the_next_report_is_loaded_while_a_replaced_version_waits(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: The application still reads the earlier catalogue: one wait for the whole run."""
+    await world.run()
+    ids = sorted((await world.run()).keys())
+    monkeypatch.setattr(settings, "snapshot_stale_after_s", 7)
+    real_sleep, waiting = asyncio.sleep, []
+
+    async def sleep(seconds: float) -> None:
+        if seconds != 7:
+            return await real_sleep(seconds)
+        waiting.append(seconds)
+        while len(waiting) < len(ids):  # ends only when every report waits at the same time
+            await real_sleep(0.001)
+
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    outcomes = await asyncio.wait_for(world.run(force=ids), 30)
+    assert {one.outcome for one in outcomes.values()} == {"new_version"}
+    assert len(waiting) == len(ids) == REPORTS
+
+
+async def test_a_withdrawal_that_fails_is_done_by_the_next_run(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await world.only("RPT000123")
+    await world.run()
+    await world.set_record("RPT000123", withdrawn=True)
+
+    async def fails(ids: list[str]) -> None:
+        raise Unavailable("switched off")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(world.search, "delete", fails)
+        assert (await world.run())["RPT000123"].outcome == "failed"
+    assert (await world.run())["RPT000123"].outcome == "withdrawn"
+    assert not world.indexed()
 
 
 async def test_a_report_is_withdrawn(world: World) -> None:
