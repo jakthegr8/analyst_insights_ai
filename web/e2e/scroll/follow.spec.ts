@@ -112,6 +112,14 @@ for (const { name, route } of SCREENS) {
     await expect(page.getByTestId('status')).toBeInViewport({ ratio: 1 });
   });
 
+  test(`The sentences come faster than the view glides: ${name}`, async ({ page }) => {
+    const send = await turnsFromHere(page);
+    await openAs(page, 'p01', route);
+    await askHere(page, 1);
+    for (const item of sentences(12)) await send('block', item);
+    await expect(text(page, 12)).toBeInViewport({ ratio: 0.9 });
+  });
+
   test(`The user scrolled up while an answer grows: ${name}`, async ({ page }) => {
     const send = await turnsFromHere(page);
     await openAs(page, 'p01', route);

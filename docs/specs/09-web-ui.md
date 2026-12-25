@@ -883,7 +883,8 @@ ticker, sector, rating, target, previous target, last report and analyst.
 ### Requirement: The view goes to what changed
 
 A change that the user asked for SHALL be in view when it is on the screen. The view moves only as
-far as it must: a part that is in view already moves nothing.
+far as it must: a part that is in view already moves nothing. It moves at once, with no smooth
+scrolling, so sentences that come fast do not outrun it.
 
 - A new question goes into view on every screen with a question box, also when the user asked it
   from another place: "Ask again", a company of a clarification, a follow-up.
@@ -898,6 +899,11 @@ far as it must: a part that is in view already moves nothing.
 
 An earlier conversation that opens shows its newest question, and the first load of a screen moves
 nothing.
+
+#### Scenario: The sentences come faster than the view glides
+
+- **WHEN** twelve sentences come one after the other with no pause, on each screen with an answer
+- **THEN** the last sentence is in view
 
 #### Scenario: An answer grows past the lower end of the window
 

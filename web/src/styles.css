@@ -49,6 +49,12 @@ body {
   min-height: 100%;
 }
 
+:root {
+  /* bootstrap-reboot makes every move of the page a glide. The next move, or a new screen, then
+     starts from a place that the view only passes through, and the view ends in the wrong place. */
+  scroll-behavior: auto;
+}
+
 body {
   font-family: var(--aia-font);
   font-size: var(--aia-font-size);

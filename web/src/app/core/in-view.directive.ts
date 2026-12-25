@@ -46,6 +46,8 @@ export class InViewDirective implements OnInit, OnChanges, OnDestroy {
     // A part with a least height (the newest turn of the chat view) grows inside it first.
     afterNextRender(
       () => {
+        // Now, not at the first call of the observer: more than one sentence can come before it.
+        this.length = this.measure();
         for (const child of this.part.children) this.sizes?.observe(child);
       },
       { injector: this.injector },
@@ -70,13 +72,18 @@ export class InViewDirective implements OnInit, OnChanges, OnDestroy {
     else if (fits && bottom > view.bottom) view.move(bottom - view.bottom + ROOM);
   }
 
-  private grow(): void {
+  private measure(): number {
     const { top } = this.part.getBoundingClientRect();
     const ends = [...this.part.children].map((child) => child.getBoundingClientRect().bottom);
+    return Math.max(top, ...ends) - top;
+  }
+
+  private grow(): void {
+    const { top } = this.part.getBoundingClientRect();
     const before = top + this.length;
-    const end = Math.max(top, ...ends);
+    this.length = this.measure();
+    const end = top + this.length;
     const grew = end - before;
-    this.length = end - top;
     if (grew <= 0 || before === top) return;
     const view = this.view();
     if (before < view.top || before > view.bottom + NEAR) return;
