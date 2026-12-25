@@ -204,6 +204,9 @@ async def test_a_company_that_no_list_has_is_looked_up_in_the_reports(desk: Desk
     desk.write()
     result = await desk.ask("What is the upside on Other Co.?")
     assert result.shown.path == "A" and "highest upside" not in result.text
+    desk.route("coverage_fact", lookup="price_target")
+    assert (await desk.ask("What is the price target on Other Co.?")).shown.path == "A"
+    assert (await desk.ask("What is the price target?")).decline[0] == "needs_clarification"
     desk.route("coverage_fact", PIPELINES, **firm)
     result = await desk.ask("What is the upside on ZZPL?")
     assert "ZZPL" in result.sentences[0].text and "highest upside" not in result.text

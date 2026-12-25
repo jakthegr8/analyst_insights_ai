@@ -68,6 +68,9 @@ _PATHS: dict[str, PathName] = {
     "sensitive": "H",
 }
 _REPORTS_LISTED = 10
+_OF_A_COMPANY = ("current_rating", "price_target", "rating_history")
+# A word with a capital that does not start the question.
+_NAME = re.compile(r"(?<=[\w,;:] )[\"“'(]?[A-Z]")
 _RANKING = re.compile(
     r"\b(?:highest|largest|biggest|greatest|most|best|top|maximum|rank\w*|which|who)\b",
     re.IGNORECASE,
@@ -235,6 +238,8 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
             # company. For an X that code does not know, a report may give the target.
             if router.lookup == "highest_upside" and not _RANKING.search(a.question):
                 router.lookup = "price_target" if a.company_keys else None
+            if router.lookup in _OF_A_COMPANY and not a.company_keys and _NAME.search(a.question):
+                router.lookup = None  # a name that no list has: a report may cover it
             if router.lookup is None:
                 a.shown.path = "A"
     _check_path_is_on(a)
@@ -545,7 +550,7 @@ async def _path_b(a: Answer, router: RouterOutput | None) -> None:
         keys = [key for key in step.companies if key in a.company_keys]
         questions = [step.question or a.question]
         if step.kind == "lookup" and step.lookup:
-            of_company = step.lookup in ("current_rating", "price_target", "rating_history")
+            of_company = step.lookup in _OF_A_COMPANY
             if not of_company or keys or (a.company_keys and not step.companies):
                 await a.status("lookup")
                 await coverage.step_facts(a, step.lookup, keys or a.company_keys, router)
