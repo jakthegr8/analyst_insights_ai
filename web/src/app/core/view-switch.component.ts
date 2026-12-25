@@ -30,12 +30,14 @@ import { View, ViewService } from './view.service';
       /* Over the screen and its side navs, under a menu of the library. */
       z-index: 900;
       transform: translateY(-50%);
+      /* On the host: Safari gives a host with horizontal text no width, and the tab then hangs
+         outside the window. */
+      writing-mode: vertical-rl;
     }
 
     /* The text runs down the edge: the tab is as narrow as one line. */
     div {
       display: flex;
-      writing-mode: vertical-rl;
       box-shadow: var(--aia-float-shadow);
     }
 

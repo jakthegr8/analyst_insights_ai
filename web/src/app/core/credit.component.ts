@@ -19,6 +19,9 @@ import { CREDIT } from './credit';
       /* Over the screen and its side navs, under a menu of the library. */
       z-index: 900;
       pointer-events: none;
+      /* On the host: Safari gives a host with horizontal text no width, and the tab then hangs
+         outside the window. */
+      writing-mode: vertical-rl;
     }
 
     /* The text runs down the edge: the tab is as narrow as one line. */
@@ -37,7 +40,6 @@ import { CREDIT } from './credit';
       letter-spacing: var(--aia-caps-spacing);
       text-transform: uppercase;
       white-space: nowrap;
-      writing-mode: vertical-rl;
     }
 
     /* A window this low has no room for the tab above the view switch. */
