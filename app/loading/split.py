@@ -157,7 +157,8 @@ async def _join_small(drafts: list[Draft]) -> list[Draft]:
 
     A report with a heading over every paragraph gave prose passages of 140 tokens at the median,
     and 4 in 10 under 100 tokens (live store, 2026-12-26). A section at the first level stays one
-    unit, as the analyst wrote it. A table or a chart between two sections ends no run.
+    unit, as the analyst wrote it. A table or a chart between two sections ends no run. A change
+    of speaker does: a join of them would mark the words of the firm as `mixed`.
     """
     count = ports().models.count_tokens
     least, most = settings.passage_min_tokens, settings.passage_max_tokens
@@ -176,16 +177,16 @@ async def _join_small(drafts: list[Draft]) -> list[Draft]:
                 now.update(dict.fromkeys(others))
         groups.clear()
 
-    top = None
+    top = view = None
     for place, draft in enumerate(drafts):
         if draft.content_type != "prose":
             continue
         path = draft.section_path
         tokens = await count("\n".join((*path[-1:], draft.answer_text)))
         small = len(path) > 1 and tokens < least
-        if not small or path[0] != top:
+        if not small or path[0] != top or draft.view != view:
             close()
-        top = path[0] if path else None
+        top, view = (path[0] if path else None), draft.view
         if small:
             if not groups or sum(size for _, size in groups[-1]) >= least:
                 groups.append([])

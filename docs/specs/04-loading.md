@@ -331,7 +331,8 @@ cut. Tokens are counted with `Models.count_tokens`.
 
 Prose sections below one first-level heading that are each under 400 tokens SHALL be joined, in
 reading order, until a passage has 400 tokens or more. A rest under 400 tokens goes on the passage
-before it when the two have 800 tokens or less. In the `answer_text` of a joined passage each part
+before it when the two have 800 tokens or less. Only sections with the same `view` are joined:
+a join of the words of management with those of the firm would mark both as `mixed`. In the `answer_text` of a joined passage each part
 stands under its heading. Its section path is the part of the path that all parts share, and then
 the headings of the parts, joined by ` / `. A table or a chart between two such sections ends no
 run, and stays a passage of its own.
@@ -347,6 +348,11 @@ tokens at the median, and 4 in 10 had under 100 tokens. With the join the median
 - **AND** the first has the section path `Outlook`, `Grain / Coal`, and its `answer_text` is the
   heading "Grain", its sentence, the heading "Coal" and its sentence, each on a line
 - **AND** the second is the section "Risks" alone
+
+#### Scenario: A change of speaker
+
+- **WHEN** of three small sections of one heading the second states what management said
+- **THEN** the three are three passages, and the first and the third keep the view `firm`
 
 #### Scenario: A section of the usual size among small ones
 

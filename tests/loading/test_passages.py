@@ -211,6 +211,17 @@ async def test_a_section_of_the_usual_size_is_not_joined(world: World) -> None:
     assert [d.section_path[-1] for d in drafts] == ["Part 0", "Part 1", "Part 2"]
 
 
+async def test_a_change_of_speaker_ends_a_run(world: World) -> None:
+    elements = lower_sections([40, 40, 40])
+    spoken = dataclasses.replace(elements[4], text="Management said that volumes rose.")
+    drafts, _ = await split(document([*elements[:4], spoken, *elements[5:]]), ())
+    assert [(d.section_path[-1], d.view) for d in drafts] == [
+        ("Part 0", "firm"),
+        ("Part 1", "management"),
+        ("Part 2", "firm"),
+    ]
+
+
 async def test_a_table_between_two_small_sections_ends_no_run(world: World) -> None:
     drafts, _ = await split(document(lower_sections([40, 40], table_after=0)), ())
     assert [(d.content_type, d.section_path[-1]) for d in drafts] == [
