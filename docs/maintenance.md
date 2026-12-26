@@ -58,6 +58,7 @@ The proof of concept that runs today is smaller. It has one web application, one
 
 - `python -m app.cli.load --rebuild-index` fills the index from the passage files (runbook 6.1).
 - `python -m app.cli.load --tag-again` finds the companies of the stored passages again after a change of the company list (runbook 6.4, step 5).
+- `python -m app.cli.audit` checks the live reports after a load: the counts, the vectors, and the text against the parser result and the PDF ([specs/04-loading.md](specs/04-loading.md)).
 
 ### 1a.2 Release plan
 

@@ -578,6 +578,42 @@ change, and a report that is loaded already needs no new load.
 - **AND** the next load run deletes its passages from the index, sets its status to
   `withdrawn` and lists it in the load job with the outcome `withdrawn`
 
+### Requirement: The live reports can be audited
+
+`python -m app.cli.audit` SHALL compare the live reports with the index, with the stored results of
+the parser and with the PDFs. It changes no report and no passage, and calls no model but the
+embedding of the sampled passages. It is run by hand after a load and after a change of the split.
+
+| Check | Finds |
+|---|---|
+| `count` | A live report whose passages in the index are not as many as in its passage file, and passages in the index of no live report |
+| `vector` | A stored vector that has not 1,024 numbers, or not the length 1 (±0.01) |
+| `lookup` | A sampled passage (50, or `--sample`) that is not the nearest one of its report to a new vector of its own text |
+| `old_split` | A report whose passages are not those that the splitter gives today |
+| `lost_text` | A sentence or a table row of the parser result that is in no passage and in no stored part |
+| `lost_heading` | A passage that holds text without the headings over it, or a table row without the header rows |
+| `no_picture` | A report with a chart that has a caption and no picture in the parser result |
+| `lost_page` | A PDF page of 20 words or more, with more than 30% of its words in no element of the page or of the two pages before it |
+
+The tool SHALL print counts only. `--out` writes one line for each finding, with the report, the page
+and the text, to a file outside the repository. The exit code is 0 when no check found a fault, and
+1 when one did or the tool stopped. A file or a page that cannot be read is counted as not checked.
+
+#### Scenario: A passage is missing in the index
+
+- **WHEN** the index holds one passage less than the passage file of a live report
+- **THEN** the check `count` names the report, and the exit code is 1
+
+#### Scenario: A heading is missing in a passage
+
+- **WHEN** a passage holds the text below "Risks", and not the name of the company over "Risks"
+- **THEN** the check `lost_heading` names the passage and the missing heading
+
+#### Scenario: A load is open
+
+- **WHEN** a load run is open
+- **THEN** the tool stops and checks nothing
+
 ### Requirement: A load job is written once
 
 Each run SHALL write `records/loads/<load_job_id>.json` with one outcome per input file and the

@@ -73,7 +73,7 @@ class Stopped(Exception):
     """The tool cannot do its work. The text goes to the console: it holds no content of a case."""
 
 
-def _in_repository(path: Path) -> bool:
+def in_repository(path: Path) -> bool:
     """True inside this working tree, or inside a checkout that this working tree lies in. The
     rule of `eval/run.py`, which this tool may not import.
 
@@ -389,7 +389,7 @@ def main(argv: list[str] | None = None) -> int:
     written = [out / "results.jsonl", out / "summary.json"] if is_run else [out]
     try:
         # Real cases and results hold real names, as the results of the runner do.
-        if _in_repository(out):
+        if in_repository(out):
             raise Stopped("--out must be outside the repository")
         if any(file.exists() for file in written):
             raise Stopped("--out holds an earlier output: choose another place")

@@ -103,27 +103,13 @@ def _passage_path(document_id: str, version: int) -> str:
     return f"{document_id}/v{version}.json"
 
 
-async def _parse(file_hash: str, data: bytes) -> ParsedDocument:
-    """The elements of a report: the stored result of the parser, or a new one, which is stored.
+def _parsed_path(file_hash: str) -> str:
+    return f"parsed/{file_hash}.json"
 
-    A later load of the same file, after a change of the split or of the company list, then
-    costs no parser call: the parser was the largest cost of a load.
 
-    shortcut: a stored result is used whatever the version of the parser is. Remove the files
-    under `parsed/` of the area `passages` to read the reports with a new parser.
-    """
-    files, path = ports().files, f"parsed/{file_hash}.json"
-    try:
-        stored = json.loads(await files.get("passages", path))
-    except FileMissing:
-        parsed = await ports().parser.parse(data)
-        elements = [
-            {**asdict(element), "image": element.image and b64encode(element.image).decode()}
-            for element in parsed.elements
-        ]
-        body = json.dumps({**asdict(replace(parsed, elements=())), "elements": elements})
-        await files.put("passages", path, body.encode(), overwrite=True)
-        return parsed
+async def read_parsed(file_hash: str) -> ParsedDocument:
+    """The stored result of the parser. `FileMissing` when none is stored."""
+    stored = json.loads(await ports().files.get("passages", _parsed_path(file_hash)))
     return ParsedDocument(
         **{
             **stored,
@@ -139,6 +125,28 @@ async def _parse(file_hash: str, data: bytes) -> ParsedDocument:
             ),
         }
     )
+
+
+async def _parse(file_hash: str, data: bytes) -> ParsedDocument:
+    """The elements of a report: the stored result of the parser, or a new one, which is stored.
+
+    A later load of the same file, after a change of the split or of the company list, then
+    costs no parser call: the parser was the largest cost of a load.
+
+    shortcut: a stored result is used whatever the version of the parser is. Remove the files
+    under `parsed/` of the area `passages` to read the reports with a new parser.
+    """
+    try:
+        return await read_parsed(file_hash)
+    except FileMissing:
+        parsed = await ports().parser.parse(data)
+        elements = [
+            {**asdict(element), "image": element.image and b64encode(element.image).decode()}
+            for element in parsed.elements
+        ]
+        body = json.dumps({**asdict(replace(parsed, elements=())), "elements": elements})
+        await ports().files.put("passages", _parsed_path(file_hash), body.encode(), overwrite=True)
+        return parsed
 
 
 def check_pdf(data: bytes) -> str | None:
