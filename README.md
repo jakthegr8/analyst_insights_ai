@@ -6,13 +6,14 @@ contracts that every part keeps to are in `docs/contracts.md` and `contracts/`.
 
 ## Demo videos
 
-Two narrated videos, with subtitles. Their figures are those of 25 December 2026.
+Two narrated videos, with subtitles. Their figures are those of 26 December 2026.
 
 - Business view, 12 minutes: the problem, the app in use, seven workflows, why an answer can
   be trusted, and the status. The app demo in it runs on public research reports. The
   repository holds invented sample data only.
-- Technical view, 17 minutes: the architecture, the Azure resources, how a report is loaded,
-  search, the answer checks, the web app, measured performance, cost, security and tests.
+- Technical view, 19 minutes: the architecture, the Azure resources, how a report is loaded,
+  search, the answer checks, the web app, measured performance, code quality, cost, security and
+  tests.
 
 [![The first picture of the technical view: Analyst Insights AI](docs/demo-video.jpg)](https://github.com/jakthegr8/analyst_insights_ai/releases/tag/demo-video-1)
 
