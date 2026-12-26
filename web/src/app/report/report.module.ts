@@ -3,6 +3,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule } from '@angular/router';
 
 import { AnswerModule } from '../shared/answer/answer.module';
+import { AskedPanelModule } from '../shared/report-viewer/asked-panel.component';
 import { ReportViewerModule } from '../shared/report-viewer/report-viewer.module';
 import { ReportComponent } from './report.component';
 
@@ -12,6 +13,7 @@ import { ReportComponent } from './report.component';
   imports: [
     CommonModule,
     AnswerModule,
+    AskedPanelModule,
     ReportViewerModule,
     RouterModule.forChild([{ path: '', component: ReportComponent }]),
   ],

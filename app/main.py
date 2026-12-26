@@ -10,7 +10,6 @@ import logging
 import mimetypes
 import re
 import sys
-import traceback
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
@@ -46,12 +45,12 @@ from app.api import (
 )
 from app.auth import guards
 from app.loading import load
-from app.log import configure, log
+from app.log import configure, log, log_fault
 from app.policy import snapshot
 from app.ports import Ports, set_ports
 from app.ports import ports as current_ports
-from app.records import store
 from app.settings import settings
+from app.turns import runner
 from contracts.ports import FileStore, Models, Parser, Search
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -175,14 +174,6 @@ async def and_close[T](work: Coroutine[Any, Any, T]) -> T:
         return await work
     finally:
         await close_adapters(current_ports())
-
-
-def _place(filename: str) -> str:
-    """A file of a stack with no folder of the machine: `app/...` or the path in its package."""
-    for marker in ("/site-packages/", f"{_ROOT}/"):
-        if marker in filename:
-            return filename.split(marker, 1)[1]
-    return Path(filename).name
 
 
 # The largest valid body is a question of 2,000 characters.
@@ -405,18 +396,7 @@ class RequestEnvelope:
             else:
                 await self.app(scope, _replay(body, receive), send_with_headers)
         except Exception as fault:
-            # The class and the places of the stack: no message and no value of a variable.
-            stack = [
-                f"{_place(frame.filename)}:{frame.lineno} {frame.name}"
-                for frame in traceback.extract_tb(fault.__traceback__)
-            ]
-            log(
-                "error",
-                level=logging.ERROR,
-                request_id=request_id,
-                error=type(fault).__name__,
-                stack=stack,
-            )
+            log_fault(fault, request_id=request_id)
             if not replied:
                 await reply(500, "service_problem")
         finally:
@@ -447,7 +427,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         await snapshot.startup()
         await guards.startup()
-        await store.startup()
+        await runner.startup()
         if ports.adapters["search"] == "fake" and ports.adapters["files"] != "fake":
             # The fake index is in the memory of this process: fill it from the passage files.
             await load.run(rebuild_index=True)
@@ -457,7 +437,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        await store.shutdown()
+        await runner.wait_for_all()  # every turn gets its record
         await guards.shutdown()
         await snapshot.shutdown()
         await close_adapters(ports)

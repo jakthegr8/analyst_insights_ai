@@ -128,6 +128,24 @@ class TurnRecord(Model):
         return value
 
 
+class IndexedTurn(Model):
+    """What the list of conversations needs of one turn record."""
+
+    turn_id: str
+    conversation_id: str
+    user_key: str
+    created_at: DateTime
+    question: str | None
+    document_id: str | None
+
+
+class TurnIndex(Model):
+    """`records/index/<yyyy>/<mm>/<dd>.json`: the turn records of one UTC day that is over."""
+
+    record_version: Literal[1]
+    turns: list[IndexedTurn]
+
+
 class Feedback(Model):
     rating: Literal["up", "down"]
     reason: Literal["wrong_fact", "wrong_source", "missing", "not_useful", "other"] | None

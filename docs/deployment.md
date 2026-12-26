@@ -139,9 +139,10 @@ At a first run the package can fail with `504 GatewayTimeout`, because the build
 takes longer than the connection stays open. The build goes on in Azure. Do not send the package
 again before you read its state: section 6.
 
-A start reads every list and every record of a turn from the storage. It took 30 seconds with
-the records of the first tests and up to 3 minutes with 590 records, and it grows with use: Azure
-waits 30 minutes for a start.
+A start reads every list from the storage, one index file for each past day with turns, and the
+records of the turns of today. The first start of this version reads every record once and writes
+the index files: reading the records took up to 3 minutes with 590 of them. Azure waits 30 minutes
+for a start.
 
 Run the same command again to deploy a new version of the code, or after a change of a setting.
 A run that finds nothing to change in Azure only deploys the code. A deployment restarts the

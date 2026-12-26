@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Literal
 
-from app.answer import templates
 from app.answer.numbers import (
     SLOT,
     as_printed,
@@ -16,9 +15,11 @@ from app.answer.numbers import (
     with_column_names,
     with_upsides,
 )
-from app.answer.state import Answer, Labels, Passage, section
+from app.answer.reader import Passage
+from app.answer.state import Answer, Labels, section
 from app.answer.words import phrase, plain
 from app.facts import companies as matching
+from app.facts import values
 from app.models.answer import Claim, Fact
 from app.models.records import CheckResult
 from app.policy import snapshot as policy
@@ -70,7 +71,7 @@ def _slot_value(a: Answer, fact: Fact) -> str:
             if f.type == "price" and f.fact_id in fact.source.input_fact_ids
         ]
         for price in prices:
-            on = templates.day(price.as_of)
+            on = values.day(price.as_of)
             return f"{fact.label} (calculated from the price of {price.label} on {on})"
     return fact.label
 
@@ -152,11 +153,11 @@ async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
     bare = SLOT.sub("", text)
     amounts = {number.value for number in find_numbers(bare)}
     for passage in v.passages:
-        found = a.box(passage["document_id"], passage["version"])
-        now = await a.current(found.company_key) if found else None
+        found = a.reader.box(passage["document_id"], passage["version"])
+        now = await a.reader.current(found.company_key) if found else None
         if found is None or now is None:
             continue
-        target, rating = found.box.price_target, a.rating_name(found.box.rating_code)
+        target, rating = found.box.price_target, a.reader.rating_name(found.box.rating_code)
         if (target is not None and target != now.price_target and _written(target) in amounts) or (
             rating is not None
             and rating != now.rating_name
@@ -165,7 +166,7 @@ async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
             v.stale.add(passage["passage_id"])
     stale_fact = False
     for fact in v.facts:
-        if fact.source.kind == "report_box" and (now := await a.current(fact.company_key)):
+        if fact.source.kind == "report_box" and (now := await a.reader.current(fact.company_key)):
             stale_fact |= (fact.type == "rating" and fact.label != now.rating_name) or (
                 fact.type == "price_target" and fact.value != now.price_target
             )
@@ -186,10 +187,12 @@ def _report_line(a: Answer, passage: Passage) -> str:
     The company stands here because a table often does not name the company that it is on."""
     currency = passage["report_currency"]
     heading = section(passage)
-    row = a.live_report(passage["document_id"])
-    company = a.company_name(row.company_keys[0]) if row and len(row.company_keys) == 1 else ""
+    row = a.reader.live_report(passage["document_id"])
+    company = (
+        a.reader.company_name(row.company_keys[0]) if row and len(row.company_keys) == 1 else ""
+    )
     return (
-        f'[Report "{passage["title"]}" of {templates.day(passage["report_date"])}'
+        f'[Report "{passage["title"]}" of {values.day(passage["report_date"])}'
         + (f", on {company}" if company else "")
         + (f", report currency {currency}" if currency else "")
         + (f', section "{heading}"]' if heading else "]")
@@ -202,9 +205,9 @@ def _fact_line(a: Answer, fact: Fact) -> str:
     if fact.period:
         what += f" for {fact.period}"
     if fact.rating_code:
-        what += f" of companies rated {a.rating_name(fact.rating_code)}"
+        what += f" of companies rated {a.reader.rating_name(fact.rating_code)}"
     if fact.company_key:
-        what += f" of {a.company_name(fact.company_key)}"
+        what += f" of {a.reader.company_name(fact.company_key)}"
     value = fact.label + (" per share" if fact.unit == "per_share" else "")
     if fact.currency:
         value += f" in {fact.currency}"
@@ -217,13 +220,13 @@ def _fact_line(a: Answer, fact: Fact) -> str:
     elif fact.source.kind == "model_scores":
         origin = "a value of the model scores list"
     else:
-        row = a.live_report(fact.source.document_id) if fact.source.document_id else None
+        row = a.reader.live_report(fact.source.document_id) if fact.source.document_id else None
         # A report may name a restricted company that this fact is not on: then without its title.
-        title = f' "{row.title}"' if row and not a.names_restricted(row.title) else ""
+        title = f' "{row.title}"' if row and not a.reader.names_restricted(row.title) else ""
         origin = "as stated in the report" + (
-            f"{title} of {templates.day(row.report_date)}" if row else ""
+            f"{title} of {values.day(row.report_date)}" if row else ""
         )
-    line = f"The {what} is {value}, {origin}, as of {templates.day(fact.as_of)}."
+    line = f"The {what} is {value}, {origin}, as of {values.day(fact.as_of)}."
     return " ".join([line, *a.list_notes.get(fact.fact_id, [])])
 
 
@@ -290,14 +293,16 @@ def _own_view_fault(v: Verdict) -> str | None:
 
 def _about_restricted(a: Answer, v: Verdict) -> bool:
     """Check 6, on the snapshot of this moment."""
-    return a.names_restricted(v.text) or any(
-        a.passage_is_restricted(passage) for passage in v.passages
+    return a.reader.names_restricted(v.text) or any(
+        a.reader.passage_is_restricted(passage) for passage in v.passages
     )
 
 
 def _is_live(a: Answer, v: Verdict) -> bool:
     """Check 8, on the snapshot of this moment."""
-    return all(map(a.passage_is_live, v.passages)) and all(map(a.fact_is_live, v.facts))
+    return all(map(a.reader.passage_is_live, v.passages)) and all(
+        map(a.reader.fact_is_live, v.facts)
+    )
 
 
 def check_again(a: Answer, v: Verdict) -> None:
@@ -317,7 +322,7 @@ def _not_called_current(text: str, passages: Sequence[Passage]) -> str:
     """The sentence without "current" before a rating, a target or a price that a report states,
     and with the date of the report in its place when it gives none. A quotation stays."""
     new = _CALLED_CURRENT.sub("", text)
-    days = {templates.day(passage["report_date"]) for passage in passages}
+    days = {values.day(passage["report_date"]) for passage in passages}
     if new == text or len(days) != 1 or _QUOTED.search(text):
         return text
     if re.search(r"\b20\d\d\b", new):

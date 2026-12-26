@@ -2,10 +2,10 @@
 
 from collections.abc import Iterator
 from contextlib import suppress
-from datetime import date
 
 from app.facts import lookups
-from app.facts.companies import find_companies
+from app.facts.companies import names_restricted
+from app.facts.values import day, money
 from app.models.api import Brief, BriefItem, User
 from app.models.base import Role
 from app.models.input import Company
@@ -15,31 +15,12 @@ from app.policy.snapshot import Snapshot, current_lists
 _SHOWN = 8
 
 
-def _day(text: str) -> str:
-    """`2025-09-26` as `26 Sep 2025`, as `day` of app/answer/templates.py writes it.
-
-    Written again here: app/answer imports app/facts, and not the other way.
-    """
-    moment = date.fromisoformat(text)
-    return f"{moment.day} {moment:%b} {moment.year}"
-
-
 def _rating(box: BoxReading) -> str | None:
-    return None if box.rating_code is None else lookups._rating_name(box.rating_code)
+    return None if box.rating_code is None else lookups.rating_name(box.rating_code)
 
 
 def _target(box: BoxReading) -> str | None:
-    return None if box.price_target is None else lookups._money(box.price_target, box.currency)
-
-
-def _names_restricted(snapshot: Snapshot, text: str) -> bool:
-    """As a starter question is screened: by the strong mentions of the matching rule."""
-    return any(
-        snapshot.is_restricted(key)
-        for mention in find_companies(text)
-        if mention.strength == "strong"
-        for key in mention.company_keys
-    )
+    return None if box.price_target is None else money(box.price_target, box.currency)
 
 
 def _openable(snapshot: Snapshot, role: Role, document_id: str | None) -> str | None:
@@ -74,14 +55,14 @@ def _items(
     if report is not None:
         yield item(
             "new_report",
-            f'new report "{report.title}", of {_day(report.report_date)}.',
+            f'new report "{report.title}", of {day(report.report_date)}.',
             report.report_date,
             report.document_id,
             # A name such as "Sample Rail Co." ends the sentence with its own full stop.
             f"Summarise the new report on {name.removesuffix('.')}.",
         )
 
-    boxes = lookups._boxes(snapshot, role, key)  # newest first
+    boxes = lookups.boxes_on(snapshot, role, key)  # newest first
     for kind, words, label in (
         ("rating_change", "rating", _rating),
         ("target_change", "price target", _target),
@@ -95,7 +76,7 @@ def _items(
             yield item(
                 kind,
                 f"the {words} changed from {old} to {new}, "
-                f"as the report of {_day(report.report_date)} states.",
+                f"as the report of {day(report.report_date)} states.",
                 report.report_date,
                 _openable(snapshot, role, report.document_id),
                 f"Why did the {words} on {name} change?",
@@ -112,7 +93,7 @@ def _items(
         yield item(
             "estimate_change",
             f"the {row.metric} estimate for {row.period} changed from {old} to {new}, "
-            f"as of {_day(row.as_of)}.",
+            f"as of {day(row.as_of)}.",
             row.as_of,
             _openable(snapshot, role, row.source_document_id),
             f"What is the {row.metric} estimate for {name} for {row.period}?",
@@ -125,7 +106,7 @@ def _items(
             yield item(
                 "score_change",
                 f"the model score is {lookups.score_label(score.score)}, {way} {change} "
-                f"over one month, as of {_day(score.as_of)}.",
+                f"over one month, as of {day(score.as_of)}.",
                 score.as_of,
                 None,
                 f"What is the model score of {name}?",
@@ -135,11 +116,11 @@ def _items(
 async def brief(snapshot: Snapshot, user: User) -> Brief:
     """The newest change on each company of `getMyList`: at most 8 items, the newest first."""
     keys = await lookups.my_company_keys(snapshot, user.role, user)
-    companies = [company for key in keys if (company := lookups._company(key))]
+    companies = [company for key in keys if (company := lookups.company_of(key))]
     items: list[BriefItem] = []
     restricted: list[str] = []
-    if lookups._reads_equity(snapshot, user.role):
-        listed = lookups._listed(snapshot, user.role)
+    if lookups.reads_equity(snapshot, user.role):
+        listed = lookups.listed_reports(snapshot, user.role)
         for company in companies:
             if snapshot.is_restricted(company.company_key):
                 restricted.append(company.ticker)
@@ -147,7 +128,7 @@ async def brief(snapshot: Snapshot, user: User) -> Brief:
             items += [
                 one
                 for one in _items(snapshot, user.role, company, listed)
-                if not _names_restricted(snapshot, one.text)
+                if not names_restricted(snapshot, one.text)
             ]
     # Two sorts that keep the order of equal items: the date, then the name, then the table.
     items.sort(key=lambda one: (one.company_name.casefold(), one.company_key))

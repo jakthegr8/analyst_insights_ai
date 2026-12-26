@@ -9,7 +9,8 @@ from typing import Any, Literal
 from app import texts
 from app.answer.checks import Verdict, check_again, check_claim
 from app.answer.numbers import SLOT, with_column_names
-from app.answer.state import Answer, Declined, Finished, Labels, Passage, section
+from app.answer.reader import Passage
+from app.answer.state import Answer, Declined, Finished, Labels, section
 from app.models.answer import Claim, Offer
 from app.models.records import ClaimResult
 from app.ports import ports
@@ -93,7 +94,7 @@ def _prompt(
             "task": task,
             "question": only or a.question or None,
             "companies": [
-                {"company_key": key, "name": a.company_name(key)} for key in a.company_keys
+                {"company_key": key, "name": a.reader.company_name(key)} for key in a.company_keys
             ],
             "already_said": [b.text for b in a.shown.blocks if b.kind == "sentence"],
         },
@@ -220,7 +221,7 @@ async def _in_order(a: Answer, ahead: _Ahead, slots: asyncio.Semaphore, labels: 
     """Decide on each claim at its turn, and release it when its checks passed."""
     claims = removed = empty = 0
     said = [block.text for block in a.shown.blocks if block.kind == "sentence"]  # by code
-    company = a.company_name(a.company_keys[0]) if len(a.company_keys) == 1 else ""
+    company = a.reader.company_name(a.company_keys[0]) if len(a.company_keys) == 1 else ""
     while True:
         item = await ahead.get()
         if item is None:

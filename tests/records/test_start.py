@@ -66,9 +66,9 @@ class Gate:
         return content
 
     async def start(self) -> None:
-        """`store.startup()` with the gate in place, and with whatever it raises."""
+        """`runner.startup()` with the gate in place, and with whatever it raises."""
         self._monkeypatch.setattr(self._files, "get", self._read)
-        task = asyncio.create_task(store.startup())
+        task = asyncio.create_task(runner.startup())
         task.add_done_callback(lambda _: self._changed.set())
         while not task.done():
             await self._changed.wait()
@@ -107,7 +107,7 @@ async def test_reads_that_end_in_reverse_order_give_the_index_of_a_serial_start(
 ) -> None:
     with monkeypatch.context() as serial:
         serial.setattr(store, "START_READS", 1)  # one record at a time, in the listed order
-        await store.startup()
+        await runner.startup()
     conversations, spent = expected = built()
     assert len(conversations) == 4 and sum(map(len, conversations)) == COUNT
     assert spent == pytest.approx(19)
@@ -141,3 +141,77 @@ async def test_another_fault_stops_the_start_with_the_fault_of_the_first_file(
         await gate.start()
     assert gate.rounds == [paths[:16]]  # the chunk ended, and no later chunk was read
     assert [path for path in paths if store.entry(turn_id(path))] == paths[:3]
+
+
+# --- The index files of the days that are over --------------------------------------------
+
+INDEX = "index/2025/09/26.json"
+
+
+async def test_a_day_that_is_over_costs_one_read(
+    paths: list[str], loaded: Any, gate: Gate, clock: Any
+) -> None:
+    """Scenario: A start after a day that is over."""
+    await runner.startup()
+    before = store.conversations_of(P01.user_key)
+    assert await loaded.stat("records", INDEX) is None  # the day still runs
+    clock.advance(days=1)
+    await runner.startup()  # reads each record, and writes the file
+    assert await loaded.stat("records", INDEX)
+
+    await gate.start()
+
+    assert gate.rounds == [[INDEX]]
+    assert store.conversations_of(P01.user_key) == before
+    assert limits.spent_today() == 0
+
+
+async def test_a_record_after_the_index_file_of_its_day_is_read(
+    paths: list[str], loaded: Any, gate: Gate, clock: Any
+) -> None:
+    clock.advance(days=1)
+    await runner.startup()
+    late = json.loads(await loaded.get("records", paths[0])) | {"turn_id": "turn_late"}
+    path = "turns/2025/09/26/turn_late.json"
+    await loaded.put("records", path, json.dumps(late).encode())
+
+    await gate.start()
+
+    assert gate.rounds == [[INDEX], [path]]
+    assert all(store.entry(turn_id(one)) for one in [*paths, path])
+
+
+async def test_an_index_file_that_is_not_valid_is_not_used(
+    paths: list[str], loaded: Any, clock: Any, log_lines: Any
+) -> None:
+    await loaded.put("records", INDEX, b"private words")
+    clock.advance(days=1)
+    await runner.startup()
+    assert all(store.entry(turn_id(path)) for path in paths)
+    assert [line["index"] for line in log_lines if line["event"] == "error"] == ["2025/09/26"]
+    assert "private" not in str(log_lines)
+
+
+async def test_a_running_application_writes_the_index_of_yesterday(
+    paths: list[str], loaded: Any, monkeypatch: pytest.MonkeyPatch, clock: Any
+) -> None:
+    await runner.startup()
+    clock.advance(days=1)
+    put = loaded.put
+
+    async def fails(area: str, path: str, *rest: Any, **named: Any) -> Any:
+        if path == INDEX:
+            raise Unavailable("files")
+        return await put(area, path, *rest, **named)
+
+    with monkeypatch.context() as down:
+        down.setattr(loaded, "put", fails)
+        turn = runner.start(P01, TurnRequest(origin="ask", question="Why?"))
+        await runner.wait_for_all()
+    assert turn.shown.status == "answered"  # the fault costs the user nothing
+    assert await loaded.stat("records", INDEX) is None
+
+    runner.start(P01, TurnRequest(origin="ask", question="Why?"))
+    await runner.wait_for_all()
+    held = json.loads(await loaded.get("records", INDEX))
+    assert {one["turn_id"] for one in held["turns"]} == {turn_id(path) for path in paths}

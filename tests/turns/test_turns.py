@@ -496,7 +496,7 @@ def test_a_turn_ends_when_the_application_stops(loaded: Any, ports: Any, run_as:
 
     async def stop() -> None:
         runner.start(P01, TurnRequest(origin="ask", question="Why?"))
-        await store.shutdown()
+        await runner.wait_for_all()
 
     run_as(slow)
     asyncio.run(stop())

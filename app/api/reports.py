@@ -8,8 +8,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Response
 
-from app.api.errors import FORBIDDEN, INVALID, NOT_FOUND, NOT_SIGNED_IN, RESTRICTED, ApiError
+from app.api.errors import FORBIDDEN, INVALID, NOT_FOUND, NOT_SIGNED_IN, RESTRICTED
 from app.auth.guards import require_user
+from app.errors import ApiError
 from app.facts import lookups
 from app.models.api import ReportDetail, ReportFacets, ReportList, User
 from app.models.base import ResearchArea

@@ -15,7 +15,8 @@ import {
   Suggestion,
 } from '../core/api.types';
 import { AskEvent } from '../shared/answer/ask-box.component';
-import { SourcesComponent, textToMark } from '../shared/answer/sources.component';
+import { textToMark } from '../shared/answer/sources.component';
+import { AskedPanelComponent } from '../shared/report-viewer/asked-panel.component';
 import { companyName, companyOptions } from '../shared/report-viewer/company-options';
 import { TurnPlace } from '../shared/report-viewer/turn-place';
 
@@ -53,7 +54,7 @@ export class CoverageComponent implements OnInit, OnDestroy {
   readonly asked = new TurnPlace();
   activeSource: number | null = null;
 
-  @ViewChild(SourcesComponent) private sources?: SourcesComponent;
+  @ViewChild(AskedPanelComponent) private panel?: AskedPanelComponent;
 
   private loading = Subscription.EMPTY;
   private readonly others = new Subscription();
@@ -130,7 +131,7 @@ export class CoverageComponent implements OnInit, OnDestroy {
 
   openCitation(source: Source): void {
     this.activeSource = source.no;
-    this.sources?.focusActive();
+    this.panel?.focusActive();
   }
 
   openReport(source: Source): void {

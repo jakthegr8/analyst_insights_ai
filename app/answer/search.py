@@ -9,7 +9,8 @@ import re
 from collections.abc import Awaitable, Sequence
 
 from app import clock
-from app.answer.state import Answer, Passage, declined, is_generated
+from app.answer.reader import Passage
+from app.answer.state import Answer, declined, is_generated
 from app.models.answer import EvidenceGate
 from app.models.records import ClauseModel, Retrieved
 from app.ports import ports
@@ -67,7 +68,7 @@ def _clauses(
     published_from: str | None,
 ) -> list[Clause]:
     """The filter of a query, with the lists of this moment."""
-    snapshot = a.snapshot
+    snapshot = a.reader.snapshot
     row = snapshot.entitlement(a.user.role)
     if row is None:  # a role with no row gets no query
         raise declined("no_evidence")
@@ -172,9 +173,9 @@ async def _read(
                 sent=False,
             )
         )
-        if not a.passage_is_live(passage):
+        if not a.reader.passage_is_live(passage):
             continue
-        if a.passage_is_restricted(passage):
+        if a.reader.passage_is_restricted(passage):
             a.hit("passages")
             continue
         if is_generated(passage) and not content_types:  # it may be found, but not cited

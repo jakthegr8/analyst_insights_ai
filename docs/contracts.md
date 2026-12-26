@@ -162,6 +162,7 @@ place; the application never writes it.
 | `passages/<document_id>/v<version>.json` | loading `passage_file` | Loader | Question on one report; custom summary; index rebuild |
 | `passages/parsed/<file_hash>.json` | The result of `Parser.parse` ([specs/04-loading.md](specs/04-loading.md)) | Loader | Loader, in place of a parser call |
 | `records/turns/<yyyy>/<mm>/<dd>/<turn_id>.json` | [records](../contracts/schemas/records.schema.json) `turn_record` | Application, once | History; acceptance runner |
+| `records/index/<yyyy>/<mm>/<dd>.json` | records `turn_index`: the turns of one UTC day that is over | Application, once | The start, in place of the records of that day |
 | `records/events/<yyyy>/<mm>/<dd>/<event_id>.json` | records `event_record` | Application, once | Reports |
 | `records/loads/<load_job_id>.json` | loading `load_job` | Loader, once | Engineer; QA |
 | `records/admin/<yyyy>/<mm>/<dd>/<event_id>.json` | records `admin_event` | Account tool and records tool, once | Engineer; compliance |
@@ -381,7 +382,7 @@ calling session builds against the stub.
 | `app/facts/brief.py` `brief(snapshot, user)` | S4 | Its route | The items of "Latest on my names", by the rules of [specs/11-lookups.md](specs/11-lookups.md). No model runs |
 | `app/answer/pipeline.py` `run_turn(context, emit)` | S5 | S6 | Runs one turn to its end. Calls `emit` for every event of the stream. Returns the data of the turn record. Never raises: a fault ends the turn with "Service problem" |
 | `app/turns/release.py` `release_block(turn, block)` | S6 | S5 | The only way a block leaves the application (D-07) |
-| `app/records/store.py` `save_turn_record`, `save_event` | S6 | S6 | Write once through `FileStore.put(..., overwrite=False)`. The admin events of S2 and the policy events of S4 are written by their own module, in the same way |
+| `app/records/store.py` `save_turn_record`, `save_event` | S6 | S6 | Write once through `FileStore.put(..., overwrite=False)`. The start of the application calls `app/turns/runner.py` `startup()`. The admin events of S2 and the policy events of S4 are written by their own module, in the same way |
 | `app/loading/runs.py` `claim_run(prefix)`, `open_runs()` | S3 | S3, the fetch tool | The rule of one run at a time of [specs/04-loading.md](specs/04-loading.md) |
 | `app/suggestions/engine.py` `suggest(context, turn)`, `starters(user, screen, document_id)` | S6 | S6 | Never raises. No suggestion is better than a late or a weak one |
 | `web/src/app/core/` `ApiService`, `TurnStreamService`, `SessionService` | S7 | S8 | One method per operation of the API description, named as its `operationId` |

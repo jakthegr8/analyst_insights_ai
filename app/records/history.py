@@ -6,12 +6,14 @@ keeps its question and loses its answer.
 """
 
 import asyncio
+from itertools import chain
 
 from app import texts
 from app.facts import lookups
-from app.facts.companies import find_companies
+from app.facts.companies import strong_keys
+from app.facts.index import index
 from app.models.answer import Decline, DeclineReason, RouterOutput, Turn
-from app.policy.snapshot import Snapshot, current_lists, current_snapshot
+from app.policy.snapshot import Snapshot, current_snapshot
 from app.records import store
 
 
@@ -47,19 +49,16 @@ def _covers_restricted(shown: Turn, router: RouterOutput | None, snapshot: Snaps
             if hit.snippet:
                 words.append(hit.snippet.pre + hit.snippet.hit + hit.snippet.post)
     restricted = snapshot.restricted_keys()
-    for row in current_lists().catalogue:
-        if row.document_id in reports:
-            keys.update(row.company_keys)
-            if (
-                row.document_id not in closed_then
-                and snapshot.is_live(row.document_id, row.version)
-                and lookups.names_one_of(row, restricted)
-            ):
-                return True
+    for row in chain.from_iterable(index().reports.get(report or "", ()) for report in reports):
+        keys.update(row.company_keys)
+        if (
+            row.document_id not in closed_then
+            and snapshot.is_live(row.document_id, row.version)
+            and lookups.names_one_of(row, restricted)
+        ):
+            return True
     for text in filter(None, words):
-        for mention in find_companies(text):
-            if mention.strength == "strong":
-                keys.update(mention.company_keys)
+        keys.update(strong_keys(text))
     return not restricted.isdisjoint(keys)
 
 

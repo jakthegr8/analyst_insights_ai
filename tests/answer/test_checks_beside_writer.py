@@ -349,10 +349,12 @@ def test_a_check_that_failed_stays_failed() -> None:
     verdict.note("restricted", None, failed=True)
     verdict.note("status", None, failed=True)
     all_clear: Any = SimpleNamespace(
-        names_restricted=lambda text: False,
-        passage_is_restricted=lambda passage: False,
-        passage_is_live=lambda passage: True,
-        fact_is_live=lambda fact: True,
+        reader=SimpleNamespace(
+            names_restricted=lambda text: False,
+            passage_is_restricted=lambda passage: False,
+            passage_is_live=lambda passage: True,
+            fact_is_live=lambda fact: True,
+        )
     )
     check_again(all_clear, verdict)
     assert [result.result for result in verdict.results] == ["fail", "fail"]

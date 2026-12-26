@@ -8,8 +8,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path
 
 from app import clock
-from app.api.errors import FORBIDDEN, NOT_FOUND, NOT_SIGNED_IN, ApiError
+from app.api.errors import FORBIDDEN, NOT_FOUND, NOT_SIGNED_IN
 from app.auth.guards import require_user
+from app.errors import ApiError
 from app.models.api import Conversation, ConversationList, ConversationSummary, User
 from app.records import history, store
 from app.turns import runner

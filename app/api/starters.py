@@ -4,8 +4,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN, ApiError
+from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN
 from app.auth.guards import require_user
+from app.errors import ApiError
 from app.models.api import StarterList, User
 from app.suggestions import engine
 

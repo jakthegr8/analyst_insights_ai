@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.models.input import Company
-from app.policy.snapshot import SnapshotStale, current_lists, was_read
+from app.policy.snapshot import Snapshot, SnapshotStale, current_lists, was_read
 
 _WORD = re.compile(r"\w+")
 _SUFFIX = re.compile(r"[,\s]+(co|inc|ltd|corp)\.?$", re.IGNORECASE)
@@ -146,3 +146,37 @@ def find_companies(text: str) -> list[CompanyMention]:
         )
     ]
     return sorted(mentions, key=lambda mention: (mention.start, mention.end))
+
+
+def strong_keys(text: str) -> tuple[str, ...]:
+    """The companies of the strong mentions in `text`, in text order."""
+    return tuple(
+        key
+        for mention in find_companies(text)
+        if mention.strength == "strong"
+        for key in mention.company_keys
+    )
+
+
+def names_restricted(snapshot: Snapshot, text: str) -> bool:
+    """The one screen of a text: the matching rule finds a restricted company in it."""
+    return not snapshot.restricted_keys().isdisjoint(strong_keys(text))
+
+
+# The strong keys of each report title: every list of reports screens every title.
+_titles: tuple[tuple[Company, ...], dict[str, tuple[str, ...]]] = ((), {})
+_TITLES_KEPT = 50_000
+
+
+def title_keys(title: str) -> tuple[str, ...]:
+    """`strong_keys` of a report title, kept until the company list is read again."""
+    global _titles
+    companies = current_lists().companies
+    if not was_read("companies"):
+        raise SnapshotStale
+    if _titles[0] is not companies or len(_titles[1]) >= _TITLES_KEPT:
+        _titles = (companies, {})
+    kept = _titles[1]
+    if title not in kept:
+        kept[title] = strong_keys(title)
+    return kept[title]

@@ -13,12 +13,14 @@ from collections import Counter
 from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Any, Literal, get_args
 from weakref import WeakKeyDictionary
 
 from app import clock
-from app.facts.companies import find_companies
+from app.facts.companies import title_keys
+from app.facts.index import index
+from app.facts.values import money, upside
 from app.models.answer import Fact, FactSource
 from app.models.api import (
     AnalystOption,
@@ -68,8 +70,8 @@ class FactsAnswer:
 # --- Shared parts ------------------------------------------------------------
 
 
-def _company(company_key: str) -> Company | None:
-    return next((c for c in current_lists().companies if c.company_key == company_key), None)
+def company_of(company_key: str) -> Company | None:
+    return index().companies.get(company_key)
 
 
 def _ticker(company_key: str) -> str:
@@ -81,7 +83,7 @@ def company_options(company_keys: Iterable[str]) -> list[CompanyOption]:
     return [
         CompanyOption(company_key=key, name=company.name, ticker=company.ticker)
         for key in company_keys
-        if (company := _company(key))
+        if (company := company_of(key))
     ]
 
 
@@ -99,21 +101,14 @@ def _scale() -> list[Rating]:
     return sorted(current_lists().ratings, key=lambda rating: rating.order)
 
 
-def _rating_name(code: str) -> str:
+def rating_name(code: str) -> str:
     return next((rating.name for rating in _scale() if rating.code == code), code)
-
-
-def _money(value: float, currency: str | None) -> str:
-    amount = f"{value:,.2f}"
-    if currency == "USD":
-        return f"${amount}"
-    return f"{currency} {amount}" if currency else amount
 
 
 def estimate_label(value: float, unit: str, currency: str | None) -> str:
     """An estimate as shown: `$2.45` for an amount per share, `$1,240 million` in millions."""
     if unit == "per_share":
-        return _money(value, currency)
+        return money(value, currency)
     number = f"{value:,.0f}" if value == int(value) else f"{value:,.1f}"
     sign = "$" if currency == "USD" else f"{currency} " if currency else ""
     return f"{sign}{number} million"
@@ -157,29 +152,35 @@ def names_one_of(row: CatalogDocument, company_keys: frozenset[str]) -> bool:
     """
     return names_restricted(
         company_keys, [*row.named_company_keys, *row.company_keys], row.tickers
-    ) or any(
-        mention.strength == "strong" and not company_keys.isdisjoint(mention.company_keys)
-        for mention in find_companies(row.title)
+    ) or not company_keys.isdisjoint(title_keys(row.title))
+
+
+def listed_reports(snapshot: Snapshot, role: Role) -> list[CatalogDocument]:
+    """Every report that `listReports` can list: newest first, then by identifier."""
+    restricted = snapshot.restricted_keys()
+    return [
+        row
+        for row in index().newest
+        if _is_readable(snapshot, role, row) and not names_one_of(row, restricted)
+    ]
+
+
+def newest_report(snapshot: Snapshot, role: Role, company_key: str) -> CatalogDocument | None:
+    """The first report of `listed_reports` on the company."""
+    restricted = snapshot.restricted_keys()
+    return next(
+        (
+            row
+            for row in index().newest
+            if company_key in row.company_keys
+            and _is_readable(snapshot, role, row)
+            and not names_one_of(row, restricted)
+        ),
+        None,
     )
 
 
-def _listed(snapshot: Snapshot, role: Role) -> list[CatalogDocument]:
-    """Every report that `listReports` can list: newest first, then by identifier."""
-    restricted = snapshot.restricted_keys()
-    rows = [
-        row
-        for row in current_lists().catalogue
-        if _is_readable(snapshot, role, row) and not names_one_of(row, restricted)
-    ]
-    return newest_first(rows)
-
-
-def newest_first(rows: list[CatalogDocument]) -> list[CatalogDocument]:
-    rows = sorted(rows, key=lambda row: row.document_id)
-    return sorted(rows, key=lambda row: clock.from_text(row.published_at), reverse=True)
-
-
-def _boxes(
+def boxes_on(
     snapshot: Snapshot, role: Role, company_key: str
 ) -> list[tuple[CatalogDocument, ReportBox]]:
     """The first-page boxes on one company, of the live reports that the role may read, newest
@@ -190,23 +191,17 @@ def _boxes(
     """
     if snapshot.is_restricted(company_key):
         return []
-    boxes = {
-        (box.document_id, box.version): box
-        for box in current_lists().report_boxes
-        if box.company_key == company_key
-    }
-    rows = [
-        row
-        for row in current_lists().catalogue
-        if (row.document_id, row.version) in boxes and _is_readable(snapshot, role, row)
+    return [
+        (row, box)
+        for row, box in index().boxes_on.get(company_key, ())
+        if _is_readable(snapshot, role, row)
     ]
-    return [(row, boxes[row.document_id, row.version]) for row in newest_first(rows)]
 
 
 # --- Coverage facts (path F) ---------------------------------------------------
 
 
-def _reads_equity(snapshot: Snapshot, role: Role) -> bool:
+def reads_equity(snapshot: Snapshot, role: Role) -> bool:
     """The coverage list is equity research. The report types of the row do not matter here."""
     row = snapshot.entitlement(role)
     return row is not None and "equity" in row.research_areas
@@ -215,8 +210,7 @@ def _reads_equity(snapshot: Snapshot, role: Role) -> bool:
 def _upside(row: CoverageRow) -> float | None:
     if not row.price or row.price_target is None:
         return None
-    ratio = Decimal(str(row.price_target)) / Decimal(str(row.price)) - 1
-    return float((ratio * 100).quantize(Decimal("0.1"), ROUND_HALF_UP))
+    return float(upside(Decimal(str(row.price_target)), Decimal(str(row.price))))
 
 
 def _current_rows(rows: Iterable[CoverageRow]) -> dict[str, CoverageRow]:
@@ -257,24 +251,24 @@ class _Facts(list[Fact]):
 
     def add_row(self, row: CoverageRow) -> None:
         """What the coverage list states on one company, and the upside that follows from it."""
-        company = _company(row.company_key)
+        company = company_of(row.company_key)
         currency = row.currency or (company.currency if company else None)
         rating = next((one for one in _scale() if one.code == row.rating_code), None)
         on: dict[str, Any] = {"company_key": row.company_key}
-        money = on | {"unit": "per_share", "currency": currency}
-        self.add("rating", row.rating_code, _rating_name(row.rating_code), row.as_of, **on)
+        amount = on | {"unit": "per_share", "currency": currency}
+        self.add("rating", row.rating_code, rating_name(row.rating_code), row.as_of, **on)
         inputs = []
         if row.price_target is not None:
-            label = _money(row.price_target, currency)
-            inputs.append(self.add("price_target", row.price_target, label, row.as_of, **money))
+            label = money(row.price_target, currency)
+            inputs.append(self.add("price_target", row.price_target, label, row.as_of, **amount))
         horizon = row.horizon or (rating.horizon if rating else None)
         if horizon:
             self.add("horizon", horizon, horizon, row.as_of, **on)
         if row.price is not None:
             day = row.price_as_of or row.as_of
             day = datetime.fromisoformat(day).date().isoformat()
-            label = _money(row.price, currency)
-            inputs.append(self.add("price", row.price, label, day, **money))
+            label = money(row.price, currency)
+            inputs.append(self.add("price", row.price, label, day, **amount))
             upside = _upside(row)
             if upside is not None:
                 source = {"kind": "calculation", "input_fact_ids": inputs}
@@ -289,16 +283,16 @@ class _Facts(list[Fact]):
         code, target = box.box.rating_code, box.box.price_target
         if type_.endswith("rating"):
             if code is not None:
-                self.add(type_, code, _rating_name(code), report.report_date, **on)
+                self.add(type_, code, rating_name(code), report.report_date, **on)
         elif target is not None:
             currency = box.box.currency
-            label = _money(target, currency)
+            label = money(target, currency)
             on |= {"unit": "per_share", "currency": currency}
             self.add(type_, target, label, report.report_date, **on)
 
 
 def _coverage_row(snapshot: Snapshot, role: Role, company_key: str) -> CoverageRow | None:
-    if not _reads_equity(snapshot, role):
+    if not reads_equity(snapshot, role):
         return None
     return _current_rows(current_lists().coverage).get(company_key)
 
@@ -331,7 +325,7 @@ def _current(
     facts.add_row(row)
     stated: float | str | None
     now: float | str | None
-    for report, box in _boxes(snapshot, role, company_key):
+    for report, box in boxes_on(snapshot, role, company_key):
         if replaced == "previous_rating":
             stated, now = box.box.rating_code, row.rating_code
         else:
@@ -344,12 +338,12 @@ def _current(
 
 async def rating_history(snapshot: Snapshot, role: Role, company_key: str) -> FactsAnswer:
     """Each rating and target that a loaded report states, with the report date, oldest first."""
-    if not _reads_equity(snapshot, role):
+    if not reads_equity(snapshot, role):
         return FactsAnswer([])
     if snapshot.is_restricted(company_key):
         return FactsAnswer([], [_ticker(company_key)])
     facts = _Facts()
-    for report, box in reversed(_boxes(snapshot, role, company_key)):
+    for report, box in reversed(boxes_on(snapshot, role, company_key)):
         facts.add_box("rating", report, box)
         facts.add_box("price_target", report, box)
     return FactsAnswer(facts)
@@ -372,14 +366,14 @@ async def estimate(
     when `year` is given. A row is a fact `estimate`. A fact `previous_estimate` follows it when
     the row holds another value before: with the date of that value, else with that of the row.
     """
-    if not _reads_equity(snapshot, role):
+    if not reads_equity(snapshot, role):
         return FactsAnswer([])
     if snapshot.is_restricted(company_key):
         return FactsAnswer([], [_ticker(company_key)])
     lists = current_lists()
-    company = _company(company_key)
+    company = company_of(company_key)
     # Those that the user can open: the answer links to the report.
-    readable = {row.document_id for row in _listed(snapshot, role)}
+    readable = {row.document_id for row in listed_reports(snapshot, role)}
     rows = [
         row
         for row in lists.estimates
@@ -414,7 +408,7 @@ async def model_score(snapshot: Snapshot, role: Role, company_key: str) -> Facts
 
     No fact for a company with no row.
     """
-    if not _reads_equity(snapshot, role):
+    if not reads_equity(snapshot, role):
         return FactsAnswer([])
     if snapshot.is_restricted(company_key):
         return FactsAnswer([], [_ticker(company_key)])
@@ -481,7 +475,7 @@ async def coverage_rows(
     """
     lists = current_lists()
     as_of = max((row.as_of for row in lists.coverage), default="")
-    if not _reads_equity(snapshot, role):
+    if not reads_equity(snapshot, role):
         nothing = CoverageFacets(sectors=[], ratings=[], analysts=[])
         return CoverageList(
             as_of=as_of,
@@ -501,16 +495,20 @@ async def coverage_rows(
         and not (mine and user.analyst_key is not None)
     )
     kept = await my_company_keys(snapshot, role, user) if mine else []
-    listed = _listed(snapshot, role)
+    listed = listed_reports(snapshot, role)
     analyst_names = {one.analyst_key: one.name for one in lists.analysts}
     scores = {one.company_key: one for one in lists.model_scores}
     scored_on: set[str] = set()
+    last_on: dict[str, CatalogDocument] = {}
+    for report in listed:
+        for key in report.company_keys:
+            last_on.setdefault(key, report)
 
     rows: list[CoverageListRow] = []
     names_restricted = set()
     for row in lists.coverage:
         key = row.company_key
-        company = _company(key)
+        company = company_of(key)
         row_sector = company.sector if company else None
         if sector is not None and row_sector != sector:
             continue
@@ -540,11 +538,11 @@ async def coverage_rows(
             continue
         if analyst is not None and row.analyst_key != analyst:
             continue
-        targets = (box.box.price_target for _, box in _boxes(snapshot, role, key))
-        last = next((one for one in listed if key in one.company_keys), None)
+        targets = (box.box.price_target for _, box in boxes_on(snapshot, role, key))
+        last = last_on.get(key)
         shown |= {
             "rating_code": row.rating_code,
-            "rating_name": _rating_name(row.rating_code),
+            "rating_name": rating_name(row.rating_code),
             "price_target": row.price_target,
             "previous_price_target": next(
                 (one for one in targets if one is not None and one != row.price_target), None
@@ -562,7 +560,7 @@ async def coverage_rows(
     rows.sort(key=lambda row: (row.company_name.casefold(), row.ticker, row.analyst_key or ""))
 
     offered = [row for row in lists.coverage if row.company_key not in restricted]
-    companies = [company for row in offered if (company := _company(row.company_key))]
+    companies = [company for row in offered if (company := company_of(row.company_key))]
     codes = {row.rating_code for row in offered}
     counts = Counter(row.rating_code for row in rows if row.rating_code is not None)
     return CoverageList(
@@ -590,13 +588,13 @@ def coverage_groups(snapshot: Snapshot) -> list[str]:
     """The sectors and the industries of the coverage list, without its restricted companies."""
     restricted = snapshot.restricted_keys()
     rows = [row for row in current_lists().coverage if row.company_key not in restricted]
-    companies = [company for row in rows if (company := _company(row.company_key))]
+    companies = [company for row in rows if (company := company_of(row.company_key))]
     return _a_to_z([*(one.sector for one in companies), *(row.industry for row in rows)])
 
 
 def _in_groups(row: CoverageRow, groups: Collection[str]) -> bool:
     """Whether the sector or the industry of the row is one of the groups. Always without one."""
-    company = _company(row.company_key)
+    company = company_of(row.company_key)
     return not groups or row.industry in groups or (company and company.sector) in groups
 
 
@@ -609,7 +607,7 @@ async def _rows_of(
     groups: Collection[str],
 ) -> list[CoverageRow]:
     """One row for each company of the list of the user, of a named analyst or of the firm."""
-    if not _reads_equity(snapshot, role):
+    if not reads_equity(snapshot, role):
         return []
     rows: Iterable[CoverageRow] = current_lists().coverage
     if list_owner == "me" and user.analyst_key is None:
@@ -759,7 +757,7 @@ async def report_list(
             )
         )
 
-    found = [row for row in _listed(snapshot, role) if passes(row)]
+    found = [row for row in listed_reports(snapshot, role) if passes(row)]
     items = []
     for row in found[(page - 1) * page_size : page * page_size]:
         companies = company_options(row.company_keys)
@@ -784,7 +782,7 @@ async def report_list(
 
 async def report_facets(snapshot: Snapshot, role: Role) -> ReportFacets:
     """The filter values of the reports that `report_list` can list."""
-    rows = _listed(snapshot, role)
+    rows = listed_reports(snapshot, role)
     areas = {row.research_area for row in rows}
     industries = _industries()
     return ReportFacets(
@@ -803,8 +801,8 @@ def readable_report(snapshot: Snapshot, role: Role, document_id: str) -> Catalog
 
     A report that the role may not read is not found, also when it is restricted.
     """
-    for row in current_lists().catalogue:
-        if row.document_id == document_id and _is_readable(snapshot, role, row):
+    for row in index().reports.get(document_id, ()):
+        if _is_readable(snapshot, role, row):
             if names_one_of(row, snapshot.restricted_keys()):
                 raise ReportRestricted
             return row
@@ -888,47 +886,37 @@ async def _read_summary(row: CatalogDocument) -> ReportSummary | None:
 
 
 def _key_facts(snapshot: Snapshot, role: Role, row: CatalogDocument) -> Iterator[KeyFact]:
-    box = next(
-        (
-            one
-            for one in current_lists().report_boxes
-            if (one.document_id, one.version) == (row.document_id, row.version)
-        ),
-        None,
-    )
+    box = index().boxes.get((row.document_id, row.version))
     # A box with no company key cannot be screened.
     if box is None or box.company_key is None or snapshot.is_restricted(box.company_key):
         return
     values, currency = box.box, box.box.currency
     if values.rating_code is not None:
-        yield KeyFact(name="rating", value=_rating_name(values.rating_code), page=box.page)
+        yield KeyFact(name="rating", value=rating_name(values.rating_code), page=box.page)
     if values.price_target is not None:
         yield KeyFact(
-            name="price_target", value=_money(values.price_target, currency), page=box.page
+            name="price_target", value=money(values.price_target, currency), page=box.page
         )
     published = clock.from_text(row.published_at)
     before = next(
         (
             earlier
-            for report, earlier in _boxes(snapshot, role, box.company_key)
+            for report, earlier in boxes_on(snapshot, role, box.company_key)
             if clock.from_text(report.published_at) < published
         ),
         None,
     )
     if before is not None and before.box.price_target is not None:
-        value = _money(before.box.price_target, before.box.currency)
+        value = money(before.box.price_target, before.box.currency)
         yield KeyFact(name="previous_price_target", value=value, page=before.page)
     if values.price is not None:
-        yield KeyFact(name="price", value=_money(values.price, currency), page=box.page)
+        yield KeyFact(name="price", value=money(values.price, currency), page=box.page)
     if values.horizon is not None:
         yield KeyFact(name="horizon", value=values.horizon, page=box.page)
 
 
 def _newer_report(snapshot: Snapshot, role: Role, row: CatalogDocument) -> NewerReport | None:
-    on_company = (
-        one for one in _listed(snapshot, role) if {*row.company_keys[:1]} & {*one.company_keys}
-    )
-    newest = next(on_company, None)
+    newest = newest_report(snapshot, role, row.company_keys[0]) if row.company_keys else None
     if newest is None or clock.from_text(newest.published_at) <= clock.from_text(row.published_at):
         return None
     return NewerReport(

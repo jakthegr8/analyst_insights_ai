@@ -6,16 +6,15 @@ Every block leaves through `release_block`, after its checks (decision D-07).
 import asyncio
 import logging
 import uuid
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from decimal import ROUND_HALF_UP, Decimal
-from typing import TYPE_CHECKING, Any, Literal, NoReturn
+from typing import TYPE_CHECKING, Literal, NoReturn
 
 from app import clock, texts
-from app.answer import templates
+from app.answer.facts_card import FactsCard
+from app.answer.reader import Passage, Reader
 from app.answer.words import plain, quote
-from app.facts import companies as matching
-from app.facts import lookups
+from app.facts import lookups, values
 from app.log import log
 from app.models.answer import (
     Block,
@@ -23,7 +22,6 @@ from app.models.answer import (
     Decline,
     DeclineReason,
     Fact,
-    FactSource,
     NewerReportRef,
     Offer,
     ReportHit,
@@ -31,8 +29,7 @@ from app.models.answer import (
     StatedValues,
     View,
 )
-from app.models.input import Company
-from app.models.loading import CatalogDocument, PassageFile, ReportBox, ReviewItem
+from app.models.loading import CatalogDocument, PassageFile, ReviewItem
 from app.policy import snapshot as policy
 from app.ports import ports
 from app.turns import release
@@ -42,7 +39,6 @@ from contracts.ports import PortError, Usage
 if TYPE_CHECKING:
     from app.answer.pipeline import TurnContext, TurnOutcome
 
-Passage = Mapping[str, Any]
 Labels = list[
     Literal["stale_number", "older_evidence", "calculated", "partial", "mixed_attribution"]
 ]
@@ -99,6 +95,8 @@ class Answer:
         self.request = context.request
         self.turn = context.turn
         self.shown = context.turn.shown
+        self.reader = Reader(context.user)
+        self.card = FactsCard(self.shown, self.reader)
         self.emit = emit
         self.outcome = outcome
         self.question = ""  # as the search and the writer get it: the standalone question
@@ -113,80 +111,12 @@ class Answer:
         self.read_ahead: tuple[CatalogDocument, asyncio.Future[PassageFile]] | None = None
         self._waiting: list[NoticeKind] = []  # notices that go out with the first block
         self._sources: dict[tuple[str, bool], int] = {}
-        self._current: dict[str, StatedValues | None] = {}
 
-    # --- The lists in force ------------------------------------------------------
-
-    @property
-    def snapshot(self) -> policy.Snapshot:
-        """The snapshot of this moment: a grant or a restriction may change during a turn."""
-        return policy.current_snapshot()
-
-    def company(self, key: str) -> Company | None:
-        return next((c for c in policy.current_lists().companies if c.company_key == key), None)
-
-    def company_name(self, key: str) -> str:
-        """`Sample Rail Co. (ZZRL)`."""
-        ticker = key.partition(":")[0]
-        company = self.company(key)
-        return f"{company.name} ({ticker})" if company else ticker
-
-    def live_report(self, document_id: str) -> CatalogDocument | None:
-        """The live version of a report that the user may read."""
-        snapshot = self.snapshot
-        return next(
-            (
-                row
-                for row in policy.current_lists().catalogue
-                if row.document_id == document_id
-                and snapshot.is_live(row.document_id, row.version)
-                and snapshot.may_read(self.user.role, row.research_area, row.doc_kind)
-            ),
-            None,
-        )
-
-    def box(self, document_id: str, version: int) -> ReportBox | None:
-        return next(
-            (
-                box
-                for box in policy.current_lists().report_boxes
-                if (box.document_id, box.version) == (document_id, version)
-            ),
-            None,
-        )
-
-    def rating_name(self, code: str | None) -> str | None:
-        ratings = policy.current_lists().ratings
-        return next((rating.name for rating in ratings if rating.code == code), None)
-
-    def reads_equity(self) -> bool:
-        row = self.snapshot.entitlement(self.user.role)
-        return row is not None and "equity" in row.research_areas
-
-    # --- The restricted screen ------------------------------------------------------
-
-    def any_restricted(self, company_keys: Sequence[str]) -> bool:
-        return not self.snapshot.restricted_keys().isdisjoint(company_keys)
-
-    def passage_is_restricted(self, passage: Passage) -> bool:
-        """By the keys that the loader gave it, and by its words: a name that entered the company
-        list after the load is in no key."""
-        restricted = self.snapshot.restricted_keys()
-        return lookups.names_restricted(
-            restricted, passage["company_keys"], passage["tickers"]
-        ) or self.names_restricted(f"{passage['text']}\n|\n{passage['answer_text']}")
-
-    def names_restricted(self, text: str) -> bool:
-        """Check 6: the matching rule finds a restricted company in the text."""
-        return any(
-            self.any_restricted(mention.company_keys)
-            for mention in matching.find_companies(text)
-            if mention.strength == "strong"
-        )
+    # --- The screen ---------------------------------------------------------------------
 
     def screened(self, text: str | None) -> str | None:
         """The text, or None when it names a restricted company."""
-        if text and self.names_restricted(text):
+        if text and self.reader.names_restricted(text):
             self.hit("passages")
             return None
         return text
@@ -245,146 +175,11 @@ class Answer:
                 error=type(fault).__name__,
             )
 
-    # --- Facts --------------------------------------------------------------------------
-
-    def add_facts(self, facts: Sequence[Fact]) -> list[Fact]:
-        """Put facts on the facts card, with identifiers of this turn. Gives them as added."""
-        card = self.shown.facts
-        ids: dict[str, str] = {}
-        added = []
-        for fact in facts:
-            source = fact.source.model_copy(
-                update={"input_fact_ids": [ids[key] for key in fact.source.input_fact_ids]}
-            )
-            new = fact.model_copy(update={"source": source, "fact_id": f"f{len(card) + 1}"})
-            same = next(
-                (f for f in card if f.model_copy(update={"fact_id": new.fact_id}) == new), None
-            )
-            if same is None:
-                card.append(new)
-            ids[fact.fact_id] = (same or new).fact_id
-            added.append(same or new)
-        return added + self._add_upsides(added)
-
-    def _add_upsides(self, facts: Sequence[Fact]) -> list[Fact]:
-        """The one calculation: the upside of a target and a price of one source."""
-        card = self.shown.facts
-        done = {key for fact in card if fact.type == "upside" for key in fact.source.input_fact_ids}
-        added = []
-        for target in facts:
-            if target.type != "price_target" or target.fact_id in done:
-                continue
-            price = next(
-                (
-                    fact
-                    for fact in facts
-                    if fact.type == "price"
-                    and fact.value
-                    and (fact.company_key, fact.currency, fact.source)
-                    == (target.company_key, target.currency, target.source)
-                ),
-                None,
-            )
-            if price is None:
-                continue
-            ratio = Decimal(str(target.value)) / Decimal(str(price.value)) - 1
-            value = (ratio * 100).quantize(Decimal("0.1"), ROUND_HALF_UP)
-            added.append(
-                Fact(
-                    fact_id=f"f{len(card) + 1}",
-                    type="upside",
-                    company_key=target.company_key,
-                    value=float(value),
-                    unit="percent",
-                    currency=None,
-                    period=None,
-                    as_of=price.as_of,
-                    label=f"{value}%",
-                    source=FactSource(
-                        kind="calculation",
-                        document_id=None,
-                        page=None,
-                        input_fact_ids=[target.fact_id, price.fact_id],
-                    ),
-                )
-            )
-            card.append(added[-1])
-        return added
-
-    def box_facts(self, row: CatalogDocument) -> list[Fact]:
-        """What the first-page box of one report states."""
-        found = self.box(row.document_id, row.version)
-        if found is None:
-            return []
-        box = found.box
-        money = {"unit": "per_share", "currency": box.currency}
-        values: list[tuple[str, Any, str | None, str, dict[str, Any]]] = [
-            ("rating", box.rating_code, self.rating_name(box.rating_code), row.report_date, {}),
-            ("price_target", box.price_target, None, row.report_date, money),
-            ("horizon", box.horizon, box.horizon, row.report_date, {}),
-            ("price", box.price, None, box.price_date or row.report_date, money),
-        ]
-        facts = [
-            Fact.model_validate(
-                {
-                    "fact_id": f"f{number}",
-                    "type": type_,
-                    "company_key": found.company_key,
-                    "value": value,
-                    "unit": None,
-                    "currency": None,
-                    "period": None,
-                    "as_of": as_of,
-                    "label": label or templates.money(value, box.currency),
-                    "source": {
-                        "kind": "report_box",
-                        "document_id": row.document_id,
-                        "page": found.page,
-                        "input_fact_ids": [],
-                    },
-                    **unit,
-                }
-            )
-            for number, (type_, value, label, as_of, unit) in enumerate(values, start=1)
-            if value is not None
-        ]
-        return self.add_facts(facts)
-
-    async def current(self, company_key: str | None) -> StatedValues | None:
-        """The rating and the target of the coverage list, for a user who may read equity."""
-        if company_key is None or not self.reads_equity():
-            return None
-        if company_key not in self._current:
-            found = await lookups.current_rating(self.snapshot, self.user.role, company_key)
-            facts = {f.type: f for f in found.facts if f.source.kind == "coverage_list"}
-            rating, target = facts.get("rating"), facts.get("price_target")
-            newest = rating or target
-            self._current[company_key] = (
-                StatedValues(
-                    rating_name=rating.label if rating else None,
-                    price_target=float(target.value) if target else None,
-                    currency=target.currency if target else None,
-                    as_of=newest.as_of,
-                )
-                if newest
-                else None
-            )
-        return self._current[company_key]
-
     # --- Sources ---------------------------------------------------------------------------
-
-    def can_open(self, document_id: str) -> bool:
-        """Whether `getReport` gives the report. One that names a restricted company may be cited,
-        but it does not open."""
-        try:
-            lookups.readable_report(self.snapshot, self.user.role, document_id)
-        except (lookups.ReportNotFound, lookups.ReportRestricted):
-            return False
-        return True
 
     async def _send_source(self, key: tuple[str, bool], source: Source) -> int:
         # A source does not change after it is sent: this is the value at the time of the answer.
-        source.can_open = source.document_id is None or self.can_open(source.document_id)
+        source.can_open = source.document_id is None or self.reader.can_open(source.document_id)
         self.shown.sources.append(source)
         self._sources[key] = source.no
         await self.emit("source", source.as_json())
@@ -400,7 +195,7 @@ class Answer:
         if key in self._sources:
             return self._sources[key]
         document_id, version = passage["document_id"], passage["version"]
-        box = self.box(document_id, version)
+        box = self.reader.box(document_id, version)
         analysts = {a.analyst_key: a.name for a in policy.current_lists().analysts}
         author = next(iter(passage["author_ids"]), None)
         return await self._send_source(
@@ -421,31 +216,28 @@ class Answer:
                 analyst_name=analysts.get(author) if author else None,
                 stated=box
                 and StatedValues(
-                    rating_name=self.rating_name(box.box.rating_code),
+                    rating_name=self.reader.rating_name(box.box.rating_code),
                     price_target=box.box.price_target,
                     currency=box.box.currency,
                     as_of=passage["report_date"],
                 ),
-                current=await self.current(box.company_key) if stale and box else None,
-                newer_report=await self._newer_report(document_id),
+                current=await self.reader.current(box.company_key) if stale and box else None,
+                newer_report=self._newer_report(document_id),
                 label=None,
                 whole_report=is_generated(passage),
             ),
         )
 
-    async def _newer_report(self, document_id: str) -> NewerReportRef | None:
-        row = self.live_report(document_id)
+    def _newer_report(self, document_id: str) -> NewerReportRef | None:
+        row = self.reader.live_report(document_id)
         if row is None or not row.company_keys:
             return None
-        found = await lookups.report_list(
-            self.snapshot, self.user.role, company=row.company_keys[0], page_size=1
-        )
-        for newest in found.items:
-            if clock.from_text(newest.published_at) > clock.from_text(row.published_at):
-                return NewerReportRef(
-                    document_id=newest.document_id, published_at=newest.published_at
-                )
-        return None
+        newest = lookups.newest_report(self.reader.snapshot, self.user.role, row.company_keys[0])
+        if newest is None or clock.from_text(newest.published_at) <= clock.from_text(
+            row.published_at
+        ):
+            return None
+        return NewerReportRef(document_id=newest.document_id, published_at=newest.published_at)
 
     async def cite_fact(self, fact: Fact) -> int:
         # One source for a row of the model scores list: its score, factors and changes.
@@ -454,7 +246,7 @@ class Answer:
         if key in self._sources:
             return self._sources[key]
         document_id = fact.source.document_id
-        row = self.live_report(document_id) if document_id else None
+        row = self.reader.live_report(document_id) if document_id else None
         origin = {
             "coverage_list": "Coverage list, as of",
             "report_box": "First page of the report of",
@@ -483,7 +275,7 @@ class Answer:
                 stated=None,
                 current=None,
                 newer_report=None,
-                label=f"{origin} {templates.day(fact.as_of)}",
+                label=f"{origin} {values.day(fact.as_of)}",
             ),
         )
 
@@ -547,18 +339,6 @@ class Answer:
     def released(self) -> int:
         return self.checks.sentences.released if self.checks else 0
 
-    def fact_is_live(self, fact: Fact) -> bool:
-        """Check 8 for a fact that a report states."""
-        document_id = fact.source.document_id
-        return document_id is None or self.live_report(document_id) is not None
-
-    def passage_is_live(self, passage: Passage) -> bool:
-        """Check 8 for a passage."""
-        snapshot = self.snapshot
-        return snapshot.is_live(passage["document_id"], passage["version"]) and snapshot.may_read(
-            self.user.role, passage["research_area"], passage["doc_kind"]
-        )
-
     async def code_sentence(
         self,
         text: str,
@@ -574,12 +354,12 @@ class Answer:
         with its ticker and the word "restricted" only (contracts.md, section 12, Q103).
         """
         text = plain(text)
-        if self.names_restricted(text.removeprefix(restricted_tickers)) or (
-            passage and self.passage_is_restricted(passage)
+        if self.reader.names_restricted(text.removeprefix(restricted_tickers)) or (
+            passage and self.reader.passage_is_restricted(passage)
         ):
             await self.stop_restricted()
-        if not all(map(self.fact_is_live, facts)) or (
-            passage and not self.passage_is_live(passage)
+        if not all(map(self.reader.fact_is_live, facts)) or (
+            passage and not self.reader.passage_is_live(passage)
         ):
             self.count(released=False)
             await self.notice("sentence_removed")
@@ -619,8 +399,8 @@ class Answer:
             text = passage["answer_text"].strip()
             if (
                 not text
-                or not self.passage_is_live(passage)
-                or self.passage_is_restricted(passage)
+                or not self.reader.passage_is_live(passage)
+                or self.reader.passage_is_restricted(passage)
                 or not self.screened(text)
             ):
                 continue

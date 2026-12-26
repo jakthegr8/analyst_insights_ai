@@ -4,7 +4,8 @@ No sentence holds a rating word or a value: each comes in as the label of a fact
 """
 
 from collections.abc import Sequence
-from datetime import date
+
+from app.facts.values import day
 
 MY_NAMES_EMPTY = 'Your list "My names" is empty. Add companies to it on the coverage screen.'
 
@@ -29,18 +30,6 @@ def unknown_filter(known: Sequence[str]) -> str:
         "The coverage list has no such sector, industry or rating. "
         f"It can be filtered by: {', '.join(known)}."
     )
-
-
-def day(text: str) -> str:
-    """`2025-09-25` or a time as `25 Sep 2025`."""
-    moment = date.fromisoformat(text[:10])
-    return f"{moment.day} {moment:%b} {moment.year}"
-
-
-def money(value: float, currency: str | None) -> str:
-    if currency == "USD":
-        return f"${value:,.2f}"
-    return f"{currency} {value:,.2f}" if currency else f"{value:,.2f}"
 
 
 def _and(items: Sequence[str]) -> str:

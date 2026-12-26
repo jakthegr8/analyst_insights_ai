@@ -6,20 +6,18 @@ never changed. Rules: docs/specs/08-turns-and-records.md.
 
 import asyncio
 import json
-import logging
-import traceback
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import batched
 from pathlib import Path
 
 from app import clock
-from app.log import log
+from app.log import log_fault
 from app.models.base import Model
-from app.models.records import EventRecord, TurnRecord
+from app.models.records import EventRecord, IndexedTurn, TurnIndex, TurnRecord
 from app.ports import ports
-from app.turns import limits
-from contracts.ports import FileExists
+from contracts.ports import FileExists, PortError
 
 WRITE_TRIES = 3  # docs/specs/08-turns-and-records.md, "The record cannot be written"
 # The record files that the start reads at the same time. From a measured start of about 850
@@ -42,15 +40,8 @@ class Entry:
 
 _entries: dict[str, Entry] = {}
 _conversations: dict[str, list[Entry]] = {}
-
-
-def log_fault(fault: Exception, turn_id: str | None = None) -> None:
-    """The `error` line: the class and the places of the stack, no message and no value."""
-    stack = [
-        f"{Path(frame.filename).name}:{frame.lineno} {frame.name}"
-        for frame in traceback.extract_tb(fault.__traceback__)
-    ]
-    log("error", level=logging.ERROR, turn_id=turn_id, error=type(fault).__name__, stack=stack)
+# The turns of each UTC day that may still need its index file.
+_open_days: dict[str, list[IndexedTurn]] = {}
 
 
 # --- Writing ----------------------------------------------------------------
@@ -78,7 +69,9 @@ async def save_turn_record(record: TurnRecord) -> None:
     """Write `records/turns/<yyyy>/<mm>/<dd>/<turn_id>.json`, by the UTC date of `created_at`."""
     path = f"turns/{clock.from_text(record.created_at):%Y/%m/%d}/{record.turn_id}.json"
     await write_once(path, record)
-    _add(record, path)
+    turn = _indexed(record)
+    _add(turn, path)
+    _open_days.setdefault(_day_of(path), []).append(turn)
 
 
 async def save_event(event: EventRecord) -> None:
@@ -89,15 +82,26 @@ async def save_event(event: EventRecord) -> None:
 # --- The index ----------------------------------------------------------------
 
 
-def _add(record: TurnRecord, path: str) -> None:
-    entry = Entry(
+def _indexed(record: TurnRecord) -> IndexedTurn:
+    return IndexedTurn(
         turn_id=record.turn_id,
         conversation_id=record.conversation_id,
         user_key=record.user_key,
-        created_at=clock.from_text(record.created_at),
-        path=path,
+        created_at=record.created_at,
         question=record.shown.question,
         document_id=record.shown.scope.document_id if record.shown.scope else None,
+    )
+
+
+def _add(turn: IndexedTurn, path: str) -> None:
+    entry = Entry(
+        turn_id=turn.turn_id,
+        conversation_id=turn.conversation_id,
+        user_key=turn.user_key,
+        created_at=clock.from_text(turn.created_at),
+        path=path,
+        question=turn.question,
+        document_id=turn.document_id,
     )
     _entries[entry.turn_id] = entry
     turns = _conversations.setdefault(entry.conversation_id, [])
@@ -124,40 +128,87 @@ async def read_record(path: str) -> TurnRecord:
     return TurnRecord.model_validate_json(await ports().files.get("records", path))
 
 
-# --- Start and stop -------------------------------------------------------------
+# --- The index files ------------------------------------------------------------
 
 
-async def startup() -> None:
-    """Called once by `app/main.py` when the application starts: history and the cost of the day.
+def _day_of(path: str) -> str:
+    """`turns/2025/09/26/<turn_id>.json` as `2025/09/26`."""
+    return path.removeprefix("turns/")[:10]
 
-    shortcut: the start reads every record file, `START_READS` at a time; fine for the record
-    count of a pilot. Keep an index file, or use the database of versions A and B, when the start
-    takes over 30 seconds.
+
+def _today() -> str:
+    return f"{clock.now():%Y/%m/%d}"
+
+
+async def _read_index_files() -> dict[str, IndexedTurn]:
+    """The path of a turn record to what the index file of its day holds of it."""
+    kept: dict[str, IndexedTurn] = {}
+    for chunk in batched(await ports().files.list("records", "index/"), START_READS):
+        contents = await asyncio.gather(*(ports().files.get("records", f.path) for f in chunk))
+        for file, content in zip(chunk, contents, strict=True):
+            day = file.path.removeprefix("index/").removesuffix(".json")
+            try:
+                turns = TurnIndex.model_validate_json(content).turns
+            except ValueError as fault:  # the start reads the records of that day
+                log_fault(fault, index=day)
+            else:
+                kept |= {f"turns/{day}/{turn.turn_id}.json": turn for turn in turns}
+    return kept
+
+
+async def index_closed_days() -> None:
+    """Write the index file of each UTC day that is over, once.
+
+    A record that comes after the file of its day is read by each start. A fault of the store
+    is logged, and the next call tries again: the records hold everything that the file holds.
     """
-    from app.turns import runner  # the runner imports this module
+    for day in [day for day in _open_days if day < _today()]:
+        turns = _open_days.pop(day)
+        try:
+            await write_once(f"index/{day}.json", TurnIndex(record_version=1, turns=turns))
+        except FileExists:
+            pass
+        except PortError as fault:
+            _open_days[day] = turns + _open_days.get(day, [])
+            log_fault(fault, index=day)
+            return
 
+
+# --- The start --------------------------------------------------------------------
+
+
+async def startup(add_cost: Callable[[datetime, float], None]) -> None:
+    """Build the index of the turns. `add_cost` gets the time and the cost of each record read.
+
+    A turn of an index file costs no read. Every other record is read, `START_READS` at a time:
+    those of today, and those that came after the index file of their day.
+    """
     _entries.clear()
     _conversations.clear()
-    limits.reset()
-    runner.reset()
+    _open_days.clear()
+    kept = await _read_index_files()
+    indexed_days = {_day_of(path) for path in kept}
     for chunk in batched(await ports().files.list("records", "turns/"), START_READS):
         # The reads of a chunk end in any order. Each result is used in the listed order, so the
         # index, the log and the cost of the day are those of a start that reads one at a time.
+        unread = [file.path for file in chunk if file.path not in kept]
         results = await asyncio.gather(
-            *(read_record(file.path) for file in chunk), return_exceptions=True
+            *(read_record(path) for path in unread), return_exceptions=True
         )
-        for file, result in zip(chunk, results, strict=True):
+        read = dict(zip(unread, results, strict=True))
+        for file in chunk:
+            if file.path in kept:
+                _add(kept[file.path], file.path)
+                continue
+            result = read[file.path]
             if isinstance(result, ValueError):  # one file that is not valid does not stop the start
-                log_fault(result, Path(file.path).stem)
+                log_fault(result, turn_id=Path(file.path).stem)
             elif isinstance(result, BaseException):
                 raise result  # any other fault stops the start, and no later chunk is read
             else:
-                _add(result, file.path)
-                limits.add_cost(clock.from_text(result.created_at), result.cost_usd)
-
-
-async def shutdown() -> None:
-    """Called once by `app/main.py` when the application stops: every turn gets its record."""
-    from app.turns import runner
-
-    await runner.wait_for_all()
+                turn = _indexed(result)
+                _add(turn, file.path)
+                if _day_of(file.path) not in indexed_days:
+                    _open_days.setdefault(_day_of(file.path), []).append(turn)
+                add_cost(clock.from_text(result.created_at), result.cost_usd)
+    await index_closed_days()

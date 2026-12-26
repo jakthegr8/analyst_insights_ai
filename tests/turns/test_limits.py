@@ -116,7 +116,6 @@ async def test_after_a_restart_the_sum_of_the_day_is_read_from_the_records(
 ) -> None:
     """Scenario: After a restart. The records of the day cost 12, one of the day before 5."""
     from app.models.api import TurnRequest
-    from app.records import store
     from tests.turns.support import P01
 
     limits.reset()
@@ -128,6 +127,6 @@ async def test_after_a_restart_the_sum_of_the_day_is_read_from_the_records(
         await runner.wait_for_all()
     limits.reset()
     assert limits.spent_today() == 0
-    await store.startup()
+    await runner.startup()
     assert limits.spent_today() == pytest.approx(12)
     await asyncio.sleep(0)

@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request, Response
 
 from app import clock
-from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN, RATE_LIMITED, ApiError
+from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN, RATE_LIMITED
 from app.auth import accounts, sessions
 from app.auth.guards import (
     SESSION_COOKIE,
@@ -17,6 +17,7 @@ from app.auth.guards import (
     set_xsrf_cookie,
     start_session,
 )
+from app.errors import ApiError
 from app.facts import lookups
 from app.log import log
 from app.models.api import Error, PasswordChangeRequest, SessionState, SignInRequest, User

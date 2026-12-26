@@ -21,16 +21,19 @@ from pydantic import ValidationError
 
 from app import clock, texts
 from app.answer import coverage, templates
+from app.answer.reader import Passage
 from app.answer.search import NAME, RankerDown, evidence, gate, query
-from app.answer.state import Answer, Declined, Finished, Passage, declined, is_generated
+from app.answer.state import Answer, Declined, Finished, declined, is_generated
 from app.answer.words import best_sentence, sentences
 from app.answer.writing import Task, no_evidence, write
 from app.facts import companies as matching
 from app.facts import lookups
+from app.log import log_fault
 from app.models.answer import (
     Checks,
     Decline,
     DeclineReason,
+    Fact,
     Offer,
     OfferOption,
     PathName,
@@ -47,7 +50,6 @@ from app.models.records import ClaimResult, ClauseModel, Control, FromSuggestion
 from app.policy import snapshot as policy
 from app.ports import ports
 from app.prompts import system_prompt
-from app.records.store import log_fault
 from app.settings import settings
 from app.turns.release import Emit, LiveTurn
 from contracts.ports import FileStore, ShieldResult, StructuredReply, Unavailable
@@ -157,7 +159,7 @@ async def run_turn(context: TurnContext, emit: Emit) -> TurnOutcome:
     try:
         a = Answer(context, emit, outcome)
         await a.status("checks")
-        built_at = a.snapshot.built_at
+        built_at = a.reader.snapshot.built_at
         outcome.control.snapshot_at = clock.to_text(built_at)
         outcome.control.snapshot_age_s = max((now - built_at).total_seconds(), 0)
         await _answer(a, context.history)
@@ -169,7 +171,7 @@ async def run_turn(context: TurnContext, emit: Emit) -> TurnOutcome:
         decline = declined("service_problem").decline
     except Exception as fault:
         outcome.fault = type(fault).__name__
-        log_fault(fault, shown.turn_id)
+        log_fault(fault, turn_id=shown.turn_id)
         decline = declined("service_problem").decline
     finally:
         if a and a.read_ahead:
@@ -259,9 +261,16 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         raise _which_company(a, unclear, history)
     # A definition is that of the glossary when the question names a term of it.
     terms = lookups.definitions(a.question) if router and router.type == "definition" else []
-    if request.action == "topic_search":
+    await _choose_path(a, router, bool(terms))
+    _check_path_is_on(a)
+    await _answer_on_path(a, router, terms)
+
+
+async def _choose_path(a: Answer, router: RouterOutput | None, in_glossary: bool) -> None:
+    """Set the path of a question on all reports, and correct the lookup of the router."""
+    if a.request.action == "topic_search":
         a.shown.path = "C2"
-    elif terms:
+    elif in_glossary:
         a.shown.path = "G"
     else:
         a.shown.path = _PATHS[router.type] if router else "A"
@@ -269,26 +278,33 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
             router.lookup = "rating_history"
             a.shown.path = "F"
         if router and a.shown.path == "F":
-            # The router takes "the upside on X" for a ranking, which would answer on another
-            # company. For an X that code does not know, a report may give the target.
-            over = not a.company_keys and coverage.asks_over_target(a.question)
-            if over and router.lookup in ("coverage_list", "count_by_rating"):
-                router.lookup = "highest_upside"  # "which Buy names trade above their target"
-            ranks = _RANKING.search(a.question) or (over and coverage.SEVERAL.search(a.question))
-            # "Which has the highest upside, X or Y?" is on these two, and not on the list.
-            if router.lookup == "highest_upside" and (not ranks or len(a.company_keys) > 1):
-                router.lookup = "price_target" if a.company_keys else None
-            # "EPS" and "FY2026" of such a question name no company.
-            name = NAME if router.lookup == "estimate" else _NAME
-            if router.lookup in _IN_REPORTS and not a.company_keys and name.search(a.question):
-                router.lookup = None  # a name that no list has: a report may cover it
-            elif router.lookup in _IN_REPORTS and a.company_keys:
-                missing = await coverage.without_values(a, router.lookup, a.company_keys, router)
-                if len(missing) == len(a.company_keys):
-                    router.lookup = None
+            await _correct_lookup(a, router)
             if router.lookup is None:
                 a.shown.path = "A"
-    _check_path_is_on(a)
+
+
+async def _correct_lookup(a: Answer, router: RouterOutput) -> None:
+    """The lookup that the words of the question ask for. None: a report may answer it."""
+    # The router takes "the upside on X" for a ranking, which would answer on another
+    # company. For an X that code does not know, a report may give the target.
+    over = not a.company_keys and coverage.asks_over_target(a.question)
+    if over and router.lookup in ("coverage_list", "count_by_rating"):
+        router.lookup = "highest_upside"  # "which Buy names trade above their target"
+    ranks = _RANKING.search(a.question) or (over and coverage.SEVERAL.search(a.question))
+    # "Which has the highest upside, X or Y?" is on these two, and not on the list.
+    if router.lookup == "highest_upside" and (not ranks or len(a.company_keys) > 1):
+        router.lookup = "price_target" if a.company_keys else None
+    # "EPS" and "FY2026" of such a question name no company.
+    name = NAME if router.lookup == "estimate" else _NAME
+    if router.lookup in _IN_REPORTS and not a.company_keys and name.search(a.question):
+        router.lookup = None  # a name that no list has: a report may cover it
+    elif router.lookup in _IN_REPORTS and a.company_keys:
+        missing = await coverage.without_values(a, router.lookup, a.company_keys, router)
+        if len(missing) == len(a.company_keys):
+            router.lookup = None
+
+
+async def _answer_on_path(a: Answer, router: RouterOutput | None, terms: Sequence[Fact]) -> None:
     meant = _reports_meant(a)
     match a.shown.path:
         case "A" if meant:
@@ -316,7 +332,7 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
             await coverage.answer(a, router)
         case "G":
             await a.status("lookup")
-            for term in a.add_facts(terms):
+            for term in a.card.add(terms):
                 # The definition as stored: no model rewords it.
                 text = templates.definition(str(term.value), term.label, len(terms) == 1)
                 await a.code_sentence(text, [term])
@@ -327,7 +343,7 @@ def _asks_history(a: Answer, router: RouterOutput) -> bool:
     one turn and another in the next, so the words of the question decide."""
     if router.type not in ("report_question", "coverage_fact"):
         return False
-    if not a.company_keys or not a.reads_equity() or _REASON.search(a.question):
+    if not a.company_keys or not a.reader.reads_equity() or _REASON.search(a.question):
         return False
     return router.lookup == "rating_history" or bool(
         (router.lookup in _OF_A_COMPANY or _RATING_OR_TARGET.search(router.metric or ""))
@@ -353,8 +369,7 @@ async def _check_personal_data(a: Answer) -> None:
             # Nothing has looked at the question, so no record may hold it.
             a.request.question = a.shown.question = "[removed]"
             raise declined("service_problem") from None
-    for span in reversed(found.spans):
-        question = f"{question[: span.start]}[removed]{question[span.end :]}"
+    question = texts.without_spans(question, found.spans)
     a.request.question = a.shown.question = question[: settings.question_max_chars]
     a.checks.personal_data = "blocked" if found.spans else "passed"
     if found.spans:
@@ -416,12 +431,14 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
         {
             "question": question,
             "companies": [
-                {"company_key": key, "name": a.company_name(key), "match": match}
+                {"company_key": key, "name": a.reader.company_name(key), "match": match}
                 for key, match in matches.items()
             ],
             "history": earlier,
             "today": clock.now().date().isoformat(),
-            "sectors": lookups.coverage_groups(a.snapshot) if a.reads_equity() else [],
+            "sectors": lookups.coverage_groups(a.reader.snapshot)
+            if a.reader.reads_equity()
+            else [],
             "ratings": [
                 name for one in policy.current_lists().ratings for name in (one.name, *one.aliases)
             ],
@@ -505,14 +522,14 @@ def _find_companies(a: Answer, router: RouterOutput | None) -> list[tuple[str, .
             if len(keys) > 1:
                 keys = _named_in_brackets(text, mention.end, keys)
             for key in keys:
-                if key not in restricted and a.any_restricted([key]):
+                if key not in restricted and a.reader.any_restricted([key]):
                     restricted.append(key)
                     a.hit("question" if point == "question" else "router_output")
             if len(keys) == 1:
                 found.append(keys[0])
             elif keys:
                 unclear.append(keys)
-    if chosen and a.any_restricted([chosen]):
+    if chosen and a.reader.any_restricted([chosen]):
         restricted.append(chosen)
         a.hit("question")
     if restricted:
@@ -534,7 +551,7 @@ def _which_company(
         return declined("needs_clarification")
     options = []
     for key in dict.fromkeys(key for keys in unclear for key in keys):
-        company = a.company(key)
+        company = a.reader.company(key)
         if company:
             label = f"{company.name} ({company.ticker}, {company.exchange})"
             options.append(OfferOption(label=label, company_key=key))
@@ -549,7 +566,7 @@ def _which_company(
 
 
 def _companies(a: Answer) -> list[str]:
-    return [a.company_name(key) for key in a.company_keys]
+    return [a.reader.company_name(key) for key in a.company_keys]
 
 
 async def _source_line(a: Answer, passages: Sequence[Passage]) -> None:
@@ -595,7 +612,7 @@ async def _path_a(a: Answer, router: RouterOutput | None, *, older_only: bool = 
     unexplained = why and await coverage.say_no_reason(a, a.company_keys[0], passages)
     if not passages:
         return
-    if led and not unexplained and (row := a.live_report(passages[0]["document_id"])):
+    if led and not unexplained and (row := a.reader.live_report(passages[0]["document_id"])):
         await coverage.say_what_report_stated(a, row)
     reasons = templates.view_question(_companies(a)[0]) if why else None
     if not await write(a, "answer", passages, only=reasons):
@@ -617,7 +634,7 @@ async def _with_risks(a: Answer, question: str, passages: list[Passage]) -> list
     Such a part is often short and names no company, so the search ranks it low or not at all,
     and the writer would take another sentence of the report for its key risk.
     """
-    row = a.live_report(passages[0]["document_id"]) if passages else None
+    row = a.reader.live_report(passages[0]["document_id"]) if passages else None
     if row is None or not _RISK.search(question):
         return passages
     _, entries = await _load(a, row)
@@ -635,7 +652,7 @@ async def _with_risks(a: Answer, question: str, passages: list[Passage]) -> list
 
 async def _path_b(a: Answer, router: RouterOutput | None) -> None:
     assert router
-    if a.snapshot.entitlement(a.user.role) is None:
+    if a.reader.snapshot.entitlement(a.user.role) is None:
         raise declined("no_evidence")
     plan = await _plan(a)
     passages: dict[str, Passage] = {}
@@ -653,7 +670,7 @@ async def _path_b(a: Answer, router: RouterOutput | None) -> None:
                 keys = await coverage.without_values(a, step.lookup, asked) if of_company else []
                 if not keys:
                     continue
-                named = [a.company_name(key) for key in keys]
+                named = [a.reader.company_name(key) for key in keys]
             # The list has none of these companies, and a report may state the values.
             named = named[: settings.plan_max_steps]
             values = "Estimates" if step.lookup == "estimate" else "Rating and price target"
@@ -687,7 +704,7 @@ async def _plan(a: Answer) -> Plan:
     fault: the turn ends with "Service problem"."""
     version, system = system_prompt("planner")
     a.outcome.prompts["planner"] = version
-    companies = [{"company_key": key, "name": a.company_name(key)} for key in a.company_keys]
+    companies = [{"company_key": key, "name": a.reader.company_name(key)} for key in a.company_keys]
     user = json.dumps({"question": a.question, "companies": companies}, ensure_ascii=False)
     with a.timed("planning"):
         reply = await ports().models.structured("planner", system, user, Plan.model_json_schema())
@@ -713,7 +730,7 @@ async def _path_c1(a: Answer, router: RouterOutput | None) -> None:
     companies: list[str | None] = [*a.company_keys]
     for key in companies or [None]:
         listed = await lookups.report_list(
-            a.snapshot,
+            a.reader.snapshot,
             a.user.role,
             company=key,
             analyst=analyst,
@@ -757,9 +774,9 @@ async def _path_c2(a: Answer) -> None:
         return
     best: dict[str, tuple[CatalogDocument, Passage, float | None]] = {}
     for hit in gate(a, hits, found, drop_under=settings.gate_pass):
-        row = a.live_report(hit.passage["document_id"])
+        row = a.reader.live_report(hit.passage["document_id"])
         # A report that names a restricted company is not listed (docs/specs/11-lookups.md).
-        if row and a.can_open(row.document_id):
+        if row and a.reader.can_open(row.document_id):
             best.setdefault(row.document_id, (row, hit.passage, hit.ranker_score))
     if not best:
         raise declined("no_evidence")
@@ -772,7 +789,7 @@ async def _path_c2(a: Answer) -> None:
                 title=row.title,
                 doc_kind=row.doc_kind,
                 published_at=row.published_at,
-                company_names=[c.name for key in row.company_keys if (c := a.company(key))],
+                company_names=[c.name for key in row.company_keys if (c := a.reader.company(key))],
                 page_count=row.page_count,
                 page=passage["page_from"],
                 snippet=_snippet(passage["answer_text"], a.question),
@@ -798,7 +815,7 @@ async def _release_hit(a: Answer, hit: ReportHit) -> None:
     """The checks 6 and 8, then the block. A hit that fails is left out."""
     snippet = hit.snippet
     text = f"{snippet.pre}{snippet.hit}{snippet.post}" if snippet else ""
-    if a.can_open(hit.document_id) and a.screened(f"{hit.title}\n{text}"):
+    if a.reader.can_open(hit.document_id) and a.screened(f"{hit.title}\n{text}"):
         await a.release("report_hit", hit.title, report_hit=hit)
 
 
@@ -808,16 +825,6 @@ def _check_a_hit_was_sent(a: Answer) -> None:
 
 
 # --- Paths D, E and I: one report ------------------------------------------------------
-
-
-def _readable(a: Answer) -> list[CatalogDocument]:
-    """The live reports that the user may read. One that names a restricted company is there as
-    well, as for a search: its passages are screened one by one."""
-    return [
-        row
-        for row in policy.current_lists().catalogue
-        if (live := a.live_report(row.document_id)) and live.version == row.version
-    ]
 
 
 def _reports_meant(a: Answer) -> list[CatalogDocument]:
@@ -832,10 +839,9 @@ def _reports_meant(a: Answer) -> list[CatalogDocument]:
         return []
     before = before or two or bool(_BEFORE_SHORT.search(a.question))
     # The order of the lists, turned round: of two reports of one time, both take the same.
-    rows = [row for row in _readable(a) if a.company_keys[0] in row.company_keys]
-    rows = lookups.newest_first(rows)[::-1]
+    rows = [row for row in a.reader.live_reports() if a.company_keys[0] in row.company_keys][::-1]
     if a.shown.path in ("D", "E"):  # a closed report has no summary: the newest one that opens
-        rows = [row for row in rows if a.can_open(row.document_id)] or rows
+        rows = [row for row in rows if a.reader.can_open(row.document_id)] or rows
     wanted = []
     if first:  # the title says it: a loaded report has no other mark of it
         wanted.append([row for row in rows if _INITIATION.search(row.title)][:1])
@@ -852,7 +858,7 @@ def _reports_meant(a: Answer) -> list[CatalogDocument]:
 def _named_report(a: Answer, router: RouterOutput | None) -> str:
     """The one report that the question names: by its identifier, else by its title."""
     wanted = (router.document_ref if router else None) or ""
-    readable = _readable(a)
+    readable = a.reader.live_reports()
     found = [row for row in readable if row.document_id == wanted.strip()] or [
         row for row in readable if row.title.casefold() == wanted.strip().casefold()
     ]
@@ -864,7 +870,7 @@ def _named_report(a: Answer, router: RouterOutput | None) -> str:
 async def _answer_on_report(a: Answer, router: RouterOutput | None, document_id: str) -> None:
     not_available = texts.text("decline.restricted_report")
     try:
-        row = lookups.readable_report(a.snapshot, a.user.role, document_id)
+        row = lookups.readable_report(a.reader.snapshot, a.user.role, document_id)
     except lookups.ReportNotFound:  # withdrawn since the turn was created
         raise Declined("no_evidence", not_available) from None
     except lookups.ReportRestricted:
@@ -943,7 +949,7 @@ def _read_ahead(a: Answer) -> None:
     if a.request.scope is None:
         return
     try:
-        row = lookups.readable_report(a.snapshot, a.user.role, a.request.scope.document_id)
+        row = lookups.readable_report(a.reader.snapshot, a.user.role, a.request.scope.document_id)
     except (lookups.ReportNotFound, lookups.ReportRestricted):
         return
     read = asyncio.ensure_future(_passage_file(row))
@@ -960,7 +966,7 @@ async def _load(a: Answer, row: CatalogDocument) -> tuple[PassageFile, list[Pass
             file = await a.read_ahead[1]  # a fault of the read is raised here, as without it
         else:
             file = await _passage_file(row)
-    entries = [e for e in file.passages if not a.passage_is_restricted(_as_found(e))]
+    entries = [e for e in file.passages if not a.reader.passage_is_restricted(_as_found(e))]
     if len(entries) < len(file.passages):
         a.hit("passages")
     return file, sorted(entries, key=lambda entry: entry.seq)
@@ -1003,7 +1009,7 @@ async def _write_summary(a: Answer, row: CatalogDocument, task: Task) -> None:
         a.start_with("partial_summary")
     if not entries:
         raise no_evidence(a, in_report=True)
-    a.box_facts(row)
+    a.card.add_box(row)
     await a.source_line(templates.read_report(row.published_at))
     passages = [_as_found(entry) for entry in entries]
     if not await write(a, task, passages, in_report=True, partial=partial) and not a.released:
@@ -1043,7 +1049,7 @@ async def _path_i(a: Answer, router: RouterOutput | None, row: CatalogDocument) 
             passages = [_as_found(entry) for entry in _of_the_report(entries)]
         if not passages:
             raise no_evidence(a, in_report=True)
-        a.box_facts(row)
+        a.card.add_box(row)
         await a.source_line(templates.read_report(row.published_at))
         if await write(a, "answer", passages, in_report=True):
             return

@@ -12,9 +12,10 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import RedirectResponse
 
-from app.api.errors import NOT_FOUND, ApiError
+from app.api.errors import NOT_FOUND
 from app.auth import accounts
 from app.auth.guards import start_session
+from app.errors import ApiError
 
 router = APIRouter(tags=["support"])
 

@@ -10,16 +10,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Path
 from fastapi.responses import StreamingResponse
 
-from app import clock
-from app.api.errors import (
-    FORBIDDEN,
-    INVALID,
-    NOT_FOUND,
-    NOT_SIGNED_IN,
-    RATE_LIMITED,
-    ApiError,
-)
+from app import clock, texts
+from app.api.errors import FORBIDDEN, INVALID, NOT_FOUND, NOT_SIGNED_IN, RATE_LIMITED
 from app.auth.guards import require_user
+from app.errors import ApiError
 from app.facts import lookups
 from app.facts.companies import find_companies
 from app.models.answer import Turn
@@ -67,9 +61,7 @@ async def _without_personal_data(comment: str) -> str:
         found = await ports().models.personal_data(comment)
     except Unavailable:
         return "[removed]"  # nothing has looked at the comment, so no record may hold it
-    for span in reversed(found.spans):
-        comment = f"{comment[: span.start]}[removed]{comment[span.end :]}"
-    return comment[:_COMMENT_MAX_CHARS]
+    return texts.without_spans(comment, found.spans)[:_COMMENT_MAX_CHARS]
 
 
 async def _save_event(turn_id: str, user: User, body: FeedbackRequest | None) -> None:

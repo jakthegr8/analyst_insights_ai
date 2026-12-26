@@ -148,7 +148,7 @@ describe('CoverageComponent', () => {
       conversation_id: null,
       suggestion_id: null,
     });
-    const answer = page(fixture).all('coverage-answer')[0];
+    const answer = page(fixture).all('asked-answer')[0];
     const table = page(fixture).all('coverage')[0];
     expect(answer.compareDocumentPosition(table)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 

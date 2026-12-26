@@ -168,45 +168,17 @@
 
         <section class="panel" aria-labelledby="ask-heading" data-testid="report-ask">
           <h2 id="ask-heading" class="heading">Ask about this report</h2>
-          <aia-ask-box
+          <aia-asked-panel
             placeholder="Ask a question about this report"
+            note="Question. Scope: this report"
+            [asked]="asked"
             [starters]="starters"
-            [busy]="asked.busy"
+            [activeSource]="activeSource"
             (ask)="ask($event)"
-          ></aia-ask-box>
-          @if (asked.refused) {
-            <p role="alert" aiaInView="refused" data-testid="ask-refused">{{ asked.refused }}</p>
-          }
-          @if (asked.turn; as turn) {
-            <div class="band answer" [aiaInView]="turn.turn_id" follow>
-              <p class="note">Question. Scope: this report</p>
-              <p class="question" data-testid="asked-question">{{ turn.question }}</p>
-              <aia-turn
-                [turn]="turn"
-                (openSource)="openCitation($event)"
-                (askAllReports)="askAllReports()"
-                (chooseOption)="asked.choose($event)"
-                (feedback)="asked.feedback($event)"
-                (copy)="asked.copied()"
-              ></aia-turn>
-              @if (turn.sources.length) {
-                <aia-sources
-                  [sources]="turn.sources"
-                  [active]="activeSource"
-                  (openReport)="openReport($event)"
-                ></aia-sources>
-              }
-              @if (turn.checks) {
-                <aia-checks [checks]="turn.checks"></aia-checks>
-              }
-              <aia-suggestions
-                [items]="turn.suggestions"
-                [ended]="turn.status !== 'running'"
-                [turn_id]="turn.status === 'answered' ? turn.turn_id : null"
-                (pick)="ask($event)"
-              ></aia-suggestions>
-            </div>
-          }
+            (openSource)="openCitation($event)"
+            (openReport)="openReport($event)"
+            (askAllReports)="askAllReports()"
+          ></aia-asked-panel>
         </section>
       </div>
 

@@ -7,10 +7,11 @@ a passage are read by the same code, so that what the table does not have is une
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from itertools import groupby, pairwise, zip_longest
 from typing import Any
 
+from app.facts.values import upside
 from app.models.answer import Fact
 
 SLOT = re.compile(r"\[\[fact:(f[0-9]{1,3})\]\]")
@@ -615,10 +616,6 @@ def passage_numbers(
     return numbers
 
 
-def _upside(target: Decimal, price: Decimal) -> Decimal:
-    return ((target / price - 1) * 100).quantize(Decimal("0.1"), ROUND_HALF_UP)
-
-
 def with_upsides(text: str) -> str:
     """The text with a percentage for each `[[upside:<target>/<price>]]` of the writer.
 
@@ -627,7 +624,7 @@ def with_upsides(text: str) -> str:
 
     def value(slot: re.Match[str]) -> str:
         target, price = (Decimal(amount.replace(",", "")) for amount in slot.groups())
-        return f"{_upside(target, price)}%" if price else slot[0]
+        return f"{upside(target, price)}%" if price else slot[0]
 
     return _UPSIDE_SLOT.sub(value, text)
 
@@ -640,7 +637,7 @@ def calculated_upsides(text: str) -> list[str]:
     """
     numbers = find_numbers(SLOT.sub(_BLANK, text))
     amounts = [n.value for n in numbers if n.unit not in ("percent", "bps", "points", "multiple")]
-    ratios = {_upside(target, price) for target in amounts for price in amounts if price}
+    ratios = {upside(target, price) for target in amounts for price in amounts if price}
     word = re.search(r"\b(up|down)side\b", text, re.IGNORECASE)
     if not word:
         return []

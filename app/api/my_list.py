@@ -4,8 +4,9 @@ import asyncio
 
 from fastapi import APIRouter, Depends
 
-from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN, ApiError
+from app.api.errors import FORBIDDEN, INVALID, NOT_SIGNED_IN
 from app.auth.guards import require_user
+from app.errors import ApiError
 from app.facts import lookups
 from app.models.api import MyList, MyListRequest, User
 from app.models.input import UserList

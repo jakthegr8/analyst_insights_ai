@@ -151,9 +151,9 @@ no option it:
    up once more all the same, while the platform still installs the libraries of this one;
 4. waits until the web application serves the mark of this package and `/healthz` answers, for
    at most 20 minutes, and ends with an error when it does not. An answer of an earlier package
-   does not end the wait. A start reads every list and every record of a turn from the storage
-   ([08-turns-and-records.md](08-turns-and-records.md)), so it grows with use: the platform
-   waits 30 minutes for it.
+   does not end the wait. A start reads every list, the index files of the past days and
+   the records of today from the storage ([08-turns-and-records.md](08-turns-and-records.md)): the
+   platform waits 30 minutes for it.
 
 An option that it does not know stops it before any call. So does a missing settings file.
 

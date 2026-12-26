@@ -1,0 +1,41 @@
+<aia-ask-box
+  [placeholder]="placeholder"
+  [starters]="starters"
+  [busy]="asked.busy"
+  (ask)="ask.emit($event)"
+></aia-ask-box>
+@if (asked.refused) {
+  <p role="alert" aiaInView="refused" data-testid="ask-refused">{{ asked.refused }}</p>
+}
+@if (asked.turn; as turn) {
+  <div class="band answer" [aiaInView]="turn.turn_id" follow data-testid="asked-answer">
+    @if (note) {
+      <p class="note">{{ note }}</p>
+    }
+    <p class="question" data-testid="asked-question">{{ turn.question }}</p>
+    <aia-turn
+      [turn]="turn"
+      (openSource)="openSource.emit($event)"
+      (askAllReports)="askAllReports.emit()"
+      (chooseOption)="asked.choose($event)"
+      (feedback)="asked.feedback($event)"
+      (copy)="asked.copied()"
+    ></aia-turn>
+    @if (turn.sources.length) {
+      <aia-sources
+        [sources]="turn.sources"
+        [active]="activeSource"
+        (openReport)="openReport.emit($event)"
+      ></aia-sources>
+    }
+    @if (turn.checks) {
+      <aia-checks [checks]="turn.checks"></aia-checks>
+    }
+    <aia-suggestions
+      [items]="turn.suggestions"
+      [ended]="turn.status !== 'running'"
+      [turn_id]="turn.status === 'answered' ? turn.turn_id : null"
+      (pick)="ask.emit($event)"
+    ></aia-suggestions>
+  </div>
+}

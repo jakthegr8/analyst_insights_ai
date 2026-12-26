@@ -10,6 +10,7 @@ from app.answer.pipeline import TurnContext, TurnOutcome
 from app.models.answer import Claim, RouterOutput, Source, Turn
 from app.models.records import CheckResult, ClaimResult, ClauseModel, EventRecord, Retrieved
 from app.records import store
+from app.turns import runner
 from app.turns.release import Emit
 from contracts.ports import FileExists, Usage
 from tests.contract.schemas import check, check_api
@@ -262,7 +263,7 @@ async def test_after_a_restart(web: Any, run_as: Any, clock: Any) -> None:
     assert len(listed["items"][1]["title"]) == 80
     assert [turn["question"][:6] for turn in opened["turns"]] == ["First?", "Second"]
 
-    await store.startup()
+    await runner.startup()
 
     assert web.get("/api/conversations").json() == listed
     assert web.get(f"/api/conversations/{first.conversation_id}").json() == opened
@@ -272,7 +273,7 @@ async def test_a_record_that_is_not_valid_does_not_stop_the_start(
     loaded: Any, log_lines: Any
 ) -> None:
     await loaded.put("records", "turns/2025/09/26/broken.json", b"private words")
-    await store.startup()
+    await runner.startup()
     assert [line["turn_id"] for line in log_lines if line["event"] == "error"] == ["broken"]
     assert "private" not in str(log_lines)
 

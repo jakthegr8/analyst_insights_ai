@@ -17,7 +17,8 @@ from typing import Any, Literal, get_args
 from app import clock, texts
 from app.answer.pipeline import TurnContext, TurnOutcome
 from app.facts import lookups
-from app.facts.companies import find_companies
+from app.facts.companies import find_companies, names_restricted, strong_keys
+from app.log import log_fault
 from app.models.answer import Fact, Suggestion, SuggestionCandidate, SuggestionKind, Turn
 from app.models.api import CompanyOption, User
 from app.models.base import Model, Role
@@ -66,14 +67,6 @@ def from_click(suggestion_id: str | None, text: str | None) -> FromSuggestion | 
 
 
 # --- Shared ------------------------------------------------------------------------
-
-
-def _strong_keys(text: str) -> list[str]:
-    return [k for m in find_companies(text) if m.strength == "strong" for k in m.company_keys]
-
-
-def _names_restricted(text: str, snapshot: Snapshot) -> bool:
-    return any(snapshot.is_restricted(key) for key in _strong_keys(text))
 
 
 # --- Follow-ups --------------------------------------------------------------------
@@ -143,7 +136,7 @@ async def suggest(context: TurnContext, turn: TurnOutcome) -> list[Suggestion]:
     except (Unavailable, SnapshotStale):
         return []
     except Exception as fault:
-        store.log_fault(fault, shown.turn_id)
+        log_fault(fault, turn_id=shown.turn_id)
         return []
 
 
@@ -229,10 +222,10 @@ async def _follow_ups(context: TurnContext, turn: TurnOutcome) -> list[Suggestio
     except SnapshotStale:
         raise  # lists that are too old give no suggestion at all
     except Exception as fault:  # for example a reply that is no list of candidates
-        store.log_fault(fault, shown.turn_id)
+        log_fault(fault, turn_id=shown.turn_id)
 
     def ranked(candidate: SuggestionCandidate, by_model: bool, nearest: float) -> Ranked:
-        my_name = not mine.isdisjoint(_strong_keys(candidate.text))
+        my_name = not mine.isdisjoint(strong_keys(candidate.text))
         strength = score(my_name=my_name, passage=bool(candidate.passage_ids), nearest=nearest)
         return Ranked(candidate, by_model, strength)
 
@@ -281,7 +274,7 @@ def _wording_filter(snapshot: Snapshot, turn: TurnOutcome, shown: Turn) -> Calla
         one_question = text.count("?") == 1 and text.endswith("?")
         if own_view.search(text) or len(text) > MAX_CHARS or not one_question or is_open(text):
             return False
-        if _names_restricted(text, snapshot):
+        if names_restricted(snapshot, text):
             if "passages" not in turn.control.restricted_hits:
                 turn.control.restricted_hits.append("passages")
             return False
@@ -292,8 +285,7 @@ def _wording_filter(snapshot: Snapshot, turn: TurnOutcome, shown: Turn) -> Calla
 
 def _fact_types(snapshot: Snapshot, role: Role) -> tuple[str, ...]:
     """The fact types that a lookup gives to the role. Every one comes from equity research."""
-    entitlement = snapshot.entitlement(role)
-    return _FACT_TYPES if entitlement and "equity" in entitlement.research_areas else ()
+    return _FACT_TYPES if lookups.reads_equity(snapshot, role) else ()
 
 
 async def _by_model(
@@ -498,7 +490,7 @@ async def starters(
     except (lookups.ReportNotFound, lookups.ReportRestricted, SnapshotStale, Unavailable):
         return []
     except Exception as fault:
-        store.log_fault(fault)
+        log_fault(fault)
         return []
 
 
@@ -529,7 +521,7 @@ async def _starters(user: User, screen: str, document_id: str | None) -> list[Su
                 if not await _triggered(template, company, user, snapshot):
                     continue
                 text = template.text.format(company=company.name, ticker=company.ticker)
-                if not _names_restricted(text, snapshot):
+                if not names_restricted(snapshot, text):
                     questions.append(_suggestion("starter", text, template.template_id))
                 if len(questions) == (settings.suggestions_shown if needs_company else 1):
                     break

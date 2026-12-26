@@ -16,7 +16,7 @@ from typing import Any
 from app import __version__, clock, texts
 from app.answer import pipeline
 from app.answer.pipeline import TurnContext, TurnOutcome
-from app.log import log
+from app.log import log, log_fault
 from app.models.answer import Decline, Suggestion, Turn
 from app.models.api import Error, ErrorDetail, TurnRequest, User
 from app.models.records import Control, TurnRecord, Versions
@@ -60,6 +60,13 @@ def reset() -> None:
     """The state of a start."""
     _turns.clear()
     _tasks.clear()
+
+
+async def startup() -> None:
+    """Called once by `app/main.py` when the application starts: history and the cost of the day."""
+    limits.reset()
+    reset()
+    await store.startup(limits.add_cost)
 
 
 async def wait_for_all() -> None:
@@ -193,7 +200,7 @@ async def _run(turn: RunningTurn, context: TurnContext, created_at: datetime) ->
         result: str = outcome.decline_reason or "answered"
         last, data = "done", shown.as_json()
     except Exception as fault:
-        store.log_fault(fault, shown.turn_id)
+        log_fault(fault, turn_id=shown.turn_id)
         shown.status = "failed"
         shown.record_saved_at = None
         result = "failed"
@@ -210,6 +217,7 @@ async def _run(turn: RunningTurn, context: TurnContext, created_at: datetime) ->
     )
     turn.ended_at = clock.now()
     await turn.emit(last, data)
+    await store.index_closed_days()  # after `done`: no user waits for it
 
 
 async def _add_history(context: TurnContext) -> None:
@@ -227,7 +235,7 @@ async def _answer(context: TurnContext) -> TurnOutcome:
     try:
         return await pipeline.run_turn(context, context.turn.emit)
     except Exception as fault:  # `run_turn` never raises; a turn still ends in a record if it does
-        store.log_fault(fault, shown.turn_id)
+        log_fault(fault, turn_id=shown.turn_id)
         shown.status = "declined"
         if shown.decline is None:
             shown.decline = Decline(

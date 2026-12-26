@@ -10,6 +10,7 @@ import { TurnRunnerService } from '../../core/turn-runner.service';
 import { AskEvent } from '../answer/ask-box.component';
 import { SourcesComponent } from '../answer/sources.component';
 import { UtcPipe } from '../answer/utc.pipe';
+import { AskedPanelComponent } from './asked-panel.component';
 
 /* Stand-ins for the parts of session S7, with the same inputs and outputs. */
 
@@ -71,7 +72,9 @@ export class StubReadAloudComponent {
   @Input() text = '';
 }
 
+/** With the real panel: it holds the stand-ins and nothing of its own. */
 export const ANSWER_STUBS = [
+  AskedPanelComponent,
   StubAskBoxComponent,
   StubTurnComponent,
   StubSourcesComponent,

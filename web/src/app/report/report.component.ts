@@ -11,7 +11,8 @@ import { ApiError, KeyFact, ReportDetail, Source, Suggestion } from '../core/api
 import { ReportFilesService } from '../core/report-files.service';
 import { ViewService } from '../core/view.service';
 import { AskEvent } from '../shared/answer/ask-box.component';
-import { SourcesComponent, textToMark } from '../shared/answer/sources.component';
+import { textToMark } from '../shared/answer/sources.component';
+import { AskedPanelComponent } from '../shared/report-viewer/asked-panel.component';
 import { ReportViewerComponent, StartedFile } from '../shared/report-viewer/report-viewer.component';
 import { TurnPlace } from '../shared/report-viewer/turn-place';
 
@@ -57,7 +58,7 @@ export class ReportComponent implements OnInit, OnDestroy {
   readonly asked = new TurnPlace();
   activeSource: number | null = null;
 
-  @ViewChild(SourcesComponent) private sources?: SourcesComponent;
+  @ViewChild(AskedPanelComponent) private panel?: AskedPanelComponent;
 
   /** A link to a cited page opens the report with the viewer in sight. */
   @ViewChild('viewer', { read: ElementRef })
@@ -192,7 +193,7 @@ export class ReportComponent implements OnInit, OnDestroy {
       this.openReport(source);
     } else {
       this.activeSource = source.no;
-      this.sources?.focusActive();
+      this.panel?.focusActive();
     }
   }
 

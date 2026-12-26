@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.facts.companies import find_companies
+from app.facts.companies import find_companies, title_keys
 from app.policy import snapshot
 from app.policy.snapshot import SnapshotStale
 from app.ports import Ports
@@ -94,3 +94,17 @@ async def test_no_text_is_searched_without_a_company_list(ports: Ports) -> None:
     with pytest.raises(SnapshotStale):
         find_companies("Sample Bank Co.")
     await snapshot.shutdown()
+
+
+async def test_the_keys_of_a_title_follow_the_company_list(files: FileStore) -> None:
+    """The keys are kept, and a company that enters the list still closes an older report."""
+    title = "Sample Harbour Co.: a first look"
+    assert title_keys(title) == title_keys(title) == ()
+    rows = await rows_of(files, "companies.jsonl")
+    harbour = {"company_key": "ZZHB:XZZA", "ticker": "ZZHB", "name": "Sample Harbour Co."}
+    await put_rows(files, "companies.jsonl", [*rows, {**rows[0], **harbour, "aliases": []}])
+    await snapshot.refresh()
+    assert title_keys(title) == ("ZZHB:XZZA",)
+    await snapshot.shutdown()
+    with pytest.raises(SnapshotStale):
+        title_keys(title)

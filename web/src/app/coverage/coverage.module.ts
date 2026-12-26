@@ -5,6 +5,7 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { RouterModule } from '@angular/router';
 
 import { AnswerModule } from '../shared/answer/answer.module';
+import { AskedPanelModule } from '../shared/report-viewer/asked-panel.component';
 import { CoverageComponent } from './coverage.component';
 
 /** The screen module of this folder, loaded by the route table. */
@@ -15,6 +16,7 @@ import { CoverageComponent } from './coverage.component';
     FormsModule,
     MatAutocompleteModule,
     AnswerModule,
+    AskedPanelModule,
     RouterModule.forChild([{ path: '', component: CoverageComponent }]),
   ],
 })

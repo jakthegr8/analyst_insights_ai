@@ -251,14 +251,20 @@ until its record is written, also when its answer is complete. The conversation 
 of its content: that comes from its stream. So a conversation can be opened
 while its first turn runs. The list holds recorded turns only.
 A change of the user's role does not change the history. The index
-of conversations is held in memory and built at start from the record files. The start reads the
-record files 16 at a time and adds them to the index in their listed order. A record file that is
-not valid is logged and left out, and the start goes on. Any other fault of a read stops the
-start.
+of conversations is held in memory and built at start from the record files. When a UTC day is over, the application SHALL write one `turn_index` of its turn records to
+`records/index/<yyyy>/<mm>/<dd>.json` with `overwrite=False`: at the next start, or after the next
+turn that ends. The start reads the index files, and only the record files that no index file
+holds: those of today, and one that came after the index file of its day. It reads 16 files at a
+time and adds the turns to the index in the listed order of their record files. A turn whose
+record file is gone is not added. A record file that is not valid is logged and left out, and the
+start goes on. The records of an index file that is not valid are read one by one. Any other
+fault of a read stops the start. A fault of the write of an index file is logged and stops
+nothing: the next turn or start writes it.
 
-`shortcut: the start reads every record file, 16 at a time; fine for the record count of a
-pilot. Keep an index file, or use the database of versions A and B, when the start takes over
-30 seconds.`
+#### Scenario: A start after a day that is over
+
+- **WHEN** the application starts and the index file of a day exists
+- **THEN** no record file that it holds is read, and the conversations are listed as before
 
 #### Scenario: After a restart
 

@@ -7,8 +7,9 @@ from typing import Any
 import pytest
 
 from app import texts
-from app.answer import search, templates
-from app.answer.state import Answer
+from app.answer import search
+from app.answer.reader import Reader
+from app.facts.values import day
 from app.policy import snapshot
 from app.prompts import system_prompt
 from app.records import history
@@ -551,7 +552,7 @@ async def test_a_passage_with_the_ticker_of_a_restricted_company_and_no_key(
     )
     # Each of the two screens holds when the other one is not there.
     if screen == "filter":
-        monkeypatch.setattr(Answer, "passage_is_restricted", lambda *_: False)
+        monkeypatch.setattr(Reader, "passage_is_restricted", lambda *_: False)
     else:
         built = search._clauses
         monkeypatch.setattr(
@@ -869,7 +870,7 @@ async def test_the_support_check_reads_the_title_and_the_date_of_the_report(
     result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES))
     cited = next(p for p in result.outcome.passages if p["passage_id"] == VOLUMES)
     line, text = seen[0].split("\n", 1)
-    assert cited["title"] in line and templates.day(cited["report_date"]) in line
+    assert cited["title"] in line and day(cited["report_date"]) in line
     assert "report currency USD" in line and text == cited["answer_text"]
     assert "on Sample Rail Co. (ZZRL)" in line  # a table often does not name its company
 

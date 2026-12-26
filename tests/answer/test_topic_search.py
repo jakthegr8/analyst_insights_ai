@@ -157,7 +157,7 @@ async def test_a_topic_search_through_the_turn_runner(
 ) -> None:
     """The steps after the answer work on a turn with no router entry: the suggestions, the cost
     sum, the record, and the history, which reads the record as the records tool does."""
-    await store.startup()  # the state of a start: no turn of another test
+    await runner.startup()  # the state of a start: no turn of another test
     request = TurnRequest(origin="search", question=TOPIC, action="topic_search")
     turn = runner.start(desk.user, request)
     await runner.wait_for_all()

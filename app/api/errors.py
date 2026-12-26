@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app import texts
+from app.errors import ApiError
 from app.models.api import Error, ErrorCode, ErrorDetail
 
 Responses = dict[int | str, dict[str, Any]]
@@ -44,18 +45,6 @@ RATE_LIMITED: Responses = {
         },
     }
 }
-
-
-class ApiError(Exception):
-    """Ends a request with an error reply."""
-
-    def __init__(
-        self, status: int, code: ErrorCode, *, headers: Mapping[str, str] | None = None
-    ) -> None:
-        super().__init__(code)
-        self.status = status
-        self.code: ErrorCode = code
-        self.headers = headers
 
 
 def error_response(

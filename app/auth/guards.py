@@ -12,8 +12,8 @@ from fastapi import Request, Response, Security
 from fastapi.security import APIKeyCookie
 
 from app import clock
-from app.api.errors import ApiError
 from app.auth import sessions
+from app.errors import ApiError
 from app.log import log
 from app.models.api import User
 from app.models.input import Account, Analyst

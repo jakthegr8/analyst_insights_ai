@@ -9,7 +9,10 @@ compares `TEXTS` with the contract.
 description. An error reply holds the code and this message and nothing else.
 """
 
+from collections.abc import Sequence
 from typing import Final
+
+from contracts.ports import PersonalDataSpan
 
 TEXTS: Final[dict[str, str]] = {
     "label": "AI-generated summary, not a research report. Verify against the source.",
@@ -95,3 +98,10 @@ ERROR_MESSAGES: Final[dict[str, str]] = {
 def text(key: str, **slots: str) -> str:
     """The text of `key`, with its slots filled: `text("decline.restricted", tickers="ZZBK")`."""
     return TEXTS[key].format(**slots)
+
+
+def without_spans(value: str, spans: Sequence[PersonalDataSpan]) -> str:
+    """The value with `[removed]` in place of each finding of the personal-data check."""
+    for span in reversed(spans):
+        value = f"{value[: span.start]}[removed]{value[span.end :]}"
+    return value
