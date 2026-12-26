@@ -25,9 +25,15 @@ variable "name" {
 }
 
 variable "location" {
-  description = "The Azure region of every resource."
+  description = "The Azure region of every resource, but for `models_location`."
   type        = string
   default     = "swedencentral"
+}
+
+variable "models_location" {
+  description = "The Azure region of the models, Prompt Shields and the personal-data check, when `location` does not have them. The parser then gets a Foundry resource of its own in `location`. Null: one Foundry resource in `location` holds them all."
+  type        = string
+  default     = null
 }
 
 variable "app_size" {

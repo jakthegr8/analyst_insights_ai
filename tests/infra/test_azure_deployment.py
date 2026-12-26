@@ -32,6 +32,19 @@ def test_no_service_takes_a_key() -> None:
     assert re.search(r'type\s*=\s*"SystemAssigned"', app)
 
 
+def test_the_parser_and_the_models_in_two_regions() -> None:
+    parser = _resource("azurerm_cognitive_account", "parser")
+    assert re.search(r"count\s*=\s*var\.models_location == null \? 0 : 1", parser)
+    assert re.search(r"location\s*=\s*local\.place\n", parser)
+    assert _off("local_auth_enabled", parser)
+    models = _resource("azurerm_cognitive_account", "ai")
+    assert "coalesce(var.models_location, local.place)" in models
+    shared = MAIN[: MAIN.index("\nresource ")]
+    each = r"for account in azurerm_cognitive_account\.parser :\s+"
+    assert re.search(each + r'"parser" => \["Cognitive Services User", account\.id\]', shared)
+    assert re.search(each + r'"AIA_AZURE_PARSER_URL" => "https://', shared)
+
+
 def test_the_web_application_gets_the_data_roles_of_the_engineer() -> None:
     for name in ("app", "engineer"):
         roles = _resource("azurerm_role_assignment", name)

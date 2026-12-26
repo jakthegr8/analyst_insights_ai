@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     azure_search_url: str = ""  # https://<service>.search.windows.net
     azure_search_index: str = "passages-v1"  # a change of a field is a new index
     azure_ai_url: str = ""  # the Foundry resource: https://<name>.cognitiveservices.azure.com
+    # The Foundry resource of the parser, when it is not the one of the models: not every
+    # region has both. Empty: the parser uses `azure_ai_url`.
+    azure_parser_url: str = ""
     # A role of `contracts/ports.py`, `support` or `embedding` to the name of its deployment.
     azure_deployments: dict[str, str] = {}
 

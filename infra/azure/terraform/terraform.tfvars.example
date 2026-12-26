@@ -24,5 +24,6 @@ model_prices_usd_per_token = {
 # Optional. The defaults and the other settings are in variables.tf.
 # name         = "aia-poc" # the start of every resource name
 # location     = "swedencentral"
+# models_location = "canadaeast" # only when `location` does not have the models
 # app_size     = "B1"
 # app_settings = { AIA_COST_CAP_USD_PER_DAY = "10" }

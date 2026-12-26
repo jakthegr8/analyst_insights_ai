@@ -137,6 +137,7 @@ The settings of an environment are in its `terraform.tfvars`. Every setting and 
 | `model_prices_usd_per_token` | The price of each model deployment. No default. A changed kind or region of a deployment changes its price |
 | `name` | The start of every resource name. Another name makes a second environment |
 | `location` | The Azure region |
+| `models_location` | Another region for the models, when `location` does not have them. The parser then gets its own Foundry resource in `location` |
 | `app_size` | The size of the App Service plan: `B1` or larger |
 | `model_deployments` | The model, the version, the kind and the capacity of each deployment. `chat-small` and `chat-load` share one regional quota, and the defaults take all of it: a second environment in the same region needs smaller values in both environments, or another `location`. When a change gives quota of one to the other, apply first the one that gives it up (`terraform apply -target='azurerm_cognitive_deployment.model["chat-load"]'`, with the start of section 7 and the `-var-file` of section 8). A changed kind replaces the deployment: its roles get no reply until the new one exists |
 | `deployment_of_role` | The deployment that each role of the application calls |

@@ -26,7 +26,7 @@ def file_store(folder: Path) -> AzureBlobFileStore:
 
 
 def parser(folder: Path) -> ContentUnderstandingParser:
-    return ContentUnderstandingParser(settings.azure_ai_url)
+    return ContentUnderstandingParser(settings.azure_parser_url or settings.azure_ai_url)
 
 
 def search(folder: Path) -> AzureSearch:

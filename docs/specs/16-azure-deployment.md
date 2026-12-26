@@ -24,6 +24,12 @@ account, the search service, the Foundry resource and the web application end wi
 from the subscription, so no file holds the name of an environment. The setting `name` is the
 start of every name: another value makes a second environment in the same subscription.
 
+Every resource is in the region `location`. Not every region has the parser and the models. The
+setting `models_location` puts the Foundry resource of the models, Prompt Shields and the
+personal-data check in another region, and the files SHALL then create a second Foundry resource
+in `location` for the parser, with the same sign-in rule and the same role. Without the setting
+there is one Foundry resource.
+
 The model of a deployment is a setting of the files, not of the application: the defaults are
 models that a new subscription has quota for and that still take a new deployment. Every default
 deployment is of the regional kind `Standard`: a request is processed in the region of the
@@ -52,6 +58,12 @@ failure moves no request elsewhere: after an hour of failures the platform repla
 - **WHEN** the Terraform files are read
 - **THEN** every default model deployment is of the kind `Standard`
 - **AND** `chat-small` and `chat-load` together take no more than 200 thousand tokens a minute
+
+#### Scenario: The parser and the models in two regions
+
+- **WHEN** the Terraform files are read
+- **THEN** the Foundry resource of the parser exists only when `models_location` is set
+- **AND** the application gets its address as `AIA_AZURE_PARSER_URL`, and both identities get its role
 
 #### Scenario: A deleted file and an application that does not answer
 

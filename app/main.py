@@ -86,7 +86,8 @@ def _azure_files() -> FileStore:
 def _azure_parser() -> Parser:
     from app.adapters.azure_parser import ContentUnderstandingParser
 
-    return ContentUnderstandingParser(_azure_setting("azure_ai_url"))
+    own = "azure_parser_url" if settings.azure_parser_url else "azure_ai_url"
+    return ContentUnderstandingParser(_azure_setting(own))
 
 
 def _azure_search() -> Search:

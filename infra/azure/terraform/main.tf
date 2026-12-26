@@ -44,23 +44,28 @@ locals {
   place  = azurerm_resource_group.main.location
 
   # The data roles that the adapters need (docs/specs/15-azure-adapters.md): role and scope.
-  data_roles = {
+  data_roles = merge({
     files        = ["Storage Blob Data Contributor", azurerm_storage_account.main.id]
     search       = ["Search Service Contributor", azurerm_search_service.main.id]
     search_index = ["Search Index Data Contributor", azurerm_search_service.main.id]
     ai           = ["Cognitive Services User", azurerm_cognitive_account.ai.id]
     models       = ["Cognitive Services OpenAI User", azurerm_cognitive_account.ai.id]
-  }
+    }, {
+    for account in azurerm_cognitive_account.parser : "parser" => ["Cognitive Services User", account.id]
+  })
 
   # The settings of the application. No secret: every sign-in is Microsoft Entra ID.
-  settings = {
+  settings = merge({
     AIA_ADAPTERS                   = jsonencode({ for port in ["files", "parser", "search", "models"] : port => "azure" })
     AIA_AZURE_BLOB_URL             = trimsuffix(azurerm_storage_account.main.primary_blob_endpoint, "/")
     AIA_AZURE_SEARCH_URL           = "https://${azurerm_search_service.main.name}.search.windows.net"
     AIA_AZURE_AI_URL               = "https://${azurerm_cognitive_account.ai.custom_subdomain_name}.cognitiveservices.azure.com"
     AIA_AZURE_DEPLOYMENTS          = jsonencode(var.deployment_of_role)
     AIA_MODEL_PRICES_USD_PER_TOKEN = jsonencode(local.prices)
-  }
+    }, {
+    for account in azurerm_cognitive_account.parser :
+    "AIA_AZURE_PARSER_URL" => "https://${account.custom_subdomain_name}.cognitiveservices.azure.com"
+  })
 
   # A price value that is left out is null here, and the application refuses a null.
   prices = {
@@ -134,13 +139,30 @@ resource "azurerm_storage_management_policy" "test_files" {
 resource "azurerm_cognitive_account" "ai" {
   name                  = "${var.name}-ai-${local.suffix}"
   resource_group_name   = local.group
-  location              = local.place
+  location              = coalesce(var.models_location, local.place)
   kind                  = "AIServices"
   sku_name              = "S0"
   custom_subdomain_name = "${var.name}-ai-${local.suffix}"
   local_auth_enabled    = false # sign-in with Microsoft Entra ID only
 
   # A Foundry resource, as `az cognitiveservices account create --kind AIServices` makes it.
+  project_management_enabled = true
+  identity {
+    type = "SystemAssigned"
+  }
+}
+
+# The parser alone, when the models are in another region: it holds no model deployment.
+resource "azurerm_cognitive_account" "parser" {
+  count                 = var.models_location == null ? 0 : 1
+  name                  = "${var.name}-parser-${local.suffix}"
+  resource_group_name   = local.group
+  location              = local.place
+  kind                  = "AIServices"
+  sku_name              = "S0"
+  custom_subdomain_name = "${var.name}-parser-${local.suffix}"
+  local_auth_enabled    = false # sign-in with Microsoft Entra ID only
+
   project_management_enabled = true
   identity {
     type = "SystemAssigned"

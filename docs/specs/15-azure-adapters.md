@@ -16,8 +16,9 @@ it.
 | `Models` | `azure` | `app/adapters/azure_models.py` | `AzureModels` | Models, Prompt Shields and the personal-data check of one Foundry resource |
 
 Settings (environment variables with the prefix `AIA_`): `azure_blob_url`, `azure_search_url`,
-`azure_search_index`, `azure_ai_url` and `azure_deployments`. They are read only when `adapters`
-names `azure`.
+`azure_search_index`, `azure_ai_url`, `azure_parser_url` and `azure_deployments`. They are read
+only when `adapters` names `azure`. `azure_parser_url` is the Foundry resource of the parser when
+the models are on another one, in another region. When it is empty, the parser uses `azure_ai_url`.
 
 The Terraform files of [16-azure-deployment.md](16-azure-deployment.md) create the services
 and give the values of these settings.

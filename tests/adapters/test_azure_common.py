@@ -152,6 +152,24 @@ def test_a_price_with_a_cached_value(monkeypatch: pytest.MonkeyPatch) -> None:
         assert built == {"writer": "chat-small"}
 
 
+def test_the_parser_on_a_resource_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scenario: The parser and the models in two regions."""
+    from app import main
+    from app.adapters import azure_parser
+    from app.settings import settings
+
+    monkeypatch.setattr(settings, "adapters", {**settings.adapters, "parser": "azure"})
+    monkeypatch.setattr(settings, "azure_ai_url", "https://models.example")
+    monkeypatch.setattr(azure_parser, "ContentUnderstandingParser", lambda url: url)
+    for own, used in (("", "https://models.example"), ("https://parser.example",) * 2):
+        monkeypatch.setattr(settings, "azure_parser_url", own)
+        built: Any = main.build_ports().parser
+        assert built == used
+    monkeypatch.setattr(settings, "azure_parser_url", "http://parser.example")
+    with pytest.raises(RuntimeError, match="azure_parser_url must start with https"):
+        main.build_ports()
+
+
 class _Answer:
     """What the HTTP library gives for a reply, as far as `AiRest.call` reads it."""
 
