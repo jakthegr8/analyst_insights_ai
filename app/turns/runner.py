@@ -85,6 +85,9 @@ def find(turn_id: str) -> RunningTurn | None:
 
 
 def owns_conversation(user_key: str, conversation_id: str) -> bool:
+    """Also false for a conversation that its user deleted."""
+    if store.is_hidden(conversation_id):
+        return False
     if recorded := store.conversation(conversation_id):
         return recorded[0].user_key == user_key
     return any(  # its first turn still runs
@@ -113,7 +116,11 @@ def shown_now(turn: RunningTurn) -> Turn:
 
 def owns_turn(user_key: str, turn_id: str) -> bool:
     found = store.entry(turn_id) or find(turn_id)
-    return found is not None and found.user_key == user_key
+    return (
+        found is not None
+        and found.user_key == user_key
+        and not store.is_hidden(found.conversation_id)
+    )
 
 
 # --- The stream --------------------------------------------------------------------

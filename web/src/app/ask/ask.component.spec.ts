@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
 
 import { Brief, StreamEvent, Turn } from '../core/api.types';
+import { DeleteConversationModule } from '../core/delete-conversation.component';
 import { SessionService } from '../core/session.service';
 import { TurnStreamService } from '../core/turn-stream.service';
 import { AnswerModule } from '../shared/answer/answer.module';
@@ -48,7 +49,7 @@ describe('AskComponent', () => {
     query = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       declarations: [AskComponent],
-      imports: [FormsModule, AnswerModule],
+      imports: [FormsModule, AnswerModule, DeleteConversationModule],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -247,7 +248,7 @@ describe('AskComponent', () => {
     }));
     await show(many);
     const titles = () =>
-      [...parts('conversations')[0].querySelectorAll('button')].map((item) =>
+      [...parts('conversations')[0].querySelectorAll('li > button')].map((item) =>
         item.firstChild?.textContent?.trim(),
       );
     expect(titles().length).toBe(10);
@@ -256,6 +257,62 @@ describe('AskComponent', () => {
     parts('next-page')[0].click();
     await settle();
     expect(titles()).toEqual(['Question 11', 'Question 12']);
+  });
+
+  it('A conversation is deleted from the list: asked first, and the open one closes', async () => {
+    const other = { ...conversation, conversation_id: 'other', title: 'Another question' };
+    await show([conversation, other]);
+    parts('conversations')[0].querySelector('button')?.click();
+    await settle();
+    http.expectOne(`/api/conversations/${CONVERSATION_ID}`).flush({ turns: [turn()] });
+    await settle();
+    expect(parts('asked').length).toBe(1);
+
+    parts('delete')[0].click();
+    await settle();
+    expect(text('conversations')).toContain('The firm keeps its record.');
+    parts('delete-yes')[0].click();
+    await settle();
+    const call = http.expectOne(`/api/conversations/${CONVERSATION_ID}`);
+    expect(call.request.method).toBe('DELETE');
+    call.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    expect(text('conversations')).toBe('Another question 26 Sep 2025');
+    expect(parts('asked').length).toBe(0);
+    expect(text('empty')).toBeDefined();
+  });
+
+  it('The user keeps the conversation: Cancel and Escape send nothing', async () => {
+    document.body.append((await show(), page));
+    for (const leave of [
+      () => parts('delete-no')[0].click(),
+      () => parts('delete-no')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+    ]) {
+      parts('delete')[0].click();
+      await settle();
+      leave();
+      await settle();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(parts('delete-yes').length).toBe(0);
+      expect(document.activeElement).toBe(parts('delete')[0]);
+    }
+    http.expectNone(`/api/conversations/${CONVERSATION_ID}`);
+  });
+
+  it('The deletion fails: the line stays, and a reply 404 is no failure', async () => {
+    await show();
+    parts('delete')[0].click();
+    await settle();
+    const reply = async (status: number) => {
+      parts('delete-yes')[0].click();
+      await settle();
+      http.expectOne(`/api/conversations/${CONVERSATION_ID}`).flush(null, { status, statusText: 'No' });
+      await settle();
+    };
+    await reply(500);
+    expect(text('conversations')).toContain('It was not deleted. Try again.');
+    await reply(404);
+    expect(text('no-conversations')).toBe('No earlier conversations.');
   });
 
   it('An earlier conversation is opened: its turns show and no model runs', async () => {

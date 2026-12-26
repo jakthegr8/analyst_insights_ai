@@ -116,6 +116,7 @@
                 {{ item.title }}
                 <span>{{ item.started_at | aiaUtc }}</span>
               </button>
+              <aia-delete-conversation [item]="item"></aia-delete-conversation>
             </li>
           }
         </ul>

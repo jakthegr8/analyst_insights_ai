@@ -393,18 +393,48 @@ records, admin events, policy events, load jobs and fetch jobs. Every write to t
 `overwrite=False`. The files are kept for 7 years (a setting; the legal team confirms the
 period). The common core deletes nothing, so it needs no job for this. In versions A
 and B the store enforces the period. Version C has no write-once storage
-([azure-stack.md](../azure-stack.md), section 8.5). No user deletes or hides a conversation, and
-no route does. The platform keeps the log lines for 30 days, and in version C for 7 days.
+([azure-stack.md](../azure-stack.md), section 8.5). A user who deletes a
+conversation deletes no record ("A user deletes a conversation"). The platform keeps the log lines for 30 days, and in version C for 7 days.
 
 #### Scenario: A write to a record that exists
 
 - **WHEN** code writes to a path of `records` that exists
 - **THEN** the file store refuses the write, and the first file is unchanged
 
-#### Scenario: No route deletes a conversation
+#### Scenario: No route deletes a turn
 
 - **WHEN** the API description is read
-- **THEN** no operation with the method DELETE has a path of a conversation or of a turn
+- **THEN** no operation with the method DELETE has a path of a turn
+
+### Requirement: A user deletes a conversation
+
+`DELETE /api/conversations/{conversation_id}` SHALL write one `hidden_conversation` to
+`records/hidden/<conversation_id>.json` with `overwrite=False`, and reply 204. From then on the
+application SHALL treat the conversation as one that does not exist for its user:
+`listConversations` leaves it out, and every operation on it or on one of its turns replies 404.
+The turn records stay as they are, and the records tool reads them as before. A turn that runs
+at that moment goes on and writes its record. The start reads the names of these files and none
+of the files.
+
+`shortcut: a user cannot take the deletion back. An engineer who removes the file and starts the
+application again shows the conversation again: add a route when users ask for it.`
+
+#### Scenario: A user deletes an own conversation
+
+- **WHEN** a user deletes a conversation
+- **THEN** the reply is 204, and the list, the conversation and its turns do not give it again
+- **AND** a question with that `conversation_id` gets 404
+- **AND** every turn record is unchanged, and one file names the conversation, the user and the time
+
+#### Scenario: A deleted conversation after a restart
+
+- **WHEN** the application restarts
+- **THEN** the conversation is not listed, and the file of its deletion is not read
+
+#### Scenario: The conversation of another user is not deleted
+
+- **WHEN** a user deletes a conversation of another user, or one that does not exist
+- **THEN** the reply is 404, and nothing is written
 
 ### Requirement: Each build of the policy snapshot leaves a record
 

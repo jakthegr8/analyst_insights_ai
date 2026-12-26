@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { catchError, finalize, forkJoin, merge, of, Subscription } from 'rxjs';
@@ -75,6 +76,10 @@ export class Conversation {
   private address?: Subscription;
 
   constructor() {
+    this.list.deleted.pipe(takeUntilDestroyed()).subscribe((id) => {
+      this.conversations = this.conversations?.filter((item) => item.conversation_id !== id) ?? null;
+      if (id === this.conversationId) this.clear();
+    });
     inject(DestroyRef).onDestroy(() => {
       this.address?.unsubscribe();
       clearTimeout(this.holdTimer);

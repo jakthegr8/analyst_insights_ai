@@ -5,6 +5,7 @@ never changed. Rules: docs/specs/08-turns-and-records.md.
 """
 
 import asyncio
+import contextlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,7 +16,7 @@ from pathlib import Path
 from app import clock
 from app.log import log_fault
 from app.models.base import Model
-from app.models.records import EventRecord, IndexedTurn, TurnIndex, TurnRecord
+from app.models.records import EventRecord, HiddenConversation, IndexedTurn, TurnIndex, TurnRecord
 from app.ports import ports
 from contracts.ports import FileExists, PortError
 
@@ -40,6 +41,7 @@ class Entry:
 
 _entries: dict[str, Entry] = {}
 _conversations: dict[str, list[Entry]] = {}
+_hidden: set[str] = set()  # the conversations that their user deleted
 # The turns of each UTC day that may still need its index file.
 _open_days: dict[str, list[IndexedTurn]] = {}
 
@@ -77,6 +79,21 @@ async def save_turn_record(record: TurnRecord) -> None:
 async def save_event(event: EventRecord) -> None:
     """Write `records/events/<yyyy>/<mm>/<dd>/<event_id>.json`, by the UTC date of `at`."""
     await write_once(f"events/{clock.from_text(event.at):%Y/%m/%d}/{event.event_id}.json", event)
+
+
+async def hide_conversation(conversation_id: str, user_key: str) -> None:
+    """Write `records/hidden/<conversation_id>.json`. The turn records stay as they are."""
+    at = clock.to_text(clock.now())
+    mark = HiddenConversation(
+        record_version=1, conversation_id=conversation_id, user_key=user_key, at=at
+    )
+    with contextlib.suppress(FileExists):  # a second delete at the same moment
+        await write_once(f"hidden/{conversation_id}.json", mark)
+    _hidden.add(conversation_id)
+
+
+def is_hidden(conversation_id: str) -> bool:
+    return conversation_id in _hidden
 
 
 # --- The index ----------------------------------------------------------------
@@ -119,8 +136,12 @@ def conversation(conversation_id: str) -> list[Entry]:
 
 
 def conversations_of(user_key: str) -> list[list[Entry]]:
-    """The conversations of a user, newest first."""
-    own = [turns for turns in _conversations.values() if turns[0].user_key == user_key]
+    """The conversations of a user, newest first, without those that the user deleted."""
+    own = [
+        turns
+        for conversation_id, turns in _conversations.items()
+        if turns[0].user_key == user_key and conversation_id not in _hidden
+    ]
     return sorted(own, key=lambda turns: turns[0].created_at, reverse=True)
 
 
@@ -186,6 +207,9 @@ async def startup(add_cost: Callable[[datetime, float], None]) -> None:
     _entries.clear()
     _conversations.clear()
     _open_days.clear()
+    _hidden.clear()
+    # The names are enough: no file of a deleted conversation is read.
+    _hidden.update(Path(f.path).stem for f in await ports().files.list("records", "hidden/"))
     kept = await _read_index_files()
     indexed_days = {_day_of(path) for path in kept}
     for chunk in batched(await ports().files.list("records", "turns/"), START_READS):

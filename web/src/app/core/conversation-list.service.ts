@@ -1,5 +1,18 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { filter, finalize, map, Observable, share, takeUntil } from 'rxjs';
+import {
+  catchError,
+  filter,
+  finalize,
+  map,
+  Observable,
+  of,
+  share,
+  Subject,
+  takeUntil,
+  tap,
+  throwError,
+} from 'rxjs';
 
 import { ApiService } from './api.service';
 import { ConversationSummary } from './api.types';
@@ -16,6 +29,9 @@ export class ConversationListService {
 
   /** The list of the last read. `null`: not read yet for the user who is signed in. */
   items: ConversationSummary[] | null = null;
+
+  /** The conversation that the user deleted, after the server took it. */
+  readonly deleted = new Subject<string>();
 
   private reading?: Observable<ConversationSummary[]>;
 
@@ -37,5 +53,18 @@ export class ConversationListService {
       finalize(() => (this.reading = undefined)),
       share(),
     ));
+  }
+
+  delete(conversationId: string): Observable<void> {
+    return this.api.deleteConversation(conversationId).pipe(
+      // 404: it was deleted already, in another tab.
+      catchError((error: HttpErrorResponse) =>
+        error.status === 404 ? of(undefined) : throwError(() => error),
+      ),
+      tap(() => {
+        this.items = this.items?.filter((item) => item.conversation_id !== conversationId) ?? null;
+        this.deleted.next(conversationId);
+      }),
+    );
   }
 }

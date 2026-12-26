@@ -102,6 +102,11 @@ export class ApiService {
     );
   }
 
+  /** For the user it is gone. The records of the firm are kept. */
+  deleteConversation(conversationId: string): Observable<void> {
+    return this.http.delete<void>(`/api/conversations/${encodeURIComponent(conversationId)}`);
+  }
+
   listStarters(query: StartersQuery): Observable<StarterList> {
     return this.http.get<StarterList>('/api/starters', { params: given(query) });
   }

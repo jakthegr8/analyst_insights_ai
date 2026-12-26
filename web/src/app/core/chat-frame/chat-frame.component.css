@@ -240,7 +240,15 @@ ul {
   list-style: none;
 }
 
+.conversations li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .conversations a {
+  flex: 1 1 0;
+  min-width: 0;
   display: block;
   padding: 7px 8px;
   border: 1px solid transparent;

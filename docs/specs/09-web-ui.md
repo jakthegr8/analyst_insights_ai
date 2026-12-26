@@ -1304,6 +1304,31 @@ The sign-in screen has the header and the footer in both views.
 - **THEN** the chat view shows, and `chat` is the kept view
 - **AND** `#/ask` sets `classic` in the same way
 
+### Requirement: The user deletes a conversation
+
+Each line of the list of conversations, in the ask screen of the classic view and in the side
+bar of the chat view, SHALL have a control "Delete". It SHALL ask first, in the line itself: "Delete this
+conversation? You will not see it again. The firm keeps its record.", with "Delete" and "Cancel".
+Only "Delete" calls `deleteConversation`. The control is one shared part,
+`aia-delete-conversation`.
+
+#### Scenario: A conversation is deleted from the list
+
+- **WHEN** the user chooses "Delete" and then "Delete" again
+- **THEN** the line goes from the list, and the other lines stay
+- **AND** the open conversation closes when it is that one, and the screen shows no turn
+
+#### Scenario: The user keeps the conversation
+
+- **WHEN** the user chooses "Delete" and then "Cancel", or presses Escape
+- **THEN** nothing is sent, and the focus is on the control "Delete" of that line
+
+#### Scenario: The deletion fails
+
+- **WHEN** `deleteConversation` fails
+- **THEN** the line stays, with "It was not deleted. Try again."
+- **AND** a reply 404 is no failure: the conversation was deleted already
+
 ### Requirement: The chat view has a frame of its own
 
 In the chat view the shell SHALL NOT draw the header, the tabs and the footer. It SHALL draw a

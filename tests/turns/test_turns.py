@@ -3,6 +3,7 @@
 import ast
 import asyncio
 import threading
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -475,11 +476,73 @@ def test_a_question_is_asked(web: Any, loaded: Any, run_as: Any, log_lines: Any)
     assert any(path.endswith(f"/{line['turn_id']}.json") for path in records(loaded, "turns"))
 
 
-def test_no_route_deletes_a_conversation(web: Any) -> None:
-    """Scenario: No route deletes a conversation."""
+def test_no_route_deletes_a_turn(web: Any) -> None:
+    """Scenario: No route deletes a turn."""
     for path, operations in web.app.openapi()["paths"].items():
-        if "turns" in path or "conversations" in path:
+        if "turns" in path:
             assert "delete" not in operations, path
+
+
+def test_a_user_deletes_an_own_conversation(web: Any, loaded: Any, run_as: Any) -> None:
+    """Also: A deleted conversation after a restart."""
+    run_as(answers())
+    gone, stays = web.ask_and_wait(), web.ask_and_wait()
+    path = f"/api/conversations/{gone.conversation_id}"
+    before = records(loaded, "turns")
+    assert web.delete(path).status_code == 204
+
+    def is_gone() -> None:
+        (item,) = web.get("/api/conversations").json()["items"]
+        assert item["conversation_id"] == stays.conversation_id
+        for reply in (
+            web.get(path),
+            web.delete(path),
+            web.get(f"/api/turns/{gone.turn_id}"),
+            web.get(f"/api/turns/{gone.turn_id}/events"),
+            web.post(f"/api/turns/{gone.turn_id}/copy"),
+            web.ask(conversation_id=gone.conversation_id),
+        ):
+            assert reply.status_code == 404, reply.request.url
+
+    is_gone()
+    assert records(loaded, "turns") == before
+    ((name, mark),) = records(loaded, "hidden").items()
+    assert name == f"hidden/{gone.conversation_id}.json"
+    assert (mark["conversation_id"], mark["user_key"]) == (gone.conversation_id, P01.user_key)
+    check("records", "hidden_conversation", mark)
+
+    web.portal.call(runner.startup)
+    is_gone()
+
+
+def test_a_conversation_is_deleted_while_its_first_turn_runs(
+    web: Any, loaded: Any, run_as: Any
+) -> None:
+    gate = asyncio.Event()
+
+    async def waits(context: TurnContext, emit: Emit) -> TurnOutcome:
+        await gate.wait()
+        return await answers()(context, emit)
+
+    run_as(waits)
+    accepted = web.ask().json()
+    assert web.delete(f"/api/conversations/{accepted['conversation_id']}").status_code == 204
+    web.portal.call(gate.set)
+    web.portal.call(runner.wait_for_all)
+    assert len(records(loaded, "turns")) == 1  # the record is written all the same
+    assert web.get("/api/conversations").json() == {"items": []}
+
+
+def test_the_conversation_of_another_user_is_not_deleted(
+    web: Any, loaded: Any, run_as: Any
+) -> None:
+    run_as(answers())
+    turn = web.ask_and_wait()
+    path = f"/api/conversations/{turn.conversation_id}"
+    assert web.delete(path, headers=as_user(P02)).status_code == 404
+    assert web.delete(f"/api/conversations/{uuid.uuid4()}").status_code == 404
+    assert not records(loaded, "hidden")
+    assert web.get(path).status_code == 200
 
 
 def test_the_done_turn_is_valid(web: Any, run_as: Any) -> None:

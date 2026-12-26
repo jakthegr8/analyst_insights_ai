@@ -61,6 +61,7 @@ MODELS: dict[str, dict[str, type[Model] | None]] = {
         "claim_result": records.ClaimResult,
         "turn_record": records.TurnRecord,
         "turn_index": records.TurnIndex,
+        "hidden_conversation": records.HiddenConversation,
         "event_record": records.EventRecord,
         "admin_event": records.AdminEvent,
         "policy_event": records.PolicyEvent,

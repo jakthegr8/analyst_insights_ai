@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "records.schema.json",
   "title": "Records: one file per turn, per later event, per admin action and per build of the policy snapshot",
-  "description": "Every record is written once, through `FileStore.put(..., overwrite=False)`, and never changed. Paths: records/turns/<yyyy>/<mm>/<dd>/<turn_id>.json, records/events/<yyyy>/<mm>/<dd>/<event_id>.json, records/admin/<yyyy>/<mm>/<dd>/<event_id>.json, records/policy/<yyyy>/<mm>/<dd>/<event_id>.json and records/index/<yyyy>/<mm>/<dd>.json, by UTC date.",
+  "description": "Every record is written once, through `FileStore.put(..., overwrite=False)`, and never changed. Paths: records/turns/<yyyy>/<mm>/<dd>/<turn_id>.json, records/events/<yyyy>/<mm>/<dd>/<event_id>.json, records/admin/<yyyy>/<mm>/<dd>/<event_id>.json, records/policy/<yyyy>/<mm>/<dd>/<event_id>.json and records/index/<yyyy>/<mm>/<dd>.json, by UTC date. records/hidden/<conversation_id>.json has no date.",
   "$defs": {
     "clause": {
       "description": "One filter condition, as `contracts.ports.Clause`.",
@@ -172,6 +172,26 @@
           "timings_ms": { "total": 41 },
           "tokens": {},
           "cost_usd": 0
+        }
+      ]
+    },
+    "hidden_conversation": {
+      "description": "The user deleted the conversation: the application does not show it to the user again. Its turn records are kept and not changed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_version", "conversation_id", "user_key", "at"],
+      "properties": {
+        "record_version": { "const": 1 },
+        "conversation_id": { "type": "string" },
+        "user_key": { "type": "string" },
+        "at": { "$ref": "input.schema.json#/$defs/date_time" }
+      },
+      "examples": [
+        {
+          "record_version": 1,
+          "conversation_id": "5d1c9a44-7b7e-4a55-8a37-6f0b1b9f7c21",
+          "user_key": "u_3f9a2c7d1b",
+          "at": "2025-09-26T10:02:41Z"
         }
       ]
     },

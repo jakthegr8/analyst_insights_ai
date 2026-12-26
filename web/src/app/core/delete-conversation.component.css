@@ -1,0 +1,63 @@
+:host {
+  flex: none;
+}
+
+/* The question takes a line of its own under the conversation. */
+:host(.asks) {
+  flex-basis: 100%;
+}
+
+div {
+  padding: 8px;
+  background: var(--aia-card);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+p {
+  margin: 0 0 8px;
+}
+
+p[role='alert'] {
+  margin: 8px 0 0;
+}
+
+button {
+  min-height: 32px;
+  margin-right: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--aia-brand);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-paper);
+  color: var(--aia-brand);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.yes {
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+}
+
+.bin {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  margin: 0;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--aia-muted);
+}
+
+.bin:hover {
+  color: var(--aia-brand);
+}
+
+svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+}

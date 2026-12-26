@@ -200,6 +200,21 @@ test('An earlier conversation in the chat view: the side bar opens it, and no mo
   await expect(conversationLink(page, earlier)).toHaveAttribute('aria-current', 'true');
   await expect(conversationLink(page, latest)).not.toHaveAttribute('aria-current');
   expect(sent.length, 'opening a conversation asks nothing').toBe(2);
+
+  // The open conversation is deleted: it closes, the other one stays, and a reload keeps it so.
+  const line = conversationLink(page, earlier).locator('..');
+  await line.getByTestId('delete').click();
+  await expect(line.getByTestId('delete-no')).toBeFocused();
+  expect(await accessibilityFindings(page)).toEqual([]);
+  await line.getByTestId('delete-yes').click();
+  await expect(conversationLink(page, earlier)).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/chat$/);
+  await expect(page.getByTestId('empty')).toBeVisible();
+  await page.reload();
+  await expect(conversationLink(page, latest)).toBeVisible();
+  await expect(conversationLink(page, earlier)).toHaveCount(0);
+  await page.goto(earlier);
+  await expect(page.getByTestId('message')).toHaveText('This conversation is not available.');
 });
 
 test('The side bar closes to a rail: icons with names, and the browser keeps the state', async ({

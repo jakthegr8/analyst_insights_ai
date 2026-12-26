@@ -146,6 +146,15 @@ class TurnIndex(Model):
     turns: list[IndexedTurn]
 
 
+class HiddenConversation(Model):
+    """`records/hidden/<conversation_id>.json`: the user deleted the conversation."""
+
+    record_version: Literal[1]
+    conversation_id: str
+    user_key: str
+    at: DateTime
+
+
 class Feedback(Model):
     rating: Literal["up", "down"]
     reason: Literal["wrong_fact", "wrong_source", "missing", "not_useful", "other"] | None

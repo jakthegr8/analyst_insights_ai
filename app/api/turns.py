@@ -88,12 +88,13 @@ async def _save_event(turn_id: str, user: User, body: FeedbackRequest | None) ->
 
 async def _own_turn(turn_id: str, user: User) -> Turn:
     """The turn as it may be shown now. A turn that has ended passes the screen of the history."""
-    entry = store.entry(turn_id)
-    if entry and entry.user_key == user.user_key:
+    if not runner.owns_turn(user.user_key, turn_id):
+        raise ApiError(404, "not_found")
+    if entry := store.entry(turn_id):
         (turn,) = await history.read_turns([entry])
         return turn
     held = runner.find(turn_id)
-    if held is None or held.user_key != user.user_key:
+    if held is None:
         raise ApiError(404, "not_found")
     return runner.shown_now(held)
 

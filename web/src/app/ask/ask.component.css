@@ -155,8 +155,15 @@ aside h2 {
   list-style: none;
 }
 
+.conversations li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .conversations button {
-  width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
   padding: 10px 8px;
   border: 0;
   border-bottom: 1px solid var(--aia-card);

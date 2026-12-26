@@ -214,6 +214,7 @@ describe('The shell and the session', () => {
       [api.recordCopy('t1'), 'POST', '/api/turns/t1/copy'],
       [api.listConversations(), 'GET', '/api/conversations'],
       [api.getConversation('c1'), 'GET', '/api/conversations/c1'],
+      [api.deleteConversation('c1'), 'DELETE', '/api/conversations/c1'],
       [api.listStarters({ screen: 'ask' }), 'GET', '/api/starters?screen=ask'],
       [api.searchCompanies('a&b'), 'GET', '/api/companies?q=a%26b'],
       [

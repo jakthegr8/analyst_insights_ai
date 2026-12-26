@@ -150,7 +150,7 @@ test('From a report to all reports: the question goes out with no scope', async 
 
   // The turn of the report is also a conversation of the ask screen.
   await page.goto('/#/ask');
-  await page.getByTestId('conversations').getByRole('button', { name: question }).click();
+  await page.getByTestId('conversations').locator('li > button', { hasText: question }).first().click();
   await expect(page.getByTestId('scope')).toContainText('All reports · 5');
   const call = page.waitForRequest(
     (request) => request.method() === 'POST' && request.url().endsWith('/api/turns'),

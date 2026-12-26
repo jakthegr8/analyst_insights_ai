@@ -163,6 +163,7 @@ place; the application never writes it.
 | `passages/parsed/<file_hash>.json` | The result of `Parser.parse` ([specs/04-loading.md](specs/04-loading.md)) | Loader | Loader, in place of a parser call |
 | `records/turns/<yyyy>/<mm>/<dd>/<turn_id>.json` | [records](../contracts/schemas/records.schema.json) `turn_record` | Application, once | History; acceptance runner |
 | `records/index/<yyyy>/<mm>/<dd>.json` | records `turn_index`: the turns of one UTC day that is over | Application, once | The start, in place of the records of that day |
+| `records/hidden/<conversation_id>.json` | records `hidden_conversation`: the user deleted it | Application, once | The start: its name is enough |
 | `records/events/<yyyy>/<mm>/<dd>/<event_id>.json` | records `event_record` | Application, once | Reports |
 | `records/loads/<load_job_id>.json` | loading `load_job` | Loader, once | Engineer; QA |
 | `records/admin/<yyyy>/<mm>/<dd>/<event_id>.json` | records `admin_event` | Account tool and records tool, once | Engineer; compliance |
@@ -462,6 +463,5 @@ as 0.
 - Per-user learning for suggestions. Only counts per kind and template are kept.
 - Phone layout. The screens are built for a desktop browser.
 - Reading text from an image. A scanned report is not loaded and gets a review item.
-- A review screen for compliance, and a way for a user to delete a conversation. The records
-  tool and the review tool are command-line tools.
+- A review screen for compliance. The records tool and the review tool are command-line tools.
 - Load tests and the latency targets. They need the real services.

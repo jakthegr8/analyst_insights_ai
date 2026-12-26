@@ -3,6 +3,7 @@ import { NgModule } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 
+import { DeleteConversationModule } from '../core/delete-conversation.component';
 import { AnswerModule } from '../shared/answer/answer.module';
 import { AskComponent } from './ask.component';
 
@@ -10,7 +11,7 @@ import { AskComponent } from './ask.component';
 @NgModule({
   declarations: [AskComponent],
   imports: [
-    CommonModule, FormsModule, AnswerModule,
+    CommonModule, FormsModule, AnswerModule, DeleteConversationModule,
     RouterModule.forChild([{ path: '', component: AskComponent }]),
   ],
 })

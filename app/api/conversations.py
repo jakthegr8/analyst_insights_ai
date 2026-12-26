@@ -17,6 +17,8 @@ from app.turns import runner
 
 router = APIRouter(prefix="/api/conversations", tags=["turns"])
 
+ConversationId = Annotated[str, Path(pattern=r"^[0-9a-f\-]{36}$")]
+
 _TITLE_CHARS = 80
 
 
@@ -43,7 +45,7 @@ async def list_conversations(user: User = Depends(require_user)) -> Conversation
     responses={**NOT_SIGNED_IN, **FORBIDDEN, **NOT_FOUND},
 )
 async def get_conversation(
-    conversation_id: Annotated[str, Path(pattern=r"^[0-9a-f\-]{36}$")],
+    conversation_id: ConversationId,
     user: User = Depends(require_user),
 ) -> Conversation:
     recorded = store.conversation(conversation_id)
@@ -59,3 +61,18 @@ async def get_conversation(
     turns = await history.read_turns(recorded) + unrecorded
     turns.sort(key=lambda turn: clock.from_text(turn.created_at))
     return Conversation(conversation_id=conversation_id, turns=turns)
+
+
+@router.delete(
+    "/{conversation_id}",
+    operation_id="deleteConversation",
+    status_code=204,
+    responses={**NOT_SIGNED_IN, **FORBIDDEN, **NOT_FOUND},
+)
+async def delete_conversation(
+    conversation_id: ConversationId, user: User = Depends(require_user)
+) -> None:
+    """The user does not see the conversation any more. Its records are kept."""
+    if not runner.owns_conversation(user.user_key, conversation_id):
+        raise ApiError(404, "not_found")
+    await store.hide_conversation(conversation_id, user.user_key)

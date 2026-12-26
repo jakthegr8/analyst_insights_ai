@@ -294,6 +294,22 @@ paths:
         "401": { $ref: "#/components/responses/NotSignedIn" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [turns]
+      operationId: deleteConversation
+      summary: >
+        The user deletes an own conversation: no list and no other operation gives
+        it or its turns to the user again. Its records are kept and not changed.
+      parameters:
+        - name: conversation_id
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9a-f\\-]{36}$" }
+      responses:
+        "204": { description: Deleted for the user. }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/starters:
     get:
       tags: [support]
