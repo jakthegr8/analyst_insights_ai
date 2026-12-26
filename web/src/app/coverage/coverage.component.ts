@@ -15,7 +15,7 @@ import {
   Suggestion,
 } from '../core/api.types';
 import { AskEvent } from '../shared/answer/ask-box.component';
-import { SourcesComponent } from '../shared/answer/sources.component';
+import { SourcesComponent, textToMark } from '../shared/answer/sources.component';
 import { companyName, companyOptions } from '../shared/report-viewer/company-options';
 import { TurnPlace } from '../shared/report-viewer/turn-place';
 
@@ -137,7 +137,7 @@ export class CoverageComponent implements OnInit, OnDestroy {
     if (!source.document_id) return;
     void this.router.navigate(['/reports', source.document_id], {
       queryParams: { page: source.page_from },
-      state: { highlight: source.quote },
+      state: { highlight: textToMark(source) },
     });
   }
 

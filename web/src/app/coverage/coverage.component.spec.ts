@@ -164,6 +164,18 @@ describe('CoverageComponent', () => {
     });
   }));
 
+  it('A source that is the summary of the whole report: opens it with no text to mark', fakeAsync(() => {
+    open();
+    part(StubAskBoxComponent).ask.emit({ text: 'Summarise the newest report' });
+    settle();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    part(StubSourcesComponent).openReport.emit({ ...SOURCE, whole_report: true });
+    expect(navigate).toHaveBeenCalledOnceWith(['/reports', 'RPT000123'], {
+      queryParams: { page: 3 },
+      state: { highlight: null },
+    });
+  }));
+
   it('A user with no linked analyst: adds a company and removes one', fakeAsync(() => {
     doubles.api.searchCompanies.and.returnValue(of({ items: [RAIL] }));
     doubles.api.putMyList.and.returnValue(of({ editable: true, companies: [PIPELINES, RAIL] }));
