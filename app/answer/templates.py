@@ -64,8 +64,9 @@ def looked_up(companies: Sequence[str]) -> str:
     return f"Looked up the coverage list and the report boxes{about}."
 
 
-def read_report(published_at: str) -> str:
-    return f"Read one report, published {day(published_at)}."
+def read_report(*published_at: str) -> str:
+    count = "one report" if len(published_at) == 1 else _reports(len(published_at))
+    return f"Read {count}, published {_and([day(one) for one in published_at])}."
 
 
 # --- Coverage facts -----------------------------------------------------------
@@ -143,6 +144,16 @@ def list_date(owner: str, count: int, as_of: str) -> str:
 def counts(owner: str, total: str, per_rating: Sequence[tuple[str, str]], as_of: str) -> str:
     listed = ", ".join(f"{name} {count}" for name, count in per_rating)
     return f"Total rated on {owner}: {total}, as of {day(as_of)}. By rating: {listed}."
+
+
+def views_question(question: str) -> str:
+    """What the writer is asked on how a view changed between reports."""
+    return (
+        f"{question} Say first, in one sentence for each report, which rating and which price "
+        "target it states, with the date of the report and with nothing else. Then give at most "
+        "four points that the last of these reports makes for or against the company, each as a "
+        "plain statement: no comparison, and no cause for a change of the target."
+    )
 
 
 def not_rated(per_rating: Sequence[tuple[str, str]]) -> str:

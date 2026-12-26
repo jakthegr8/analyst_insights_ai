@@ -877,6 +877,114 @@ async def test_a_summary_of_a_report_that_the_question_names(desk: Desk) -> None
         assert (result.shown.decline and result.shown.decline.reason) == reason
 
 
+# --- A report named by its place ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("question", "reports"),
+    [
+        ("What does the newest report on ZZRL say?", ["RPT000124"]),
+        ("What does the most recent ZZRL traffic note say?", ["RPT000124"]),
+        ("What does the last report on ZZRL say?", ["RPT000124"]),
+        ("What did the previous report on ZZRL say?", ["RPT000123"]),
+        ("What did the initiation report on ZZRL say?", ["RPT000125"]),
+        ("What has changed on ZZRL since the initiation?", ["RPT000125", "RPT000124"]),
+        ("What has changed since the previous ZZRL report?", ["RPT000123", "RPT000124"]),
+        ("Compare the initiation of ZZRL with its latest report.", ["RPT000125", "RPT000124"]),
+        ("Compare the previous and the latest report on ZZRL.", ["RPT000123", "RPT000124"]),
+        ("Compare the latest and the previous report on ZZRL.", ["RPT000123", "RPT000124"]),
+        ("Compare the previous ZZRL report to the newest one.", ["RPT000123", "RPT000124"]),
+        ("Compare the last two reports on ZZRL.", ["RPT000123", "RPT000124"]),
+        ("What do the latest reports on ZZRL say?", []),
+        ("What did last year's report on ZZRL say?", []),
+        ("What is the latest volume in the August report on ZZRL?", []),
+        ("What drives the volumes of ZZRL?", []),
+    ],
+)
+async def test_the_report_that_a_question_names_by_its_place(
+    desk: Desk, question: str, reports: list[str]
+) -> None:
+    await _initiation(desk, "RPT000125")
+    desk.route("report_question", RAIL)
+    desk.write()
+    result = await desk.ask(question)
+    if not reports:
+        assert desk.queries  # as a question that names no report
+        return
+    sent = [passage["document_id"] for passage in result.outcome.passages]
+    assert list(dict.fromkeys(sent)) == reports and not desk.queries
+    assert result.shown.path == "A" and result.shown.source_line
+    assert result.shown.source_line.startswith("Read one" if len(reports) == 1 else "Read 2")
+
+
+async def _initiation(desk: Desk, document_id: str) -> None:
+    await desk.change(
+        "catalog/documents.jsonl",
+        lambda rows: [
+            row | ({"title": "ZZRL: Initiation"} if row["document_id"] == document_id else {})
+            for row in rows
+        ],
+    )
+
+
+async def test_a_summary_of_the_newest_report(desk: Desk) -> None:
+    """Scenario: A summary of the newest report."""
+    desk.route("summary_stored", RAIL)
+    desk.write()
+    result = await desk.ask("Summarise the newest report on ZZRL for the morning meeting.")
+    assert result.shown.path in ("D", "E")
+    assert {passage["document_id"] for passage in result.outcome.passages} == {"RPT000124"}
+    assert (await desk.ask("Summarise the report on ZZRL.")).decline[0] == "needs_clarification"
+    # Two companies have two newest reports.
+    desk.route("summary_stored", RAIL, PIPELINES)
+    result = await desk.ask("Summarise the newest report on ZZRL and ZZPL.")
+    assert result.decline[0] == "needs_clarification"
+
+
+async def test_a_change_between_two_reports(desk: Desk) -> None:
+    """Scenario: A change between two reports. The router may also take it for a plan."""
+    await _initiation(desk, "RPT000125")
+    desk.write()
+    for type_ in ("report_question", "multi_step"):
+        desk.route(type_, RAIL)
+        question = "What changed in the view on ZZRL between the initiation and the newest report?"
+        result = await desk.ask(question)
+        assert result.shown.source_line == ("Read 2 reports, published 7 Aug 2025 and 26 Sep 2025.")
+        prompt = json.loads(desk.called("writer")[0])
+        assert prompt["question"] == templates.views_question(question)
+        assert not desk.called("planner") and not desk.queries
+    # A question on something else than the view goes to the writer as it is.
+    desk.route("report_question", RAIL)
+    await desk.ask("How did volumes change between the previous and the newest report on ZZRL?")
+    assert "Say first" not in json.loads(desk.called("writer")[0])["question"]
+
+
+async def test_a_named_report_that_does_not_hold_the_answer(desk: Desk) -> None:
+    """Scenario: The named report does not hold the answer."""
+    desk.route("report_question", RAIL)
+    desk.write()
+    result = await desk.ask("What are the main risks in the newest report on ZZRL?")
+    assert result.decline == ("no_evidence", texts.text("decline.no_evidence_named"))
+    assert result.shown.decline and result.shown.decline.offer is None
+
+
+async def test_two_long_reports_are_searched(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "whole_report_max_tokens", 500)
+    desk.route("report_question", RAIL)
+    desk.write()
+    await desk.ask("How did volumes change between the previous and the latest report on ZZRL?")
+    asked = [str(query.filter) for query in desk.queries]
+    assert len(asked) == 2 and "RPT000123" in asked[0] and "RPT000124" in asked[1]
+
+
+async def test_a_place_that_no_loaded_report_has(desk: Desk) -> None:
+    """No report on the company is an initiation: the question runs as one that names none."""
+    desk.route("report_question", RAIL)
+    desk.write()
+    await desk.ask("What has changed on ZZRL since the initiation?")
+    assert desk.queries
+
+
 # --- Finding reports ---------------------------------------------------------------------
 
 

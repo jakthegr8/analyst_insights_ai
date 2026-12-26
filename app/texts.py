@@ -32,6 +32,9 @@ TEXTS: Final[dict[str, str]] = {
     "decline.no_evidence_report": (
         "This report does not cover that. No answer is shown from outside the report."
     ),
+    "decline.no_evidence_named": (
+        "No report that the question names covers that. No answer is shown from other reports."
+    ),
     "decline.out_of_scope": (
         "The assistant reports what was published. It gives no advice beyond the research."
     ),

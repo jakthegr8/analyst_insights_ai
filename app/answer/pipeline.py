@@ -82,6 +82,22 @@ _CHANGED = re.compile(
     r"\b(?:chang(?:e|es|ed)|evolved|moved|raised?|lowered|cut|upgraded|downgraded|over time)\b",
     re.IGNORECASE,
 )
+# "The newest report", "the latest drill note". Not "the latest reports", "last year's report" or
+# "the latest target in the first report". The second form counts beside a report that is named:
+# "the previous and the latest report", "the previous report and the newest one".
+_WORDS_TO = (
+    r"\s+(?!(?:year|quarter|month|week)\b)"
+    r"(?:(?!(?:in|of|on|from|since|and|or|the|to|for|by)\b)[\w.&'\u2019-]+\s+){0,5}?"
+)
+_OR_SHORT = r"\s+(?:one|and|with|to|versus|vs)\b"
+_NEW, _OLD = r"\b(?:newest|latest|most recent|last)", r"\b(?:previous|prior|preceding)"
+_NEWEST = re.compile(rf"{_NEW}{_WORDS_TO}(?:report|note)\b", re.IGNORECASE)
+_NEWEST_SHORT = re.compile(rf"{_NEW}{_OR_SHORT}", re.IGNORECASE)
+_BEFORE = re.compile(rf"{_OLD}{_WORDS_TO}(?:report|note)\b", re.IGNORECASE)
+_BEFORE_SHORT = re.compile(rf"{_OLD}{_OR_SHORT}", re.IGNORECASE)
+_LAST_TWO = re.compile(rf"{_NEW}\s+(?:two|2){_WORDS_TO}(?:reports|notes)\b", re.IGNORECASE)
+_INITIATION = re.compile(r"\b(?:re-?)?initiation\b", re.IGNORECASE)
+_VIEW = re.compile(r"\b(?:views?|stance|opinion|thesis|ratings?|targets?)\b", re.IGNORECASE)
 _RANKING = re.compile(
     r"\b(?:highest|largest|biggest|greatest|most|best|top|maximum|rank\w*|which|who)\b",
     re.IGNORECASE,
@@ -272,7 +288,13 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
             if router.lookup is None:
                 a.shown.path = "A"
     _check_path_is_on(a)
+    meant = _reports_meant(a)
     match a.shown.path:
+        case "A" if meant:
+            await _on_reports(a, router, meant)
+        case "B" if len(meant) > 1:
+            a.shown.path = "A"
+            await _on_reports(a, router, meant)
         case "A":
             await _path_a(a, router)
         case "B":
@@ -282,7 +304,8 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         case "C2":
             await _path_c2(a)
         case "D" | "E":
-            await _answer_on_report(a, router, _named_report(a, router))
+            named = meant[0].document_id if len(meant) == 1 else _named_report(a, router)
+            await _answer_on_report(a, router, named)
         case "F":
             assert router
             await coverage.answer(a, router)
@@ -777,14 +800,48 @@ def _check_a_hit_was_sent(a: Answer) -> None:
 # --- Paths D, E and I: one report ------------------------------------------------------
 
 
-def _named_report(a: Answer, router: RouterOutput | None) -> str:
-    """The one report that the question names: by its identifier, else by its title."""
-    wanted = (router.document_ref if router else None) or ""
-    readable = [
+def _readable(a: Answer) -> list[CatalogDocument]:
+    """The live reports that the user may read. One that names a restricted company is there as
+    well, as for a search: its passages are screened one by one."""
+    return [
         row
         for row in policy.current_lists().catalogue
         if (live := a.live_report(row.document_id)) and live.version == row.version
     ]
+
+
+def _reports_meant(a: Answer) -> list[CatalogDocument]:
+    """The reports on the one company of the question that it names by their place: its initiation,
+    the report before the newest, the newest. In this order, and none when one is not loaded.
+
+    No search finds them: it ranks by the words, and "newest" is no word of a report."""
+    first, before, newest, two = (
+        bool(pattern.search(a.question)) for pattern in (_INITIATION, _BEFORE, _NEWEST, _LAST_TWO)
+    )
+    if len(a.company_keys) != 1 or not (first or before or newest or two):
+        return []
+    before = before or two or bool(_BEFORE_SHORT.search(a.question))
+    rows = sorted(
+        (row for row in _readable(a) if a.company_keys[0] in row.company_keys),
+        key=lambda row: (clock.from_text(row.published_at), row.document_id),
+    )
+    wanted = []
+    if first:  # the title says it: a loaded report has no other mark of it
+        wanted.append([row for row in rows if _INITIATION.search(row.title)][:1])
+    if before:
+        wanted.append(rows[-2:-1])
+    # "What has changed since the initiation?" is up to the newest report.
+    if newest or two or _NEWEST_SHORT.search(a.question) or _CHANGED.search(a.question):
+        wanted.append(rows[-1:])
+    if not all(wanted):
+        return []
+    return list({row.document_id: row for (row,) in wanted}.values())
+
+
+def _named_report(a: Answer, router: RouterOutput | None) -> str:
+    """The one report that the question names: by its identifier, else by its title."""
+    wanted = (router.document_ref if router else None) or ""
+    readable = _readable(a)
     found = [row for row in readable if row.document_id == wanted.strip()] or [
         row for row in readable if row.title.casefold() == wanted.strip().casefold()
     ]
@@ -988,6 +1045,41 @@ async def _path_i(a: Answer, router: RouterOutput | None, row: CatalogDocument) 
         passages = down.passages
         await a.source_line(templates.read_report(row.published_at))
     await a.show_passages(passages)
+
+
+async def _on_reports(
+    a: Answer, router: RouterOutput | None, rows: Sequence[CatalogDocument]
+) -> None:
+    """A question on reports that it names by their place, answered from these reports only."""
+    if router:
+        await coverage.lead_with_current(a, router)
+    read = [await _load(a, row) for row in rows]
+    whole = sum(file.token_count for file, _ in read) <= settings.whole_report_max_tokens
+    await a.source_line(templates.read_report(*(row.published_at for row in rows)))
+    passages: list[Passage] = []
+    try:
+        for row, (_, entries) in zip(rows, read, strict=True):
+            passages += (
+                [_as_found(entry) for entry in _of_the_report(entries)]
+                if whole
+                else await _search_report(a, row)
+            )
+    except RankerDown as down:
+        await a.show_passages(down.passages)
+        return
+    # Asked on the view alone, the writer gives a target with a cause that no report states.
+    asks_view = len(rows) > 1 and _VIEW.search(a.question)
+    only = templates.views_question(a.question) if asks_view else None
+    try:
+        if not passages:
+            raise declined("no_evidence")
+        if not await write(a, "answer", passages, only=only):
+            await a.show_passages(passages)
+    except Declined as none:
+        if none.decline.text != texts.text("decline.no_evidence"):
+            raise
+        # Other reports may hold it: "the published research does not" would be wrong.
+        raise Declined("no_evidence", texts.text("decline.no_evidence_named")) from None
 
 
 async def _search_report(a: Answer, row: CatalogDocument) -> list[Passage]:

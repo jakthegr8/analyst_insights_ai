@@ -59,7 +59,8 @@ the path.
 
 Code resolves `document_ref` through the catalogue, among the live reports that the user may
 read: first as a `document_id`, then as a title, case ignored. Exactly one report must match.
-Otherwise the turn declines with `needs_clarification` and no offer.
+Otherwise the turn declines with `needs_clarification` and no offer. A question that names a report
+by its place needs no `document_ref`: see "A report can be named by its place".
 
 ## Requirements
 
@@ -1125,6 +1126,46 @@ It sends `summary_short` only when the user asks for a summary of a report that 
 - **THEN** the writer gets the top passages of each section
 - **AND** the answer starts with the notice `partial_summary`, and each block has the label
   `partial`
+
+### Requirement: A report can be named by its place
+
+A question on one company may name its reports by their place: "the newest report", "the previous
+report", "the initiation". Code SHALL find them in the catalogue, by the publication time, among the
+live reports on that company that the user may read. An initiation is the first report with that
+word in its title. No search can find them: it ranks by the words, and an older report on the
+subject comes before the newest one.
+
+| The question | Evidence |
+|---|---|
+| Asks for a summary of one such report | That report, on path D or E |
+| Path A, on one such report | That report only |
+| Path A or B, on two or more of them | These reports only, the oldest first, on path A |
+| Names an earlier one and asks what has changed | That report and the newest one |
+
+The writer SHALL get the whole reports when they have 60,000 tokens or fewer together, and else the
+passages that a search in each of them finds. The passages are screened as those of a search are, so
+a report that names a restricted company counts, without the passages that name it. When the question
+is on the view, the writer is asked to give first the rating and the target of each report with
+its date, then a few points for and against the company from the last one, and no cause for a
+change. When one of the reports is not loaded, the question runs as one
+that names none.
+
+#### Scenario: A summary of the newest report
+
+- **WHEN** a user asks "summarise the newest report on ZZRL"
+- **THEN** the turn summarises the last published report on that company
+
+#### Scenario: A change between two reports
+
+- **WHEN** a user asks "what changed in the view on ZZRL between the initiation and the newest report?"
+- **THEN** the writer gets the passages of these two reports and of no other
+- **AND** the first line of the answer gives the dates of both
+
+#### Scenario: The named report does not hold the answer
+
+- **WHEN** a user asks for the risks in the newest report, and that report names none
+- **THEN** the turn declines with the text `decline.no_evidence_named` and no offer, because other
+  reports may hold the answer
 
 ### Requirement: The passage file of a report is read once, and screened at every turn
 
