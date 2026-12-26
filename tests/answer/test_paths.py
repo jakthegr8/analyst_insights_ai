@@ -312,6 +312,58 @@ async def test_the_value_in_force_leads(desk: Desk) -> None:
     assert "38.00" not in result.text
 
 
+async def test_why_a_rating_that_no_report_explains(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: The reason for a rating that the reports do not have."""
+    question = "What is our rating on ZZRL and why?"
+    name = "Sample Rail Co. (ZZRL)"
+    no_reason = texts.text("reply.no_reason", company=name)
+    desk.route("report_question", RAIL, metric="rating", time_intent="current")
+    desk.write(FUEL)
+    # The newest report has the rating in force: its reasons are the reasons.
+    result = await desk.ask(question)
+    assert no_reason not in [block.text for block in result.shown.blocks]
+    sent = json.loads(desk.called("writer")[0])
+    assert sent["question"] == templates.view_question(name)
+    assert sent["facts"] == [] and result.sentences[-1].text == "Fuel costs fell 4%."
+    # The list has another rating now, and no passage names it.
+    codes = {str(one["name"]): one["code"] for one in SCALE}
+
+    await desk.change(
+        "coverage.jsonl",
+        lambda rows: [
+            row | ({"rating_code": codes[rating(3)]} if row["company_key"] == RAIL else {})
+            for row in rows
+        ],
+    )
+    result = await desk.ask(question)
+    shown = [block.text for block in result.shown.blocks]
+    assert rating(3) in shown[0]
+    stated = shown[shown.index(no_reason) + 1]
+    assert stated.startswith("The report of") and f"the rating {rating(1)}" in stated
+    assert sum("states the rating" in text for text in shown) == 1
+    # The question on the target is not one on the rating.
+    desk.route("report_question", RAIL, metric="price target", time_intent="current")
+    result = await desk.ask("What is the target on ZZRL and what drives it?")
+    assert no_reason not in [block.text for block in result.shown.blocks]
+    # A value that code gave, again and in other words: no notice says that something is missing.
+    (horizon,) = [f for f in result.shown.facts if f.type == "horizon" and f.as_of > "2025-09-25"]
+    desk.write(claim(f"Its horizon is [[fact:{horizon.fact_id}]].", fact_ids=[horizon.fact_id]))
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        return 0.0
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    result = await desk.ask("What is the target on ZZRL and what drives it?")
+    assert result.failed() == ["support"] and "sentence_removed" not in result.notices
+    # With a cause that nothing supports, the notice stays.
+    invented = f"Its horizon is [[fact:{horizon.fact_id}]] because of a takeover."
+    desk.write(claim(invented, fact_ids=[horizon.fact_id]))
+    result = await desk.ask("What is the target on ZZRL and what drives it?")
+    assert "sentence_removed" in result.notices
+
+
 async def test_my_names_without_a_list(desk: Desk) -> None:
     """Scenario: "My names" without a list."""
     desk.user = user(analyst_key=None)

@@ -55,6 +55,9 @@ TEXTS: Final[dict[str, str]] = {
     "notice.older_evidence": (
         "No report of the last 12 months that you can read covers this. The sources below are older."
     ),
+    "reply.no_reason": (
+        "No report that you can read gives the reason for the current rating of {company}."
+    ),
     "notice.passage_only": (
         "The assistant cannot write an answer at the moment. These passages match the question."
     ),

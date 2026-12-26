@@ -225,6 +225,7 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `notice.sentence_removed` | One sentence was removed because it did not pass the checks. |
 | `notice.answer_stopped` | The answer stops here because a part of it did not pass the checks. |
 | `notice.older_evidence` | No report of the last 12 months that you can read covers this. The sources below are older. |
+| `reply.no_reason` | No report that you can read gives the reason for the current rating of {company}. |
 | `notice.passage_only` | The assistant cannot write an answer at the moment. These passages match the question. |
 | `notice.partial_summary` | This report is too long to read whole. The summary covers the main passages of each section. |
 | `follow_up.report_points` | What are the key points of the report "{report}"? |

@@ -109,6 +109,15 @@ def stated(company: str, rating: str | None, target: str | None, report_day: str
     return f"The report of {day(report_day)} on {company} states {' and '.join(values)}."
 
 
+def view_question(company: str) -> str:
+    """What the writer is asked on "why this rating?", when code has given the rating. It asks for
+    no cause: a writer then links a rating to a point that its report does not link to it."""
+    return (
+        f"Which ratings of {company} do the reports state, and what do the reports say for and "
+        f"against {company}?"
+    )
+
+
 def gap(first_day: str, second_day: str) -> str:
     return (
         f"The rating in the report of {day(second_day)} differs from that of {day(first_day)}. "

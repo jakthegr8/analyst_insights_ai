@@ -547,17 +547,26 @@ async def _path_a(a: Answer, router: RouterOutput | None) -> None:
         await _source_line(a, down.passages[:5])
         await a.show_passages(down.passages)
         return
-    if not passages:
-        if not led:
-            raise declined("no_evidence")
-        await _source_line(a, passages)
-        return
-    passages = await _with_risks(a, a.question, passages)
+    if not passages and not led:
+        raise declined("no_evidence")
+    # "What is the rating on X and why?": code has given the rating, so only the reason is open.
+    why = led and len(a.company_keys) == 1 and _asks_why_rated(a, router)
+    if passages:
+        passages = await _with_risks(a, a.question, passages)
     await _source_line(a, passages)
-    if led and (row := a.live_report(passages[0]["document_id"])):
+    unexplained = why and await coverage.say_no_reason(a, a.company_keys[0], passages)
+    if not passages:
+        return
+    if led and not unexplained and (row := a.live_report(passages[0]["document_id"])):
         await coverage.say_what_report_stated(a, row)
-    if not await write(a, "answer", passages):
+    reasons = templates.view_question(_companies(a)[0]) if why else None
+    if not await write(a, "answer", passages, only=reasons):
         await a.show_passages(passages)
+
+
+def _asks_why_rated(a: Answer, router: RouterOutput | None) -> bool:
+    asked = f"{router.metric if router else ''}\n{a.question}".casefold()
+    return "rating" in asked and bool(_REASON.search(a.question))
 
 
 _UPSIDE = re.compile(r"\b(?:up|down)side\b", re.IGNORECASE)

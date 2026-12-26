@@ -797,7 +797,8 @@ states other values, one more sentence gives those with the date of the report a
 `stale_number`. The writer gets all of them in `already_said`. Code
 takes the word "current" out of a sentence that gives the rating, the target or the price of a
 report, and gives the date of the report. Code drops a sentence of the writer that has no word, date or value beyond one of these, and shows no
-notice: nothing is lost. The name of the company is no new word in an answer on one company. On path B, a lookup of the rating or the target of a company that the coverage list does not have SHALL be a
+notice: nothing is lost. The name of the company is no new word in an answer on one company. The same holds for a sentence that
+did not pass a check and has nothing beyond all of these together. On path B, a lookup of the rating or the target of a company that the coverage list does not have SHALL be a
 search of the reports for them.
 
 #### Scenario: A list by sector and rating
@@ -834,6 +835,19 @@ with a word such as "why" or "behind", is not one of these.
 
 - **WHEN** a user asks "how many railways do we rate, and which are Hold?"
 - **THEN** the answer gives the count per rating, and then the companies rated Hold
+
+When the question asks why a company has its rating, the writer SHALL get, with no facts, only the question
+which ratings the reports state and what they say for and against the company: asked for a cause, it links a rating to a
+point that its report does not link to it. When the newest report states another rating than the coverage list, or none, and no passage found
+names the rating in force, code SHALL say after the values that no report which the user can read gives the reason for the
+current rating, and then what the newest report states. An old reason is never given as that of the rating in force.
+
+#### Scenario: The reason for a rating that the reports do not have
+
+- **WHEN** a user asks "what is our rating on Sample Rail and why?", and the newest report states
+  another rating than the coverage list
+- **THEN** the answer says that no report gives the reason for the current rating
+- **AND** it gives the rating of the newest report with its date, and the reasons that the reports state
 
 #### Scenario: A target of an older report
 

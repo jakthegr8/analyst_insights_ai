@@ -4,10 +4,10 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from app import clock
+from app import clock, texts
 from app.answer import templates
 from app.answer.numbers import find_numbers
-from app.answer.state import Answer, Declined, declined
+from app.answer.state import Answer, Declined, Passage, declined
 from app.answer.words import phrase
 from app.facts import lookups
 from app.models.answer import Fact, RouterOutput
@@ -438,6 +438,30 @@ async def lead_with_current(a: Answer, router: RouterOutput) -> bool:
     return bool(a.released)
 
 
+async def say_no_reason(a: Answer, key: str, passages: Sequence[Passage]) -> bool:
+    """For "why this rating?" when the reports explain another one: say so, and give what the
+    newest report states. Without it, an old reason reads as that of the rating in force. False
+    when the newest report has the rating in force, or a passage names it: they may explain it."""
+    now = await a.current(key)
+    if now is None or now.rating_name is None:
+        return False
+    history = (await lookups.rating_history(a.snapshot, a.user.role, key)).facts
+    newest = [f for f in history if f.source.document_id == history[-1].source.document_id]
+    if any(fact.type == "rating" and fact.label == now.rating_name for fact in newest):
+        return False
+    scale = [one for one in policy.current_lists().ratings if one.name == now.rating_name]
+    names = [
+        form for one in scale for name in (one.name, *one.aliases) for form in (name, name.upper())
+    ]
+    text = "\n".join(passage["answer_text"] for passage in passages)
+    if any(phrase(name, ignore_case=False).search(text) for name in names):
+        return False
+    await a.release("notice", texts.text("reply.no_reason", company=a.company_name(key)))
+    if newest:
+        await _say_stated(a, None, a.add_facts(newest))
+    return True
+
+
 async def say_what_report_stated(a: Answer, row: CatalogDocument) -> None:
     """The rating and the target of the box of a report, when they are no longer in force."""
     by_type = _by_type(a.box_facts(row))
@@ -447,12 +471,13 @@ async def say_what_report_stated(a: Answer, row: CatalogDocument) -> None:
 
 
 async def _say_stated(
-    a: Answer, row: CatalogDocument, stated: Sequence[Fact], *, only_if_old: bool = False
+    a: Answer, row: CatalogDocument | None, stated: Sequence[Fact], *, only_if_old: bool = False
 ) -> bool:
     """One sentence on what the box states. True when the coverage list has other values now."""
     by_type = _by_type(stated)
     rating, target = by_type.get("rating"), by_type.get("price_target")
     key = stated[0].company_key
+    company = a.company_name(key) if key else row.title if row else ""
     now = await a.current(key)
     differs = now is not None and (
         (rating.label if rating else None, target.value if target else None)
@@ -461,7 +486,7 @@ async def _say_stated(
     if differs or not only_if_old:
         await a.code_sentence(
             templates.stated(
-                a.company_name(key) if key else row.title,
+                company,
                 rating.label if rating else None,
                 target.label if target else None,
                 stated[0].as_of,

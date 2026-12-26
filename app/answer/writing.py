@@ -71,7 +71,13 @@ def no_evidence(a: Answer, *, in_report: bool) -> Declined:
     return Declined("no_evidence", texts.text("decline.no_evidence"))
 
 
-def _prompt(a: Answer, task: Task, passages: Sequence[Passage], names: Mapping[str, str]) -> str:
+def _prompt(
+    a: Answer,
+    task: Task,
+    passages: Sequence[Passage],
+    names: Mapping[str, str],
+    only: str | None,
+) -> str:
     # What repeats stands first: the service reads a start that it has seen from its cache.
     return json.dumps(
         {
@@ -80,9 +86,9 @@ def _prompt(a: Answer, task: Task, passages: Sequence[Passage], names: Mapping[s
                 | {"passage_id": name, "section": section(p)}
                 for name, p in zip(names, passages, strict=True)
             ],
-            "facts": [fact.as_json() for fact in a.shown.facts],
+            "facts": [] if only else [fact.as_json() for fact in a.shown.facts],
             "task": task,
-            "question": a.question or None,
+            "question": only or a.question or None,
             "companies": [
                 {"company_key": key, "name": a.company_name(key)} for key in a.company_keys
             ],
@@ -99,9 +105,13 @@ async def write(
     *,
     in_report: bool = False,
     partial: bool = False,
+    only: str | None = None,
 ) -> bool:
     """Write the answer, sentence by sentence. False when the writer or the support check is not
-    there: the caller then shows passages. Raises `Declined` when no sentence was released."""
+    there: the caller then shows passages. Raises `Declined` when no sentence was released.
+
+    `only`: the part of the question that code has not answered. The writer gets it in the place
+    of the question, and no facts: with them it gives the values again and stops there."""
     if settings.passage_only:
         a.degrade("passage_only_setting")
         return False
@@ -118,7 +128,7 @@ async def write(
     a.outcome.prompts["writer"] = version
     await a.status("writing")
     stream = ports().models.stream_items(
-        "writer", system, _prompt(a, task, passages, names), Claim.model_json_schema()
+        "writer", system, _prompt(a, task, passages, names, only), Claim.model_json_schema()
     )
     labels: Labels = ["partial"] if partial else []
     with a.timed("writing"):
@@ -254,6 +264,12 @@ async def _in_order(a: Answer, ahead: _Ahead, slots: asyncio.Semaphore, labels: 
 
         named = claim.passage_ids or claim.fact_ids or SLOT.search(claim.text)
         if not named and not verdict.failed("restricted", "own_view"):
+            empty += 1
+            continue
+        # Only the values that code gave above, in one more order: the reader misses nothing.
+        if not verdict.failed("restricted", "own_view") and _says_again(
+            verdict.text, [" ".join(said)], company
+        ):
             empty += 1
             continue
         a.count(released=False)
