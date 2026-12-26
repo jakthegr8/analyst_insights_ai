@@ -254,7 +254,12 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         if router and a.shown.path == "F":
             # The router takes "the upside on X" for a ranking, which would answer on another
             # company. For an X that code does not know, a report may give the target.
-            if router.lookup == "highest_upside" and not _RANKING.search(a.question):
+            over = not a.company_keys and coverage.asks_over_target(a.question)
+            if over and router.lookup in ("coverage_list", "count_by_rating"):
+                router.lookup = "highest_upside"  # "which Buy names trade above their target"
+            ranks = _RANKING.search(a.question) or (over and coverage.SEVERAL.search(a.question))
+            # "Which has the highest upside, X or Y?" is on these two, and not on the list.
+            if router.lookup == "highest_upside" and (not ranks or len(a.company_keys) > 1):
                 router.lookup = "price_target" if a.company_keys else None
             # "EPS" and "FY2026" of such a question name no company.
             name = NAME if router.lookup == "estimate" else _NAME

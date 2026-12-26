@@ -154,11 +154,35 @@ def left_out(tickers: Sequence[str], *, counted: bool) -> str:
     return f"{_and(tickers)}: restricted, not {'counted' if counted else 'shown'}."
 
 
-def highest_upside(owner: str, company: str, value: str, target: str, price: str, on: str) -> str:
-    return (
-        f"The highest upside on {owner} is that of {company}: {value}, calculated from the target "
-        f"of {target} and the price of {price} on {day(on)}."
+def _calculated(target: str, price: str, on: str) -> str:
+    return f"calculated from the target of {target} and the price of {price} on {day(on)}."
+
+
+def highest_upside(
+    owner: str, company: str, value: str, target: str, price: str, on: str, *, lowest: bool
+) -> str:
+    end = "lowest" if lowest else "highest"
+    return f"The {end} upside on {owner} is that of {company}: {value}, " + _calculated(
+        target, price, on
     )
+
+
+def upsides(owner: str, count: int, *, lowest: bool) -> str:
+    end = "lowest" if lowest else "highest"
+    return f"Companies with the {end} upside on {owner}: {count}."
+
+
+def over_target(owner: str, count: int) -> str:
+    return f"Companies with a price above the price target on {owner}: {count}."
+
+
+# A restricted company may be on the list, and nothing is said about its target.
+def none_over_target(owner: str) -> str:
+    return f"No company that can be shown from {owner} has a price above its price target."
+
+
+def upside_row(company: str, value: str, target: str, price: str, on: str) -> str:
+    return f"{company}: {value}, {_calculated(target, price, on)}"
 
 
 # --- Estimates and model scores -----------------------------------------------

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from app import texts
-from app.answer import templates
+from app.answer import coverage, templates
 from app.settings import settings
 from tests.answer.conftest import (
     BANK,
@@ -147,6 +147,94 @@ async def test_a_screen_for_the_highest_upside(desk: Desk) -> None:
     result = await desk.ask("Which company has the highest upside?")
     assert "ZZRL" in result.text and "25.0%" in result.text
     assert "ZZBK" not in json.dumps(result.shown.as_json())
+
+
+@pytest.mark.parametrize(
+    ("question", "count", "end"),
+    [
+        ("Which company has the highest upside?", 1, "highest"),
+        ("Which of my names has the highest upside?", 1, "highest"),
+        ("Which company has the highest 12-month upside in 2027?", 1, "highest"),
+        ("Which company has the highest upside over 12 months?", 1, "highest"),
+        ("Which company has the highest upside and the lowest downside risk?", 1, "highest"),
+        ("Which company has the lowest upside?", 1, "lowest"),
+        ("Which ten covered companies have the highest upside to the target?", 10, "highest"),
+        ("What are the top 5 names by upside?", 5, "highest"),
+        ("Top-3 names by upside", 3, "highest"),
+        ("What are the 7 highest upsides?", 7, "highest"),
+        ("Which three mining companies have the lowest upside?", 3, "lowest"),
+        ("Which companies have the highest upside?", 10, "highest"),
+        ("Which companies have at least 20% upside?", 10, "highest"),
+        ("Rank our companies by upside.", 10, "highest"),
+        ("Which companies trade above their price target?", None, "over"),
+        ("Which stocks are trading over our target?", None, "over"),
+        ("Which stocks trade above the firm's price target?", None, "over"),
+        ("Which names have a price target below the current share price?", None, "over"),
+        ("Which companies have negative upside?", None, "over"),
+        ("Which companies have the most downside to target?", None, "over"),
+        ("Which 3 companies are furthest above their target?", 3, "over"),
+        ("Which companies have the highest upside over the price target?", 10, "highest"),
+    ],
+)
+def test_the_rows_that_a_ranking_asks_for(question: str, count: int | None, end: str) -> None:
+    asked = coverage._ranking(question)
+    assert asked == {"count": count, "lowest": end != "highest", "over_target": end == "over"}
+
+
+async def test_the_top_of_a_ranking(desk: Desk) -> None:
+    """Scenario: The top of a ranking."""
+    desk.route("coverage_fact", lookup="highest_upside", list_owner="firm")
+    result = await desk.ask("Which two companies have the highest upside?")
+    first, rail, pipelines = [one.text for one in result.sentences]
+    assert first == "Companies with the highest upside on the coverage list: 2."
+    assert "ZZRL" in rail and "25.0%" in rail and "$38.00" in rail and "$30.40" in rail
+    assert "ZZPL" in pipelines and "4.0%" in pipelines and "25 Sep 2025" in pipelines
+    result = await desk.ask("Which company has the lowest upside?")
+    assert len(result.sentences) == 1 and "ZZPL" in result.text
+    assert "The lowest upside on the coverage list" in result.text
+
+
+async def test_prices_above_the_target(desk: Desk) -> None:
+    """Scenario: Prices above the target. The restricted company is the only one at first."""
+    firm: dict[str, Any] = {"list_owner": "firm"}
+    question = "Which companies trade above their price target?"
+    desk.route("coverage_fact", lookup="highest_upside", **firm)
+    result = await desk.ask(question)
+    assert result.text == templates.none_over_target("the coverage list")
+    assert "ZZBK" not in json.dumps(result.shown.as_json())
+
+    await desk.change(
+        "coverage.jsonl",
+        lambda rows: [
+            row | {"price_target": 45.0} if row["company_key"] == PIPELINES else row for row in rows
+        ],
+    )
+    result = await desk.ask(question)
+    first, row = [one.text for one in result.sentences]
+    assert first == "Companies with a price above the price target on the coverage list: 1."
+    assert "ZZPL" in row and "-10.0%" in row
+    assert "ZZBK" not in json.dumps(result.shown.as_json())
+
+    # The router takes the same question with a rating in it for a count.
+    desk.route("coverage_fact", lookup="count_by_rating", ratings=[rating(2)], **firm)
+    result = await desk.ask(f"Which {rating(2)} names have a target below the current price?")
+    assert f"on the coverage list ({rating(2)}): 1." in result.text and "ZZPL" in result.text
+    assert "Total rated" not in result.text
+    desk.route("coverage_fact", lookup="count_by_rating", ratings=[rating(1)], **firm)
+    result = await desk.ask(f"Which {rating(1)} names have a target below the current price?")
+    assert result.text == templates.none_over_target(f"the coverage list ({rating(1)})")
+
+    # A ranking of the companies that the question names is not one of the list.
+    desk.route("coverage_fact", RAIL, PIPELINES, lookup="highest_upside", **firm)
+    result = await desk.ask("Which has the highest upside, ZZRL or ZZPL?")
+    assert "ZZRL" in result.text and "25.0%" in result.text
+    assert "ZZPL" in result.text and "-10.0%" in result.text and "The highest" not in result.text
+
+    # A question on one company that no list has is no ranking.
+    desk.route("coverage_fact", lookup="highest_upside", **firm)
+    desk.write()
+    result = await desk.ask("Is Other Co. trading above its price target?")
+    assert result.shown.path == "A" and "ZZPL" not in result.text
 
 
 async def test_the_filters_of_a_list_question(desk: Desk) -> None:
@@ -890,6 +978,29 @@ async def test_a_plan_with_a_lookup_on_a_list(desk: Desk) -> None:
     result = await desk.ask(question)
     assert result.decline[0] == "service_problem"
     assert result.outcome.control.degraded == ["support_unavailable"]
+
+
+async def test_a_plan_with_a_ranking(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The support check reads the place of each company in the ranking."""
+    seen: list[str] = []
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        seen.extend(passages)
+        return 1.0
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    desk.route("multi_step", list_owner="firm")
+    lookup: dict[str, Any] = {"kind": "lookup", "question": None, "companies": []}
+    desk.reply("planner", {"steps": [step(1, lookup="highest_upside", **lookup)]})
+    desk.write()
+    question = "Which two companies have the highest upside, and why?"
+    await desk.ask(question)
+    facts = json.loads(desk.called("writer")[0])["facts"]
+    upsides = [f["fact_id"] for f in facts if f["type"] == "upside"]
+    desk.write(*(claim(f"The upside is [[fact:{one}]].", fact_ids=[one]) for one in upsides))
+    await desk.ask(question)
+    assert any("the company with the highest upside on the coverage list" in one for one in seen)
+    assert any("number 2 of the 2 companies with the highest upside" in one for one in seen)
 
 
 async def test_a_plan_with_an_estimate_and_a_model_score(

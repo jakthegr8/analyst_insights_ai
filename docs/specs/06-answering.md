@@ -499,7 +499,7 @@ For check 4, each cited fact is one line of evidence that code writes: the type,
 value, the unit and the currency of the fact, its source and its date. For a value of a report,
 the source is the title and the date of the report. For a value of the coverage list, the line
 says that it is in force now. For a fact of a lookup on a list, the line also names the list, and
-says when the company is the one with the highest upside on it. So a claim may say all of this,
+gives the place of the company in a ranking on it. So a claim may say all of this,
 and no other cause or detail. A claim that cites facts only costs one support call, as a claim
 with a passage does. When the support model is unavailable, the turn goes on as for a claim with
 a passage.
@@ -828,7 +828,7 @@ research gets no coverage fact: [13-users-and-entitlements.md](13-users-and-enti
 | `rating_history` | Each rating or target that a loaded report states, with the report date. Then the rating and the target of the coverage list, with the date of the list, when the newest of these reports does not state them |
 | `coverage_list` | The rows of the list of the user, a named analyst or the firm |
 | `count_by_rating` | The count per rating on a list: one fact of the type `count` per rating, with its `rating_code`, and one fact `total_rated`. A rating with `rated` false is not in "total rated" |
-| `highest_upside` | The row with the highest upside, by the same formula, with the price and its date. A row with no price or no target is left out |
+| `highest_upside` | The rows with the highest upside, by the same formula, with the price and its date: the question decides which and how many, as below. A row with no price or no target is left out |
 | `estimate` | The rows of the estimates list: see "An estimate comes from the estimates list" |
 | `model_score` | The rating and the target of the coverage list, then the score of the model scores list: see "The model score stands beside the rating, with no verdict" |
 
@@ -839,6 +839,23 @@ rating of the group. When a question on a count also asks "which", code lists af
 ratings that stand after that word. A name that is on neither list ends the turn with `needs_clarification` and
 the names that exist. A filter with no company left ends it with `no_evidence`. With a rating
 filter, the answer names no restricted company: its rating would show.
+
+For the lookup `highest_upside`, code SHALL read from the words of the question which rows to
+give, because the router does not say it:
+
+| The question | Rows |
+|---|---|
+| Names one company to find: "which company has the highest upside?" | The first one |
+| Holds a number: "the top 5", "which ten companies" | That many. A percentage, or a number of months or years, is no such number |
+| Names several with no number: "which companies have", "rank the names" | 10 |
+| Asks for the lowest upside | The same, from the other end |
+| Asks for a price above the target, for a target below the price, or for a downside | Every row whose price is above its target, the one furthest above first |
+
+For more than one row, the first sentence gives their number, and each row gives one sentence with
+the upside, the target, the price and its date. When no row has a price above its target, the
+answer says so of the companies that can be shown. A question on a price above the target that the
+router takes for a list or a count of ratings, and that names no company, is this ranking as well.
+A ranking of two or more companies that the question names gives the target and the upside of each.
 
 On path A, a question on the rating, the price target or the upside in force now SHALL start with the sentence
 of the coverage list, with its date, written by code. The horizon and the upside of the coverage list follow,
@@ -950,6 +967,17 @@ starts with "No". A question that states neither gets neither word.
 
 - **WHEN** the list holds a restricted company
 - **THEN** that company is never the result and is not named
+
+#### Scenario: The top of a ranking
+
+- **WHEN** a user asks "which ten companies have the highest upside?"
+- **THEN** the answer gives ten companies, the highest upside first, each with its target and price
+
+#### Scenario: Prices above the target
+
+- **WHEN** a user asks "which companies trade above their price target?"
+- **THEN** the answer gives every company with a price above its target and no other
+- **AND** a restricted company is not named
 
 #### Scenario: "My names" without a list
 

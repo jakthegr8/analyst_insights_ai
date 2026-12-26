@@ -49,6 +49,51 @@ def _ratings_to_name(a: Answer, router: RouterOutput) -> list[str]:
     return named or router.ratings
 
 
+_WORDS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+_NUMBERS = {word: number for number, word in enumerate(_WORDS, 2)} | {"fifteen": 15, "twenty": 20}
+# "top 5", "ten covered companies", "the 5 highest". Not "the highest 12-month upside".
+_NUMBER = rf"([1-9]\d{{0,2}}|{'|'.join(_NUMBERS)})(?![\w%-]|[.,]\d|\s*(?:%|per\s?cent|month|year))"
+_END = r"(?:top|first|highest|largest|biggest|greatest|best|bottom|lowest|smallest|worst)"
+_COMPANIES = r"(?:companies|names|stocks)"
+_HOW_MANY = re.compile(
+    rf"\b{_END}[\s-]+{_NUMBER}|\b{_NUMBER}\s+(?:[a-z]+\s+){{0,2}}(?:{_COMPANIES}|{_END})\b",
+    re.IGNORECASE,
+)
+SEVERAL = re.compile(rf"\b(?:{_COMPANIES}|upsides|rank)\b", re.IGNORECASE)
+_HAS = re.compile(r"\bhas\b", re.IGNORECASE)  # "which of my names has": one company
+_LOWEST = re.compile(
+    r"\b(?:lowest|(?<!at )least|smallest|worst|bottom)\b(?!\s+(?:downside|risk))", re.IGNORECASE
+)
+_OVER_TARGET = re.compile(
+    r"(?<!upside )\b(?:above|over|beyond|exceed\w*|higher than)"
+    r"(?:\s+(?:the|their|its|our|my|current|price|\w+['\u2019]s))*\s+targets?\b"
+    r"|\btargets?(?:\s+(?:is|are|that|which))*\s+(?:below|under|lower than|less than)"
+    r"(?:\s+(?:the|their|its|current|share|stock|market))*\s+price\b"
+    r"|\bnegative upside\b|^(?!.*\bupside\b).*\bdownside\b",
+    re.IGNORECASE,
+)
+_RANKED = 10  # for "which companies have the highest upside", with no number
+
+
+def asks_over_target(question: str) -> bool:
+    """ "Which companies trade above their price target?" """
+    return bool(_OVER_TARGET.search(question))
+
+
+def _ranking(question: str) -> dict[str, Any]:
+    """Which rows of a ranking on the upside the question asks for. The router does not say it."""
+    over = asks_over_target(question)
+    count: int | None = 1
+    if found := _HOW_MANY.search(question):
+        number = (found[1] or found[2]).casefold()
+        count = _NUMBERS.get(number) or int(number)
+    elif over:
+        count = None
+    elif SEVERAL.search(question) and not _HAS.search(question):
+        count = _RANKED
+    return {"count": count, "lowest": over or bool(_LOWEST.search(question)), "over_target": over}
+
+
 def _filters(a: Answer, router: RouterOutput) -> tuple[list[str], list[str]]:
     """The sectors or industries and the rating codes that the question names, as the lists write
     them. Declines on a name that is on neither: an answer without it would be another answer."""
@@ -92,6 +137,7 @@ async def _list_facts(a: Answer, lookup: str, router: RouterOutput) -> tuple[lis
             analyst_key=key,
             groups=groups,
             ratings=ratings,
+            **_ranking(a.question),
         )
         return a.add_facts(found.facts), [], listed
 
@@ -198,9 +244,19 @@ async def step_facts(
             await _company_facts(a, lookup, key)
         return
     facts, _, listed = await _list_facts(a, lookup, router)
-    # The support check reads this: no fact says which list it is of, or that it is the highest.
-    of = "the company with the highest upside on " if lookup == "highest_upside" else ""
+    # The support check reads this: no fact says which list it is of, or its place in a ranking.
+    places: dict[str, str] = {}
+    if lookup == "highest_upside":
+        asked, keys = _ranking(a.question), list(_by_company(facts))
+        end = "lowest" if asked["lowest"] else "highest"
+        for place, key in enumerate(keys, 1):
+            places[key] = f"number {place} of the {len(keys)} companies with the {end} upside on "
+            if place == 1:
+                places[key] = f"the company with the {end} upside on "
+            if asked["over_target"]:
+                places[key] = "a company with a price above its price target on "
     for fact in facts:
+        of = places.get(fact.company_key or "", "")
         a.list_notes.setdefault(fact.fact_id, []).append(f"This is a value of {of}{listed}.")
     if lookup == "count_by_rating" and (ratings := _ratings_to_name(a, router)):
         only = router.model_copy(update={"ratings": ratings})
@@ -233,7 +289,8 @@ async def answer(a: Answer, router: RouterOutput) -> None:
                 await a.code_sentence(templates.no_estimate(name))
         else:
             facts, left_out, listed = await _list_facts(a, str(lookup), router)
-            if not facts and (router.sectors or router.ratings):
+            over = lookup == "highest_upside" and asks_over_target(a.question)
+            if not facts and not over and (router.sectors or router.ratings):
                 raise Declined("no_evidence", templates.no_company(listed))
             if lookup == "count_by_rating":
                 await _counts(a, facts, left_out, listed)
@@ -539,30 +596,38 @@ async def _left_out(a: Answer, tickers: Sequence[str], cited: Fact, *, counted: 
         await a.code_sentence(sentence, [cited], restricted_tickers=sentence.partition(":")[0])
 
 
+def _by_company(facts: Sequence[Fact]) -> dict[str, dict[str, Fact]]:
+    rows: dict[str, dict[str, Fact]] = {}
+    for fact in facts:
+        rows.setdefault(fact.company_key or "", {})[fact.type] = fact
+    return rows
+
+
 async def _highest(a: Answer, facts: Sequence[Fact], listed: str) -> None:
-    by_type = _by_type(facts)
-    upside, target, price = (by_type.get(name) for name in ("upside", "price_target", "price"))
-    if upside and target and price and upside.company_key:
-        await a.code_sentence(
-            templates.highest_upside(
-                listed,
-                a.company_name(upside.company_key),
-                upside.label,
-                target.label,
-                price.label,
-                price.as_of,
-            ),
-            [upside, target, price],
-            labels=["calculated"],
+    """One sentence for one company. For more, their number and one sentence for each."""
+    asked = _ranking(a.question)
+    lowest, over = asked["lowest"], asked["over_target"]
+    rows = _by_company(facts)
+    if over and not rows:
+        await a.code_sentence(templates.none_over_target(listed))
+    if over and rows:
+        await a.code_sentence(templates.over_target(listed, len(rows)), facts[:1])
+    elif len(rows) > 1:
+        await a.code_sentence(templates.upsides(listed, len(rows), lowest=lowest), facts[:1])
+    for key, row in rows.items():
+        cited = [row["upside"], row["price_target"], row["price"]]
+        values = (a.company_name(key), *(fact.label for fact in cited), row["price"].as_of)
+        sentence = (
+            templates.upside_row(*values)
+            if over or len(rows) > 1
+            else templates.highest_upside(listed, *values, lowest=lowest)
         )
+        await a.code_sentence(sentence, cited, labels=["calculated"])
 
 
 async def _rows(a: Answer, facts: Sequence[Fact], left_out: Sequence[str], listed: str) -> None:
     """One sentence for each company of the list."""
-    rows: dict[str, dict[str, Fact]] = {}
-    for fact in facts:
-        rows.setdefault(fact.company_key or "", {})[fact.type] = fact
-    rows = {key: row for key, row in rows.items() if "rating" in row}
+    rows = {key: row for key, row in _by_company(facts).items() if "rating" in row}
     if not rows:
         return
     first = next(iter(rows.values()))["rating"]

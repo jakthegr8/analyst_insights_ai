@@ -269,6 +269,28 @@ async def test_a_screen_for_the_highest_upside(files: FileStore) -> None:
     assert "ZZBK" not in str(answer)
 
 
+async def test_the_rows_of_a_ranking(files: FileStore) -> None:
+    rows = [
+        {"analyst_key": "an_01", "company_key": key, "rating_code": code(1), "price": price}
+        | {"price_target": 20.0, "industry": "Any", "as_of": "2025-09-26"}
+        for key, price in ((BANK, 40.0), (RAIL, 10.0), (PIPELINES, 20.001), (HOLDINGS, 25.0))
+    ]
+    await put_rows(files, "coverage.jsonl", rows)
+    await snapshot.refresh()
+
+    async def ranked(**asked: Any) -> list[str | None]:
+        held = current_snapshot()
+        answer = await lookups.highest_upside(held, "analyst", ANALYST, list_owner="firm", **asked)
+        return [fact.company_key for fact in answer.facts if fact.type == "upside"]
+
+    assert await ranked() == [RAIL]
+    assert await ranked(count=2) == [RAIL, PIPELINES]
+    assert await ranked(count=10) == [RAIL, PIPELINES, HOLDINGS]
+    assert await ranked(count=2, lowest=True) == [HOLDINGS, PIPELINES]
+    # A price just above the target counts, although its upside rounds to 0.0%.
+    assert await ranked(count=None, lowest=True, over_target=True) == [HOLDINGS, PIPELINES]
+
+
 @pytest.mark.parametrize(
     ("company_keys", "tickers", "named"),
     [

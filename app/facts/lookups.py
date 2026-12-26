@@ -657,9 +657,14 @@ async def highest_upside(
     analyst_key: str | None = None,
     groups: Collection[str] = (),
     ratings: Collection[str] = (),
+    count: int | None = 1,
+    lowest: bool = False,
+    over_target: bool = False,
 ) -> FactsAnswer:
-    """The row of the list with the highest upside. Never a restricted company.
+    """The rows of the list with the highest upsides, or the lowest, in this order. Never a
+    restricted company.
 
+    `count`: how many rows, None for all. `over_target`: only rows with a price above the target.
     The answer must not name a restricted company, so `left_out` stays empty.
     """
     restricted = snapshot.restricted_keys()
@@ -669,10 +674,12 @@ async def highest_upside(
         if row.company_key not in restricted
         and (not ratings or row.rating_code in ratings)
         and (upside := _upside(row)) is not None
+        # The prices, not the upside: that is rounded, and a price just above gives 0.0%.
+        and (not over_target or (row.price or 0) > (row.price_target or 0))
     ]
     facts = _Facts()
-    if upsides:
-        facts.add_row(max(upsides, key=lambda pair: pair[0])[1])
+    for _, row in sorted(upsides, key=lambda pair: pair[0], reverse=not lowest)[:count]:
+        facts.add_row(row)
     return FactsAnswer(facts)
 
 
