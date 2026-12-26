@@ -8,12 +8,13 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
 
-import { StreamEvent, Turn } from '../core/api.types';
+import { Brief, StreamEvent, Turn } from '../core/api.types';
 import { SessionService } from '../core/session.service';
 import { TurnStreamService } from '../core/turn-stream.service';
 import { AnswerModule } from '../shared/answer/answer.module';
 import {
   askAllReports,
+  brief,
   checks,
   conversation,
   CONVERSATION_ID,
@@ -85,14 +86,20 @@ describe('ChatComponent', () => {
     fixture.detectChanges();
   }
 
-  /** Opens the screen. `turns`: the conversation of the address, oldest turn first. */
-  async function show(turns?: Turn[]): Promise<void> {
+  /**
+   * Opens the screen. `turns`: the conversation of the address, oldest turn first. `reply`: the
+   * brief of the server. `null`: the call fails.
+   */
+  async function show(turns?: Turn[], reply: Brief | null = brief): Promise<void> {
     if (turns) query.next(convertToParamMap({ conversation: CONVERSATION_ID }));
     fixture = TestBed.createComponent(ChatComponent);
     page = fixture.nativeElement;
     await settle();
     http.expectOne('/api/starters?screen=ask').flush({ items: [starter] });
     http.expectOne('/api/conversations').flush({ items: [conversation] });
+    http
+      .expectOne('/api/brief')
+      .flush(reply, reply ? {} : { status: 500, statusText: 'Internal Server Error' });
     if (turns) http.expectOne(`/api/conversations/${CONVERSATION_ID}`).flush({ turns });
     await settle();
   }
@@ -314,6 +321,7 @@ describe('ChatComponent', () => {
     await settle();
     http.expectOne('/api/starters?screen=ask').flush({ items: [starter] });
     http.expectOne('/api/conversations').flush({ items: [conversation] });
+    http.expectOne('/api/brief').flush(brief);
     await settle();
     expect(text('conversation-loading')).toBe('Loading the conversation…');
     expect(parts('empty')).toEqual([]);
@@ -355,6 +363,63 @@ describe('ChatComponent', () => {
     expect(sent).toEqual(
       jasmine.objectContaining({ question: starter.text, suggestion_id: starter.suggestion_id }),
     );
+    stream.complete();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+  });
+
+  it('The brief on the empty ask screen: is read when the chat screen opens, and shows under the starters', async () => {
+    await show();
+    expect(text('brief')).toContain('Latest on my names');
+    expect(parts('brief-item').map((item) => item.querySelector('p')?.textContent)).toEqual(
+      brief.items.map((item) => item.text),
+    );
+    expect(parts('starters')[0].compareDocumentPosition(parts('brief')[0])).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('A question of the brief: is asked as a starter question is, in the chat view', async () => {
+    await show();
+    const chip = parts('brief-question')[0];
+    chip.focus();
+    chip.click();
+    await settle();
+    // The chip leaves the screen: the focus does not fall on the page body.
+    expect(document.activeElement).toBe(parts('question')[0]);
+    const sent = await accept(TURN_ID);
+    expect(sent).toEqual(
+      jasmine.objectContaining({
+        origin: 'ask',
+        conversation_id: null,
+        question: brief.items[0].question,
+        suggestion_id: undefined,
+      }),
+    );
+    expect(text('asked')).toBe(brief.items[0].question ?? '');
+    stream.complete();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+  });
+
+  it('The brief gives way to an answer: no panel while the chat screen shows a turn', async () => {
+    await show([turn()]);
+    expect(parts('asked').length).toBe(1);
+    expect(parts('brief')).toEqual([]);
+    // "New conversation" of the side bar is a link to `#/chat`.
+    query.next(convertToParamMap({}));
+    await settle();
+    expect(parts('brief').length).toBe(1);
+    http.expectNone('/api/brief'); // the brief was read once, when the screen opened
+  });
+
+  it('The brief cannot be loaded: the panel says so, and the rest of the chat screen works', async () => {
+    await show(undefined, null);
+    expect(text('brief-failed')).toBe('The brief could not be loaded.');
+    expect(parts('brief-item')).toEqual([]);
+    expect(parts('load-failed')).toEqual([]);
+    expect(parts('starters')[0].textContent).toContain(starter.text);
+    await ask(QUESTION);
+    await accept(TURN_ID);
+    expect(text('asked')).toBe(QUESTION);
     stream.complete();
     http.expectOne('/api/conversations').flush({ items: [conversation] });
   });

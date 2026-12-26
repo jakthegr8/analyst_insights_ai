@@ -491,6 +491,23 @@ paths:
         "401": { $ref: "#/components/responses/NotSignedIn" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/Invalid" }
+  /api/brief:
+    get:
+      tags: [coverage]
+      operationId: getBrief
+      summary: >
+        The brief on the "my names" of the user: the newest report and the
+        newest change of a rating, a price target, an estimate and a model
+        score, for each company. A lookup: no model runs, and code writes
+        every sentence. Newest first, at most 8 items.
+      responses:
+        "200":
+          description: The brief.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Brief" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/my-list:
     get:
       tags: [coverage]
@@ -866,10 +883,46 @@ components:
                 document_id: { type: string }
                 title: { type: string }
                 published_at: { type: string }
+    BriefItem:
+      type: object
+      additionalProperties: false
+      required: [kind, company_key, company_name, ticker, text, as_of, document_id, question]
+      properties:
+        kind: { enum: [new_report, rating_change, target_change, estimate_change, score_change] }
+        company_key: { type: string }
+        company_name: { type: string }
+        ticker: { type: string }
+        text: { type: string, description: One sentence that code wrote from the lists, the catalogue and the report boxes. }
+        as_of: { type: string, description: The date of the report, of the list row or of the score. }
+        document_id: { type: [string, "null"], description: The report to open. Null when the item comes from no report that the user may open. }
+        question: { type: [string, "null"], description: A question on the item, which a click asks. }
+      examples:
+        - kind: target_change
+          company_key: "ZZRL:XZZA"
+          company_name: Sample Rail Co.
+          ticker: ZZRL
+          text: "Sample Rail Co.: the price target changed from $36.00 to $38.00, as the report of 26 Sep 2025 states."
+          as_of: "2025-09-26"
+          document_id: RPT000124
+          question: Why did the price target on Sample Rail Co. change?
+    Brief:
+      type: object
+      additionalProperties: false
+      required: [has_names, items, restricted]
+      properties:
+        has_names: { type: boolean, description: False when the "my names" of the user are empty. }
+        items:
+          type: array
+          maxItems: 8
+          items: { $ref: "#/components/schemas/BriefItem" }
+        restricted:
+          description: The tickers of the "my names" that are restricted. Nothing else of them is shown.
+          type: array
+          items: { type: string }
     CoverageRow:
       type: object
       additionalProperties: false
-      required: [company_key, company_name, ticker, sector, restricted, rating_code, rating_name, price_target, previous_price_target, currency, last_report_at, last_report_id, analyst_key, analyst_name]
+      required: [company_key, company_name, ticker, sector, restricted, rating_code, rating_name, price_target, previous_price_target, currency, last_report_at, last_report_id, analyst_key, analyst_name, model_score]
       description: >
         One company on one analyst's list. When `restricted` is true, every
         field after it is null.
@@ -888,6 +941,7 @@ components:
         last_report_id: { type: [string, "null"] }
         analyst_key: { type: [string, "null"] }
         analyst_name: { type: [string, "null"] }
+        model_score: { type: [number, "null"], description: The score of the firm's quantitative model, between -1 and 1. Null when the model scores list has no row for the company. }
       examples:
         - company_key: "ZZBK:XZZA"
           company_name: Sample Bank Co.
@@ -903,12 +957,14 @@ components:
           last_report_id: null
           analyst_key: null
           analyst_name: null
+          model_score: null
     CoverageList:
       type: object
       additionalProperties: false
-      required: [as_of, rows, rating_mix, restricted_count, facets]
+      required: [as_of, model_scores_as_of, rows, rating_mix, restricted_count, facets]
       properties:
         as_of: { type: string, description: The newest `as_of` of the coverage list file. }
+        model_scores_as_of: { type: [string, "null"], description: The newest `as_of` of the model scores list. Null when no row that is shown has a score. }
         rows:
           type: array
           items: { $ref: "#/components/schemas/CoverageRow" }

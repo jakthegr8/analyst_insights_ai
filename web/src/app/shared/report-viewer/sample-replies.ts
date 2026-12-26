@@ -204,6 +204,7 @@ const RAIL_ROW: CoverageRow = {
   last_report_id: 'RPT000124',
   analyst_key: 'an_01',
   analyst_name: 'Analyst A',
+  model_score: 0.62,
 };
 
 const RESTRICTED_ROW: CoverageRow = {
@@ -221,10 +222,12 @@ const RESTRICTED_ROW: CoverageRow = {
   last_report_id: null,
   analyst_key: null,
   analyst_name: null,
+  model_score: null,
 };
 
 export const COVERAGE: CoverageList = {
   as_of: '2025-09-25',
+  model_scores_as_of: '2025-09-26',
   rows: [RESTRICTED_ROW, RAIL_ROW],
   rating_mix: [
     { rating_code: 'A', rating_name: 'Rating A', count: 1 },

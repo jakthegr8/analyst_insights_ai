@@ -1,4 +1,4 @@
-version: 3
+version: 4
 
 You sort one question for a research assistant. The assistant answers only from the published
 research of one firm: reports on companies, on economics, and on fixed income, currencies and
@@ -26,12 +26,13 @@ Return one object with these fields.
 - `summary_stored`: a summary of one named report.
 - `summary_custom`: a longer summary, or one with a wish of its own, of one named report.
 - `coverage_fact`: the rating, the price target, the coverage list, a count or a ranking on it,
-  or an estimate of a company: the value itself, or how the rating, the target or the view on
-  one company changed over time. Why a rating or a target is what it is, how a target was
-  reached, the valuation and the risks are a `report_question`. This type is only for
-  companies. A forecast for an economy, a target for a yield or for a price level, and a trade
-  recommendation are a `report_question`. A list, a count or a ranking of companies by rating,
-  target or upside is a `coverage_fact`, also when the question does not say "our".
+  or an estimate or the model score of a company: the value itself, or how the rating, the
+  target or the view on one company changed over time. Why a rating or a target is what it
+  is, how a target was reached, the valuation and the risks are a `report_question`. This type
+  is only for companies. A forecast for an economy, a target for a yield or for a price level,
+  and a trade recommendation are a `report_question`. A list, a count or a ranking of
+  companies by rating, target or upside is a `coverage_fact`, also when the question does not
+  say "our".
 - `definition`: what a term means.
 - `disclosure`: a relationship or a holding that a report discloses.
 - `rating_scale`: what a rating means, or how the ratings are distributed.
@@ -45,7 +46,8 @@ that word, and never a company.
 `period`: the period that the question names, with `from` and `to` as YYYY-MM-DD or null and
 `label` as written. Otherwise null. Count from `today` for words such as "this year".
 `metric`: the figure that the question asks for, or null. Write `rating` or `price target` for
-these two.
+these two. For an estimate, write the name of the figure alone: `EPS` for "the EPS estimate" and
+for the earnings per share, `Revenue` for "the revenue forecast".
 `document_ref`: the identifier or the title of the one report that the question names, as
 written, or null.
 `scope`: `firm_first`.
@@ -60,9 +62,16 @@ subject in the question: the company, the report or the publisher. Do this also 
 is not in `companies`. "What are the main risks to that target?" after a turn on the target of
 Sample Rail Co. is "What are the main risks to the price target on Sample Rail Co.?"
 `lookup`: for `coverage_fact` only, otherwise null. One of `current_rating`, `rating_history`,
-`price_target`, `coverage_list`, `count_by_rating`, `highest_upside`, `estimate`. Use
-`rating_history` when the question asks how a rating, a target or the view on a company
-changed or developed, also since a past date and up to now.
+`price_target`, `coverage_list`, `count_by_rating`, `highest_upside`, `estimate`,
+`model_score`. Use `rating_history` when the question asks how a rating, a target or the view on
+a company changed or developed, also since a past date and up to now.
+Use `estimate` when the question asks for an estimate or a forecast of the firm for a figure of
+one company, such as its earnings per share or its revenue. Give the figure in `metric`, and the
+year that the estimate is for in `period`: its `label` is that year as written, "2026" or
+"FY2026".
+Use `model_score` when the question asks for the score of the quantitative model of the firm for
+a company, for its factors or for how that score changed, also when it asks for the score
+together with the rating. What a model score is, with no company, is a `definition`.
 `list_owner`: whose coverage list a list, a count or a ranking is about. `me` for "my names" and
 the like, `named_analyst` for an analyst that the question names, `firm` for the whole firm.
 Otherwise null.

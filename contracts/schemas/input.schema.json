@@ -231,6 +231,66 @@
         }
       ]
     },
+    "estimate_row": {
+      "description": "One row of facts/estimates.jsonl: the estimate in force for one company, one metric and one period, and the value that it replaced. Equity research only. A store without the file has no estimate.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["company_key", "metric", "period", "value", "unit", "previous_value", "as_of"],
+      "properties": {
+        "company_key": { "$ref": "#/$defs/company_key" },
+        "metric": { "description": "The name as an answer prints it.", "type": "string", "minLength": 1, "maxLength": 40 },
+        "period": { "description": "A fiscal year or a quarter.", "type": "string", "pattern": "^(FY|Q[1-4] )[0-9]{4}$" },
+        "value": { "type": "number" },
+        "unit": { "enum": ["per_share", "millions"] },
+        "currency": { "description": "Null means the currency of the company's listing.", "type": ["string", "null"] },
+        "previous_value": { "description": "The value that this one replaced. Null when it replaced none.", "type": ["number", "null"] },
+        "previous_as_of": { "type": ["string", "null"] },
+        "as_of": { "$ref": "#/$defs/date" },
+        "source_document_id": { "description": "The report that states the estimate, when one is known.", "type": ["string", "null"] }
+      },
+      "examples": [{ "company_key": "ZZRL:XZZA", "metric": "EPS", "period": "FY2026", "value": 2.45, "unit": "per_share", "currency": null, "previous_value": 2.3, "previous_as_of": "2025-08-07", "as_of": "2025-09-26", "source_document_id": "RPT000124" }]
+    },
+    "model_score_row": {
+      "description": "One row of facts/model_scores.jsonl: what the firm's quantitative model gives one company. A score is between -1 and 1, and a higher score is more attractive to the model. It is a published value of the firm and not a rating. The names of the factors are data in this file. A store without the file has no score.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["company_key", "score", "change_1m", "change_3m", "factors", "as_of"],
+      "properties": {
+        "company_key": { "$ref": "#/$defs/company_key" },
+        "score": { "type": "number", "minimum": -1, "maximum": 1 },
+        "change_1m": { "description": "The change of the score over one month.", "type": ["number", "null"] },
+        "change_3m": { "description": "The change of the score over three months.", "type": ["number", "null"] },
+        "factors": {
+          "description": "The score of each factor, in the order in which an answer names them.",
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "score"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+              "score": { "type": "number", "minimum": -1, "maximum": 1 }
+            }
+          }
+        },
+        "as_of": { "$ref": "#/$defs/date" }
+      },
+      "examples": [{ "company_key": "ZZRL:XZZA", "score": 0.62, "change_1m": 0.05, "change_3m": 0.1, "factors": [{ "name": "Value", "score": 0.4 }, { "name": "Quality", "score": 0.7 }], "as_of": "2025-09-26" }]
+    },
+    "glossary_term": {
+      "description": "One entry of facts/ref/glossary.json, which is a JSON array. The firm's own definition of a term. A definition is data in this file: no model writes one. A store without the file has no term.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["term", "definition", "as_of"],
+      "properties": {
+        "term": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "aliases": { "description": "Other spellings of the term.", "type": "array", "items": { "type": "string" } },
+        "definition": { "description": "One to three sentences, shown as they are.", "type": "string", "minLength": 1, "maxLength": 600 },
+        "as_of": { "$ref": "#/$defs/date" }
+      },
+      "examples": [{ "term": "Upside", "aliases": ["upside to the price target"], "definition": "The gap between the price target and the share price, as a percentage of the share price.", "as_of": "2025-09-01" }]
+    },
     "starter_template": {
       "description": "One entry of facts/ref/templates.json, which is a JSON array. A starter is a suggested first question, filled from a template by code.",
       "type": "object",

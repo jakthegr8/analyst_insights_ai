@@ -142,6 +142,9 @@ place; the application never writes it.
 | `facts/entitlements.jsonl` | input `entitlement_row` | Engineer | Policy snapshot |
 | `facts/ref/rating_scale.json` | Array of input `rating` | Engineer | Loader; lookups; display |
 | `facts/ref/templates.json` | Array of input `starter_template` | Engineer | Starters |
+| `facts/estimates.jsonl` | Input `estimate_row`, one for each line. May be missing | Engineer | Lookups; the brief |
+| `facts/model_scores.jsonl` | Input `model_score_row`, one for each line. May be missing | Engineer | Lookups; the coverage list; the brief |
+| `facts/ref/glossary.json` | Array of input `glossary_term`. May be missing | Engineer | Definitions |
 | `facts/identity/accounts.json` | `{ "accounts": [ input account ] }` | `app/auth/accounts.py` only: the account tool, sign-in counters, password change | Sign-in |
 | `facts/user_lists/<user_key>.json` | `{ "company_keys": [ ... ] }` | Application | "My names" of a buy-side analyst |
 | `facts/catalog/documents.jsonl` | [loading](../contracts/schemas/loading.schema.json) `catalog_document` | Loader | Lookups; status check |
@@ -214,7 +217,7 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `decline.no_evidence` | The published research that you can read does not hold an answer to this question. |
 | `decline.no_evidence_report` | This report does not cover that. No answer is shown from outside the report. |
 | `decline.out_of_scope` | The assistant reports what was published. It gives no advice beyond the research. |
-| `decline.estimate` | Estimates are not in this release. Ask about a rating, a price target or what a report says. |
+| `decline.estimate` | The estimates list holds no estimate for this question. Ask about a rating, a price target or what a report says. |
 | `decline.personal_data` | The question holds an identity, bank or card number. Remove it and ask again. |
 | `decline.needs_clarification` | The question is not clear enough to answer. Name the company or the report. |
 | `decline.which_company` | More than one company matches. Which one do you mean? |

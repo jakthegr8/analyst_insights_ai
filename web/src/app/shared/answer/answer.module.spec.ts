@@ -26,6 +26,7 @@ import { AnswerModule } from './answer.module';
     <aia-sources [sources]="sources" [active]="1" (openReport)="seen.push($event.no)"></aia-sources>
     <aia-checks [checks]="checks"></aia-checks>
     <aia-suggestions [items]="starters" (pick)="seen.push($event.suggestion_id)"></aia-suggestions>
+    <aia-brief [brief]="null" [failed]="false" [busy]="false" (ask)="seen.push($event)"></aia-brief>
   `,
 })
 class HostComponent {
@@ -37,7 +38,7 @@ class HostComponent {
 }
 
 describe('AnswerModule', () => {
-  it('gives the five shared parts with the inputs and outputs of the specification', async () => {
+  it('gives the shared parts with the inputs and outputs of the specification', async () => {
     await TestBed.configureTestingModule({
       declarations: [HostComponent],
       imports: [AnswerModule],
@@ -46,7 +47,7 @@ describe('AnswerModule', () => {
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
-    for (const part of ['ask-box', 'turn', 'sources', 'checks', 'suggestions']) {
+    for (const part of ['ask-box', 'turn', 'sources', 'checks', 'suggestions', 'brief']) {
       expect(page.querySelector(`aia-${part}`)).withContext(part).not.toBeNull();
     }
   });

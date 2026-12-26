@@ -1,0 +1,63 @@
+@if (shown) {
+  <section aria-labelledby="aia-brief-heading" data-testid="brief">
+    <h2 id="aia-brief-heading">Latest on my names</h2>
+    @if (failed) {
+      <p data-testid="brief-failed">The brief could not be loaded.</p>
+    } @else if (brief) {
+      @if (!brief.has_names) {
+        <p data-testid="brief-empty">
+          Your list "My names" is empty.
+          <a href="#/coverage">Coverage and ratings</a>
+        </p>
+      }
+      @if (brief.items.length) {
+        <ul>
+          @for (item of brief.items; track $index) {
+            <li data-testid="brief-item">
+              <span class="meta">{{ item.as_of | aiaUtc }}</span>
+              <div>
+                <p>{{ item.text }}</p>
+                @if (item.question || item.document_id) {
+                  <div class="chips">
+                    @if (item.question; as question) {
+                      <button
+                        type="button"
+                        data-testid="brief-question"
+                        [attr.aria-disabled]="busy"
+                        (click)="choose(question)"
+                      >
+                        <svg
+                          class="spark"
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                          fill="currentColor"
+                        >
+                          <!-- Two sparkles: a large one and a small one. -->
+                          <path d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z" />
+                          <path d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z" />
+                        </svg>
+                        <span>{{ question }}</span>
+                      </button>
+                    }
+                    @if (item.document_id; as id) {
+                      <a class="open" data-testid="brief-report" [href]="reportLink(id)">
+                        Open the report
+                      </a>
+                    }
+                  </div>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+      @for (ticker of brief.restricted; track ticker) {
+        <p class="meta restricted" data-testid="brief-restricted">
+          {{ ticker }}: restricted, not shown
+        </p>
+      }
+    }
+  </section>
+}

@@ -21,6 +21,9 @@ from app.models.input import (
     Company,
     CoverageRow,
     EntitlementRow,
+    EstimateRow,
+    GlossaryTerm,
+    ModelScoreRow,
     PublishingRecord,
     Rating,
     RestrictedRow,
@@ -149,6 +152,30 @@ def test_no_password_is_written_in_a_fixture() -> None:
 
 
 # --- The lists ----------------------------------------------------------------
+
+
+def test_the_three_added_lists_are_valid() -> None:
+    companies = {row["company_key"] for row in _rows(FACTS / "companies.jsonl")}
+    restricted = {row["company_key"] for row in _rows(FACTS / "restricted.jsonl")}
+    estimates = [EstimateRow.model_validate(row) for row in _rows(FACTS / "estimates.jsonl")]
+    scores = [ModelScoreRow.model_validate(row) for row in _rows(FACTS / "model_scores.jsonl")]
+    glossary = [
+        GlossaryTerm.model_validate(row)
+        for row in json.loads((FACTS / "ref" / "glossary.json").read_text())
+    ]
+
+    assert {row.company_key for row in estimates} <= companies
+    assert {row.company_key for row in scores} <= companies
+    # For the rule on a restricted company: each list holds a value that must not show.
+    assert restricted & {row.company_key for row in estimates}
+    assert restricted & {row.company_key for row in scores}
+    # An estimate that replaced another value, and one that replaced none.
+    assert any(row.previous_value not in (None, row.value) for row in estimates)
+    assert any(row.previous_value is None for row in estimates)
+    # A company with a rating and no score: the answer and the screen say so.
+    assert companies - {row.company_key for row in scores}
+    assert len({row.company_key for row in scores}) == len(scores)
+    assert len({term.term.casefold() for term in glossary}) == len(glossary)
 
 
 def test_the_lists_are_valid() -> None:

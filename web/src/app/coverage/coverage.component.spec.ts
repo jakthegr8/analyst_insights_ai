@@ -79,6 +79,7 @@ describe('CoverageComponent', () => {
       'Not shown',
       'Not shown',
       'Not shown',
+      'Not shown',
     ]);
     expect(open_).toEqual([
       'Sample Rail Co.',
@@ -87,6 +88,7 @@ describe('CoverageComponent', () => {
       'Rating A',
       '$36.00',
       '$34.00',
+      '0.62',
       '26 Sep 2025',
       'Analyst A',
     ]);
@@ -216,6 +218,39 @@ describe('CoverageComponent', () => {
   it('The footer: gives the date of the coverage list', fakeAsync(() => {
     open();
     expect(page(fixture).text('coverage-footer')).toContain('25 Sep 2025');
+  }));
+
+  it('A model score beside the rating: two decimal places, a dash, and the footer line', fakeAsync(() => {
+    const [restricted, rail] = COVERAGE.rows;
+    const rows = [restricted, rail, { ...rail, model_score: -0.2 }, { ...rail, model_score: null }];
+    doubles.api.getCoverage.and.returnValue(of({ ...COVERAGE, rows }));
+    open();
+    const headings = Array.from(fixture.nativeElement.querySelectorAll('thead th') as HTMLElement[]);
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      'Company',
+      'Ticker',
+      'Sector',
+      'Rating',
+      'Target',
+      'Previous target',
+      'Model score',
+      'Last report',
+      'Analyst',
+    ]);
+    expect(page(fixture).texts('model-score')).toEqual(['Not shown', '0.62', '-0.20', '–']);
+    expect(page(fixture).text('model-scores-note')).toBe(
+      'Model scores of 26 Sep 2025. A model score is between -1 and 1. It is a value of the ' +
+        "firm's quantitative model and not a rating.",
+    );
+    // The screen gives the two values and no opinion on them.
+    expect(page(fixture).everything()).not.toMatch(/agree|differ|in line|contradict/i);
+  }));
+
+  it('A model score beside the rating: no footer line without a date of the scores', fakeAsync(() => {
+    doubles.api.getCoverage.and.returnValue(of({ ...COVERAGE, model_scores_as_of: null }));
+    open();
+    expect(page(fixture).has('model-scores-note')).toBeFalse();
+    expect(page(fixture).has('coverage-footer')).toBeTrue();
   }));
 
   it('A call fails: a fixed text and a retry', fakeAsync(() => {

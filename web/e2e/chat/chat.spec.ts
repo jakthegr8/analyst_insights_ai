@@ -510,3 +510,25 @@ test('The Motion switch: stops the blink of the large mark, and the browser keep
     await expect(toggle).toBeHidden();
   });
 });
+
+test('The brief on the empty ask screen: the chat view shows it under the starter questions', async ({
+  page,
+}) => {
+  await openChat(page, 'p01'); // the companies of Analyst A are the "my names" of p01
+  const panel = page.getByRole('region', { name: 'Latest on my names' });
+  await expect(panel).toBeVisible();
+  const reply = await page.request.get('/api/brief');
+  const { items } = (await reply.json()) as { items: { text: string }[] };
+  expect(items.length).toBeGreaterThan(1);
+  await expect(page.getByTestId('brief-item').locator('p')).toHaveText(
+    items.map((item) => item.text),
+  );
+  await expect(page.getByTestId('brief-restricted')).toHaveText(['ZZPL: restricted, not shown']);
+  const starters = await page.getByTestId('starters').boundingBox();
+  const brief = await panel.boundingBox();
+  expect(brief!.y).toBeGreaterThan(starters!.y + starters!.height);
+  // The keyboard reaches the last question of the brief, in the scroll box of the empty screen.
+  const last = page.getByTestId('brief-question').last();
+  await last.focus();
+  await expect(last).toBeInViewport();
+});

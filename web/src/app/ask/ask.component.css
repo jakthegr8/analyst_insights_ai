@@ -120,6 +120,11 @@ aia-suggestions {
   margin-top: 32px;
 }
 
+/* The brief stands under the line of the empty screen. */
+aia-brief {
+  margin-top: 28px;
+}
+
 aside {
   flex: 1 1 340px;
   min-width: 0;

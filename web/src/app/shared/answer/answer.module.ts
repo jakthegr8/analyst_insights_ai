@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { InViewModule } from '../../core/in-view.directive';
 import { PagerModule } from '../../core/pager.component';
 import { AskBoxComponent } from './ask-box.component';
+import { BriefComponent } from './brief.component';
 import { ChecksComponent } from './checks.component';
 import { SourcesComponent } from './sources.component';
 import { SuggestionsComponent } from './suggestions.component';
@@ -18,6 +19,7 @@ const PARTS = [
   SourcesComponent,
   ChecksComponent,
   SuggestionsComponent,
+  BriefComponent,
   MicComponent,
   ReadAloudComponent,
   UtcPipe,

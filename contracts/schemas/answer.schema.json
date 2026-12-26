@@ -26,7 +26,7 @@
         "scope": { "enum": ["firm_first", "external_first"] },
         "time_intent": { "enum": ["current", "history"] },
         "standalone_question": { "description": "The question rewritten so that it needs no earlier turn.", "type": "string", "minLength": 1, "maxLength": 2000 },
-        "lookup": { "description": "Mandatory for the type coverage_fact.", "enum": ["current_rating", "rating_history", "price_target", "coverage_list", "count_by_rating", "highest_upside", "estimate", null] },
+        "lookup": { "description": "Mandatory for the type coverage_fact.", "enum": ["current_rating", "rating_history", "price_target", "coverage_list", "count_by_rating", "highest_upside", "estimate", "model_score", null] },
         "list_owner": { "description": "Whose coverage list a count or a screen runs on.", "enum": ["me", "named_analyst", "firm", null] },
         "analyst_ref": { "description": "An analyst the question names, as written.", "type": ["string", "null"] },
         "sectors": { "description": "The sectors or industries that the question limits the coverage list to, as the prompt names them. Empty when it names none.", "type": "array", "items": { "type": "string" } },
@@ -70,7 +70,7 @@
               "kind": { "enum": ["search", "lookup"] },
               "question": { "description": "The search question of a search step.", "type": ["string", "null"] },
               "companies": { "type": "array", "items": { "type": "string" } },
-              "lookup": { "enum": ["current_rating", "rating_history", "price_target", "coverage_list", "count_by_rating", "highest_upside", null] },
+              "lookup": { "enum": ["current_rating", "rating_history", "price_target", "coverage_list", "count_by_rating", "highest_upside", "estimate", "model_score", null] },
               "depends_on": { "type": "array", "items": { "type": "string" } }
             }
           }
@@ -92,11 +92,12 @@
       "required": ["fact_id", "type", "company_key", "value", "unit", "currency", "period", "as_of", "label", "source"],
       "properties": {
         "fact_id": { "type": "string", "pattern": "^f[0-9]{1,3}$" },
-        "type": { "description": "count: the rows of one rating on a list, with `rating_code`. total_rated: the rows of a list whose rating has `rated` true.", "enum": ["rating", "previous_rating", "price_target", "previous_price_target", "price", "upside", "horizon", "count", "total_rated", "report_count"] },
+        "type": { "description": "count: the rows of one rating on a list, with `rating_code`. total_rated: the rows of a list whose rating has `rated` true. estimate and previous_estimate: a row of the estimates list, with `metric` and `period`. model_score: the score of the firm's quantitative model. model_factor: the score of one factor of it, with its name in `metric`. model_change: the change of the score over the months in `period`. definition: a term of the glossary in `value` and its definition in `label`.", "enum": ["rating", "previous_rating", "price_target", "previous_price_target", "price", "upside", "horizon", "count", "total_rated", "report_count", "estimate", "previous_estimate", "model_score", "model_factor", "model_change", "definition"] },
         "rating_code": { "description": "For the type count: the rating that was counted. Otherwise null or absent.", "type": ["string", "null"] },
+        "metric": { "description": "For an estimate: its metric. For a model factor: its name. Otherwise null or absent.", "type": ["string", "null"] },
         "company_key": { "type": ["string", "null"] },
-        "value": { "description": "A number, a rating code, or for a horizon its words.", "type": ["number", "string"] },
-        "unit": { "enum": ["per_share", "percent", "count", null] },
+        "value": { "description": "A number, a rating code, for a horizon its words, or for a definition its term.", "type": ["number", "string"] },
+        "unit": { "enum": ["per_share", "millions", "percent", "count", null] },
         "currency": { "type": ["string", "null"] },
         "period": { "type": ["string", "null"] },
         "as_of": { "$ref": "input.schema.json#/$defs/date" },
@@ -106,7 +107,7 @@
           "additionalProperties": false,
           "required": ["kind", "document_id", "page", "input_fact_ids"],
           "properties": {
-            "kind": { "enum": ["coverage_list", "report_box", "catalogue", "calculation"] },
+            "kind": { "enum": ["coverage_list", "report_box", "catalogue", "calculation", "estimates_list", "model_scores", "glossary"] },
             "document_id": { "type": ["string", "null"] },
             "page": { "type": ["integer", "null"] },
             "input_fact_ids": { "description": "For a calculation: the facts it used.", "type": "array", "items": { "type": "string" } }

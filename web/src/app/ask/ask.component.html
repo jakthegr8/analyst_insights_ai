@@ -76,6 +76,12 @@
       } @empty {
         @if (!talk.loading) {
           <p data-testid="empty">Ask a question to start. The answer shows here.</p>
+          <aia-brief
+            [brief]="talk.brief"
+            [failed]="talk.briefFailed"
+            [busy]="talk.busy || talk.held"
+            (ask)="talk.ask($event, true)"
+          ></aia-brief>
         }
       }
     </div>

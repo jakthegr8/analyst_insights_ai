@@ -39,6 +39,7 @@ S7 builds these. S8 uses them and changes none.
 | `aia-sources` | `sources`, `active` | `openReport`, `choose` (the number of a source), `leave` (Escape on a source) | The source list, one box for each report: its title, kind, date and analyst, a row for each passage with number, pages and quote, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
 | `aia-checks` | `checks` | | The five lines of "Checks on this turn", each with one line that says what the check does. `checkSummary` gives the result in one line |
 | `aia-suggestions` | `items`, `ended` (false while the turn runs) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions". The look of the switch is the class `aia-switch` of `styles.css` |
+| `aia-brief` | `brief` (null when it is not there), `failed`, `busy` | `ask` with the text | The panel "Latest on my names" of an ask screen with no turn: each item with its date, its sentence, its question as a chip and a link to its report. The screen loads the brief. Its `data-testid` values are `brief`, `brief-item`, `brief-question`, `brief-report`, `brief-empty`, `brief-restricted` and `brief-failed` |
 | `aia-report-viewer` (S8) | `document_id`, `page`, `highlight`, `startedFile` (not required: a request for the file that the screen started before the viewer was on the page) | `pageChange` | The PDF of the report, opened at a page. It takes the reply of `startedFile` once, for its first load of that report, and asks `ReportFilesService` itself for every other load and for "Try again" |
 | `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, stop, ask again, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, the wait after too many questions, and the conversation in the address. `#/ask` and `#/chat` use it |
 | `ConversationListService` | | The conversations of the user | Reads `listConversations` once for all readers, and forgets the list at sign-out |
@@ -855,7 +856,7 @@ those calls a page of the server when a list passes some hundreds of rows.`
 ### Requirement: The coverage screen shows the list and never a restricted value
 
 The screen SHALL load `getCoverage` and show the rating mix, the filters and the table: company,
-ticker, sector, rating, target, previous target, last report and analyst.
+ticker, sector, rating, target, previous target, model score, last report and analyst.
 
 #### Scenario: A restricted row
 
@@ -879,6 +880,55 @@ ticker, sector, rating, target, previous target, last report and analyst.
 
 - **WHEN** the list is shown
 - **THEN** the footer gives the date of the coverage list from `as_of`
+
+#### Scenario: A model score beside the rating
+
+- **WHEN** a row has a `model_score`
+- **THEN** the column "Model score" shows it with two decimal places, beside the rating
+- **AND** a row with null shows a dash, and a restricted row "Not shown"
+- **AND** when `model_scores_as_of` is not null, the footer gives that date and the line "A model
+  score is between -1 and 1. It is a value of the firm's quantitative model and not a rating."
+- **AND** nothing on the screen says whether a rating and a score agree
+
+### Requirement: The ask screen opens with the brief on "my names"
+
+The ask screen SHALL load `getBrief` when it opens, in the classic view and in the chat view.
+While the screen shows no turn, the panel "Latest on my names" shows the items under the starter
+questions: the date, the sentence, a link to the report when the item has a `document_id`, and
+the question of the item as a chip with the look of a starter. The panel is one shared part,
+`aia-brief`, so that each view stays removable. It shows nothing that the server did not send.
+
+#### Scenario: The brief on the empty ask screen
+
+- **WHEN** the ask screen opens and `getBrief` returns items
+- **THEN** the panel "Latest on my names" lists them in the order of the reply, each with its date
+
+#### Scenario: A question of the brief
+
+- **WHEN** the user chooses the question of an item
+- **THEN** the question is asked, as a starter question is
+
+#### Scenario: The list of the user is empty
+
+- **WHEN** `has_names` is false
+- **THEN** the panel shows the line 'Your list "My names" is empty.' with a link to the coverage
+  screen, and no item
+
+#### Scenario: A restricted name in the brief
+
+- **WHEN** `restricted` holds a ticker
+- **THEN** the panel shows that ticker with the words "restricted, not shown" and nothing else
+  of the company
+
+#### Scenario: The brief gives way to an answer
+
+- **WHEN** the screen shows a turn
+- **THEN** the panel is not shown
+
+#### Scenario: The brief cannot be loaded
+
+- **WHEN** `getBrief` fails
+- **THEN** the panel shows "The brief could not be loaded." and the rest of the screen works
 
 ### Requirement: The view goes to what changed
 

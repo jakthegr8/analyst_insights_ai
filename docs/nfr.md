@@ -91,7 +91,7 @@ In the first release every speed target is at the 95th percentile at pilot load:
 | NFR-017 | 5,000 to 15,000 new reports a year | None with a fixed corpus (question Q100, default). As written if new reports load |
 | NFR-018 | 40,000 reports in 33 hours | 5,000 reports in about 4.2 hours at 1,200 documents an hour (assumption) |
 | NFR-019 | 240 GB of records a year | 9.6 GB a year; 67 GB after 7 years |
-| NFR-020 | Estimate rows and rating rows | Rating and price target rows only. Estimates are not loaded |
+| NFR-020 | Estimate rows and rating rows | Rating and price target rows, and since 26 December 2026 the rows of the estimates list and of the model scores list when a store has them |
 | NFR-024, NFR-048, NFR-118 | A primary search service and a standby in a second region | One service: 3 replicas × 1 partition. No standby |
 | NFR-025 | Service back within 4 hours | Holds for every failure except the loss of the region. On a region loss the search paths stop until the region returns or the index is rebuilt from the passage files. The time for that rebuild is to be set in the first rebuild drill |
 | NFR-029 | Single sign-on | Accounts kept by the application (owner decision, question Q97). NFR-133 to NFR-136 replace it. Corporate network only, as written |

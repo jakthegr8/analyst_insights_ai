@@ -59,7 +59,7 @@ test('The end-to-end run: sign-in, ask, one report, both searches and coverage',
     await page.goto('/#/coverage');
     const row = page.getByTestId('coverage-row').filter({ hasText: 'Sample Bank Co.' });
     await expect(row).toContainText('Restricted');
-    await expect(row.getByText('Not shown')).toHaveCount(4);
+    await expect(row.getByText('Not shown')).toHaveCount(5);
     await expect(
       page.getByTestId('coverage-row').filter({ hasText: 'Sample Rail Co.' }),
     ).toContainText('38.00');

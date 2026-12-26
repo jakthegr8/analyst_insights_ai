@@ -146,16 +146,39 @@ async def _list_facts(a: Answer, lookup: str, router: RouterOutput) -> tuple[lis
     return a.add_facts(facts), [row.ticker for row in coverage.rows if row.restricted], listed
 
 
+# The lookups on one company. Every other lookup is on a list.
+_ON_A_COMPANY = ("current_rating", "price_target", "rating_history", "estimate", "model_score")
+_YEAR = re.compile(r"(?<!\d)\d{4}(?!\d)")
+
+
+async def _company_facts(
+    a: Answer, lookup: str, key: str, asked: RouterOutput | None = None
+) -> list[Fact]:
+    """The facts of a lookup on one company, on the facts card.
+
+    `asked`: the router output of a question for an estimate. Its metric and the year of its
+    period choose the rows. A step of a plan gets every row: its question may name the metric
+    and the period of another step.
+    """
+    named: dict[str, Any] = {}
+    if lookup == "estimate" and asked:
+        year = _YEAR.search(asked.period.label) if asked.period else None
+        named = {"metric": asked.metric, "year": year and year[0]}
+    if lookup == "model_score":
+        await _in_force(a, key)  # the rating and the target stand first, also on the facts card
+    found = await getattr(lookups, lookup)(a.snapshot, a.user.role, key, **named)
+    return a.add_facts(found.facts)
+
+
 async def step_facts(
     a: Answer, lookup: str, company_keys: Sequence[str], router: RouterOutput
 ) -> None:
     """A lookup step of a plan: its facts go on the facts card."""
     if not a.reads_equity():
         return
-    if lookup in ("current_rating", "price_target", "rating_history"):
+    if lookup in _ON_A_COMPANY:
         for key in company_keys:
-            found = await getattr(lookups, lookup)(a.snapshot, a.user.role, key)
-            a.add_facts(found.facts)
+            await _company_facts(a, lookup, key)
         return
     facts, _, listed = await _list_facts(a, lookup, router)
     # The support check reads this: no fact says which list it is of, or that it is the highest.
@@ -171,20 +194,28 @@ async def answer(a: Answer, router: RouterOutput) -> None:
     if not a.reads_equity():
         raise declined("no_evidence")
     lookup = router.lookup
-    if lookup == "estimate":
-        raise Declined("no_evidence", texts.text("decline.estimate"))
     await a.status("lookup")
     with a.timed("lookup"):
-        if lookup in ("current_rating", "price_target", "rating_history"):
+        if lookup in _ON_A_COMPANY:
             if not a.company_keys:
                 raise declined("needs_clarification")
+            without = []
             for key in a.company_keys:
-                found = await getattr(lookups, lookup)(a.snapshot, a.user.role, key)
-                facts = a.add_facts(found.facts)
+                facts = await _company_facts(a, lookup, key, router)
                 if lookup == "rating_history":
                     await _history(a, key, facts)
+                elif lookup == "estimate":
+                    await _estimates(a, key, facts)
+                    if not facts:
+                        without.append(a.company_name(key))
+                elif lookup == "model_score":
+                    await _model_score(a, key, facts)
                 else:
                     await _current(a, key, facts)
+            if lookup == "estimate" and not a.released:
+                raise Declined("no_evidence", texts.text("decline.estimate"))
+            for name in without:
+                await a.code_sentence(templates.no_estimate(name))
         else:
             facts, left_out, listed = await _list_facts(a, str(lookup), router)
             if not facts and (router.sectors or router.ratings):
@@ -204,6 +235,44 @@ async def answer(a: Answer, router: RouterOutput) -> None:
 
 def _by_type(facts: Sequence[Fact]) -> dict[str, Fact]:
     return {fact.type: fact for fact in facts}
+
+
+async def _estimates(a: Answer, key: str, facts: Sequence[Fact]) -> None:
+    """One sentence for each row, and one after it for the value that the row replaced."""
+    company = a.company(key)
+    name = company.name if company else key.partition(":")[0]  # as the specification writes it
+    row: Fact | None = None
+    for fact in facts:
+        if fact.type == "estimate":
+            row = fact
+            sentence = templates.estimate(
+                fact.metric or "", name, fact.period or "", fact.label, fact.as_of
+            )
+        else:
+            # The lookup dates a value before with its row when the row gives it no date.
+            dated = row is None or fact.as_of != row.as_of
+            sentence = templates.estimate_before(fact.label, fact.as_of if dated else None)
+        await a.code_sentence(sentence, [fact])
+
+
+async def _model_score(a: Answer, key: str, facts: Sequence[Fact]) -> None:
+    """The rating and the target, then the score with its factors and its changes: two published
+    values side by side. No sentence here compares them, or says what follows from them."""
+    name = a.company_name(key)
+    await _say_in_force(a, name, await _in_force(a, key))
+    score = _by_type(facts).get("model_score")
+    if score is None:
+        await a.code_sentence(templates.no_model_score(name))
+        return
+    await a.code_sentence(templates.model_score(name, score.label, score.as_of), [score])
+    factors = [fact for fact in facts if fact.type == "model_factor"]
+    if factors:
+        named = [(fact.metric or "", fact.label) for fact in factors]
+        await a.code_sentence(templates.model_factors(named), factors)
+    changes = [fact for fact in facts if fact.type == "model_change"]
+    if changes:
+        over = [(fact.period or "", fact.label) for fact in changes]
+        await a.code_sentence(templates.model_changes(over), changes)
 
 
 async def _current(a: Answer, key: str, facts: Sequence[Fact]) -> None:

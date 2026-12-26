@@ -355,6 +355,11 @@ aia-suggestions {
   border-color: var(--aia-brand);
 }
 
+/* The brief stands under the starters, with the room of a heading above it. */
+.hello aia-brief {
+  margin-top: 20px;
+}
+
 [aria-disabled='true'] {
   cursor: not-allowed;
 }

@@ -33,18 +33,21 @@ every way a turn ends: answered, declined or stopped.
 | C2 | Find reports by topic | One hybrid query on key points, summaries and titles | Code: `report_hit` blocks |
 | D | The stored summary of one report | The summary passage | Code: the stored text |
 | E | A longer summary of one report | The whole report, up to 60,000 tokens | Writer |
-| F | A coverage fact | The coverage list and the report boxes | Code: sentences from templates |
+| F | A coverage fact, an estimate or a model score | The coverage list, the report boxes, the estimates list and the model scores list | Code: sentences from templates |
+| G | A definition of a term that the glossary holds | The glossary | Code: the stored definition |
 | H | Small talk; a sensitive question | None | Code: a fixed reply or a decline |
 | I | A question on one report | The whole report, up to 60,000 tokens | Writer |
 
-Path G, the glossary, is off.
+Path G runs only for a question that names a term of the glossary. Every other definition runs
+path A.
 
 The router type chooses the path. A turn with a scope or an action does not ask the router for
 the path.
 
 | Router type | Path | Note |
 |---|---|---|
-| `report_question`, `definition`, `rating_scale` | A | |
+| `report_question`, `rating_scale` | A | |
+| `definition` | G, else A | Path G when the question names a term or an alias of the glossary |
 | `disclosure` | A | The query admits the content type `disclosure` |
 | `multi_step` | B | |
 | `find_by_attributes` | C1 | |
@@ -757,7 +760,8 @@ research gets no coverage fact: [13-users-and-entitlements.md](13-users-and-enti
 | `coverage_list` | The rows of the list of the user, a named analyst or the firm |
 | `count_by_rating` | The count per rating on a list: one fact of the type `count` per rating, with its `rating_code`, and one fact `total_rated`. A rating with `rated` false is not in "total rated" |
 | `highest_upside` | The row with the highest upside, by the same formula, with the price and its date. A row with no price or no target is left out |
-| `estimate` | The fixed decline `decline.estimate` |
+| `estimate` | The rows of the estimates list: see "An estimate comes from the estimates list" |
+| `model_score` | The rating and the target of the coverage list, then the score of the model scores list: see "The model score stands beside the rating, with no verdict" |
 
 A list, a count or a ranking SHALL keep the sectors, industries and ratings that the question
 names. The router gives them in `sectors` and `ratings`, from the names that its prompt holds, and
@@ -853,6 +857,98 @@ starts with "No". A question that states neither gets neither word.
 
 - **WHEN** a user with no linked analyst and an empty list asks about "my names"
 - **THEN** the turn declines with `needs_clarification`, and the text says where the list is kept
+
+### Requirement: An estimate comes from the estimates list
+
+For the lookup `estimate`, code SHALL answer from `facts/estimates.jsonl`, for a user whose role
+may read equity research. The rows are those of the company, of the metric that the router gives
+in `metric` when it gives one, with the case ignored, and of the year that the label of its
+`period` holds when it holds one. The rows are answered in the order of the file, and at most 8.
+
+Each row gives one sentence with the metric, the period, the value and the date of the row: "The
+EPS estimate for Sample Rail Co. for FY2026 is $2.45, as of 26 Sep 2025." A row whose
+`previous_value` differs from its value gives a second sentence with that value, and with
+`previous_as_of` when the row has it. Code writes each value: an amount per share as a price
+target is written, and an amount in millions with the word "million". The fact has the type
+`estimate` or `previous_estimate`, with `metric` and `period`. Its source is the report of
+`source_document_id` when the user can open that report, and the estimates list otherwise. A
+report that names a restricted company is not opened.
+
+A question that names no company ends with `needs_clarification`. A question with no row left
+ends with the fixed decline `decline.estimate`. When the question names more than one company and
+one of them has no row left, a last sentence says so: "The estimates list holds no such estimate
+for <company>." A restricted company shows no value, as for its rating.
+
+#### Scenario: An estimate and the value before
+
+- **WHEN** a user asks "What is the EPS estimate for Sample Rail Co. for 2026?"
+- **THEN** the answer gives the value of the estimates list with its date
+- **AND** a second sentence gives the value that it replaced
+
+#### Scenario: No estimate for the company
+
+- **WHEN** the estimates list holds no row for the company of the question
+- **THEN** the turn ends with the fixed decline `decline.estimate`
+
+#### Scenario: An estimate of a restricted company
+
+- **WHEN** a user asks for an estimate of a restricted company
+- **THEN** no value of the estimates list is shown
+
+### Requirement: The model score stands beside the rating, with no verdict
+
+For the lookup `model_score`, code SHALL answer for each company of the question, for a user
+whose role may read equity research. First the rating and the price target of the coverage list
+with its date, in the sentence of `current_rating`. Then the score of `facts/model_scores.jsonl`:
+one sentence with the score and its date, one with the score of each factor in the order of the
+row, and one with the change over one month and over three months, for each that the row has.
+A score is written with two decimal places, and a change with its sign: "0.62", "-0.20", "+0.05".
+The facts have the types `model_score`, `model_factor` with the name of the factor in `metric`,
+and `model_change` with "1 month" or "3 months" in `period`. Their source is the model scores
+list: one source for the row of a company, and not one for each value.
+
+The answer SHALL hold no sentence that compares the rating with the score. It does not say that
+they agree or that they differ, and it gives no advice. Two published values of the firm stand
+side by side, each with its source and its date.
+
+A company with no row in the model scores list gets the rating and the target, and the sentence
+"The model scores list has no score for <company>." A restricted company shows no value, as for
+its rating.
+
+#### Scenario: A rating and a model score
+
+- **WHEN** a user asks "What is the model score of Sample Rail Co.?"
+- **THEN** the answer gives the rating and the target of the coverage list, then the score with
+  its date, then the score of each factor
+- **AND** no sentence says whether the rating and the score agree
+
+#### Scenario: A company with no model score
+
+- **WHEN** the model scores list holds no row for the company of the question
+- **THEN** the answer gives the rating and the target, and says that the list has no score
+
+### Requirement: A definition comes from the glossary first
+
+For the router type `definition`, code SHALL look in the question for a term or an alias of
+`facts/ref/glossary.json`, as whole words and with the case ignored. A term inside a longer term
+that also matched does not count. For each entry found, in the order of the file, the answer is
+its definition as stored, with the glossary and the date of the entry as the source. The fact has
+the type `definition`, the term in `value` and the definition in `label`. With more than one entry
+found, the term and a colon stand before each definition. No model writes or rewords a
+definition, and the writer is not called.
+
+With no entry found, the turn runs path A as before.
+
+#### Scenario: A term of the glossary
+
+- **WHEN** a user asks "What does upside mean?"
+- **THEN** the answer is the definition of the glossary as stored
+- **AND** its source is the glossary with the date of the entry
+
+#### Scenario: A term that the glossary lacks
+
+- **WHEN** a user asks for the meaning of a term that the glossary does not hold
+- **THEN** the turn searches the reports, on path A
 
 ### Requirement: A question on one report is answered from that report only
 

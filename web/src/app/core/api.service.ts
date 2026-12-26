@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  Brief,
   CompanyOptionList,
   Conversation,
   ConversationList,
@@ -135,6 +136,10 @@ export class ApiService {
 
   getCoverage(query: CoverageQuery = {}): Observable<CoverageList> {
     return this.http.get<CoverageList>('/api/coverage', { params: given(query) });
+  }
+
+  getBrief(): Observable<Brief> {
+    return this.http.get<Brief>('/api/brief');
   }
 
   getMyList(): Observable<MyList> {

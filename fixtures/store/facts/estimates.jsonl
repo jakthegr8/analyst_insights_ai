@@ -1,0 +1,6 @@
+{"company_key": "ZZRL:XZZA", "metric": "EPS", "period": "FY2025", "value": 2.10, "unit": "per_share", "currency": "USD", "previous_value": 2.00, "previous_as_of": "2025-08-07", "as_of": "2025-09-26", "source_document_id": "RPT000124"}
+{"company_key": "ZZRL:XZZA", "metric": "EPS", "period": "FY2026", "value": 2.45, "unit": "per_share", "currency": "USD", "previous_value": 2.30, "previous_as_of": "2025-08-07", "as_of": "2025-09-26", "source_document_id": "RPT000124"}
+{"company_key": "ZZRL:XZZA", "metric": "Revenue", "period": "FY2026", "value": 1240, "unit": "millions", "currency": "USD", "previous_value": null, "previous_as_of": null, "as_of": "2025-09-26", "source_document_id": null}
+{"company_key": "ZZRH:XZZA", "metric": "EPS", "period": "FY2026", "value": 1.10, "unit": "per_share", "currency": "USD", "previous_value": 1.25, "previous_as_of": "2025-08-20", "as_of": "2025-09-19", "source_document_id": null}
+{"company_key": "ZZ:XZZA", "metric": "EPS", "period": "FY2026", "value": 0.80, "unit": "per_share", "currency": "USD", "previous_value": null, "previous_as_of": null, "as_of": "2025-09-12", "source_document_id": null}
+{"company_key": "ZZBK:XZZA", "metric": "EPS", "period": "FY2026", "value": 3.00, "unit": "per_share", "currency": "USD", "previous_value": 2.90, "previous_as_of": "2025-06-30", "as_of": "2025-07-22", "source_document_id": "RPT000301"}

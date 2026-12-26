@@ -207,6 +207,7 @@ class CoverageListRow(Model):
     last_report_id: str | None
     analyst_key: str | None
     analyst_name: str | None
+    model_score: float | None
 
 
 class RatingOption(Model):
@@ -226,6 +227,7 @@ class CoverageFacets(Model):
 
 class CoverageList(Model):
     as_of: str
+    model_scores_as_of: str | None
     rows: list[CoverageListRow]
     rating_mix: list[RatingCount]
     restricted_count: int = Field(ge=0)
@@ -239,3 +241,20 @@ class MyList(Model):
 
 class MyListRequest(Model):
     company_keys: list[str] = Field(max_length=200)
+
+
+class BriefItem(Model):
+    kind: Literal["new_report", "rating_change", "target_change", "estimate_change", "score_change"]
+    company_key: str
+    company_name: str
+    ticker: str
+    text: str
+    as_of: str
+    document_id: str | None
+    question: str | None
+
+
+class Brief(Model):
+    has_names: bool
+    items: list[BriefItem] = Field(max_length=8)
+    restricted: list[str]

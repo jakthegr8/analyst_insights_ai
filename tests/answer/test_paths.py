@@ -1,6 +1,7 @@
 """The paths that need no search, or more than one, and the paths on one report."""
 
 import json
+import re
 from typing import Any
 
 import pytest
@@ -8,7 +9,17 @@ import pytest
 from app import texts
 from app.answer import templates
 from app.settings import settings
-from tests.answer.conftest import HOLDINGS, PIPELINES, RAIL, SCALE, Desk, claim, rating, user
+from tests.answer.conftest import (
+    BANK,
+    HOLDINGS,
+    PIPELINES,
+    RAIL,
+    SCALE,
+    Desk,
+    claim,
+    rating,
+    user,
+)
 
 VOLUMES = "RPT000123_v1_0003"
 RESTRICTED = "restricted.jsonl"
@@ -264,12 +275,6 @@ async def test_the_list_of_a_named_analyst(desk: Desk) -> None:
     assert "ZZRL" in result.text and "ZZRH" in result.text and "ZZ)" not in result.text
 
 
-async def test_an_estimate(desk: Desk) -> None:
-    desk.route("coverage_fact", RAIL, lookup="estimate")
-    result = await desk.ask("What is our 2026 EBITDA estimate for ZZRL?")
-    assert result.decline[1] == texts.text("decline.estimate")
-
-
 async def test_a_role_without_equity_gets_no_coverage_fact(desk: Desk) -> None:
     await desk.change(
         "entitlements.jsonl",
@@ -278,6 +283,213 @@ async def test_a_role_without_equity_gets_no_coverage_fact(desk: Desk) -> None:
     desk.route("coverage_fact", RAIL, lookup="current_rating")
     result = await desk.ask("what is our rating on ZZRL?")
     assert result.decline[0] == "no_evidence" and not result.shown.facts
+
+
+# --- Estimates, model scores and definitions ---------------------------------------------
+
+EPS_2026 = "What is the EPS estimate for Sample Rail Co. for 2026?"
+SCORE = "What is the model score of Sample Rail Co.?"
+# Asked with no `route`: the router gives the canned reply of fixtures/models/router.jsonl.
+ON_THE_FAKES = {
+    EPS_2026: "is $2.45, as of 26 Sep 2025",
+    "What is the EPS estimate for Sample Rail Co. for FY2026?": "is $2.45, as of 26 Sep 2025",
+    "What is the EPS estimate for Sample Rail Co. for FY2025?": "is $2.10, as of 26 Sep 2025",
+    "What is the EPS estimate for Sample Rail Holdings Co. for FY2026?": "is $1.10, as of 19 Sep",
+    SCORE: "is 0.62, as of 26 Sep 2025",
+    "What is the model score of Sample Rail Holdings Co.?": "is -0.20, as of 26 Sep 2025",
+    "What does upside mean?": "The gap between the price target and the share price",
+}
+
+
+def source_labels(result: Any, block: Any) -> list[str | None]:
+    return [result.shown.sources[no - 1].label for no in block.citations]
+
+
+async def test_an_estimate_and_the_value_before(desk: Desk) -> None:
+    result = await desk.ask(EPS_2026)
+    now, before = result.sentences
+    assert (
+        now.text == "The EPS estimate for Sample Rail Co. for FY2026 is $2.45, as of 26 Sep 2025."
+    )
+    assert before.text == "The estimate before was $2.30, as of 7 Aug 2025."
+    assert result.shown.path == "F" and not desk.called("writer")
+    facts = [(f.type, f.metric, f.period, f.value, f.unit) for f in result.shown.facts]
+    assert facts == [
+        ("estimate", "EPS", "FY2026", 2.45, "per_share"),
+        ("previous_estimate", "EPS", "FY2026", 2.3, "per_share"),
+    ]
+    # The source is the report of the row, under the name and the date of the list.
+    assert source_labels(result, now) == ["Estimates list, as of 26 Sep 2025"]
+    assert result.cited == {"RPT000124"}
+
+
+async def test_the_rows_of_an_estimate_question(desk: Desk) -> None:
+    """Every row of the company with no metric and no year, and the metric with the case ignored."""
+    desk.route("coverage_fact", RAIL, lookup="estimate")
+    result = await desk.ask("What are our estimates for ZZRL?")
+    assert [f.label for f in result.shown.facts if f.type == "estimate"] == [
+        "$2.10",
+        "$2.45",
+        "$1,240 million",
+    ]
+    assert "The Revenue estimate for Sample Rail Co. for FY2026 is $1,240 million" in result.text
+    assert result.cited == {"RPT000124", None}  # the row of the revenue names no report
+    desk.route("coverage_fact", RAIL, lookup="estimate", metric="revenue")
+    assert len((await desk.ask("What is the revenue estimate for ZZRL?")).sentences) == 1
+    # A value before that the row gives no date stands with no date.
+    await desk.change(
+        "estimates.jsonl",
+        lambda rows: [row | {"previous_value": 1200, "source_document_id": None} for row in rows],
+    )
+    result = await desk.ask("What is the revenue estimate for ZZRL?")
+    assert result.sentences[1].text == "The estimate before was $1,200 million."
+    assert source_labels(result, result.sentences[1]) == ["Estimates list, as of 26 Sep 2025"]
+
+
+async def test_no_estimate_for_the_company(desk: Desk) -> None:
+    declined = ("no_evidence", texts.text("decline.estimate"))
+    desk.route("coverage_fact", PIPELINES, lookup="estimate")
+    result = await desk.ask("What is the EPS estimate for ZZPL?")
+    assert result.decline == declined and not result.shown.facts
+    # Nor for a metric or a year that the list does not hold for the company.
+    desk.route("coverage_fact", RAIL, lookup="estimate", metric="EBITDA")
+    assert (await desk.ask("What is our 2026 EBITDA estimate for ZZRL?")).decline == declined
+    period = {"from": "2028-01-01", "to": "2028-12-31", "label": "FY2028"}
+    desk.route("coverage_fact", RAIL, lookup="estimate", metric="EPS", period=period)
+    assert (await desk.ask("What is the EPS estimate for ZZRL for FY2028?")).decline == declined
+    # Beside a company that has one, the answer says which company has none.
+    desk.route("coverage_fact", RAIL, PIPELINES, lookup="estimate", metric="EPS")
+    result = await desk.ask("What are the EPS estimates for ZZRL and ZZPL?")
+    assert "is $2.45" in result.text
+    assert result.sentences[-1].text == (
+        "The estimates list holds no such estimate for Sample Pipelines Co. (ZZPL)."
+    )
+    # A store with no estimates list.
+    await desk.change("estimates.jsonl", lambda rows: [])
+    desk.route("coverage_fact", RAIL, lookup="estimate", metric="EPS")
+    assert (await desk.ask(EPS_2026)).decline == declined
+
+
+async def test_an_estimate_of_a_restricted_company(desk: Desk) -> None:
+    for lookup, value in (("estimate", "3.00"), ("model_score", "0.55")):
+        desk.route("coverage_fact", BANK, lookup=lookup)
+        result = await desk.ask(f"What is the {lookup.replace('_', ' ')} of Sample Bank Co.?")
+        assert result.decline[0] == "restricted"
+        assert not result.shown.facts and not result.shown.blocks and not result.shown.sources
+        assert value not in json.dumps([data for _, data in result.events])
+
+
+async def test_a_rating_and_a_model_score(desk: Desk) -> None:
+    result = await desk.ask(SCORE)
+    current, score, factors, changes = result.sentences
+    assert rating(1) in current.text and "$38.00" in current.text and "26 Sep 2025" in current.text
+    assert source_labels(result, current) == ["Coverage list, as of 26 Sep 2025"] * 2
+    assert score.text == "The model score of Sample Rail Co. (ZZRL) is 0.62, as of 26 Sep 2025."
+    assert factors.text == (
+        "By factor: Value 0.40, Growth 0.55, Momentum 0.80, Low volatility 0.30, Size 0.65, "
+        "Quality 0.70."
+    )
+    assert changes.text == "The change of the score is +0.05 over 1 month and +0.10 over 3 months."
+    for block in (score, factors, changes):
+        assert source_labels(result, block) == ["Model scores list, as of 26 Sep 2025"]
+    assert len(result.shown.sources) == 3  # the rating, the target, and one row of the scores
+    types = [fact.type for fact in result.shown.facts]
+    assert (
+        types
+        == ["rating", "price_target", "model_score", *["model_factor"] * 6] + ["model_change"] * 2
+    )
+    assert not desk.called("writer") and not desk.called("support")
+    # No sentence holds both values, and none says how they stand to each other.
+    for block in result.sentences:
+        assert not ("score" in block.text and re.search("rating|target", block.text))
+    verdict = r"\b(agree|differ|consistent|in line|contrast|but|while|however|although|whereas)"
+    assert not re.search(verdict, result.text, re.IGNORECASE)
+
+
+async def test_a_company_with_no_model_score(desk: Desk) -> None:
+    await desk.change(
+        "model_scores.jsonl", lambda rows: [row for row in rows if row["company_key"] != RAIL]
+    )
+    current, none = (await desk.ask(SCORE)).sentences
+    assert rating(1) in current.text and "$38.00" in current.text
+    assert none.text == "The model scores list has no score for Sample Rail Co. (ZZRL)."
+    # A row with no factor and no change gives the score alone.
+    bare: dict[str, Any] = {"change_1m": None, "change_3m": None, "factors": []}
+    await desk.change("model_scores.jsonl", lambda rows: [row | bare for row in rows])
+    desk.route("coverage_fact", HOLDINGS, lookup="model_score")
+    result = await desk.ask("What is the model score of ZZRH?")
+    assert [block.text for block in result.sentences[1:]] == [
+        "The model score of Sample Rail Holdings Co. (ZZRH) is -0.20, as of 26 Sep 2025."
+    ]
+
+
+async def test_an_estimate_or_a_model_score_with_no_company_or_no_access(desk: Desk) -> None:
+    for lookup in ("estimate", "model_score"):
+        desk.route("coverage_fact", lookup=lookup)
+        result = await desk.ask(f"What is the {lookup.replace('_', ' ')}?")
+        assert result.decline[0] == "needs_clarification"
+    await desk.change(
+        "entitlements.jsonl",
+        lambda rows: [row | {"research_areas": ["economics"]} for row in rows],
+    )
+    for question in (EPS_2026, SCORE):
+        result = await desk.ask(question)
+        assert result.decline[0] == "no_evidence" and not result.shown.facts
+
+
+async def test_a_term_of_the_glossary(desk: Desk) -> None:
+    result = await desk.ask("What does upside mean?")
+    stored = (
+        "The gap between the price target and the share price, as a percentage of the share price."
+    )
+    (block,) = result.shown.blocks
+    assert block.text == stored and result.shown.path == "G"
+    assert source_labels(result, block) == ["Glossary, as of 1 Sep 2025"]
+    (fact,) = result.shown.facts
+    assert (fact.type, fact.value, fact.label, fact.as_of) == (
+        "definition",
+        "Upside",
+        stored,
+        "2025-09-01",
+    )
+    assert fact.source.kind == "glossary"
+    assert not desk.called("writer") and not desk.queries
+
+
+async def test_a_glossary_term_inside_a_longer_one(desk: Desk) -> None:
+    desk.route("definition")
+    # "price target" stands inside an alias of the entry on the upside: it does not count.
+    result = await desk.ask("What does upside to the price target mean?")
+    assert [fact.value for fact in result.shown.facts] == ["Upside"]
+    # Each entry in the order of the file, by an alias and whatever the letter case.
+    result = await desk.ask("What are the TIME HORIZON and the target price?")
+    assert [fact.value for fact in result.shown.facts] == ["Price target", "Horizon"]
+    target, horizon = result.sentences
+    assert target.text.startswith("Price target: ") and horizon.text.startswith("Horizon: ")
+    assert not desk.called("writer")
+
+
+async def test_a_term_that_the_glossary_lacks(desk: Desk) -> None:
+    desk.route("definition")
+    result = await desk.ask("What does carloads mean?")
+    assert result.shown.path == "A" and desk.queries
+    assert not any(fact.type == "definition" for fact in result.shown.facts)
+    # A word that only holds a term is not that term.
+    assert (await desk.ask("What do upsides mean?")).shown.path == "A"
+    # Another type of question asks no glossary, whatever its words.
+    desk.route("report_question", RAIL)
+    assert (await desk.ask("What is the upside case for ZZRL?")).shown.path == "A"
+
+
+@pytest.mark.parametrize("question", ON_THE_FAKES)
+async def test_the_questions_of_the_brief_are_answered_on_the_fakes(
+    desk: Desk, question: str
+) -> None:
+    result = await desk.ask(question)
+    assert ON_THE_FAKES[question] in result.text
+    # The canned reply is for the question of the turn, and not for one of an earlier turn.
+    after = await desk.ask("What does the report say on carloads?", history=[result.shown])
+    assert after.shown.path == "A"
 
 
 # --- One report -----------------------------------------------------------------------
@@ -545,6 +757,43 @@ async def test_a_plan_with_a_lookup_on_a_list(desk: Desk) -> None:
     result = await desk.ask(question)
     assert result.decline[0] == "service_problem"
     assert result.outcome.control.degraded == ["support_unavailable"]
+
+
+async def test_a_plan_with_an_estimate_and_a_model_score(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The steps give every row of the company, and the support check reads what each value is."""
+    seen: list[str] = []
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        seen.extend(passages)
+        return 1.0
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    lookup: dict[str, Any] = {"kind": "lookup", "question": None}
+    steps = [step(1, lookup="estimate", **lookup), step(2, lookup="model_score", **lookup)]
+    # The metric and the period of the router are those of another part of the question.
+    period = {"from": "2025-08-01", "to": None, "label": "since August 2025"}
+    desk.route("multi_step", RAIL, metric="rating", period=period)
+    desk.reply("planner", {"steps": steps})
+    desk.write()
+    question = "How do the estimates and the model score of ZZRL stand since August 2025?"
+    await desk.ask(question)
+    facts = json.loads(desk.called("writer")[0])["facts"]
+    types = [fact["type"] for fact in facts]
+    assert types.count("estimate") == 3 and types.count("model_factor") == 6
+    assert {"rating", "price_target", "model_score", "model_change"} <= set(types)
+    eps, growth = (
+        next(f["fact_id"] for f in facts if (f["metric"], f["period"]) == named)
+        for named in (("EPS", "FY2026"), ("Growth", None))
+    )
+    desk.write(*(claim(f"It is [[fact:{one}]].", fact_ids=[one]) for one in (eps, growth)))
+    result = await desk.ask(question)
+    assert [block.text for block in result.sentences] == ["It is $2.45.", "It is 0.55."]
+    estimate, factor = seen
+    assert "The EPS estimate for FY2026 of Sample Rail Co. (ZZRL) is $2.45 per share" in estimate
+    assert "a value of the estimates list, as of 26 Sep 2025." in estimate
+    assert "The Growth model factor of Sample Rail Co. (ZZRL) is 0.55, a value of the mod" in factor
 
 
 async def test_the_fact_lines_of_a_lookup(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:

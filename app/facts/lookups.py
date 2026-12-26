@@ -110,6 +110,25 @@ def _money(value: float, currency: str | None) -> str:
     return f"{currency} {amount}" if currency else amount
 
 
+def estimate_label(value: float, unit: str, currency: str | None) -> str:
+    """An estimate as shown: `$2.45` for an amount per share, `$1,240 million` in millions."""
+    if unit == "per_share":
+        return _money(value, currency)
+    number = f"{value:,.0f}" if value == int(value) else f"{value:,.1f}"
+    sign = "$" if currency == "USD" else f"{currency} " if currency else ""
+    return f"{sign}{number} million"
+
+
+def score_label(value: float) -> str:
+    """A model score as shown: `0.62`, `-0.20`."""
+    return f"{value:.2f}"
+
+
+def change_label(value: float) -> str:
+    """A change of a model score as shown, with its sign: `+0.05`, `-0.08`."""
+    return f"{value:+.2f}"
+
+
 def _is_readable(snapshot: Snapshot, role: Role, row: CatalogDocument) -> bool:
     return snapshot.is_live(row.document_id, row.version) and snapshot.may_read(
         role, row.research_area, row.doc_kind
@@ -333,6 +352,114 @@ async def rating_history(snapshot: Snapshot, role: Role, company_key: str) -> Fa
     return FactsAnswer(facts)
 
 
+_ESTIMATES_SHOWN = 8
+
+
+async def estimate(
+    snapshot: Snapshot,
+    role: Role,
+    company_key: str,
+    *,
+    metric: str | None = None,
+    year: str | None = None,
+) -> FactsAnswer:
+    """The rows of the estimates list on one company, in the order of the file: at most 8.
+
+    Of one metric when `metric` is given, with the case ignored, and of the periods of one year
+    when `year` is given. A row is a fact `estimate`. A fact `previous_estimate` follows it when
+    the row holds another value before: with the date of that value, else with that of the row.
+    """
+    if not _reads_equity(snapshot, role):
+        return FactsAnswer([])
+    if snapshot.is_restricted(company_key):
+        return FactsAnswer([], [_ticker(company_key)])
+    lists = current_lists()
+    company = _company(company_key)
+    # Those that the user can open: the answer links to the report.
+    readable = {row.document_id for row in _listed(snapshot, role)}
+    rows = [
+        row
+        for row in lists.estimates
+        if row.company_key == company_key
+        and (not metric or row.metric.casefold() == metric.strip().casefold())
+        and (not year or row.period.endswith(year))
+    ]
+    facts = _Facts()
+    for row in rows[:_ESTIMATES_SHOWN]:
+        currency = row.currency or (company.currency if company else None)
+        report = row.source_document_id if row.source_document_id in readable else None
+        parts: dict[str, Any] = {
+            "company_key": company_key,
+            "metric": row.metric,
+            "period": row.period,
+            "unit": row.unit,
+            "currency": currency,
+            "source": {"kind": "estimates_list", "document_id": report},
+        }
+        label = estimate_label(row.value, row.unit, currency)
+        facts.add("estimate", row.value, label, row.as_of, **parts)
+        before = row.previous_value
+        if before is not None and before != row.value:
+            label = estimate_label(before, row.unit, currency)
+            facts.add("previous_estimate", before, label, row.previous_as_of or row.as_of, **parts)
+    return FactsAnswer(facts)
+
+
+async def model_score(snapshot: Snapshot, role: Role, company_key: str) -> FactsAnswer:
+    """The score of the model scores list on one company, the score of each factor in the order
+    of the row, and the change over one month and over three months, for each that the row has.
+
+    No fact for a company with no row.
+    """
+    if not _reads_equity(snapshot, role):
+        return FactsAnswer([])
+    if snapshot.is_restricted(company_key):
+        return FactsAnswer([], [_ticker(company_key)])
+    facts = _Facts()
+    row = next(
+        (one for one in current_lists().model_scores if one.company_key == company_key), None
+    )
+    if row is not None:
+        on: dict[str, Any] = {"company_key": company_key, "source": {"kind": "model_scores"}}
+        facts.add("model_score", row.score, score_label(row.score), row.as_of, **on)
+        for factor in row.factors:
+            label = score_label(factor.score)
+            facts.add("model_factor", factor.score, label, row.as_of, metric=factor.name, **on)
+        for months, change in (("1 month", row.change_1m), ("3 months", row.change_3m)):
+            if change is not None:
+                label = change_label(change)
+                facts.add("model_change", change, label, row.as_of, period=months, **on)
+    return FactsAnswer(facts)
+
+
+def definitions(question: str) -> list[Fact]:
+    """The entries of the glossary that the question names, in the order of the file: the term
+    in `value` and the definition as stored in `label`.
+
+    By a term or an alias, as whole words and with the case ignored. A term inside a longer term
+    that also matched does not count: "price target" in "upside to the price target".
+    """
+    glossary = current_lists().glossary
+    found = []  # the place of each match, and the number of its entry
+    for number, entry in enumerate(glossary):
+        for form in (entry.term, *entry.aliases):
+            words = r"\s+".join(map(re.escape, form.split()))
+            if words:  # an empty alias would match every question
+                for match in re.finditer(rf"(?<!\w){words}(?!\w)", question, re.IGNORECASE):
+                    found.append((match.start(), match.end(), number))
+    named = {
+        number
+        for start, end, number in found
+        if not any(a <= start and end <= b and b - a > end - start for a, b, _ in found)
+    }
+    facts = _Facts()
+    for number in sorted(named):
+        entry = glossary[number]
+        source = {"kind": "glossary"}
+        facts.add("definition", entry.term, entry.definition, entry.as_of, source=source)
+    return facts
+
+
 async def coverage_rows(
     snapshot: Snapshot,
     role: Role,
@@ -353,7 +480,14 @@ async def coverage_rows(
     as_of = max((row.as_of for row in lists.coverage), default="")
     if not _reads_equity(snapshot, role):
         nothing = CoverageFacets(sectors=[], ratings=[], analysts=[])
-        return CoverageList(as_of=as_of, rows=[], rating_mix=[], restricted_count=0, facets=nothing)
+        return CoverageList(
+            as_of=as_of,
+            model_scores_as_of=None,
+            rows=[],
+            rating_mix=[],
+            restricted_count=0,
+            facets=nothing,
+        )
 
     restricted = snapshot.restricted_keys()
     # A filter must not give away the rating or the analyst of a restricted company.
@@ -366,6 +500,8 @@ async def coverage_rows(
     kept = await my_company_keys(snapshot, role, user) if mine else []
     listed = _listed(snapshot, role)
     analyst_names = {one.analyst_key: one.name for one in lists.analysts}
+    scores = {one.company_key: one for one in lists.model_scores}
+    scored_on: set[str] = set()
 
     rows: list[CoverageListRow] = []
     names_restricted = set()
@@ -416,6 +552,9 @@ async def coverage_rows(
             "analyst_key": row.analyst_key,
             "analyst_name": analyst_names.get(row.analyst_key),
         }
+        if scored := scores.get(key):
+            shown["model_score"] = scored.score
+            scored_on.add(scored.as_of)
         rows.append(CoverageListRow.model_validate(shown))
     rows.sort(key=lambda row: (row.company_name.casefold(), row.ticker, row.analyst_key or ""))
 
@@ -425,6 +564,7 @@ async def coverage_rows(
     counts = Counter(row.rating_code for row in rows if row.rating_code is not None)
     return CoverageList(
         as_of=as_of,
+        model_scores_as_of=max(scored_on, default=None),
         rows=rows,
         rating_mix=[
             RatingCount(rating_code=one.code, rating_name=one.name, count=counts[one.code])

@@ -20,7 +20,7 @@ from app.settings import settings
 
 _COMPANIES = "companies"
 # A row of these lists names a company of the company list.
-_NAME_A_COMPANY = ("coverage", "restricted")
+_NAME_A_COMPANY = ("coverage", "restricted", "estimates", "model_scores")
 
 
 def _without_a_name(rows: list[Row], companies: list[Company]) -> list[Failure]:

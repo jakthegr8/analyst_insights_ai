@@ -150,3 +150,42 @@ def highest_upside(owner: str, company: str, value: str, target: str, price: str
         f"The highest upside on {owner} is that of {company}: {value}, calculated from the target "
         f"of {target} and the price of {price} on {day(on)}."
     )
+
+
+# --- Estimates and model scores -----------------------------------------------
+
+
+def estimate(metric: str, company: str, period: str, value: str, as_of: str) -> str:
+    return f"The {metric} estimate for {company} for {period} is {value}, as of {day(as_of)}."
+
+
+def estimate_before(value: str, as_of: str | None) -> str:
+    return f"The estimate before was {value}{f', as of {day(as_of)}' if as_of else ''}."
+
+
+def no_estimate(company: str) -> str:
+    return f"The estimates list holds no such estimate for {company}."
+
+
+def model_score(company: str, value: str, as_of: str) -> str:
+    return f"The model score of {company} is {value}, as of {day(as_of)}."
+
+
+def model_factors(factors: Sequence[tuple[str, str]]) -> str:
+    return f"By factor: {', '.join(f'{name} {score}' for name, score in factors)}."
+
+
+def model_changes(changes: Sequence[tuple[str, str]]) -> str:
+    return f"The change of the score is {_and([f'{by} over {months}' for months, by in changes])}."
+
+
+def no_model_score(company: str) -> str:
+    return f"The model scores list has no score for {company}."
+
+
+# --- The glossary ---------------------------------------------------------------
+
+
+def definition(term: str, text: str, alone: bool) -> str:
+    """As stored. With other definitions beside it, the term stands before it."""
+    return text if alone else f"{term}: {text}"

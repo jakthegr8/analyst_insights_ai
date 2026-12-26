@@ -159,6 +159,7 @@
                 <th scope="col">Rating</th>
                 <th scope="col">Target</th>
                 <th scope="col">Previous target</th>
+                <th scope="col">Model score</th>
                 <th scope="col">Last report</th>
                 <th scope="col">Analyst</th>
               </tr>
@@ -173,6 +174,7 @@
                     <td><strong>Restricted</strong></td>
                     <td>Not shown</td>
                     <td>Not shown</td>
+                    <td data-testid="model-score">Not shown</td>
                     <td>Not shown</td>
                     <td>Not shown</td>
                   } @else {
@@ -181,6 +183,9 @@
                     </td>
                     <td>{{ money(row.price_target, row.currency) }}</td>
                     <td>{{ money(row.previous_price_target, row.currency) }}</td>
+                    <td data-testid="model-score">
+                      {{ row.model_score === null ? '–' : (row.model_score | number: '1.2-2') }}
+                    </td>
                     <td class="date">
                       @if (row.last_report_id) {
                         <a [routerLink]="['/reports', row.last_report_id]">{{
@@ -208,6 +213,12 @@
       <p class="note" data-testid="coverage-footer">
         Source: the coverage list of {{ list.as_of | aiaUtc }}.
       </p>
+      @if (list.model_scores_as_of; as scoresAsOf) {
+        <p class="note" data-testid="model-scores-note">
+          Model scores of {{ scoresAsOf | aiaUtc }}. A model score is between -1 and 1. It is a
+          value of the firm's quantitative model and not a rating.
+        </p>
+      }
     }
   </section>
 

@@ -92,7 +92,13 @@ async def test_a_gap_in_the_history(files: FileStore) -> None:
 
 async def test_a_restricted_company_has_no_fact(files: FileStore) -> None:
     held = current_snapshot()
-    for lookup in (lookups.current_rating, lookups.price_target, lookups.rating_history):
+    for lookup in (
+        lookups.current_rating,
+        lookups.price_target,
+        lookups.rating_history,
+        lookups.estimate,
+        lookups.model_score,
+    ):
         assert await lookup(held, "analyst", BANK) == lookups.FactsAnswer([], ["ZZBK"])
 
 
@@ -107,8 +113,117 @@ async def test_a_question_on_a_rating_without_access(files: FileStore) -> None:
         assert await lookups.current_rating(held, role, RAIL) == nothing
         assert await lookups.price_target(held, role, BANK) == nothing
         assert await lookups.rating_history(held, role, RAIL) == nothing
+        assert await lookups.estimate(held, role, RAIL) == nothing
+        assert await lookups.model_score(held, role, RAIL) == nothing
         for screen in (lookups.count_by_rating, lookups.highest_upside):
             assert await screen(held, role, ANALYST, list_owner="firm") == nothing
+
+
+async def test_the_estimates_of_a_company(files: FileStore) -> None:
+    held = current_snapshot()
+    facts = (await lookups.estimate(held, "analyst", RAIL)).facts
+    by_type(facts)
+    assert [(f.type, f.metric, f.period, f.label, f.as_of) for f in facts] == [
+        ("estimate", "EPS", "FY2025", "$2.10", "2025-09-26"),
+        ("previous_estimate", "EPS", "FY2025", "$2.00", "2025-08-07"),
+        ("estimate", "EPS", "FY2026", "$2.45", "2025-09-26"),
+        ("previous_estimate", "EPS", "FY2026", "$2.30", "2025-08-07"),
+        ("estimate", "Revenue", "FY2026", "$1,240 million", "2025-09-26"),
+    ]
+    assert (facts[4].value, facts[4].unit, facts[4].currency) == (1240, "millions", "USD")
+    # The source is the report of the row, and the list for a row that names none.
+    assert {fact.source.kind for fact in facts} == {"estimates_list"}
+    assert [fact.source.document_id for fact in facts] == [*["RPT000124"] * 4, None]
+
+    async def labels(**chosen: str) -> list[str]:
+        return [f.label for f in (await lookups.estimate(held, "analyst", RAIL, **chosen)).facts]
+
+    assert await labels(metric=" eps ", year="2026") == ["$2.45", "$2.30"]
+    assert await labels(metric="revenue") == ["$1,240 million"]
+    assert await labels(year="2025") == ["$2.10", "$2.00"]
+    assert await labels(metric="EBITDA") == [] == await labels(year="2027")
+    assert (await lookups.estimate(held, "analyst", PIPELINES)).facts == []
+
+
+async def test_the_rows_of_the_estimates_list_that_are_shown(files: FileStore) -> None:
+    row: dict[str, Any] = {"company_key": RAIL, "metric": "EPS", "unit": "per_share"}
+    row |= {"currency": None, "previous_value": 1.0, "previous_as_of": None, "as_of": "2025-09-26"}
+    row |= {"source_document_id": "RPT000125"}
+    rows: list[dict[str, Any]] = [
+        row | {"period": f"FY{2026 + n}", "value": 1.0 + n} for n in range(10)
+    ]
+    await put_rows(files, "estimates.jsonl", rows)
+    entitlements: list[dict[str, Any]] = [
+        {"role": "sales", "research_areas": ["equity"], "doc_kinds": ["Sector report"]},
+        {"role": "analyst", "research_areas": ["equity"], "doc_kinds": None},
+    ]
+    await put_rows(files, "entitlements.jsonl", entitlements)
+    await snapshot.refresh()
+    held = current_snapshot()
+    facts = (await lookups.estimate(held, "analyst", RAIL)).facts
+    # At most 8 rows, in the order of the file. A value that equals the one before replaced none.
+    assert [f.period for f in facts if f.type == "estimate"] == [f"FY{2026 + n}" for n in range(8)]
+    assert [f.period for f in facts if f.type == "previous_estimate"] == [
+        f"FY{2027 + n}" for n in range(7)
+    ]
+    # A value before with no date has the date of its row. The currency is that of the company.
+    assert {f.as_of for f in facts} == {"2025-09-26"} and facts[0].label == "$1.00"
+    assert {f.source.document_id for f in facts} == {"RPT000125"}
+    # Nor is a report that names a restricted company, or one that the role may not read.
+    await put_rows(files, "estimates.jsonl", [rows[0] | {"source_document_id": "RPT000501"}])
+    await snapshot.refresh()
+    [fact] = (await lookups.estimate(current_snapshot(), "analyst", RAIL)).facts[:1]
+    assert fact.source.document_id is None
+    await put_rows(files, "estimates.jsonl", rows)
+    await snapshot.refresh()
+    held = current_snapshot()
+    facts = (await lookups.estimate(held, "sales", RAIL)).facts
+    assert len(facts) == 15 and {f.source.document_id for f in facts} == {None}
+
+
+async def test_the_model_score_of_a_company(files: FileStore) -> None:
+    held = current_snapshot()
+    facts = (await lookups.model_score(held, "analyst", HOLDINGS)).facts
+    by_type(facts)
+    assert [(f.type, f.metric, f.period, f.value, f.label) for f in facts] == [
+        ("model_score", None, None, -0.2, "-0.20"),
+        ("model_factor", "Value", None, 0.1, "0.10"),
+        ("model_factor", "Growth", None, -0.45, "-0.45"),
+        ("model_factor", "Momentum", None, -0.3, "-0.30"),
+        ("model_factor", "Low volatility", None, 0.2, "0.20"),
+        ("model_factor", "Size", None, -0.15, "-0.15"),
+        ("model_factor", "Quality", None, -0.25, "-0.25"),
+        ("model_change", None, "1 month", -0.08, "-0.08"),
+        ("model_change", None, "3 months", 0.02, "+0.02"),
+    ]
+    assert {(f.source.kind, f.as_of, f.company_key) for f in facts} == {
+        ("model_scores", "2025-09-26", HOLDINGS)
+    }
+    assert await lookups.model_score(held, "analyst", ZINC) == lookups.FactsAnswer([])
+
+
+async def test_the_terms_of_the_glossary_that_a_question_names(files: FileStore) -> None:
+    def terms(question: str) -> list[Any]:
+        return [fact.value for fact in lookups.definitions(question)]
+
+    (upside,) = lookups.definitions("What does upside mean?")
+    check("answer", "fact", upside.as_json())
+    assert (upside.type, upside.value, upside.as_of) == ("definition", "Upside", "2025-09-01")
+    assert upside.label.startswith("The gap between the price target and the share price")
+    assert upside.source.kind == "glossary" and upside.company_key is None
+    # An alias, whatever the letter case and the white space. In the order of the file.
+    assert terms("the TIME  HORIZON and the\ntarget price") == ["Price target", "Horizon"]
+    # A term inside a longer term that also matched does not count. A second mention does.
+    assert terms("What is the upside to the price target?") == ["Upside"]
+    assert terms("The upside to the price target, and the price target?") == [
+        "Upside",
+        "Price target",
+    ]
+    # Whole words only.
+    assert terms("upsides, horizons and a pricetarget") == []
+    await files.put("facts", "ref/glossary.json", b"[]", overwrite=True)
+    await snapshot.refresh()
+    assert terms("What does upside mean?") == []
 
 
 async def test_a_count_on_my_names(files: FileStore, clock: Any) -> None:

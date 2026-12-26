@@ -289,6 +289,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/my-list": {
         parameters: {
             query?: never;
@@ -451,6 +467,21 @@ export interface components {
                 published_at: string;
             };
         };
+        BriefItem: {
+            kind: "new_report" | "rating_change" | "target_change" | "estimate_change" | "score_change";
+            company_key: string;
+            company_name: string;
+            ticker: string;
+            text: string;
+            as_of: string;
+            document_id: string | null;
+            question: string | null;
+        };
+        Brief: {
+            has_names: boolean;
+            items: components["schemas"]["BriefItem"][];
+            restricted: string[];
+        };
         CoverageRow: {
             company_key: string;
             company_name: string;
@@ -466,9 +497,11 @@ export interface components {
             last_report_id: string | null;
             analyst_key: string | null;
             analyst_name: string | null;
+            model_score: number | null;
         };
         CoverageList: {
             as_of: string;
+            model_scores_as_of: string | null;
             rows: components["schemas"]["CoverageRow"][];
             rating_mix: {
                 rating_code: string;
@@ -582,17 +615,18 @@ export interface components {
         date: string;
         fact: {
             fact_id: string;
-            type: "rating" | "previous_rating" | "price_target" | "previous_price_target" | "price" | "upside" | "horizon" | "count" | "total_rated" | "report_count";
+            type: "rating" | "previous_rating" | "price_target" | "previous_price_target" | "price" | "upside" | "horizon" | "count" | "total_rated" | "report_count" | "estimate" | "previous_estimate" | "model_score" | "model_factor" | "model_change" | "definition";
             rating_code?: string | null;
+            metric?: string | null;
             company_key: string | null;
             value: number | string;
-            unit: "per_share" | "percent" | "count" | null;
+            unit: "per_share" | "millions" | "percent" | "count" | null;
             currency: string | null;
             period: string | null;
             as_of: components["schemas"]["date"];
             label: string;
             source: {
-                kind: "coverage_list" | "report_box" | "catalogue" | "calculation";
+                kind: "coverage_list" | "report_box" | "catalogue" | "calculation" | "estimates_list" | "model_scores" | "glossary";
                 document_id: string | null;
                 page: number | null;
                 input_fact_ids: string[];
@@ -1244,6 +1278,27 @@ export interface operations {
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Invalid"];
+        };
+    };
+    getBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brief"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getMyList: {

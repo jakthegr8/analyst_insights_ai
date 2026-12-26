@@ -80,6 +80,20 @@ restriction keeps one row that has ended.
 - **THEN** the application starts
 - **AND** it declines every question with the reason "Service problem" until the file exists
 
+### Requirement: Three lists may be missing
+
+The estimates list `facts/estimates.jsonl`, the model scores list `facts/model_scores.jsonl` and
+the glossary `facts/ref/glossary.json` SHALL be read and validated as every list file. A store
+without one of them has an empty list of it, and the snapshot is not stale for that. A file that
+is present and not valid is rejected as a whole, and the rows in force stay. The model scores
+list holds at most one row for a company, and the glossary one entry for a term.
+
+#### Scenario: A store has no estimates list
+
+- **WHEN** the application starts and `facts/estimates.jsonl` does not exist
+- **THEN** the application answers questions
+- **AND** a question on an estimate gets the fixed decline `decline.estimate`
+
 ### Requirement: A list file can be checked before it is put in place
 
 `python -m app.cli.check_lists <folder>` SHALL check every list file of a folder with the code
@@ -94,8 +108,8 @@ of each failure and no content of a row, and exit with a non-zero code when a fi
 
 #### Scenario: A row that names an unknown company
 
-- **WHEN** a row of the coverage list or the restricted list has a company key that the company
-  list of the same folder does not have
+- **WHEN** a row of the coverage list, the restricted list, the estimates list or the model scores
+  list has a company key that the company list of the same folder does not have
 - **THEN** the tool reports it as a failure
 
 ### Requirement: A restricted row applies for its period

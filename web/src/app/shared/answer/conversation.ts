@@ -2,10 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
-import { finalize, forkJoin, merge, Subscription } from 'rxjs';
+import { catchError, finalize, forkJoin, merge, of, Subscription } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import {
+  Brief,
   ConversationSummary,
   FeedbackRequest,
   Source,
@@ -33,6 +34,10 @@ export class Conversation {
   private readonly loader = inject(NgxUiLoaderService);
 
   starters: Suggestion[] = [];
+  /** The brief on "my names", for the screen with no turn. `null`: it is not there. */
+  brief: Brief | null = null;
+  /** `getBrief` failed. The rest of the screen works. */
+  briefFailed = false;
   /** `null` until the list is loaded. */
   conversations: ConversationSummary[] | null = null;
   conversationId: string | null = null;
@@ -104,12 +109,19 @@ export class Conversation {
   load(): void {
     this.retry = null;
     this.loader.start('ask');
-    forkJoin([this.api.listStarters({ screen: 'ask' }), this.list.read()])
+    forkJoin([
+      this.api.listStarters({ screen: 'ask' }),
+      this.list.read(),
+      // The screen works without the brief: its panel says that it could not be loaded.
+      this.api.getBrief().pipe(catchError(() => of(null))),
+    ])
       .pipe(finalize(() => this.loader.stop('ask')))
       .subscribe({
-        next: ([starters, conversations]) => {
+        next: ([starters, conversations, brief]) => {
           this.starters = starters.items;
           this.conversations = conversations;
+          this.brief = brief;
+          this.briefFailed = !brief;
         },
         error: () => {
           this.retryText = 'The starter questions and your conversations could not be loaded.';
@@ -118,9 +130,11 @@ export class Conversation {
       });
   }
 
-  ask(event: AskEvent): void {
-    // A starter or a follow-up: its button leaves the screen, so the focus goes to the box.
-    if (event.suggestion_id) this.box?.box.nativeElement.focus();
+  /** `chip`: the question comes from a button and not from the box. */
+  ask(event: AskEvent, chip = !!event.suggestion_id): void {
+    // A starter, a follow-up or a question of the brief: its button leaves the screen, so the
+    // focus goes to the box.
+    if (chip) this.box?.box.nativeElement.focus();
     this.send({
       question: event.text,
       suggestion_id: event.suggestion_id,

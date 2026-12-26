@@ -16,6 +16,7 @@ import { AskBoxComponent } from './ask-box.component';
 import { Conversation } from './conversation';
 import {
   block,
+  brief,
   conversation,
   CONVERSATION_ID,
   eventsOf,
@@ -85,6 +86,7 @@ describe('Conversation', () => {
   function load(): void {
     http.expectOne('/api/starters?screen=ask').flush({ items: [starter] });
     http.expectOne('/api/conversations').flush({ items: [conversation] });
+    http.expectOne('/api/brief').flush(brief);
   }
 
   function accept(turnId = TURN_ID): unknown {
@@ -102,6 +104,7 @@ describe('Conversation', () => {
     load();
     expect(talk.starters).toEqual([starter]);
     expect(talk.conversations).toEqual([conversation]);
+    expect(talk.brief).toEqual(brief);
     expect(TestBed.inject(ConversationListService).items).toEqual([conversation]);
   });
 

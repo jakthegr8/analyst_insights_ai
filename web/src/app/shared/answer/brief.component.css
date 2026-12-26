@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+/* The head of a panel, as the `h3` of `panel.css`. Here it is a second level of the screen. */
+h2 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: var(--aia-caps-spacing);
+  text-transform: uppercase;
+  color: var(--aia-brand);
+}
+
+/* An item: its date, and beside it the sentence with the question and the link under it. */
+li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 0 16px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-top: 1px solid var(--aia-card);
+}
+
+.chips {
+  align-items: center;
+  gap: 10px 20px;
+  margin-top: 8px;
+}
+
+/* Sparkles before the question, as before a starter. They are decoration: they have no name. */
+.chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spark {
+  flex: none;
+  color: var(--aia-brand);
+}
+
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+/* The restricted names stand under the items. */
+.restricted {
+  padding-top: 10px;
+  border-top: 1px solid var(--aia-card);
+}
+
+.restricted + .restricted {
+  padding-top: 0;
+  border-top: 0;
+}

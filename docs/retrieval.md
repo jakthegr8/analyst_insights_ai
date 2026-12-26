@@ -69,7 +69,7 @@ section gives the retrieval changes only. Where it is silent, sections 1 to 9 ap
 | Index | Three indexes plus a standby service | One index, `published`, on one service. No standby |
 | Sizing | 2.6 GB vector memory and 36 GB disk at launch | 0.18 GB and 2.6 GB: 150,000 × 1.23 KB and × 17.2 KB |
 | Searches per question on path A | Three, one per index | One. The ranker cost falls from $0.003 to $0.001 |
-| Structured lookups | Ratings, price targets, estimates | Ratings, price targets and the coverage list, with the count by rating and the highest upside on an analyst's list (section 1a.7). The values come from the first-page box of each report and, if one is loaded, from a coverage list (section 1a.5). Estimates are not loaded |
+| Structured lookups | Ratings, price targets, estimates | Ratings, price targets and the coverage list, with the count by rating and the highest upside on an analyst's list (section 1a.7). The values come from the first-page box of each report and, if one is loaded, from a coverage list (section 1a.5). Since 26 December 2026 also an estimates list and a model scores list, each a file that may be missing |
 | Shield on passages | External content, drafts and notes | Not used. Only in-house published reports are loaded. Every document is still sanitised at load |
 | Embedding, ranker, evidence gate | As sections 3 and 5 | Unchanged |
 | Splitting | As section 2 | A section is one passage. Three disclosure parts are indexed (sections 1a.4 and 1a.6). The passage size can still change: the acceptance set fixes what must be retrievable, not a size |
@@ -84,8 +84,8 @@ section gives the retrieval changes only. Where it is silent, sections 1 to 9 ap
 | B Multi-step | On. A plan step may search, or call a path F lookup that is on |
 | C1, C2 Report finding | On |
 | D, E Summaries | On |
-| F Coverage fact | On for current rating, rating history, price target and coverage list, with the count and the screen of section 1a.7. A question about an estimate or an estimate revision gets a fixed decline: the data is not in this release |
-| G Glossary | Off. A definition question runs path A, then declines. A question on the rating scale is answered from the disclosure passages (section 1a.6) |
+| F Coverage fact | On for current rating, rating history, price target and coverage list, with the count and the screen of section 1a.7. Since 26 December 2026 also the estimate of the estimates list and the model score beside the rating. A question on an estimate that the list does not hold gets a fixed decline |
+| G Glossary | On since 26 December 2026 for a term that the glossary holds: the stored definition, with no model. Any other definition question runs path A, then declines. A question on the rating scale is answered from the disclosure passages (section 1a.6) |
 | H Small talk and sensitive | On |
 | I Question on one report | New. Section 1a.3 |
 

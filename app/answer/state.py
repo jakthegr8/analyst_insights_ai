@@ -441,7 +441,9 @@ class Answer:
         return None
 
     async def cite_fact(self, fact: Fact) -> int:
-        key = (fact.fact_id, False)
+        # One source for a row of the model scores list: its score, factors and changes.
+        row_of = f"model_scores {fact.company_key}" if fact.source.kind == "model_scores" else None
+        key = (row_of or fact.fact_id, False)
         if key in self._sources:
             return self._sources[key]
         document_id = fact.source.document_id
@@ -451,6 +453,9 @@ class Answer:
             "report_box": "First page of the report of",
             "catalogue": "List of reports, as of",
             "calculation": "Calculated from the price target and the price of",
+            "estimates_list": "Estimates list, as of",
+            "model_scores": "Model scores list, as of",
+            "glossary": "Glossary, as of",
         }[fact.source.kind]
         return await self._send_source(
             key,

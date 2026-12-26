@@ -5,13 +5,14 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
 
-import { StreamEvent, Turn } from '../core/api.types';
+import { Brief, StreamEvent, Turn } from '../core/api.types';
 import { SessionService } from '../core/session.service';
 import { TurnStreamService } from '../core/turn-stream.service';
 import { AnswerModule } from '../shared/answer/answer.module';
 import {
   askAllReports,
   block,
+  brief,
   clarify,
   conversation,
   CONVERSATION_ID,
@@ -75,12 +76,16 @@ describe('AskComponent', () => {
     fixture.detectChanges();
   }
 
-  async function show(conversations = [conversation]): Promise<void> {
+  /** `reply`: the brief of the server. `null`: the call fails. */
+  async function show(conversations = [conversation], reply: Brief | null = brief): Promise<void> {
     fixture = TestBed.createComponent(AskComponent);
     page = fixture.nativeElement;
     await settle();
     http.expectOne('/api/starters?screen=ask').flush({ items: [starter] });
     http.expectOne('/api/conversations').flush({ items: conversations });
+    http
+      .expectOne('/api/brief')
+      .flush(reply, reply ? {} : { status: 500, statusText: 'Internal Server Error' });
     await settle();
   }
 
@@ -409,8 +414,72 @@ describe('AskComponent', () => {
       .match('/api/conversations')
       .filter((call) => !call.cancelled)
       .forEach((call) => call.flush({ items: [] }));
+    http
+      .match('/api/brief')
+      .filter((call) => !call.cancelled)
+      .forEach((call) => call.flush(brief));
     await settle();
     expect(parts('load-failed')).toEqual([]);
     expect(text('no-conversations')).toBe('No earlier conversations.');
+  });
+
+  it('The brief on the empty ask screen: is read when the screen opens, and shows under the starters', async () => {
+    await show();
+    expect(text('brief')).toContain('Latest on my names');
+    expect(parts('brief-item').map((item) => item.querySelector('p')?.textContent)).toEqual(
+      brief.items.map((item) => item.text),
+    );
+    expect(parts('starters')[0].compareDocumentPosition(parts('brief')[0])).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('A question of the brief: is asked as a starter question is', async () => {
+    await show();
+    const chip = parts('brief-question')[0];
+    chip.focus();
+    chip.click();
+    await settle();
+    // The chip leaves the screen: the focus does not fall on the page body.
+    expect(document.activeElement).toBe(parts('question')[0]);
+    expect(await accept()).toEqual({
+      origin: 'ask',
+      conversation_id: null,
+      question: brief.items[0].question,
+      suggestion_id: undefined,
+      scope: null,
+    });
+    expect(text('asked')).toBe(brief.items[0].question ?? '');
+    stream.complete();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+  });
+
+  it('The brief gives way to an answer: no panel while the screen shows a turn', async () => {
+    await show();
+    expect(parts('brief').length).toBe(1);
+    await ask();
+    await accept();
+    expect(parts('turn').length).toBe(1);
+    expect(parts('brief')).toEqual([]);
+    await end();
+    expect(parts('brief')).toEqual([]);
+    parts('new-conversation')[0].click();
+    await settle();
+    expect(parts('brief').length).toBe(1);
+    http.expectNone('/api/brief'); // the brief was read once, when the screen opened
+  });
+
+  it('The brief cannot be loaded: the panel says so, and the rest of the screen works', async () => {
+    await show([conversation], null);
+    expect(text('brief-failed')).toBe('The brief could not be loaded.');
+    expect(parts('brief-item')).toEqual([]);
+    expect(parts('load-failed')).toEqual([]);
+    expect(parts('starters')[0].textContent).toContain(starter.text);
+    expect(parts('conversations').length).toBe(1);
+    await ask();
+    await accept();
+    expect(text('asked')).toBe(QUESTION);
+    stream.complete();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
   });
 });

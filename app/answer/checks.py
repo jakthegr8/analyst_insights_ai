@@ -190,7 +190,9 @@ def _report_line(passage: Passage) -> str:
 
 def _fact_line(a: Answer, fact: Fact) -> str:
     """What the writer knows of a fact, as one sentence: a claim may state each part of it."""
-    what = fact.type.replace("_", " ")
+    what = " ".join(filter(None, [fact.metric, fact.type.replace("_", " ")]))
+    if fact.period:
+        what += f" for {fact.period}"
     if fact.rating_code:
         what += f" of companies rated {a.rating_name(fact.rating_code)}"
     if fact.company_key:
@@ -202,6 +204,10 @@ def _fact_line(a: Answer, fact: Fact) -> str:
         origin = "the value in force now on the coverage list"
     elif fact.source.kind == "calculation":
         origin = "calculated from the price target and the price"
+    elif fact.source.kind == "estimates_list":
+        origin = "a value of the estimates list"
+    elif fact.source.kind == "model_scores":
+        origin = "a value of the model scores list"
     else:
         row = a.live_report(fact.source.document_id) if fact.source.document_id else None
         # A report may name a restricted company that this fact is not on: then without its title.

@@ -42,15 +42,17 @@ def test_a_restricted_list_with_an_invalid_row(
 
 
 def test_a_row_that_names_an_unknown_company(folder: Path, capsys: Capture) -> None:
-    for name in ("coverage.jsonl", "restricted.jsonl"):
+    for name in ("coverage.jsonl", "restricted.jsonl", "estimates.jsonl", "model_scores.jsonl"):
         file = folder / name
         file.write_text(file.read_text().replace("ZZBK:XZZA", "ZZNO:XZZA"))
     assert failures(folder, capsys) == [
         "coverage.jsonl: line 4: company_key: not_in_the_company_list",
         "restricted.jsonl: line 1: company_key: not_in_the_company_list",
+        "estimates.jsonl: line 6: company_key: not_in_the_company_list",
+        "model_scores.jsonl: line 4: company_key: not_in_the_company_list",
     ]
     (folder / "companies.jsonl").unlink()
-    assert len(failures(folder, capsys)) == 2
+    assert len(failures(folder, capsys)) == 4
 
 
 def test_a_restricted_list_with_no_row(folder: Path, capsys: Capture) -> None:

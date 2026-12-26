@@ -115,3 +115,37 @@ class UserList(Model):
     """`facts/user_lists/<user_key>.json`."""
 
     company_keys: list[str]
+
+
+class EstimateRow(Model):
+    company_key: CompanyKey
+    metric: str = Field(min_length=1, max_length=40)
+    period: str = Field(pattern=r"^(FY|Q[1-4] )[0-9]{4}$")
+    value: float
+    unit: Literal["per_share", "millions"]
+    currency: str | None = None
+    previous_value: float | None
+    previous_as_of: str | None = None
+    as_of: Date
+    source_document_id: str | None = None
+
+
+class ModelFactor(Model):
+    name: str = Field(min_length=1, max_length=40)
+    score: float = Field(ge=-1, le=1)
+
+
+class ModelScoreRow(Model):
+    company_key: CompanyKey
+    score: float = Field(ge=-1, le=1)
+    change_1m: float | None
+    change_3m: float | None
+    factors: list[ModelFactor] = Field(max_length=10)
+    as_of: Date
+
+
+class GlossaryTerm(Model):
+    term: str = Field(min_length=1, max_length=60)
+    aliases: list[str] = []
+    definition: str = Field(min_length=1, max_length=600)
+    as_of: Date

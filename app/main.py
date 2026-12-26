@@ -31,6 +31,7 @@ from app.adapters.fake_parser import FakeParser
 from app.adapters.fake_search import FakeSearch
 from app.adapters.local_files import LocalFolderFileStore
 from app.api import (
+    brief,
     companies,
     conversations,
     coverage,
@@ -505,6 +506,7 @@ def create_app() -> FastAPI:
         reports,
         coverage,
         my_list,
+        brief,
     ):
         app.include_router(module.router)
     # Last: the build of the front end answers every path that no route has.

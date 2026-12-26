@@ -55,7 +55,7 @@ from contracts.ports import FileStore, ShieldResult, StructuredReply, Unavailabl
 # The router type to the path (docs/specs/06-answering.md, "Paths").
 _PATHS: dict[str, PathName] = {
     "report_question": "A",
-    "definition": "A",
+    "definition": "A",  # path G when the question names a term of the glossary
     "rating_scale": "A",
     "disclosure": "A",
     "multi_step": "B",
@@ -229,8 +229,12 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         return
     if unclear:
         raise _which_company(a, unclear, history)
+    # A definition is that of the glossary when the question names a term of it.
+    terms = lookups.definitions(a.question) if router and router.type == "definition" else []
     if request.action == "topic_search":
         a.shown.path = "C2"
+    elif terms:
+        a.shown.path = "G"
     else:
         a.shown.path = _PATHS[router.type] if router else "A"
         if router and router.type == "coverage_fact":
@@ -257,6 +261,12 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         case "F":
             assert router
             await coverage.answer(a, router)
+        case "G":
+            await a.status("lookup")
+            for term in a.add_facts(terms):
+                # The definition as stored: no model rewords it.
+                text = templates.definition(str(term.value), term.label, len(terms) == 1)
+                await a.code_sentence(text, [term])
 
 
 def _check_path_is_on(a: Answer) -> None:

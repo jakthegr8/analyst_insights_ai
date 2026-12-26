@@ -65,7 +65,7 @@ from a general chat assistant:
 
 ## Capabilities and Constraints
 
-Six capabilities of the first release:
+Ten capabilities of the first release:
 
 1. Report summaries, short and long.
 2. Questions on one chosen report, with page citations.
@@ -73,6 +73,10 @@ Six capabilities of the first release:
 4. Coverage and ratings lookup. Equity research only.
 5. Report search by company, analyst, date, type, research area and topic.
 6. Up to three suggested follow-up questions after each answer.
+7. Estimates lookup: the estimate in force and the value that it replaced.
+8. Glossary definitions, in the firm's own words.
+9. The rating beside the score of the firm's quantitative model, with no verdict on the two.
+10. A brief on the user's own list, on the ask screen: the newest report and the newest changes.
 
 Screens: sign-in, ask, report search, report, coverage. The ask screen has two views, the classic
 view and the chat view, with a switch between them.

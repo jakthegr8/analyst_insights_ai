@@ -25,6 +25,9 @@ MODELS: dict[str, dict[str, type[Model] | None]] = {
         "account": input.Account,
         "publishing_record": input.PublishingRecord,
         "starter_template": input.StarterTemplate,
+        "estimate_row": input.EstimateRow,
+        "model_score_row": input.ModelScoreRow,
+        "glossary_term": input.GlossaryTerm,
     },
     "answer": {
         "router_output": answer.RouterOutput,
@@ -89,6 +92,8 @@ API_MODELS: dict[str, type[Model] | None] = {
     "CoverageRow": api.CoverageListRow,
     "CoverageList": api.CoverageList,
     "MyList": api.MyList,
+    "BriefItem": api.BriefItem,
+    "Brief": api.Brief,
     "StreamEvent": None,
 }
 

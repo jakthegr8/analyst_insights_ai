@@ -20,6 +20,9 @@ from app.models.input import (
     Company,
     CoverageRow,
     EntitlementRow,
+    EstimateRow,
+    GlossaryTerm,
+    ModelScoreRow,
     PublishingRecord,
     Rating,
     RestrictedRow,
@@ -55,6 +58,9 @@ class Lists:
     entitlements: tuple[EntitlementRow, ...] = ()
     ratings: tuple[Rating, ...] = ()
     templates: tuple[StarterTemplate, ...] = ()
+    estimates: tuple[EstimateRow, ...] = ()
+    model_scores: tuple[ModelScoreRow, ...] = ()
+    glossary: tuple[GlossaryTerm, ...] = ()
     publishing: tuple[PublishingRecord, ...] = ()
     catalogue: tuple[CatalogDocument, ...] = ()
     report_boxes: tuple[ReportBox, ...] = ()
@@ -75,6 +81,16 @@ LIST_FILES: dict[str, ListFile] = {
     "entitlements": ListFile("facts", "entitlements.jsonl", EntitlementRow, unique="role"),
     "ratings": ListFile("facts", "ref/rating_scale.json", Rating),
     "templates": ListFile("facts", "ref/templates.json", StarterTemplate),
+    # These three may be missing: the list is then empty, and a question on it gets a decline.
+    "estimates": ListFile(
+        "facts", "estimates.jsonl", EstimateRow, dates=("as_of", "previous_as_of")
+    ),
+    "model_scores": ListFile(
+        "facts", "model_scores.jsonl", ModelScoreRow, dates=("as_of",), unique="company_key"
+    ),
+    "glossary": ListFile(
+        "facts", "ref/glossary.json", GlossaryTerm, dates=("as_of",), unique="term"
+    ),
     "publishing": ListFile(
         "raw", "metadata/publishing.jsonl", PublishingRecord, dates=("published_at",)
     ),

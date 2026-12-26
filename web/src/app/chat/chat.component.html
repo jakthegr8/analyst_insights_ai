@@ -240,6 +240,12 @@
                   }
                 </ul>
               }
+              <aia-brief
+                [brief]="talk.brief"
+                [failed]="talk.briefFailed"
+                [busy]="talk.busy || talk.held"
+                (ask)="talk.ask($event, true)"
+              ></aia-brief>
             </div>
           </div>
         }

@@ -5,6 +5,7 @@
  */
 import {
   Block,
+  Brief,
   Checks,
   ConversationSummary,
   SessionState,
@@ -91,6 +92,34 @@ export const starter: Suggestion = {
   suggestion_id: 'st_01',
   text: 'What changed for Sample Rail Co. this quarter?',
   kind: 'starter',
+};
+
+/** A brief of two items, the newer first: one of a report, and one of a list with no report. */
+export const brief: Brief = {
+  has_names: true,
+  items: [
+    {
+      kind: 'target_change',
+      company_key: 'ZZRL:XZZA',
+      company_name: 'Sample Rail Co.',
+      ticker: 'ZZRL',
+      text: 'Sample Rail Co.: the price target changed from $36.00 to $38.00, as the report of 26 Sep 2025 states.',
+      as_of: '2025-09-26',
+      document_id: 'RPT000124',
+      question: 'Why did the price target on Sample Rail Co. change?',
+    },
+    {
+      kind: 'score_change',
+      company_key: 'ZZRH:XZZA',
+      company_name: 'Sample Rail Holdings Co.',
+      ticker: 'ZZRH',
+      text: 'Sample Rail Holdings Co.: the model score is -0.20, down 0.08 over one month, as of 19 Sep 2025.',
+      as_of: '2025-09-19',
+      document_id: null,
+      question: 'What is the model score of Sample Rail Holdings Co.?',
+    },
+  ],
+  restricted: ['ZZPL'],
 };
 
 export const turn = (given: Partial<Turn> = {}): Turn => ({

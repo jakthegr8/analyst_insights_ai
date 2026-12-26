@@ -113,7 +113,8 @@ Out of scope for the first release:
 - Access rules for one named report or for one person. Access follows the role.
 - A live feed of the restricted list from a compliance system.
 - Training or fine-tuning a model to hold report facts.
-- Learning from each person's clicks, and proactive alerts.
+- Learning from each person's clicks, and alerts that are sent out. The brief of section 4a is
+  shown in the application and sends nothing.
 - Investment opinions of the assistant's own, and trade execution.
 
 ## 4a. Narrow first release
@@ -153,6 +154,24 @@ this section wins for the first release only.
 | 5 | Report search | Reports found by company, analyst, date, type or research area, and by topic | Attribute filter (path C1). Topic search (path C2) |
 | 6 | Suggested follow-up questions | Up to three next questions after each answer | The suggestion engine, see [docs/suggestions.md](docs/suggestions.md) |
 
+### Four capabilities added on 26 December 2026
+
+The product owner moved two items of "Left for later" into this release and added two. Each
+keeps the rule that the assistant reports what the firm published and adds no opinion of its own.
+
+| # | Capability | What the user gets | How the design does it |
+|---|---|---|---|
+| 7 | Estimates lookup | The estimate in force for a company, a metric and a period, and the value that it replaced | A typed lookup on the estimates list (path F). Code writes the sentence |
+| 8 | Glossary definitions | The firm's own definition of a term | The glossary first (path G). A term that it lacks is searched in the reports (path A) |
+| 9 | Rating beside model score | The rating of the analyst and the score of the firm's quantitative model, side by side, each with its date. On the coverage screen and in an answer | A typed lookup on the model scores list (path F). No sentence says whether the two agree |
+| 10 | Brief on "my names" | On the ask screen: the newest report and the newest change of a rating, a price target, an estimate and a model score, for each company of the user's list | A lookup by code, with no model. Nothing is sent out |
+
+The three lists behind them (estimates, model scores, glossary) are files that an engineer
+supplies, as the coverage list is. A store without one of them works, and the capability then
+has nothing to show. The rules are in [docs/specs/06-answering.md](docs/specs/06-answering.md),
+[docs/specs/11-lookups.md](docs/specs/11-lookups.md) and
+[docs/specs/09-web-ui.md](docs/specs/09-web-ui.md).
+
 The paths are described in [docs/retrieval.md](docs/retrieval.md).
 
 ### Three objectives of an analyst
@@ -165,7 +184,7 @@ no rating, no price target and no recommendation (Q28, default B).
 | Objective | What the first release gives | What it does not give |
 |---|---|---|
 | Fair value | The current price target, with its currency, its horizon and its date. The upside to the target, which code calculates: (target ÷ price − 1) × 100. The company with the highest upside on the user's own list. These three are capability 4, and Q102 decides the price. The valuation method and its inputs as a report states them, with a page citation (capabilities 2 and 3) | A fair value or a price target of its own |
-| Forecast | An estimate or a forecast as a report states it, with its period, the report date and a page citation (capabilities 2 and 3) | A lookup of estimates from structured data: see "Left for later". A forecast or a model of its own |
+| Forecast | An estimate or a forecast as a report states it, with its period, the report date and a page citation (capabilities 2 and 3) | A forecast or a model of its own. The estimate of the estimates list is capability 7 |
 | Risks | The risks that a report names, with a page citation (capabilities 2 and 3) | A risk that no report names |
 
 An economics or FICC report has no price target, so the first row does not apply to it. Its
@@ -240,7 +259,7 @@ decisions were checked against them and updated.
 ### Left for later
 
 - Drafts and analyst notes, external content, third-party research.
-- Estimates lookups and glossary definitions.
+- Estimate revisions over time, beyond the one value that an estimate replaced.
 - A standby search service, and the rollout in waves to 5,000 people.
 
 ### Size and time

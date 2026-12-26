@@ -69,5 +69,6 @@ export type ResearchArea = Schemas['research_area'];
 export type CoverageQuery = Query<'getCoverage'>;
 export type CoverageRow = Schemas['CoverageRow'];
 export type CoverageList = Schemas['CoverageList'];
+export type Brief = Schemas['Brief'];
 export type MyList = Schemas['MyList'];
 export type MyListRequest = Body<'putMyList'>;

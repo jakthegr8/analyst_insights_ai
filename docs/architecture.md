@@ -64,7 +64,7 @@ Where a section 1a of this or another design document says "the analyst", every 
 | 1 | Report summaries, short and longer | D, E | Short: the stored summary. Longer: a custom summary from the whole report |
 | 2 | Questions on one report | I | New. See below |
 | 3 | Questions across reports | A, B | One index, so one search per question, not three |
-| 4 | Coverage and ratings lookup | F | For a role with access to `equity` only. Current rating, rating history, price target and coverage list. Also the count by rating and the highest upside on the analyst's own list; code runs the calculation. Estimates and estimate revisions are not loaded: path F declines them with a fixed text |
+| 4 | Coverage and ratings lookup | F | For a role with access to `equity` only. Current rating, rating history, price target and coverage list. Also the count by rating and the highest upside on the analyst's own list; code runs the calculation. Since 26 December 2026 also the estimate of the estimates list, with the value that it replaced, and the score of the model scores list beside the rating. A question on an estimate that the list does not hold gets a fixed decline |
 | 5 | Report search | C1, C2 | By attributes from the catalogue; by topic from search |
 | 6 | Suggested follow-up questions | All but H | See [suggestions.md](suggestions.md), section 1a |
 
@@ -83,7 +83,7 @@ Where a section 1a of this or another design document says "the analyst", every 
 
 - **Units.** The three container apps of section 4.3 are unchanged.
 - **Web front end.** An Angular 19.2 single-page application, in the front-end stack of the reference product (question Q106). The application serves it as static files. See section 4.3a.
-- **Database.** Every schema of section 5.2 is created. `estimate_current`, `estimate_history` and `glossary_term` stay empty. One schema is new: `identity`, with the table `account` (section 1a.4). `facts` gains one table, `report_box`: one row for each equity report with the rating, the price target and its horizon, the price and its date, and the currency that the first page states.
+- **Database.** Every schema of section 5.2 is created. `estimate_history` stays empty. Since 26 December 2026 the estimates in force, the model scores and the glossary are list files of the file store, as the coverage list is. One schema is new: `identity`, with the table `account` (section 1a.4). `facts` gains one table, `report_box`: one row for each equity report with the rating, the price target and its horizon, the price and its date, and the currency that the first page states.
 - **Research area.** Each report has one: `equity`, `economics` or `ficc`. It is stored in the catalogue and on every passage. It comes from the publishing metadata. Without metadata, a report with a ticker in its first-page box is `equity`. Any other report has no area: a review item opens, and no role can read the report until the area is added. Details: [retrieval.md](retrieval.md), section 1a.8.
 - **Catalogue.** Every author of a report is stored with a role. Phone numbers and e-mail addresses are not stored. The company key is ticker plus exchange. The content owner seeds the company dictionary with common names.
 - **Input.** Each report arrives as a PDF and as an HTML page of the same report. The PDF is the indexed source. The HTML page gives a second reading of the first-page box. The publishing metadata is in neither file (question Q104).

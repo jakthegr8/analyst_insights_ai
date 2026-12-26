@@ -15,6 +15,8 @@ Lookup = Literal[
     "coverage_list",
     "count_by_rating",
     "highest_upside",
+    "estimate",
+    "model_score",
 ]
 DeclineReason = Literal[
     "no_evidence", "restricted", "out_of_scope", "needs_clarification", "service_problem"
@@ -57,7 +59,7 @@ class RouterOutput(Model):
     scope: Literal["firm_first", "external_first"]
     time_intent: Literal["current", "history"]
     standalone_question: str = Field(min_length=1, max_length=2000)
-    lookup: Lookup | Literal["estimate"] | None
+    lookup: Lookup | None
     list_owner: Literal["me", "named_analyst", "firm"] | None
     analyst_ref: str | None
     sectors: list[str] = []
@@ -78,7 +80,15 @@ class Plan(Model):
 
 
 class FactSource(Model):
-    kind: Literal["coverage_list", "report_box", "catalogue", "calculation"]
+    kind: Literal[
+        "coverage_list",
+        "report_box",
+        "catalogue",
+        "calculation",
+        "estimates_list",
+        "model_scores",
+        "glossary",
+    ]
     document_id: str | None
     page: int | None
     input_fact_ids: list[str]
@@ -97,11 +107,18 @@ class Fact(Model):
         "count",
         "total_rated",
         "report_count",
+        "estimate",
+        "previous_estimate",
+        "model_score",
+        "model_factor",
+        "model_change",
+        "definition",
     ]
     rating_code: str | None = None
+    metric: str | None = None
     company_key: str | None
     value: float | str
-    unit: Literal["per_share", "percent", "count"] | None
+    unit: Literal["per_share", "millions", "percent", "count"] | None
     currency: str | None
     period: str | None
     as_of: Date

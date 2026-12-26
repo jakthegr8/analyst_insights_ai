@@ -3,6 +3,7 @@
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -55,6 +56,19 @@ async def events(files: FileStore) -> list[dict[str, Any]]:
 def listed(event: dict[str, Any], path: str) -> dict[str, Any]:
     (found,) = [one for one in event["lists"] if one["path"] == path]
     return dict(found)
+
+
+async def test_a_store_has_no_estimates_list(ports: Ports, fixtures_dir: Path) -> None:
+    """The decline of a question on it: `test_no_estimate_for_the_company`."""
+    facts = fixtures_dir / "store" / "facts"
+    for path in ("companies.jsonl", RESTRICTED, ENTITLEMENTS):
+        await ports.files.put("facts", path, (facts / path).read_bytes())
+    await snapshot.startup()
+    current_snapshot()  # not stale
+    held = current_lists()
+    assert not held.estimates and not held.model_scores and not held.glossary
+    assert (await get_health()).status == "ok"
+    await snapshot.shutdown()
 
 
 async def test_a_valid_list_is_replaced(files: FileStore, clock: TestClock) -> None:

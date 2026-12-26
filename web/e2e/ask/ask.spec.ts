@@ -3,7 +3,8 @@ import { expect, test } from '../support/app';
 import { accessibilityFindings } from './accessibility';
 import { ask, openAs } from './server';
 
-// The server takes 10 questions a minute for each user: p03 has 9 here, p04 has 2.
+// The server takes 10 questions a minute for each user: p03 has 9 here, p04 has 2, and p01 has
+// 1, a question of the brief.
 
 test('The session ends during use: the sign-in screen says so', async ({ page, context }) => {
   await openAs(page, 'p03');
@@ -179,4 +180,89 @@ test('The automated check: sign-in and ask have no accessibility finding', async
     document.querySelector('main')?.prepend(document.createElement('button'));
   });
   expect(await accessibilityFindings(page)).toEqual([expect.stringContaining('button-name')]);
+});
+
+/** The brief as the server gives it to the user of the page. */
+async function briefOf(page: import('@playwright/test').Page) {
+  const reply = await page.request.get('/api/brief');
+  return (await reply.json()) as {
+    items: { text: string; question: string | null }[];
+    restricted: string[];
+  };
+}
+
+test('The brief on the empty ask screen: the items of the reply in their order, each with its date', async ({
+  page,
+}) => {
+  await openAs(page, 'p01'); // the companies of Analyst A are the "my names" of p01
+  const panel = page.getByRole('region', { name: 'Latest on my names' });
+  await expect(panel).toBeVisible();
+  const { items, restricted } = await briefOf(page);
+  expect(items.length).toBeGreaterThan(1);
+  const shown = page.getByTestId('brief-item');
+  await expect(shown.locator('p')).toHaveText(items.map((item) => item.text));
+  const date = /^\d{1,2} [A-Z][a-z]{2} \d{4}$/;
+  await expect(shown.locator('.meta')).toHaveText(items.map(() => date));
+  await expect(shown.first()).toContainText('26 Sep 2025');
+  // Under the starter questions, where the answer shows later.
+  const starters = await page.getByTestId('starters').boundingBox();
+  const brief = await panel.boundingBox();
+  expect(brief!.y).toBeGreaterThan(starters!.y + starters!.height);
+  expect(await accessibilityFindings(page)).toEqual([]);
+
+  await test.step('A restricted name in the brief', async () => {
+    expect(restricted).toEqual(['ZZPL']);
+    await expect(page.getByTestId('brief-restricted')).toHaveText(['ZZPL: restricted, not shown']);
+    await expect(panel).not.toContainText('Pipelines');
+  });
+
+  await shown.first().getByTestId('brief-report').click();
+  await expect(page).toHaveURL(/#\/reports\/RPT000124$/);
+  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'report');
+});
+
+test('A question of the brief: it is asked as a starter question is, and the brief gives way to the answer', async ({
+  page,
+}) => {
+  await openAs(page, 'p01');
+  const chip = page.getByTestId('brief-question').first();
+  const question = (await chip.textContent())!.trim();
+  const sent = page.waitForRequest(
+    (request) => request.method() === 'POST' && request.url().endsWith('/api/turns'),
+  );
+  await chip.click();
+  expect((await sent).postDataJSON()).toMatchObject({ origin: 'ask', question, scope: null });
+  await expect(page.getByTestId('asked')).toHaveText(question);
+  // The chip left the screen: the focus is in the question box, as after a starter.
+  await expect(page.getByTestId('question')).toBeFocused();
+
+  await test.step('The brief gives way to an answer', async () => {
+    await expect(page.getByTestId('brief')).toHaveCount(0);
+    await page.getByTestId('new-conversation').click();
+    await expect(page.getByTestId('brief-item').first()).toBeVisible();
+  });
+});
+
+test('The list of the user is empty: one line, with a link to the coverage screen', async ({
+  page,
+}) => {
+  await openAs(page, 'p03'); // no test puts a company on the list of p03
+  const line = page.getByTestId('brief-empty');
+  await expect(line).toContainText('Your list "My names" is empty.');
+  await expect(page.getByTestId('brief-item')).toHaveCount(0);
+  await line.getByRole('link').click();
+  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'coverage');
+});
+
+test('The brief cannot be loaded: the panel says so, and the rest of the screen works', async ({
+  page,
+}) => {
+  await page.route('**/api/brief', (route) => route.fulfill({ status: 500, json: {} }));
+  await openAs(page, 'p01');
+  await expect(page.getByTestId('brief-failed')).toHaveText('The brief could not be loaded.');
+  await expect(page.getByTestId('brief-item')).toHaveCount(0);
+  await expect(page.getByTestId('load-failed')).toHaveCount(0);
+  await expect(page.getByTestId('starters').getByRole('button').first()).toBeVisible();
+  await page.getByTestId('question').fill('What drives grain carloads at ZZRL?');
+  await expect(page.getByTestId('ask')).toHaveAttribute('aria-disabled', 'false');
 });

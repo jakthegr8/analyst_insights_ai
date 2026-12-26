@@ -1,0 +1,6 @@
+[
+  {"term": "Upside", "aliases": ["upside to the price target"], "definition": "The gap between the price target and the share price, as a percentage of the share price.", "as_of": "2025-09-01"},
+  {"term": "Price target", "aliases": ["target price"], "definition": "The share price that the analyst expects at the end of the horizon.", "as_of": "2025-09-01"},
+  {"term": "Horizon", "aliases": ["time horizon"], "definition": "The time over which a rating and a price target apply.", "as_of": "2025-09-01"},
+  {"term": "Model score", "aliases": ["quantitative score", "quant score"], "definition": "The result of the firm's quantitative model for a company, between -1 and 1. A higher score is more attractive to the model. It is not a rating of an analyst.", "as_of": "2025-09-01"}
+]

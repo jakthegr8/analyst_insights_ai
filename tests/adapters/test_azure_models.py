@@ -267,8 +267,8 @@ def test_what_changes_in_a_schema_before_it_is_sent() -> None:
         {"type": "string", "enum": ["me", "named_analyst", "firm"]},
         {"type": "null"},
     ]
-    lookup = service_schema(RouterOutput.model_json_schema())["properties"]["lookup"]["anyOf"]
-    assert {"type": "string", "enum": ["estimate"]} in lookup  # const
+    one_value = {"type": "object", "properties": {"a": {"const": "estimate"}}, "required": ["a"]}
+    assert service_schema(one_value)["properties"]["a"]["enum"] == ["estimate"]  # const
     optional = {"type": "object", "properties": {"a": {"type": "integer", "minimum": 1}}}
     assert service_schema(optional) == {
         "type": "object",

@@ -629,6 +629,20 @@ def test_a_row_of_the_coverage_list(site: Site) -> None:
     assert rail["last_report_at"] == "2025-09-26T06:00:00Z"
 
 
+def test_a_model_score_beside_a_rating(site: Site) -> None:
+    async def leave_out_one() -> None:
+        rows = await rows_of(site.files, "model_scores.jsonl")
+        assert BANK in [row["company_key"] for row in rows]  # the list has the restricted company
+        await put_rows(site.files, "model_scores.jsonl", rows[:1] + rows[3:])
+
+    site.run(leave_out_one)
+    reply = coverage(site)
+    scores = {row["ticker"]: row["model_score"] for row in reply["rows"]}
+    assert scores == {"ZZBK": None, "ZZPL": None, "ZZRL": 0.62, "ZZRH": None, "ZZ": None}
+    assert reply["model_scores_as_of"] == "2025-09-26"
+    assert coverage(site, analyst="an_02")["model_scores_as_of"] is None  # no score is shown
+
+
 def test_the_rating_filter(site: Site) -> None:
     reply = coverage(site, rating=code(3))  # the rating of the restricted company in the file
     assert (reply["rows"], reply["restricted_count"]) == ([], 0)

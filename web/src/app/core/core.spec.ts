@@ -225,6 +225,7 @@ describe('The shell and the session', () => {
       [api.getReport('RPT000123'), 'GET', '/api/reports/RPT000123'],
       [api.getReportFile('RPT000123'), 'GET', '/api/reports/RPT000123/file'],
       [api.getCoverage({ mine: true }), 'GET', '/api/coverage?mine=true'],
+      [api.getBrief(), 'GET', '/api/brief'],
       [api.getMyList(), 'GET', '/api/my-list'],
       [api.putMyList({ company_keys: [] }), 'PUT', '/api/my-list'],
     ];

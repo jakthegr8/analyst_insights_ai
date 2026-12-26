@@ -275,6 +275,8 @@ gets no row: [13-users-and-entitlements.md](13-users-and-entitlements.md).
 | `rating_mix` | The count per rating of the returned rows that are not restricted, in the order of the rating scale |
 | `restricted_count` | The count of the returned rows that are restricted |
 | `as_of` | The newest `as_of` of the coverage list file |
+| `model_score` | The score of the model scores list for the company. Null without a row, and for a restricted row |
+| `model_scores_as_of` | The newest `as_of` of the rows of the model scores list whose score is returned. Null without one |
 | `facets` | The sectors, ratings and analysts of all rows of the list that are not restricted |
 
 #### Scenario: A restricted row
@@ -289,6 +291,54 @@ gets no row: [13-users-and-entitlements.md](13-users-and-entitlements.md).
 - **WHEN** the request has a `rating` filter, and a restricted company has that rating in the
   file
 - **THEN** the reply holds no row of that company, and `restricted_count` is 0
+
+#### Scenario: A model score beside a rating
+
+- **WHEN** the model scores list has a row for a company of the list that is not restricted
+- **THEN** the row of the company has that score in `model_score`
+- **AND** a restricted row has null, and a company with no row in the model scores list has null
+
+### Requirement: The brief gives the newest change on each of "my names"
+
+`getBrief` SHALL return items on the companies of `getMyList`. No model runs: code writes every
+sentence, and each value as an answer writes it. A user whose role may not read equity research
+gets no item.
+
+| `kind` | An item exists when | Sentence | `as_of` | `document_id` | `question` |
+|---|---|---|---|---|---|
+| `new_report` | `listReports` can list a report on the company. The newest one | `<company>: new report "<title>", of <day>.` | The date of the report | The report | `Summarise the new report on <company>.` |
+| `rating_change` | The newest report box on the company states another rating than the box before it | `<company>: the rating changed from <old> to <new>, as the report of <day> states.` | The date of the newer report | The newer report | `Why did the rating on <company> change?` |
+| `target_change` | The same, for the price target | `<company>: the price target changed from <old> to <new>, as the report of <day> states.` | The date of the newer report | The newer report | `Why did the price target on <company> change?` |
+| `estimate_change` | A row of the estimates list has a `previous_value` that differs from its value. One item for each such row | `<company>: the <metric> estimate for <period> changed from <old> to <new>, as of <day>.` | `as_of` of the row | The report of `source_document_id` when it is live and the user may read it. Otherwise null | `What is the <metric> estimate for <company> for <period>?` |
+| `score_change` | The row of the model scores list has a `change_1m` that is not 0 | `<company>: the model score is <score>, <up or down> <change> over one month, as of <day>.` | `as_of` of the row | Null | `What is the model score of <company>?` |
+
+The items are in the order of `as_of`, newest first, then of the company names from A to Z, then
+of the table. The reply holds at most 8. A restricted company gives no item, and its ticker is
+in `restricted`. An item whose sentence would name a restricted company is left out. `has_names`
+is false when the list of the user is empty. A question does not end with two full stops when
+the name of the company ends with one.
+
+#### Scenario: A change of a price target
+
+- **WHEN** the newest report on a company of "my names" states another price target than the
+  report before it
+- **THEN** the brief holds an item `target_change` with both values and the date of the report
+- **AND** its `document_id` is that report
+
+#### Scenario: A restricted company in the brief
+
+- **WHEN** a company of "my names" is restricted
+- **THEN** the brief holds no item on it, and its ticker is in `restricted`
+
+#### Scenario: The brief of an empty list
+
+- **WHEN** the "my names" of the user are empty
+- **THEN** `has_names` is false and the brief holds no item
+
+#### Scenario: The newest items come first
+
+- **WHEN** the companies of "my names" give more than 8 items
+- **THEN** the brief holds the 8 with the newest `as_of`, newest first
 
 ### Requirement: "My names" follow the account
 

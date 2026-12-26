@@ -13,6 +13,7 @@ test('A restricted row: no value of the company is on the screen', async ({ page
     'Not shown',
     'Not shown',
     'Not shown',
+    'Not shown',
   ]);
   const open_ = page.getByTestId('coverage-row').filter({ hasText: 'Sample Rail Co.' });
   await expect(open_).toContainText('$38.00');
@@ -24,6 +25,35 @@ test('A restricted row: no value of the company is on the screen', async ({ page
   await page.getByLabel('Analyst').selectOption('Analyst B');
   await expect(page.getByTestId('coverage-row')).toHaveCount(1);
   await expect(page.getByTestId('coverage-row')).toContainText('Sample Zinc Co.');
+});
+
+test('A model score beside the rating: two decimal places, a dash, and the footer line', async ({
+  page,
+}) => {
+  await open(page, '/coverage');
+  await expect(page.locator('thead th')).toHaveText([
+    'Company',
+    'Ticker',
+    'Sector',
+    'Rating',
+    'Target',
+    'Previous target',
+    'Model score',
+    'Last report',
+    'Analyst',
+  ]);
+  const score = (company: string) =>
+    page.getByTestId('coverage-row').filter({ hasText: company }).getByTestId('model-score');
+  await expect(score('Sample Rail Co.')).toHaveText('0.62');
+  await expect(score('Sample Rail Holdings Co.')).toHaveText('-0.20');
+  await expect(score('Sample Zinc Co.')).toHaveText('–'); // no row in the model scores list
+  await expect(score('Sample Bank Co.')).toHaveText('Not shown');
+  await expect(page.getByTestId('model-scores-note')).toHaveText(
+    'Model scores of 26 Sep 2025. A model score is between -1 and 1. It is a value of the ' +
+      "firm's quantitative model and not a rating.",
+  );
+  // The screen gives the two values and no opinion on them.
+  await expect(page.locator('[data-screen]')).not.toContainText(/agree|differ|contradict/i);
 });
 
 test('A coverage question: the answer shows above the table, and its source opens the report', async ({
