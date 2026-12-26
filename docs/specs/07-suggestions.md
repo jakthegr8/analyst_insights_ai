@@ -230,6 +230,15 @@ Code SHALL drop a candidate of the model that fails one of these filters, in thi
 | 3 | Answerable | The candidate names at least one passage that the suggester call held, or a fact type that a lookup of this release gives |
 | 4 | Duplicate | Its embedding has a cosine similarity under 0.85 to the question, to every earlier question of the conversation and to every candidate kept so far |
 
+When the answer said that no report gives the reason for the rating in force, code SHALL also drop every
+candidate, of the model or rule-made, that names the rating: the user would get the same words again. A question on how the
+rating changed stays.
+
+#### Scenario: No report gives the reason for the rating
+
+- **WHEN** the answer holds the text `reply.no_reason`, and a candidate asks for the reasons for the rating
+- **THEN** it is not shown, and a question on another point is
+
 #### Scenario: A candidate repeats the question
 
 - **WHEN** a candidate has a similarity of 0.91 to the question just asked

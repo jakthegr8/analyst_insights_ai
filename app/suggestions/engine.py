@@ -157,7 +157,7 @@ async def _filled(
     if len(found) >= settings.suggestions_least:
         return found
     snapshot, role, shown = current_snapshot(), context.user.role, context.turn.shown
-    passes = _wording_filter(snapshot, turn)
+    passes = _wording_filter(snapshot, turn, shown)
     earlier = [entry.question for entry in store.conversation(shown.conversation_id)]
     known = {_plain(text) for text in (shown.question, *earlier, *(s.text for s in found)) if text}
     filled = list(found)
@@ -189,7 +189,7 @@ async def _follow_ups(context: TurnContext, turn: TurnOutcome) -> list[Suggestio
         for company in lookups.company_options(dict.fromkeys(keys))
         if not snapshot.is_restricted(company.company_key)
     ]
-    passes = _wording_filter(snapshot, turn)
+    passes = _wording_filter(snapshot, turn, shown)
     # The reply names passages, and the length of the reply is most of the time of the call. So
     # the prompt gives each passage a short name in the place of its key.
     names = {f"p{number}": passage["passage_id"] for number, passage in enumerate(cited, start=1)}
@@ -260,13 +260,26 @@ def _plain(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
-def _wording_filter(snapshot: Snapshot, turn: TurnOutcome) -> Callable[[str], bool]:
-    """Filters 1 and 2: the wording, the length, one question, and no restricted company."""
-    own_view = _own_view()
+def _asks_the_missing_reason(shown: Turn) -> Callable[[str], bool]:
+    """When the answer said that no report gives the reason for the rating in force: whether a
+    question is on that rating. One on how it changed is not: the rating history answers it."""
+    said = texts.TEXTS["reply.no_reason"].partition("{")[0]
+    if not any(block.kind == "notice" and block.text.startswith(said) for block in shown.blocks):
+        return lambda text: False
+    names = [re.escape(fact.label) for fact in shown.facts if fact.type == "rating"]
+    words = "|".join(["ratings?", "rated", *names])
+    on_rating = re.compile(rf"\b(?:{words})\b", re.IGNORECASE)
+    return lambda text: bool(on_rating.search(text)) and "change" not in text.casefold()
+
+
+def _wording_filter(snapshot: Snapshot, turn: TurnOutcome, shown: Turn) -> Callable[[str], bool]:
+    """Filters 1 and 2: the wording, the length, one question, and no restricted company. Then no
+    question that the answer has just said to be open."""
+    own_view, is_open = _own_view(), _asks_the_missing_reason(shown)
 
     def passes(text: str) -> bool:
         one_question = text.count("?") == 1 and text.endswith("?")
-        if own_view.search(text) or len(text) > MAX_CHARS or not one_question:
+        if own_view.search(text) or len(text) > MAX_CHARS or not one_question or is_open(text):
             return False
         if _names_restricted(text, snapshot):
             if "passages" not in turn.control.restricted_hits:

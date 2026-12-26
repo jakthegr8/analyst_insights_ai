@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app import prompts
+from app import prompts, texts
 from app.models.answer import Fact, Source, SuggestionCandidate
 from app.records import store
 from app.settings import settings
@@ -363,6 +363,31 @@ def test_a_candidate_names_a_restricted_company(
     assert "Sample Bank" not in str(events)
     (record,) = records(loaded, "turns").values()
     assert record["control"]["restricted_hits"] == ["passages"]
+
+
+def test_the_answer_said_that_the_reason_is_not_there(
+    web: Any, run_as: Any, reply_with: Any
+) -> None:
+    """Scenario: No report gives the reason for the rating."""
+    why = "What are the main reasons for the current rating of Sample Rail?"
+    changed = "How did the rating on Sample Rail change over time?"
+    volumes = "Which ports gained freight?"
+
+    def no_reason(shown: Any) -> None:
+        text = texts.text("reply.no_reason", company="Sample Rail Co. (ZZRL)")
+        block = shown.blocks[0]
+        shown.blocks.append(
+            block.model_copy(
+                update={"seq": block.seq + 50, "kind": "notice", "text": text, "citations": []}
+            )
+        )
+
+    kinds = (("deepen", why), ("compare", changed), ("quantify", volumes))
+    for change, expected in ((None, [why, changed, volumes]), (no_reason, [changed, volumes])):
+        run_as(answers(change=change, **WITH_PASSAGE) if change else answers(**WITH_PASSAGE))
+        reply_with(*(candidate(kind, text) for kind, text in kinds))
+        shown = texts_of(web.ask_and_wait())
+        assert [text for _, text in kinds if text in shown] == expected
 
 
 def test_three_kinds_remain(web: Any, run_as: Any, reply_with: Any) -> None:
