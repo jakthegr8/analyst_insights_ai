@@ -355,6 +355,12 @@ with "No evidence".
   the turn record holds its filter and its hits, only when the gate of the first query fails
 - **AND** a query that does not count is stopped, and a fault of it is not recorded
 
+#### Scenario: A question on the current view names a company that no list has
+
+- **WHEN** the best passage of the last 12 months does not hold the name, so it is on another company
+- **THEN** the query without the clause for the last 12 months counts, with its notice
+- **AND** the passages of the last 12 months count when that query gives no older passage
+
 #### Scenario: A plan finds evidence in the last 12 months and in older reports
 
 - **WHEN** the router gives `time_intent: current`, one search step of a plan rests on the query
@@ -634,7 +640,7 @@ holds no list of its numbers: code finds them in the sentence.
 | `11.5x` | 11.5, multiple |
 | `1.2 million`, `1.2m`, `1.2M`, `1.2MM`, `1.2mn`, `1.2 billion`, `1.2bn`, `1.2B`, `1.2tn`, `400K` | The value times the scale: 1,200,000, 1,200,000,000, 1,200,000,000,000 and 400,000. A scale letter stands on the number with no space. Other letters on a number are a unit that code does not convert: `265MW`. The same letters one space after the number are the same unit: `265 MW` |
 | `(12.3)` in a table cell | −12.3 |
-| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In `USD m2` and `USD m/m` they are none. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
+| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In brackets directly after the dollar sign, `M`, `MM`, `mm` and `B` are a scale too: `Revenue ($M)` is in millions. In `USD m2` and `USD m/m` they are none. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
 | `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025 |
 | "one" to "ten" in words, and the number of a list item | Not checked |
 
@@ -647,6 +653,19 @@ a heading with a unit, such as "Summary (USD MN)", also states its cells without
 
 Two numbers are equal when their units are equal and their values, with the scale applied, are
 equal. The writer may change the scale. It may not round.
+
+Before the check, code writes an amount and a year in the form of the cited passages, because the
+writer guesses which dollar a bare `$` is. An amount with a dollar currency, such as `USD 51.5
+million`, that no cited passage states becomes `$51.5 million` when a cited passage states that
+amount with a bare `$` only. `2026` becomes `FY2026` when the cited passages and facts state only
+the fiscal year. The other checks read the new text, and it is the text that the user sees. A
+sentence with a quotation stays as written.
+
+#### Scenario: The passage prints a bare dollar sign and a fiscal year
+
+- **WHEN** the passage has no report currency and states `$51.5` in the row "Revenue ($M)" under
+  the column "FY2026F", and the writer writes "Revenue is USD 51.5 million in 2026"
+- **THEN** the answer says "Revenue is $51.5 million in FY2026"
 
 #### Scenario: The scale changes
 
@@ -889,9 +908,11 @@ target is written, and an amount in millions with the word "million". The fact h
 `source_document_id` when the user can open that report, and the estimates list otherwise. A
 report that names a restricted company is not opened.
 
-A question that names no company ends with `needs_clarification`. A question with no row left
-ends with the fixed decline `decline.estimate`. When the question names more than one company and
-one of them has no row left, a last sentence says so: "The estimates list holds no such estimate
+A question that names no company ends with `needs_clarification`. A question with no row left SHALL
+be answered on path A, because a report may state the estimate. The same holds for a name that no
+list has: here a word counts as a name when it starts with a capital and holds a small letter, so
+"EPS" and "FY2026" do not. On path B such a step is a search of the reports for the estimates of
+the company. When the question names more than one company and one of them has no row left, a last sentence says so: "The estimates list holds no such estimate
 for <company>." A restricted company shows no value, as for its rating.
 
 #### Scenario: An estimate and the value before
@@ -903,7 +924,7 @@ for <company>." A restricted company shows no value, as for its rating.
 #### Scenario: No estimate for the company
 
 - **WHEN** the estimates list holds no row for the company of the question
-- **THEN** the turn ends with the fixed decline `decline.estimate`
+- **THEN** the turn runs path A, and the answer cites a report or the turn ends with `no_evidence`
 
 #### Scenario: An estimate of a restricted company
 

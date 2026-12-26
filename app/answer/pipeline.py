@@ -21,7 +21,7 @@ from pydantic import ValidationError
 
 from app import clock, texts
 from app.answer import coverage, templates
-from app.answer.search import RankerDown, evidence, gate, query
+from app.answer.search import NAME, RankerDown, evidence, gate, query
 from app.answer.state import Answer, Declined, Finished, Passage, declined, is_generated
 from app.answer.words import best_sentence, sentences
 from app.answer.writing import Task, no_evidence, write
@@ -69,6 +69,8 @@ _PATHS: dict[str, PathName] = {
 }
 _REPORTS_LISTED = 10
 _OF_A_COMPANY = ("current_rating", "price_target", "rating_history")
+# The lookups on one company whose values a report may state when no list has them.
+_IN_REPORTS = (*_OF_A_COMPANY, "estimate")
 # A word with a capital that does not start the question.
 _NAME = re.compile(r"(?<=[\w,;:] )[\"“'(]?[A-Z]")
 _REASON = re.compile(
@@ -254,10 +256,12 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
             # company. For an X that code does not know, a report may give the target.
             if router.lookup == "highest_upside" and not _RANKING.search(a.question):
                 router.lookup = "price_target" if a.company_keys else None
-            if router.lookup in _OF_A_COMPANY and not a.company_keys and _NAME.search(a.question):
+            # "EPS" and "FY2026" of such a question name no company.
+            name = NAME if router.lookup == "estimate" else _NAME
+            if router.lookup in _IN_REPORTS and not a.company_keys and name.search(a.question):
                 router.lookup = None  # a name that no list has: a report may cover it
-            elif router.lookup in _OF_A_COMPANY and a.company_keys:
-                missing = await coverage.without_values(a, router.lookup, a.company_keys)
+            elif router.lookup in _IN_REPORTS and a.company_keys:
+                missing = await coverage.without_values(a, router.lookup, a.company_keys, router)
                 if len(missing) == len(a.company_keys):
                     router.lookup = None
             if router.lookup is None:
@@ -593,7 +597,7 @@ async def _path_b(a: Answer, router: RouterOutput | None) -> None:
         keys = [key for key in step.companies if key in a.company_keys]
         questions = [step.question or a.question]
         if step.kind == "lookup" and step.lookup:
-            of_company = step.lookup in _OF_A_COMPANY
+            of_company = step.lookup in _IN_REPORTS
             named = step.companies
             if not of_company or keys or (a.company_keys and not step.companies):
                 await a.status("lookup")
@@ -603,9 +607,10 @@ async def _path_b(a: Answer, router: RouterOutput | None) -> None:
                 if not keys:
                     continue
                 named = [a.company_name(key) for key in keys]
-            # The coverage list has none of these companies, and a report may state the values.
+            # The list has none of these companies, and a report may state the values.
             named = named[: settings.plan_max_steps]
-            questions = [f"Rating and price target of {name}" for name in named] or questions
+            values = "Estimates" if step.lookup == "estimate" else "Rating and price target"
+            questions = [f"{values} of {name}" for name in named] or questions
         for question in questions:
             try:
                 found = await evidence(

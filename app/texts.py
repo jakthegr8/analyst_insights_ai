@@ -35,10 +35,6 @@ TEXTS: Final[dict[str, str]] = {
     "decline.out_of_scope": (
         "The assistant reports what was published. It gives no advice beyond the research."
     ),
-    "decline.estimate": (
-        "The estimates list holds no estimate for this question. Ask about a rating, a price "
-        "target or what a report says."
-    ),
     "decline.personal_data": (
         "The question holds an identity, bank or card number. Remove it and ask again."
     ),

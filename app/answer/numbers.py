@@ -29,6 +29,9 @@ _SYMBOLS = {
     "£": "GBP",
     "¥": "JPY",
 }
+# The currencies that a report may print as a bare `$`, and their mark on an amount.
+_DOLLARS = frozenset(("USD", "CAD", "AUD", "NZD", "HKD", "SGD"))
+_DOLLAR_MARK = re.compile(rf"[A-Z]{{1,2}}\$|{'|'.join(sorted(_DOLLARS))}")
 # Short forms of a currency that stand on the number: `Rmb35`. A bare amount can be the same
 # amount, because `Rmb 35` and a table cell are read with no unit.
 # shortcut: an amount after other letters is not read, as `Q3` and `B2B` are not. Add the short
@@ -277,6 +280,7 @@ _LABEL_SCALE = re.compile(
       | (?:\b|{_AFTER_CODE})(?P<short>mn|bn|tr?n)\b
       | \b(?:{_CODES})\ ?(?P<capitals>MN|BN|MM)\b  # `USD MN`: alone, the letters may be a name
       | (?<=\()(?P<alone>m)\b
+      | (?<=\$)(?P<label>MM?|mm|B)(?=\))  # `Revenue ($M)`: in brackets, right after the sign
       | (?:(?<=[$€£¥])|(?<=[$€£¥]\ )|{_AFTER_CODE}|{_AFTER_CODE_AND_SPACE})
         (?P<letter>[mk])\b(?!/m\b|-o|-\d)  # not `m/m` or `m-o-m`, month on month, and not `W m-1`
     """,
@@ -308,7 +312,8 @@ def _label(text: str) -> tuple[str | None, Decimal | None] | None:
     if not scale:
         return name, None
     word = next(
-        filter(None, scale.group("word", "short", "capitals", "alone", "letter")), "thousand"
+        filter(None, scale.group("word", "short", "capitals", "alone", "label", "letter")),
+        "thousand",
     )
     return name, _SCALES[word.lower()]
 
@@ -460,6 +465,58 @@ def _month_of_the_report_year(period: Period, passages: Mapping[str, Mapping[str
     )
 
 
+def _stated_numbers(passages: Mapping[str, Mapping[str, Any]]) -> list[tuple[Number, str | None]]:
+    """The numbers of the passages, each with the currency of its report."""
+    return [
+        (number, passage["report_currency"])
+        for passage in passages.values()
+        if passage["number_source"]
+        for number in _with_heading(passage["answer_text"], passage.get("section", ""))
+    ]
+
+
+def _stated_periods(
+    passages: Mapping[str, Mapping[str, Any]], facts: Sequence[Fact]
+) -> set[Period]:
+    stated: set[Period] = set()
+    for source in [
+        *(f"{p['answer_text']}\n{p['report_date']}" for p in passages.values()),
+        *(f"{fact.as_of} {fact.period or ''}" for fact in facts),
+    ]:
+        for period in periods(source):
+            stated |= _with_wider(period)
+    return stated
+
+
+def as_printed(text: str, passages: Mapping[str, Mapping[str, Any]], facts: Sequence[Fact]) -> str:
+    """The sentence with a bare `$` and with a fiscal year where only that is in the passages.
+
+    The writer guesses which dollar a `$` is, and writes `2026` for the column `FY2026F`. The
+    amount and the year are right, so the sentence takes the form of the passage, and check 2
+    then reads it. An amount or a year that a passage states as written stays.
+    """
+    masked = SLOT.sub(lambda slot: _BLANK * len(slot[0]), text)
+    changes: list[tuple[int, int, str]] = []
+    stated = _stated_numbers(passages)
+    for number in find_numbers(masked):
+        bare = replace(number, unit="$")
+        if (
+            number.unit in _DOLLARS
+            and not any(number.equals(other, currency) for other, currency in stated)
+            and any(other.unit == "$" and bare.equals(other, None) for other, _ in stated)
+        ):
+            amount = _DOLLAR_MARK.sub("", number.text).strip()
+            sign = "-" if number.digits < 0 else ""
+            changes.append((number.start, number.end, f"{sign}${amount.lstrip('-−')}"))
+    known = _stated_periods(passages, facts)
+    for found in _PERIOD.finditer(masked):
+        if found["year"] and _period(found) not in known and ("FY", int(found["year"])) in known:
+            changes.append((*found.span(), f"FY{found[0]}"))
+    for start, end, new in sorted(changes, reverse=True):
+        text = text[:start] + new + text[end:]
+    return text
+
+
 def number_fault(
     text: str,
     passages: Mapping[str, Mapping[str, Any]],
@@ -471,12 +528,7 @@ def number_fault(
     right when a cited passage states it.
     """
     text = SLOT.sub(_BLANK, text)
-    stated = [
-        (number, passage["report_currency"])
-        for passage in passages.values()
-        if passage["number_source"]
-        for number in _with_heading(passage["answer_text"], passage.get("section", ""))
-    ]
+    stated = _stated_numbers(passages)
     calculated = calculated_upsides(text)
     for number in find_numbers(text):
         if number.text not in calculated and not any(
@@ -484,13 +536,7 @@ def number_fault(
         ):
             return number.text
 
-    stated_periods: set[Period] = set()
-    for source in [
-        *(f"{p['answer_text']}\n{p['report_date']}" for p in passages.values()),
-        *(f"{fact.as_of} {fact.period or ''}" for fact in facts),
-    ]:
-        for period in periods(source):
-            stated_periods |= _with_wider(period)
+    stated_periods = _stated_periods(passages, facts)
     for found in _PERIOD.finditer(text):
         period = _period(found)
         if period not in stated_periods and not _month_of_the_report_year(period, passages):

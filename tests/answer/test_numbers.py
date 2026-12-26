@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from app.answer.numbers import find_numbers, number_fault, with_upsides
+from app.answer.numbers import as_printed, find_numbers, number_fault, with_upsides
 
 
 def fault(sentence: str, answer_text: str, **passage: Any) -> str | None:
@@ -45,6 +45,43 @@ def test_a_scale_letter_on_the_number() -> None:
     assert fault("It added 265MW.", "It added 265 MW of power.") is None
     assert fault("It added 265 GW.", text) == "265"
     assert fault("It added 265.", text) == "265"
+
+
+def test_a_scale_in_brackets_after_the_dollar_sign() -> None:
+    for scale, word in (("M", "million"), ("MM", "million"), ("mm", "million"), ("B", "billion")):
+        table = f"FYE Dec 31 | 2025A | 2026E\nRevenue (${scale}) | $0.0 | $51.5"
+        assert fault(f"The 2026 revenue estimate is $51.5 {word}.", table) is None
+        assert fault("The 2026 revenue estimate is $51.5 thousand.", table)
+        assert fault("The 2026 revenue estimate is $51.5.", table)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "shown"),
+    [
+        ("Revenue is USD 51.5 million.", "Revenue is $51.5 million."),
+        ("Revenue is US$51.5 million in 2026.", "Revenue is $51.5 million in FY2026."),
+        ("Revenue is C$51.5 million.", "Revenue is $51.5 million."),
+        ("Revenue is 51.5 million USD.", "Revenue is $51.5 million."),
+        ("EBITDA is -4.5 million USD.", "EBITDA is -$4.5 million."),
+        # What a passage states as written stays, and so does what no passage states.
+        ("Debt is USD 7 million in 2024.", "Debt is USD 7 million in 2024."),
+        ("Revenue is USD 52 million in 2027.", "Revenue is USD 52 million in 2027."),
+        ("Revenue is EUR 51.5 million.", "Revenue is EUR 51.5 million."),
+        ("[[fact:f1]] is not USD 51.5 million.", "[[fact:f1]] is not $51.5 million."),
+    ],
+)
+def test_an_amount_and_a_year_take_the_form_of_the_passage(sentence: str, shown: str) -> None:
+    text = (
+        "Debt was USD 7 million in 2024.\n"
+        "FY Dec | FY2026F\nRevenue ($M) | $51.5\nEBITDA ($M) | ($4.5)"
+    )
+    passage = {
+        "answer_text": text,
+        "report_currency": None,
+        "report_date": "2025-09-25",
+        "number_source": True,
+    }
+    assert as_printed(sentence, {"RPT000123_v1_0001": passage}, []) == shown
 
 
 def test_a_rounded_number() -> None:

@@ -5,6 +5,7 @@ Rules: docs/specs/05-index.md (the clauses) and docs/specs/06-answering.md (the 
 
 import asyncio
 import calendar
+import re
 from collections.abc import Awaitable, Sequence
 
 from app import clock
@@ -14,6 +15,10 @@ from app.models.records import ClauseModel, Retrieved
 from app.ports import ports
 from app.settings import settings
 from contracts.ports import Clause, SearchHit, SearchQuery, Unavailable
+
+# A word that can be the name of a company: a capital first, not at the start of the question, and
+# a small letter, so "EPS" and "FY2026" are none.
+NAME = re.compile(r"(?<=[\w,;:] )[\"“'(]?([A-Z]\w*[a-z]\w*)")
 
 
 class RankerDown(Exception):
@@ -190,6 +195,11 @@ def _record_gate(a: Answer, found: int, kept: Sequence[SearchHit], top: float | 
     )
 
 
+def _is_on(names: Sequence[str], best: SearchHit) -> bool:
+    text = f"{best.passage['title']}\n{best.passage['text']}".casefold()
+    return any(name.casefold() in text for name in names)
+
+
 def _rests_on_older(a: Answer, window_start: str | None, *, alone: bool) -> None:
     """What the user gets comes from the query without the window: the notice goes before it.
     Not when an earlier search of the turn found evidence in the window, and this search does
@@ -220,7 +230,11 @@ async def evidence(
 
     On the current view, the query on the last months and the query without that window leave at
     the same time, so that the second one costs no wait of its own. It counts, and enters the
-    record, only when the gate of the first fails."""
+    record, only when the gate of the first fails.
+
+    A question that names a company which no list has gets no clause on the company, so the last
+    months can pass the gate with tables of other companies. They then count only when the best
+    one names what the question names, or when no older report passes."""
     # shortcut: both queries always leave together. Measured on 2026-12-25 from a laptop: together
     # they take 0.43 s where one after the other takes 0.67 s, but the reply on the last months
     # comes 0.14 s later than alone. In the region a query is about 0.17 s shorter (an estimate:
@@ -233,6 +247,8 @@ async def evidence(
     # a search that ends on the window closes the connection of the other query, so the next
     # search opens one.
     windows = [_window_start(), None] if current else [None]
+    names = [] if company_keys or document_id else NAME.findall(question)
+    on_others: list[SearchHit] = []
     filters = [
         _clauses(
             a,
@@ -272,12 +288,17 @@ async def evidence(
                     # As above: the notice says that the sources are older, so each one is.
                     kept = [hit for hit in kept if hit.passage["published_at"] < windows[0]]
                     if not kept:
-                        return []
+                        break
                     _rests_on_older(a, windows[0], alone=False)
                 elif current:
+                    if names and not _is_on(names, kept[0]):
+                        on_others = kept
+                        continue
                     _rests_on_window(a)
                 return [hit.passage for hit in kept[:limit]]
-        return []
+        if on_others:
+            _rests_on_window(a)
+        return [hit.passage for hit in on_others[:limit]]
     finally:
         # No query outlives its search: one that was not read is stopped, and its fault ignored.
         for reply in sent:

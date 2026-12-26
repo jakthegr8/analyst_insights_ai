@@ -92,7 +92,7 @@ list holds at most one row for a company, and the glossary one entry for a term.
 
 - **WHEN** the application starts and `facts/estimates.jsonl` does not exist
 - **THEN** the application answers questions
-- **AND** a question on an estimate gets the fixed decline `decline.estimate`
+- **AND** a question on an estimate is answered from the reports
 
 ### Requirement: A list file can be checked before it is put in place
 

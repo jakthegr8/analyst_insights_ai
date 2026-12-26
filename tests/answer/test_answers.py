@@ -122,6 +122,33 @@ async def test_a_question_on_the_current_view(desk: Desk) -> None:
     assert result.sentences[0].labels == ["older_evidence"]
 
 
+async def test_a_name_that_no_list_has_on_the_current_view(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The last 12 months pass the gate with a report that is not on what the question names."""
+    desk.route("report_question", time_intent="current")
+    desk.write(claim("Crude oil made up 70% of the volume.", "RPT000201_v1_0002"))
+    older = await desk.ask("How many barrels a day is the Throughput?")
+    dates = [passage["published_at"] for passage in older.outcome.passages]
+    assert older.notices == ["older_evidence"] and max(dates) < search._window_start()
+    # The last 12 months count when their best passage holds the name, and for no name at all.
+    desk.write()
+    for question in ("What are the main risks to the Harvest?", "What are the main risks?"):
+        recent = await desk.ask(question)
+        dates = [passage["published_at"] for passage in recent.outcome.passages]
+        assert dates and min(dates) >= search._window_start()
+
+    # Also when no older report passes the gate.
+    async def no_older(asked: Any) -> Any:
+        return await find(asked) if clause(asked, "published_at") else []
+
+    find = desk.search.query
+    monkeypatch.setattr(desk.search, "query", no_older)
+    recent = await desk.ask("How many barrels a day is the Throughput?")
+    dates = [passage["published_at"] for passage in recent.outcome.passages]
+    assert dates and min(dates) >= search._window_start()
+
+
 async def test_the_last_12_months_hold_the_evidence(desk: Desk) -> None:
     desk.route("report_question", RAIL, time_intent="current")
     desk.write(FLAT)

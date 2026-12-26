@@ -400,16 +400,27 @@ async def test_the_rows_of_an_estimate_question(desk: Desk) -> None:
 
 
 async def test_no_estimate_for_the_company(desk: Desk) -> None:
-    declined = ("no_evidence", texts.text("decline.estimate"))
+    """A report may state the estimate, so the turn goes to the reports."""
+
+    async def in_the_reports(question: str) -> bool:
+        desk.queries.clear()
+        result = await desk.ask(question)
+        return result.shown.path == "A" and bool(desk.queries) and not result.shown.facts
+
     desk.route("coverage_fact", PIPELINES, lookup="estimate")
-    result = await desk.ask("What is the EPS estimate for ZZPL?")
-    assert result.decline == declined and not result.shown.facts
+    assert await in_the_reports("What is the EPS estimate for ZZPL?")
     # Nor for a metric or a year that the list does not hold for the company.
     desk.route("coverage_fact", RAIL, lookup="estimate", metric="EBITDA")
-    assert (await desk.ask("What is our 2026 EBITDA estimate for ZZRL?")).decline == declined
+    assert await in_the_reports("What is our 2026 EBITDA estimate for ZZRL?")
     period = {"from": "2028-01-01", "to": "2028-12-31", "label": "FY2028"}
     desk.route("coverage_fact", RAIL, lookup="estimate", metric="EPS", period=period)
-    assert (await desk.ask("What is the EPS estimate for ZZRL for FY2028?")).decline == declined
+    assert await in_the_reports("What is the EPS estimate for ZZRL for FY2028?")
+    # Nor for a company that no list has. A metric or a year in capitals is not a company.
+    desk.route("coverage_fact", lookup="estimate", metric="EPS")
+    assert await in_the_reports("What is the EPS estimate for Other Co. for FY2026?")
+    assert (await desk.ask("What is the EPS estimate for FY2026?")).decline[0] == (
+        "needs_clarification"
+    )
     # Beside a company that has one, the answer says which company has none.
     desk.route("coverage_fact", RAIL, PIPELINES, lookup="estimate", metric="EPS")
     result = await desk.ask("What are the EPS estimates for ZZRL and ZZPL?")
@@ -420,7 +431,7 @@ async def test_no_estimate_for_the_company(desk: Desk) -> None:
     # A store with no estimates list.
     await desk.change("estimates.jsonl", lambda rows: [])
     desk.route("coverage_fact", RAIL, lookup="estimate", metric="EPS")
-    assert (await desk.ask(EPS_2026)).decline == declined
+    assert await in_the_reports(EPS_2026)
 
 
 async def test_an_estimate_of_a_restricted_company(desk: Desk) -> None:
@@ -861,6 +872,15 @@ async def test_a_plan_with_an_estimate_and_a_model_score(
     assert "The EPS estimate for FY2026 of Sample Rail Co. (ZZRL) is $2.45 per share" in estimate
     assert "a value of the estimates list, as of 26 Sep 2025." in estimate
     assert "The Growth model factor of Sample Rail Co. (ZZRL) is 0.55, a value of the mod" in factor
+
+
+async def test_a_plan_with_an_estimate_that_no_list_has(desk: Desk) -> None:
+    steps = [step(1, lookup="estimate", kind="lookup", question=None, companies=[PIPELINES])]
+    desk.route("multi_step", RAIL, PIPELINES)
+    desk.reply("planner", {"steps": steps})
+    desk.write()
+    await desk.ask("How do the estimates of ZZRL and ZZPL compare?")
+    assert "Estimates of Sample Pipelines Co. (ZZPL)" in str(desk.queries)
 
 
 async def test_the_fact_lines_of_a_lookup(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:

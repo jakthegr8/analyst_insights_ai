@@ -217,7 +217,6 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `decline.no_evidence` | The published research that you can read does not hold an answer to this question. |
 | `decline.no_evidence_report` | This report does not cover that. No answer is shown from outside the report. |
 | `decline.out_of_scope` | The assistant reports what was published. It gives no advice beyond the research. |
-| `decline.estimate` | The estimates list holds no estimate for this question. Ask about a rating, a price target or what a report says. |
 | `decline.personal_data` | The question holds an identity, bank or card number. Remove it and ask again. |
 | `decline.needs_clarification` | The question is not clear enough to answer. Name the company or the report. |
 | `decline.which_company` | More than one company matches. Which one do you mean? |

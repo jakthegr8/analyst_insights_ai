@@ -4,11 +4,12 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from app.answer import templates
 from app.answer.numbers import (
     SLOT,
+    as_printed,
     calculated_upsides,
     find_numbers,
     number_fault,
@@ -125,12 +126,13 @@ def _citation_fault(text: str, unknown: Sequence[str], v: Verdict) -> str | None
     return None
 
 
+def _with_sections(passages: Sequence[Passage]) -> dict[str, dict[str, Any]]:
+    return {p["passage_id"]: {**p, "section": section(p)} for p in passages}
+
+
 def _value_fault(text: str, v: Verdict) -> str | None:
     """Check 2. A rating is a value too: the writer gives it as a slot or from a passage."""
-    cited = {passage["passage_id"]: passage for passage in v.passages}
-    if fault := number_fault(
-        text, {key: {**p, "section": section(p)} for key, p in cited.items()}, v.facts
-    ):
+    if fault := number_fault(text, _with_sections(v.passages), v.facts):
         return fault
     bare = SLOT.sub("", text)
     for word in _rating_words(bare, ignore_case=not v.passages):
@@ -325,12 +327,16 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     text = _with_slots(
         written, [card[key] for key in fact_ids if key in card], ignore_case=not passage_ids
     )
+    passages = [sent[key] for key in passage_ids if key in sent]
+    facts = [card[key] for key in fact_ids if key in card]
+    if not _QUOTED.search(text):
+        text = as_printed(text, _with_sections(passages), facts)
     v = Verdict(
         text=SLOT.sub(
             lambda slot: _slot_value(a, card[slot[1]]) if slot[1] in card else slot[0], text
         ),
-        passages=[sent[key] for key in passage_ids if key in sent],
-        facts=[card[key] for key in fact_ids if key in card],
+        passages=passages,
+        facts=facts,
     )
 
     unknown = [key for key in passage_ids if key not in sent]

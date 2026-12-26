@@ -4,7 +4,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from app import clock, texts
+from app import clock
 from app.answer import templates
 from app.answer.numbers import find_numbers
 from app.answer.state import Answer, Declined, declined
@@ -160,23 +160,31 @@ async def _company_facts(
     period choose the rows. A step of a plan gets every row: its question may name the metric
     and the period of another step.
     """
-    named: dict[str, Any] = {}
-    if lookup == "estimate" and asked:
-        year = _YEAR.search(asked.period.label) if asked.period else None
-        named = {"metric": asked.metric, "year": year and year[0]}
     if lookup == "model_score":
         await _in_force(a, key)  # the rating and the target stand first, also on the facts card
-    found = await getattr(lookups, lookup)(a.snapshot, a.user.role, key, **named)
+    rows = _rows_asked(lookup, asked)
+    found = await getattr(lookups, lookup)(a.snapshot, a.user.role, key, **rows)
     return a.add_facts(found.facts)
 
 
-async def without_values(a: Answer, lookup: str, company_keys: Sequence[str]) -> list[str]:
+def _rows_asked(lookup: str, asked: RouterOutput | None) -> dict[str, Any]:
+    """The metric and the year that a question for an estimate names."""
+    if lookup != "estimate" or not asked:
+        return {}
+    year = _YEAR.search(asked.period.label) if asked.period else None
+    return {"metric": asked.metric, "year": year and year[0]}
+
+
+async def without_values(
+    a: Answer, lookup: str, company_keys: Sequence[str], asked: RouterOutput | None = None
+) -> list[str]:
     """The companies for which this lookup has no value: the company list has them and the
-    coverage list does not. A report may state the values."""
+    coverage list, or the estimates list, does not. A report may state the values.
+    `asked`: as for `_company_facts`."""
     if not a.reads_equity():
         return []
-    find = getattr(lookups, lookup)
-    return [k for k in company_keys if not (await find(a.snapshot, a.user.role, k)).facts]
+    find, rows = getattr(lookups, lookup), _rows_asked(lookup, asked)
+    return [k for k in company_keys if not (await find(a.snapshot, a.user.role, k, **rows)).facts]
 
 
 async def step_facts(
@@ -221,8 +229,6 @@ async def answer(a: Answer, router: RouterOutput) -> None:
                     await _model_score(a, key, facts)
                 else:
                     await _current(a, key, facts)
-            if lookup == "estimate" and not a.released:
-                raise Declined("no_evidence", texts.text("decline.estimate"))
             for name in without:
                 await a.code_sentence(templates.no_estimate(name))
         else:
