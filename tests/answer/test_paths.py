@@ -223,6 +223,19 @@ async def test_a_company_that_no_list_has_is_looked_up_in_the_reports(desk: Desk
     assert "ZZPL" in result.sentences[0].text and "highest upside" not in result.text
 
 
+async def test_a_company_with_no_coverage_row_is_looked_up_in_the_reports(desk: Desk) -> None:
+    """The company list has it, and the coverage list does not."""
+    await desk.change(
+        "coverage.jsonl", lambda rows: [row for row in rows if row["company_key"] != PIPELINES]
+    )
+    desk.route("coverage_fact", PIPELINES, lookup="current_rating")
+    desk.write()
+    assert (await desk.ask("What is the rating on ZZPL?")).shown.path == "A"
+    assert any(PIPELINES in str(query.filter) for query in desk.queries)
+    desk.route("coverage_fact", RAIL, lookup="current_rating")
+    assert (await desk.ask("What is the rating on ZZRL?")).shown.path == "F"
+
+
 async def test_the_value_in_force_leads(desk: Desk) -> None:
     """Scenario: A target of an older report."""
     desk.route("report_question", RAIL, metric="price target", time_intent="current")

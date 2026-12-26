@@ -170,6 +170,15 @@ async def _company_facts(
     return a.add_facts(found.facts)
 
 
+async def without_values(a: Answer, lookup: str, company_keys: Sequence[str]) -> list[str]:
+    """The companies for which this lookup has no value: the company list has them and the
+    coverage list does not. A report may state the values."""
+    if not a.reads_equity():
+        return []
+    find = getattr(lookups, lookup)
+    return [k for k in company_keys if not (await find(a.snapshot, a.user.role, k)).facts]
+
+
 async def step_facts(
     a: Answer, lookup: str, company_keys: Sequence[str], router: RouterOutput
 ) -> None:

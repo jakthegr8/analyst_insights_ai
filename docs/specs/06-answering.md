@@ -786,7 +786,8 @@ search of the reports for them.
 - **THEN** the answer lists the companies of the industry Railways with that rating and no other
 
 A question for the rating, the target or their history that names a company which no list has SHALL be
-answered on path A. A word with a capital inside the question counts as a name. With no name, the
+answered on path A. The same holds for a company that the company list has and the lookup
+has no value for, and for such a company in a step of a comparison. A word with a capital inside the question counts as a name. With no name, the
 turn ends with `needs_clarification`. The ranking by upside SHALL run only when the question asks for one, with a word such as "highest" or
 "which". The upside of one company is otherwise the lookup `price_target`, and path A when code does
 not know the company: the ranking would answer on another one.

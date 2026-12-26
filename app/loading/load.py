@@ -797,6 +797,61 @@ async def _rebuild_index(counts: dict[str, int]) -> None:
         counts["rebuilt" if whole else "failed"] += 1
 
 
+async def _tag_again(job_id: str, counts: dict[str, int]) -> None:
+    """Find the companies of the live reports again, in their stored text, after a change of the
+    company list. No parser and no model is called.
+
+    A tag is added and never taken away: a passage stays closed for a company that lost a name.
+    shortcut: page headers and footers are in no passage file, so a company that only they name is
+    not found. `--force` loads such a report again.
+    """
+    counts.update(tagged=0, failed=0)
+    companies = await ports().files.get("facts", "companies.jsonl")
+    await snapshot.startup()
+    try:
+        snapshot.current_snapshot()  # no valid lists: `SnapshotStale`, and nothing is written
+        loader = Loader(job_id, (), companies)
+        loader.catalogue = [
+            row for row, _ in await read_rows("facts", CATALOGUE, CatalogDocument, optional=True)
+        ]
+        for row in list(loader.catalogue):
+            # A raised setting asks for a whole load: the row keeps its version, so it gets one.
+            if row.status != "live" or not row.loader_version.startswith(
+                f"{settings.loader_version}+"
+            ):
+                continue
+            path = _passage_path(row.document_id, row.version)
+            try:
+                file = json.loads(await ports().files.get("passages", path))
+            except FileMissing:
+                counts["failed"] += 1
+                continue
+            file["load_job_id"] = job_id  # the application reads a changed file by its run
+            named = [*row.named_company_keys, *_named_companies([row.title])]
+            for part in file["stored_parts"]:
+                named += _named_companies([part["text"]])
+            for entry in file["passages"]:
+                passage = entry["index_doc"]
+                texts = [*entry["section_path"], passage["text"], passage["answer_text"]]
+                keys = list(dict.fromkeys(passage["company_keys"] + _named_companies(texts)))
+                tickers = dict.fromkeys(passage["tickers"] + _tickers(None, keys))
+                passage |= {"company_keys": keys, "tickers": list(tickers), "load_job_id": job_id}
+                named += keys
+            # The row is last: a run that stops before it does the report again.
+            if file["passages"]:
+                await ports().search.upsert([entry["index_doc"] for entry in file["passages"]])
+            await ports().files.put("passages", path, json.dumps(file).encode(), overwrite=True)
+            tagged = {
+                "named_company_keys": list(dict.fromkeys(named)),
+                "loader_version": loader.loader_version,
+                "load_job_id": job_id,
+            }
+            await loader._save_row(row.model_copy(update=tagged))
+            counts["tagged"] += 1
+    finally:
+        await snapshot.shutdown()
+
+
 async def _end(
     run: RunStart, counts: dict[str, int], outcomes: list[LoadOutcome], *, refused: bool = False
 ) -> LoadJob:
@@ -815,7 +870,9 @@ async def _end(
     return job
 
 
-async def run(*, force: Collection[str] = (), rebuild_index: bool = False) -> LoadJob:
+async def run(
+    *, force: Collection[str] = (), rebuild_index: bool = False, tag_again: bool = False
+) -> LoadJob:
     """One run of the tool, from its claim to its job file."""
     started = await claim_run("load")
     if any(other.job_id != started.job_id for other in await open_runs()):
@@ -826,6 +883,8 @@ async def run(*, force: Collection[str] = (), rebuild_index: bool = False) -> Lo
         try:
             if rebuild_index:
                 await _rebuild_index(counts)
+            elif tag_again:
+                await _tag_again(started.job_id, counts)
             else:
                 await _load_all(started.job_id, force, outcomes)
         except Exception:

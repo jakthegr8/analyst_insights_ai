@@ -244,6 +244,10 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
                 router.lookup = "price_target" if a.company_keys else None
             if router.lookup in _OF_A_COMPANY and not a.company_keys and _NAME.search(a.question):
                 router.lookup = None  # a name that no list has: a report may cover it
+            elif router.lookup in _OF_A_COMPANY and a.company_keys:
+                missing = await coverage.without_values(a, router.lookup, a.company_keys)
+                if len(missing) == len(a.company_keys):
+                    router.lookup = None
             if router.lookup is None:
                 a.shown.path = "A"
     _check_path_is_on(a)
@@ -564,12 +568,17 @@ async def _path_b(a: Answer, router: RouterOutput | None) -> None:
         questions = [step.question or a.question]
         if step.kind == "lookup" and step.lookup:
             of_company = step.lookup in _OF_A_COMPANY
+            named = step.companies
             if not of_company or keys or (a.company_keys and not step.companies):
                 await a.status("lookup")
-                await coverage.step_facts(a, step.lookup, keys or a.company_keys, router)
-                continue
+                asked = keys or a.company_keys
+                await coverage.step_facts(a, step.lookup, asked, router)
+                keys = await coverage.without_values(a, step.lookup, asked) if of_company else []
+                if not keys:
+                    continue
+                named = [a.company_name(key) for key in keys]
             # The coverage list has none of these companies, and a report may state the values.
-            named = step.companies[: settings.plan_max_steps]
+            named = named[: settings.plan_max_steps]
             questions = [f"Rating and price target of {name}" for name in named] or questions
         for question in questions:
             try:

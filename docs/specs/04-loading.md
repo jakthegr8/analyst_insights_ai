@@ -377,12 +377,23 @@ parsed text of the report: headings, paragraphs, tables, captions, page headers 
 the parts that are stored and not indexed. A report that names a restricted company anywhere is
 a restricted report.
 
-`shortcut: a change of the company list loads every report again, with its parser and model
-calls. That is fine for the sample reports. Before the first load on paid services, tag again
-from the stored parsed text instead, with no parser and no model call.` Until the run after a
-change of the company list, the screen by ticker of [11-lookups.md](11-lookups.md) covers the
-company of a report, and the screen of an answer reads the words of each passage. A report that
-only names a company in its text can still be opened until that run.
+A change of the company list makes the next run load every report again, with its parser and model
+calls. `python -m app.cli.load --tag-again` SHALL do the part of that work that the change needs:
+for every live version of the current loader setting, it finds the companies again in the title,
+the section headings, the texts and the stored parts of the passage file, and writes the index, the
+passage file and the catalogue row, with the new `loader_version` and the run as the `load_job_id`.
+It calls no parser and no model. It adds tags and takes none away. The version stays the same.
+
+`shortcut: page headers and footers are in no passage file, so the tool misses a company that only
+they name. Load such a report again with --force.` Until that run, the screen by ticker of
+[11-lookups.md](11-lookups.md) covers the company of a report, and the screen of an answer reads the
+words of each passage. A report that only names a company in its text can still be opened until then.
+
+#### Scenario: A name enters the company list after the load
+
+- **WHEN** a company gets an alias that a stored passage holds, and an engineer runs `--tag-again`
+- **THEN** the passage, the index and the catalogue row hold the key of the company
+- **AND** no parser and no model is called, and the next load run finds the report `unchanged`
 
 `view` follows from the sentences of the `answer_text` and the two term lists of
 [contracts.md](../contracts.md), section 7. A table and a chart take the rule on their caption

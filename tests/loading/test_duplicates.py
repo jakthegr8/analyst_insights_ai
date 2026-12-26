@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from app.facts import companies
+from app.facts.companies import CompanyMention
 from app.loading import load
 from app.policy import snapshot
 from app.settings import settings
@@ -589,3 +591,45 @@ async def test_a_passage_on_two_companies_one_restricted_is_held_back(world: Wor
     held = await world.search.count([Clause("document_id", "eq", "RPT000123")])
     left = await world.search.count([Clause("document_id", "eq", "RPT000123"), clause])
     assert left == held - 1
+
+
+async def test_the_reports_are_tagged_again(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A name that entered the company list after the load, with no parser and no model call."""
+    await world.run()
+    file = json.loads(await world.files.get("passages", "RPT000202/v1.json"))
+    words = "the pipeline fills faster"
+    passage = next(
+        e["index_doc"] for e in file["passages"] if words in e["index_doc"]["answer_text"]
+    )
+    before = (await world.catalogue("RPT000202"))[0]
+    key = "ZZRH:XZZA"
+    assert key not in passage["company_keys"] and key not in before["named_company_keys"]
+    rows = [json.loads(r) for r in (await world.files.get("facts", "companies.jsonl")).splitlines()]
+    for row in rows:
+        if row["company_key"] == key:
+            row["aliases"] = [*row["aliases"], words]
+    content = "".join(json.dumps(row) + "\n" for row in rows).encode()
+    await world.files.put("facts", "companies.jsonl", content, overwrite=True)
+
+    before_change = companies.find_companies  # the double of this package reads the first list
+
+    def find_companies(text: str) -> list[CompanyMention]:
+        at = text.find(words)
+        new = [CompanyMention(at, at + len(words), words, (key,), "strong")] if at >= 0 else []
+        return [*before_change(text), *new]
+
+    monkeypatch.setattr(companies, "find_companies", find_companies)
+
+    world.forget_calls()
+    await world.run(tag_again=True)
+    assert world.job.counts == {"tagged": REPORTS, "failed": 0}
+    assert not world.models.calls and not world.parser.calls
+    found = world.search._passages[passage["passage_id"]]
+    assert key in found["company_keys"] and "zzrh" in found["tickers"]
+    assert set(passage["company_keys"]) <= set(found["company_keys"])
+    assert found["vector"] == passage["vector"]
+    (after,) = await world.catalogue("RPT000202")
+    assert key in after["named_company_keys"] and after["company_keys"] == before["company_keys"]
+    assert after["load_job_id"] == world.job.load_job_id != before["load_job_id"]
+    # The next run has nothing to do.
+    assert {outcome.outcome for outcome in (await world.run()).values()} == {"unchanged"}
