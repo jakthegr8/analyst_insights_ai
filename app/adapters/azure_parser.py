@@ -22,9 +22,16 @@ POLL_S = 2.0  # the wait between two looks, when the service names none
 _SERVICE = "Content Understanding"
 _LATE = "Content Understanding gave no result in 10 minutes"
 _MAX_PICTURES = 100  # the pictures that one report can give: each is a call, and a paid description
+# A figure with no caption and this many paragraphs in it, or fewer, is a logo or a photo. On 16
+# real pages (2026-12-26) the logos held 0 to 2 paragraphs, and the charts with no caption 16 or
+# more.
+_LOGO_PARAGRAPHS = 3
 _ROUTE = "/contentunderstanding"
 _VERSION = {"api-version": API_VERSION}
-_PNG = b"\x89PNG\r\n\x1a\n"
+_PICTURES = (
+    b"\x89PNG\r\n\x1a\n",
+    b"\xff\xd8\xff",
+)  # PNG and JPEG. The service gives JPEG (2026-12-26)
 
 # The role of a paragraph to the kind of its element. A paragraph with no role, or with another
 # role, is a paragraph. A page number goes with the page footers: the loader removes both.
@@ -78,19 +85,26 @@ class ContentUnderstandingParser:
                 raise fault(_SERVICE, f"Content Understanding ended with {state}", status=state)
             found = reply.body["result"]
             pictures: dict[str, bytes] = {}
+            # The picture of a logo would make a passage, with a paid description, on every page.
             # shortcut: a figure after the first `_MAX_PICTURES` has no picture, so no model
             # describes it. Raise the count when a report with more charts is loaded.
-            for figure in found["contents"][0].get("figures", [])[:_MAX_PICTURES]:
+            figures = found["contents"][0].get("figures", [])
+            charts = [
+                figure
+                for figure in figures
+                if figure.get("caption") or len(figure.get("elements", ())) > _LOGO_PARAGRAPHS
+            ][:_MAX_PICTURES]
+            for figure in charts:
                 if clock.now() > stop:
                     raise fault(_SERVICE, _LATE, status="no_result")
                 file = await self._rest.call(
                     "GET", f"{result}/files/figures/{figure['id']}", params=_VERSION
                 )
-                # shortcut: a picture that is not a PNG is left out, because the contract wants
-                # a PNG and the service documents no type. Convert it when a live call shows
-                # another type.
-                if file.status == 200 and file.content.startswith(_PNG):
+                if file.status == 200 and file.content.startswith(_PICTURES):
                     pictures[figure["id"]] = file.content
+            if len(pictures) < len(charts):
+                # The report is loaded all the same, so the log is the one place that says it.
+                fault(_SERVICE, "A chart has no picture", status="no_picture")
             return document_of(found, pictures)
         except (KeyError, IndexError, TypeError, ValueError, AttributeError) as error:
             message = "Content Understanding gave a reply of an unknown form"
@@ -103,7 +117,7 @@ class ContentUnderstandingParser:
 def document_of(result: Mapping[str, Any], pictures: Mapping[str, bytes]) -> ParsedDocument:
     """The elements of one result of the service. It makes no call.
 
-    `pictures` holds the PNG of a figure under the identifier of the figure.
+    `pictures` holds the picture of a figure under the identifier of the figure.
     """
     content = result["contents"][0]  # one PDF and no segmentation: one content
     markdown: str = content.get("markdown", "")

@@ -18,6 +18,7 @@ from contracts.ports import ElementKind, ParsedDocument, ParsedElement, Unavaila
 DATA = Path(__file__).parent / "data"
 REPLY = json.loads((DATA / "content_understanding_reply.json").read_text(encoding="utf-8"))
 PNG = b"\x89PNG\r\n\x1a\n a sample picture"
+JPEG = b"\xff\xd8\xff a sample picture"
 RESULT = "/contentunderstanding/analyzerResults/op-1"
 ACCEPTED = Reply(202, {"Retry-After": "3"}, {"id": "op-1", "status": "NotStarted"}, b"")
 RUNNING = Reply(200, {}, {"id": "op-1", "status": "Running"}, b"")
@@ -257,15 +258,17 @@ def test_a_page_never_goes_back() -> None:
     ("file", "image"),
     [
         (PICTURE, PNG),
-        (Reply(200, {"Content-Type": "image/jpeg"}, None, b"\xff\xd8\xff a picture"), None),
+        (Reply(200, {"Content-Type": "image/jpeg"}, None, JPEG), JPEG),
+        (Reply(200, {"Content-Type": "image/gif"}, None, b"GIF89a a picture"), None),
         (Reply(404, {}, {"error": {"code": "NotFound"}}, b"{}"), None),
     ],
-    ids=["png", "another type", "no file"],
+    ids=["png", "jpeg", "another type", "no file"],
 )
 async def test_the_parser_waits_as_the_service_asks(
     monkeypatch: pytest.MonkeyPatch,
     parser: ContentUnderstandingParser,
     waits: list[float],
+    log_lines: list[dict[str, Any]],
     file: Reply,
     image: bytes | None,
 ) -> None:
@@ -290,7 +293,30 @@ async def test_the_parser_waits_as_the_service_asks(
     ]
     assert parsed.page_count == 12
     assert [e.image for e in parsed.elements if e.kind == "figure"] == [image]
+    # A chart that lost its picture leaves a line: a report is loaded without it.
+    faults = [line["status"] for line in log_lines if line["event"] == "service_fault"]
+    assert faults == ([] if image else ["no_picture"])
     await parser.aclose()
+
+
+async def test_a_logo_gets_no_picture(
+    monkeypatch: pytest.MonkeyPatch,
+    parser: ContentUnderstandingParser,
+    waits: list[float],
+    log_lines: list[dict[str, Any]],
+) -> None:
+    """A figure with no caption and few words: the logo in the corner of each page."""
+    (chart,) = REPLY["result"]["contents"][0]["figures"]
+    logo = {"id": "1.2", "source": chart["source"], "span": {"offset": 0, "length": 1}}
+    name = {**logo, "id": "1.3", "elements": ["/paragraphs/8"] * 3}  # a logo with words in it
+    bare = {**logo, "id": "1.4", "elements": ["/paragraphs/8"] * 4}  # a chart with no caption
+    content = {**REPLY["result"]["contents"][0], "figures": [logo, chart, name, bare]}
+    result = {**REPLY["result"], "contents": [content]}
+    done = Reply(200, {}, {"id": "op-1", "status": "Succeeded", "result": result}, b"")
+    calls = serve(monkeypatch, parser, ACCEPTED, done, Reply(200, {}, None, JPEG))
+    await parser.parse(b"%PDF-1.7 a sample")
+    fetched = [path.rpartition("/")[2] for _, path, _ in calls if "/files/figures/" in path]
+    assert fetched == ["1.1", "1.4"] and not log_lines
 
 
 async def test_the_service_does_not_finish(

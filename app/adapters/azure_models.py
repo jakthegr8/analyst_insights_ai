@@ -228,7 +228,8 @@ def _messages(
         return [{"role": "system", "content": system}, {"role": "user", "content": user}]
     parts: list[ChatCompletionContentPartParam] = [{"type": "text", "text": user}]
     for image in images:
-        url = f"data:image/png;base64,{b64encode(image).decode()}"
+        kind = "png" if image.startswith(b"\x89PNG") else "jpeg"
+        url = f"data:image/{kind};base64,{b64encode(image).decode()}"
         parts.append({"type": "image_url", "image_url": {"url": url}})
     return [{"role": "system", "content": system}, {"role": "user", "content": parts}]
 

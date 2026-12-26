@@ -149,9 +149,11 @@ service interface and the name of the analyser.
 - A table that the service gives in two parts over a page break, with the same number of columns
   and with nothing but page headers, page footers and footnotes between the parts, is returned as
   one table. A repeated header row is dropped.
-- A figure has its caption as `text`. Its `image` is the PNG that the service gives for the
-  figure, and `None` when the service gives no picture or one of another type, and for a figure
-  after the first 100 of a report.
+- A figure has its caption as `text`. Its `image` is the picture that the service gives for the
+  figure, a JPEG or a PNG. It is `None` for a figure with no caption and at most 3 paragraphs in
+  it (a logo or a photo: its picture is not fetched), and for a chart after the first 100 of a report. It is
+  also `None` when the service gives no picture or one of another type: the parser then writes one
+  `service_fault` line with the status `no_picture`.
 - The parser does not split, tag, describe or drop a page header: that is the work of the loader.
 
 #### Scenario: A report of 12 pages

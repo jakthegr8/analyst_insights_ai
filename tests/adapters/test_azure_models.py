@@ -318,14 +318,21 @@ async def test_a_structured_call_asks_for_the_schema_and_holds_no_key(
     }
 
 
-async def test_a_picture_goes_to_the_describer_as_png(
-    models: AzureModels, no_network: Wire
+@pytest.mark.parametrize(
+    ("image", "url"),
+    [
+        (b"\x89PNG", "data:image/png;base64,iVBORw=="),
+        (b"\xff\xd8\xff", "data:image/jpeg;base64,/9j/"),
+    ],
+)
+async def test_a_picture_goes_to_the_describer_with_its_type(
+    models: AzureModels, no_network: Wire, image: bytes, url: str
 ) -> None:
     no_network.replies = [(200, _completion({"text": "A chart of carloads."}))]
-    await models.structured("describer", "Describe.", "{}", enrich._REPLY, images=[b"\x89PNG"])
+    await models.structured("describer", "Describe.", "{}", enrich._REPLY, images=[image])
     text, picture = no_network.body()["messages"][1]["content"]
     assert text == {"type": "text", "text": "{}"}
-    assert picture == {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw=="}}
+    assert picture == {"type": "image_url", "image_url": {"url": url}}
 
 
 @pytest.mark.parametrize(

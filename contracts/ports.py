@@ -120,7 +120,7 @@ class ParsedElement:
     level: int | None = None  # heading level, 1 to 6
     rows: tuple[tuple[str, ...], ...] | None = None  # table cells, row by row
     header_rows: int = 0  # how many leading rows of `rows` are header rows
-    image: bytes | None = None  # PNG crop of a figure, when the parser gives one
+    image: bytes | None = None  # PNG or JPEG crop of a figure, when the parser gives one
 
 
 @dataclass(frozen=True)
