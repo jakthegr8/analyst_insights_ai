@@ -236,6 +236,16 @@ async def test_a_company_with_no_coverage_row_is_looked_up_in_the_reports(desk: 
     assert (await desk.ask("What is the rating on ZZRL?")).shown.path == "F"
 
 
+async def test_a_change_of_rating_that_the_router_takes_for_a_report_question(desk: Desk) -> None:
+    """Scenario: How a rating changed."""
+    desk.route("report_question", RAIL, lookup="rating_history", time_intent="history")
+    desk.write()
+    result = await desk.ask("How has the rating on ZZRL changed?")
+    assert result.shown.path == "F" and "states the rating" in result.text
+    # Only the text of a report can give a reason.
+    assert (await desk.ask("Why has the rating on ZZRL changed?")).shown.path == "A"
+
+
 async def test_the_value_in_force_leads(desk: Desk) -> None:
     """Scenario: A target of an older report."""
     desk.route("report_question", RAIL, metric="price target", time_intent="current")

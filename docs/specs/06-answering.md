@@ -792,6 +792,17 @@ turn ends with `needs_clarification`. The ranking by upside SHALL run only when 
 "which". The upside of one company is otherwise the lookup `price_target`, and path A when code does
 not know the company: the ranking would answer on another one.
 
+A question of the type `report_question` with the lookup `rating_history` and a company SHALL be
+answered on path F, unless it asks for a reason, with a word such as "why" or "behind": the router
+often names this lookup and not the type `coverage_fact`.
+
+#### Scenario: How a rating changed
+
+- **WHEN** a user asks "how has the rating on Sample Rail changed?" and the router gives the type
+  `report_question` with the lookup `rating_history`
+- **THEN** the answer gives the ratings that the reports state, with their dates
+- **AND** "why has the rating changed?" is answered from the text of the reports
+
 #### Scenario: The upside of a company that is not covered
 
 - **WHEN** a user asks for the upside of a company that only a report covers

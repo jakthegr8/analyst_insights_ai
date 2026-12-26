@@ -71,6 +71,9 @@ _REPORTS_LISTED = 10
 _OF_A_COMPANY = ("current_rating", "price_target", "rating_history")
 # A word with a capital that does not start the question.
 _NAME = re.compile(r"(?<=[\w,;:] )[\"“'(]?[A-Z]")
+_REASON = re.compile(
+    r"\b(?:why|reasons?|because|caus\w+|driv\w+|drove|behind|explain\w*|justif\w+)\b", re.IGNORECASE
+)
 _RANKING = re.compile(
     r"\b(?:highest|largest|biggest|greatest|most|best|top|maximum|rank\w*|which|who)\b",
     re.IGNORECASE,
@@ -237,7 +240,17 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         a.shown.path = "G"
     else:
         a.shown.path = _PATHS[router.type] if router else "A"
-        if router and router.type == "coverage_fact":
+        if (
+            router
+            and router.type == "report_question"
+            and router.lookup == "rating_history"
+            and a.company_keys
+            and a.reads_equity()
+            and not _REASON.search(a.question)
+        ):
+            # "How has the rating on X changed?": the router names the lookup and not the type.
+            a.shown.path = "F"
+        if router and a.shown.path == "F":
             # The router takes "the upside on X" for a ranking, which would answer on another
             # company. For an X that code does not know, a report may give the target.
             if router.lookup == "highest_upside" and not _RANKING.search(a.question):
