@@ -5,7 +5,13 @@ from typing import Any
 
 import pytest
 
-from app.answer.numbers import as_printed, find_numbers, number_fault, with_upsides
+from app.answer.numbers import (
+    as_printed,
+    find_numbers,
+    number_fault,
+    with_column_names,
+    with_upsides,
+)
 
 
 def fault(sentence: str, answer_text: str, **passage: Any) -> str | None:
@@ -590,3 +596,98 @@ def test_a_passage_that_is_no_number_source_gives_no_number() -> None:
 def test_a_bare_dollar_sign_with_no_report_currency_equals_only_itself() -> None:
     assert fault("It cost $5.", "It cost $5.", report_currency=None) is None
     assert fault("It cost US$5.", "It cost $5.", report_currency=None) == "US$5"
+
+
+# A rate table as a report prints it: a wide one, with the terms and the quarters in short form.
+YIELDS = """Forecast summary
+Sampleland |  |  |  |
+Quarter | Target | 3M | 5Y | 10Y
+25-Sep-25 | 1.50 | 1.53 | 2.10 | 2.40
+Q4:2025 | 1.50 | 1.55 | 2.20 | 2.45
+Q1:2026 | 1.75 | 1.70 | 2.25 | 2.50"""
+QUARTERS = """ | 2026 |  | 2027 |  | 2027F
+ | Q3 | Q4 | Q3 | Q4 |
+Two-year | 2.80 | 2.65 | 2.45 | 2.50 | 2.51"""
+
+
+def test_a_model_reads_each_value_with_the_header_of_its_column() -> None:
+    title, country, header, *rows = with_column_names(YIELDS, "2025-09-25").split("\n")
+    assert [title, country, header] == YIELDS.split("\n")[:3]
+    assert rows[1] == "Q4:2025 | Target: 1.50 | 3M: 1.55 | 5Y: 2.20 | 10Y: 2.45"
+    # The level on the day of the report is no forecast.
+    assert rows[0].startswith("25-Sep-25 (day of the report, no forecast) | Target: 1.50 | ")
+    assert "day of the report" not in with_column_names(YIELDS, "2025-09-24")
+    # A year stands once over its quarters.
+    assert with_column_names(QUARTERS, "2025-09-25").endswith(
+        "Two-year | 2026 Q3: 2.80 | 2026 Q4: 2.65 | 2027 Q3: 2.45 | 2027 Q4: 2.50 | 2027F: 2.51"
+    )
+
+
+def test_a_second_header_further_down_counts_for_the_rows_below_it() -> None:
+    table = (
+        "Alpha | 2023 | 2024 | 2025\nRevenue | 1 | 2 | 3\n"
+        "Beta | 2024 | 2025 | 2026\nRevenue | 4 | 5 | 6"
+    )
+    assert with_column_names(table, "2025-09-25").split("\n")[1:] == [
+        "Revenue | 2023: 1 | 2024: 2 | 2025: 3",
+        "Beta | 2024 | 2025 | 2026",
+        "Revenue | 2024: 4 | 2025: 5 | 2026: 6",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Prose with 2.45 and no table.",
+        "Rating | Buy | Sector | Rail\nPrice | 5.40 | Cap | 300",  # names beside their values
+        "Rating | Buy\nPrice | 5.40",
+        "Price | 5.40 | 5.60 | 5.80",  # no header
+    ],
+)
+def test_a_text_that_gets_no_column_names(text: str) -> None:
+    assert with_column_names(text, "2025-09-25") == text
+
+
+def test_rows_of_days_alone_are_a_history() -> None:
+    history = "Date | Price | Target | Upside (%)\n25-Sep-25 | 5.40 | 6.00 | 11.1"
+    assert with_column_names(history, "2025-09-25").endswith(
+        "\n25-Sep-25 | Price: 5.40 | Target: 6.00 | Upside (%): 11.1"
+    )
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "The 10-year yield is 2.45 for Q4 2025.",
+        "The 10Y yield is 2.50 in the first quarter, after 2.45 for Q4 2025.",
+        "The 3-month rate is 1.70 for Q1 2026.",
+        "The target rate is 1.75 for Q1 2026.",
+        "The 10-year yield rises to 2.50 in Q1 2026 from 2.45 in Q4 2025.",
+        "The 10-year yield is 2.50 for Q1 2026, up from 2.45 in the previous quarter.",
+        "The 10-year yield is 2.45 at the end of 2025.",
+    ],
+)
+def test_a_value_of_the_column_and_the_row_that_the_sentence_names(sentence: str) -> None:
+    assert fault(sentence, YIELDS) is None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "wrong"),
+    [
+        ("The 10-year yield is 2.20 for Q4 2025.", "2.20"),  # the 5-year value
+        ("The 5-year yield is 2.45 for Q4 2025.", "2.45"),
+        ("The 10-year yield is 2.40 for Q4 2025.", "2.40"),  # the row of another day
+        ("The 10-year yield is 2.50 for Q4 2025.", "2.50"),
+        ("The 3-month rate is 1.55 for Q1 2026, up from 1.53 a quarter ago.", None),
+        ("The 7-year yield is 2.45 for Q4 2025.", "7"),
+        ("The 10-month rate is 2.45 for Q4 2025.", "10"),
+    ],
+)
+def test_a_value_of_another_column_or_row(sentence: str, wrong: str | None) -> None:
+    assert fault(sentence, YIELDS) == wrong
+
+
+def test_a_quarter_under_the_year_of_its_header() -> None:
+    assert fault("The two-year yield is 2.50 for Q4 2027.", QUARTERS) is None
+    assert fault("The two-year yield is 2.65 for Q4 2027.", QUARTERS) == "2.65"
+    assert fault("The two-year yield is 2.50 for Q1 2027.", QUARTERS) == "Q1 2027"

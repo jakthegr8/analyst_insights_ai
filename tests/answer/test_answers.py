@@ -133,7 +133,9 @@ async def test_a_name_that_no_list_has_on_the_current_view(
     assert older.notices == ["older_evidence"] and max(dates) < search._window_start()
     # The last 12 months count when their best passage holds the name, and for no name at all.
     desk.write(FLAT)
-    for question in ("What are the main risks to the Harvest?", "What are the main risks?"):
+    # "Treasury" is a capital word too, and it names no company.
+    risks = "What are the main risks"
+    for question in (f"{risks} to the Harvest?", f"{risks}?", f"{risks} to the US Treasury?"):
         recent = await desk.ask(question)
         dates = [passage["published_at"] for passage in recent.outcome.passages]
         assert dates and min(dates) >= search._window_start()
@@ -1034,10 +1036,34 @@ async def test_a_rate_forecast(desk: Desk) -> None:
     table = "RPT000602_v1_0005"
     desk.write(claim(text, table))
     result = await desk.ask("Yield forecasts for Region A 10-year")
-    assert result.shown.status == "answered", result.outcome.claims
+    assert result.shown.status == "answered", result.failed()
     (source,) = result.shown.sources
     assert source.document_id == "RPT000602" and source.page_from and source.published_at
     assert not {"rating", "price_target"} & {fact.type for fact in result.shown.facts}
+
+
+async def test_the_models_read_a_table_with_the_names_of_its_columns(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: A wide table. The writer and the support check get the same rows."""
+    judged: list[str] = []
+    real = desk.fakes.support
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        judged.extend(passages)
+        return float(await real(sentence, passages))
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    desk.route("report_question")
+    desk.write(claim("Forecast policy rate 3.50%, second half 2026.", "RPT000601_v1_0004"))
+    result = await desk.ask("Forecasts for Region A policy rate")
+    assert result.shown.status == "answered", result.failed()
+    row = "Policy rate | 2025 First half Actual: 4.25 | 2025 Second half Forecast: 4.00 | "
+    (prompt,) = desk.called("writer")
+    assert any(row in passage["answer_text"] for passage in json.loads(prompt)["passages"])
+    assert row in judged[-1]
+    # The passage that the user reads stays as the report has it.
+    assert "Policy rate | 4.25 | " in str(result.shown.sources[0].quote)
 
 
 async def test_a_recommendation_with_a_rating_word(desk: Desk) -> None:

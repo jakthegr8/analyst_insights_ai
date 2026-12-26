@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from app import texts
 from app.answer.checks import Verdict, check_again, check_claim
-from app.answer.numbers import SLOT
+from app.answer.numbers import SLOT, with_column_names
 from app.answer.state import Answer, Declined, Finished, Labels, Passage, section
 from app.models.answer import Claim, Offer
 from app.models.records import ClaimResult
@@ -24,7 +24,6 @@ _FOR_THE_WRITER = (
     "report_date",
     "report_currency",
     "view",
-    "answer_text",
 )
 # The claims whose checks run beside the writer stream, and so the most support calls at one
 # time. A stop wastes the checks of the claims after it: at most this many.
@@ -83,7 +82,11 @@ def _prompt(
         {
             "passages": [
                 {field: p[field] for field in _FOR_THE_WRITER}
-                | {"passage_id": name, "section": section(p)}
+                | {
+                    "passage_id": name,
+                    "section": section(p),
+                    "answer_text": with_column_names(p["answer_text"], p["report_date"]),
+                }
                 for name, p in zip(names, passages, strict=True)
             ],
             "facts": [] if only else [fact.as_json() for fact in a.shown.facts],

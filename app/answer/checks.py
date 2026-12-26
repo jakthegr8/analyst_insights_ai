@@ -13,6 +13,7 @@ from app.answer.numbers import (
     calculated_upsides,
     find_numbers,
     number_fault,
+    with_column_names,
     with_upsides,
 )
 from app.answer.state import Answer, Labels, Passage, section
@@ -243,7 +244,11 @@ async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
     # it have the title, the date, the currency and the company of its report.
     # Facts alone are evidence too: code gave the value, and the writer the words around it.
     facts = [_fact_line(a, fact) for fact in v.facts]
-    passages = [f"{_report_line(a, passage)}\n{passage['answer_text']}" for passage in v.passages]
+    passages = [
+        f"{_report_line(a, passage)}\n"
+        + with_column_names(passage["answer_text"], passage["report_date"])
+        for passage in v.passages
+    ]
     sums = [
         f"[Code calculated {value} as target / price - 1 from the two amounts of the claim.]"
         for value in calculated_upsides(v.text)

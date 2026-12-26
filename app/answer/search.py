@@ -19,6 +19,12 @@ from contracts.ports import Clause, SearchHit, SearchQuery, Unavailable
 # A word that can be the name of a company: a capital first, not at the start of the question, and
 # a small letter, so "EPS" and "FY2026" are none.
 NAME = re.compile(r"(?<=[\w,;:] )[\"“'(]?([A-Z]\w*[a-z]\w*)")
+# Such words that name no company. A rate table heads its rows "United States" and "Target": it
+# does not hold the "Treasury" of a question on the yield of the US 10-year Treasury.
+_NO_COMPANY = frozenset(
+    "Fed Federal Reserve Treasury Treasuries BoC BoE BoJ GoC GoCs Gilt Gilts Bund Bunds January "
+    "February March April May June July August September October November December".split()
+)
 
 # A question that asks about a chart. A wrong match only lets the charts back into the search.
 _CHART = re.compile(r"\b(?:charts?|graphs?|figures?|exhibits?|plots?|diagrams?)\b", re.I)
@@ -267,6 +273,7 @@ async def evidence(
     start = _window_start()
     windows = [start, None] if current and not older_only else [None]
     names = [] if company_keys or document_id else NAME.findall(question)
+    names = [name for name in names if name not in _NO_COMPANY]
     on_others: list[SearchHit] = []
     filters = [
         _clauses(

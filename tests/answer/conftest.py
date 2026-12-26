@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from app import clock, texts
+from app.answer.numbers import with_column_names
 from app.answer.pipeline import TurnContext, TurnOutcome, run_turn
 from app.loading import load
 from app.models.answer import Block, Turn
@@ -126,6 +127,9 @@ class Desk:
 
             def name(key: str) -> str:
                 stored = self.search._passages.get(key)
+                if stored:  # a wide table stands in the prompt with the names of its columns
+                    read = with_column_names(stored["answer_text"], stored["report_date"])
+                    stored = {**stored, "answer_text": read}
                 for passage in sent if stored else ():
                     if all(
                         stored[k] == v

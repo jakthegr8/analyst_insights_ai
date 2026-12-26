@@ -309,7 +309,9 @@ paths and sentence checks as an equity report. Only this differs:
   table cell takes its unit from the column header, else from the row label, else from the title
   of the table ([specification 6](specs/06-answering.md)). Since 26 December 2026 the check also
   reads metres, tonnes, ounces, pounds, days and quarters in each written form: `40.5m` equals
-  "40.5 meters", and `Q1/27` equals "Q1 2027". It never rounds.
+  "40.5 meters", `Q1/27` equals "Q1 2027", and `10Y` equals "10-year". It never rounds.
+- **Wide tables.** The writer and the support check read each value with the header of its column,
+  `10Y: 2.45`, so that no model counts columns ([specification 6](specs/06-answering.md)).
 - **Restricted list.** A passage that names a restricted company is kept out, as in every report.
 
 **What four sample reports showed.** Four public reports of other publishers were read on 23
@@ -329,7 +331,7 @@ them ([quality.md](quality.md), section 1a.5).
 | Grey shading alone marks which quarters are forecasts | The text of a table does not say it. An answer gives the value with its period and does not call it actual or forecast, unless the report says so in words |
 | The unit of a row is in its label or in the title of the table, not in the column header. Policy rates and yields have no unit sign in a cell | The number check reads the unit of the row label. A value with no unit is given with no unit |
 | In the text layer, the row labels of a table are one line and the values follow apart from them. The annual values of one table are one row out of step with the labels. The rows of two tables that stand side by side alternate | The text layer cannot be used for tables. The layout extraction must give each table as cells, and two tables as two passages. Phase 0 tests this first |
-| The same row label stands in two tables of one report, one for each country. The number check proves that a value is in the passage. It does not prove that the answer took the right row, column or table | New acceptance cases ask for one cell and fail on the value of the same cell in the other table ([quality.md](quality.md), section 1a.5). The same limit holds for a table of an equity report |
+| The same row label stands in two tables of one report, one for each country. The number check proves that a value is in the passage. Since 26 December 2026 it also proves the column and the row, when the sentence names a term or a period that the table has. It does not prove the right table | New acceptance cases ask for one cell and fail on the value of the same cell in the other table ([quality.md](quality.md), section 1a.5). The same limit holds for a table of an equity report |
 | The pages have two columns. The text layer puts the end of a paragraph first on one page, an author line inside a sentence, and the bullet signs apart from their text. A line break loses a hyphen ("basispoint") | The layout extraction must give the reading order and the words. The exact-text copy of a passage keeps the words of the layout extraction |
 | Number forms: `25 bps`, `25bps`, "75 basis-point", `3.50 - 3.75%`, `1.35–1.41`, `US$265B`, `y/y`, `000s`, a hyphen for a missing value, `3.8` beside `3.80` | The first five are read ([specification 6](specs/06-answering.md)). K, M and B after a money amount, the scale `000s` and the hyphen as an empty cell are not. Phase 0 decides them on reports of the firm |
 | A changed forecast is stated in a sentence ("now … up from … previously") and in the table | The sentence answers a "what changed" question. No fact row is written |

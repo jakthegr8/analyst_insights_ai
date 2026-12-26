@@ -382,6 +382,8 @@ with "No evidence".
 - **WHEN** the best passage of the last 12 months does not hold the name, so it is on another company
 - **THEN** the query without the clause for the last 12 months counts, with its notice
 - **AND** the passages of the last 12 months count when that query gives no older passage
+- **AND** the name of a month, of a central bank or of a government bond, such as "Treasury" or
+  "Fed", is no name of a company
 
 #### Scenario: A plan finds evidence in the last 12 months and in older reports
 
@@ -423,6 +425,15 @@ makes the reply longer, and the length of the reply is most of the time of the c
 record that was written until writer prompt 4 holds a list `numbers` in each claim. No code read
 that list. Code SHALL still load such a record, and it drops the list.
 
+In a wide table the prompt SHALL give each value of a row with the header of its column:
+`Q4:2026 | 5Y: 2.20 | 10Y: 2.45`. From the bare row the writer has to count the columns, and it
+gave the value of the next one. A table is wide when it has 4 columns or more, and its header
+stands over cells of which at least 8 in 10 are figures. A year that stands once over its quarters
+is given to each of them. A row of periods further down is the header of the rows below it. In a
+table with rows for quarters or years, the row of the day of the report is marked as no forecast:
+it is the level on that day. The support check reads the same rows. The passage itself, the
+source that the user sees and the other checks keep the row as the report has it.
+
 The facts card is the list of the `fact` items of the turn, as JSON. Code builds it from the
 lookups and the report boxes, puts it into the writer prompt and stores it in `turn.facts`.
 
@@ -433,6 +444,17 @@ reads a start that it has seen a short time before from its cache, at a lower pr
 time. The file of the prompt names the parts in the same order. That cache holds the reading of
 a start of a prompt, and no reply: the service writes every reply anew, from a prompt that code
 built after the filters of the turn. This is not the answer cache that NFR-042 forbids.
+
+#### Scenario: A wide table
+
+- **WHEN** a passage of a report of 25 Sep 2026 holds a table with the header
+  `Quarter | Target | 5Y | 10Y` and the rows `25-Sep-26 | 1.50 | 2.10 | 2.40` and
+  `Q4:2026 | 1.50 | 2.20 | 2.45`
+- **THEN** the writer and the support check read
+  `25-Sep-26 (day of the report, no forecast) | Target: 1.50 | 5Y: 2.10 | 10Y: 2.40` and
+  `Q4:2026 | Target: 1.50 | 5Y: 2.20 | 10Y: 2.45`
+- **AND** a table with its names beside their values, such as `Price | 5.40 | Cap | 300`, stays as
+  it is
 
 #### Scenario: A value from a lookup
 
@@ -504,7 +526,7 @@ pass.
 | # | Check | Rule | On failure |
 |---|---|---|---|
 | 1 | Citation | The claim cites at least one passage or fact that was sent to the writer in this turn. Text inside quotation marks is in a cited passage, character for character, or is the label of a cited fact | Drop |
-| 2 | Number | Code finds every number in the sentence. Each is the value of a cited fact, or is in the `answer_text` of a cited passage with `number_source` true, with the same value and unit, as the requirement on numbers below gives it. A currency code in the sentence is the passage's report currency or is in the passage | Drop |
+| 2 | Number | Code finds every number in the sentence. Each is the value of a cited fact, or is in the `answer_text` of a cited passage with `number_source` true, with the same value and unit, as the requirement on numbers below gives it. A value that only a table states stands in the column and the row that the sentence names. A currency code in the sentence is the passage's report currency or is in the passage | Drop |
 | 3 | Stale number | A rating or price target from a report differs from the current value of the coverage list | The label `stale_number`; code sets `current` on the source: the value of the coverage list and its date |
 | 4 | Support | `Models.support` gives 0.8 or more for the sentence against its cited passages. Each passage is sent with the title, the date and the currency of its report, and with its company when the catalogue has one company for the report: a table often does not name the company that it is on. The claim's `view` equals the `view` of each cited passage. A passage with the view `mixed` accepts every view, and the block then gets the label `mixed_attribution`. A claim that cites facts only is checked too, against its facts, and has the view null | Drop |
 | 5 | Entity | Each company that the matching rule finds in the sentence is in the question or in a cited passage or fact | Drop |
@@ -670,6 +692,7 @@ holds no list of its numbers: code finds them in the sentence.
 | `40.5m`, `40.5 metres`, `40.5 meters`, `5,000-metre` | 40.5 metres and 5,000 metres. `m` on a number with no currency is a scale as well, because the text does not say which: `40.5m` equals `40.5 metres` and `40.5 million` |
 | `3.75Mt`, `3.75 million tonnes`, `140kt`, `48.5t`, `48.5 metric tons` | 3,750,000, 3,750,000, 140,000, 48.5 and 48.5 tonnes. `tons` alone is another weight, and `MT` and `mt` are not read: they are metric tons in one report and million tonnes in the next |
 | `18.4Moz`, `18.4 million ounces`, `160 koz/year`, `310Mlbs`, `5.5 billion pounds` | 18,400,000, 18,400,000 and 160,000 ounces, 310,000,000 and 5,500,000,000 pounds. `1.7oz/t` is a grade and no weight |
+| `10Y`, `10-year`, `10 years`, `3M`, `3-month` | A term of 10 years and of 3 months. `M` on a number of one or two digits is a scale as well, because the text does not say which |
 | `(12.3)` in a table cell | −12.3 |
 | A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In brackets directly after the dollar sign, `M`, `MM`, `mm` and `B` are a scale too: `Revenue ($M)` is in millions. In `USD m2` and `USD m/m` they are none. A length or a weight in brackets in a column header or a row label, such as `(m)`, `(Mt)`, `(Koz Au)` or `(AuEq, Koz)`, is that of the cell, and then nothing of the title counts for it. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
 | `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `Q3/25`, `Q3'25`, `Q3-25`, `Q3:2025`, `1H26`, `25 Sep 2025`, `03 Jun'25`, `11-May-26` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025. The same holds for a day: "December 9th" in a report of 22 Dec 2026 is December 9, 2026. `May 1st, 2026` is `May 1, 2026`, and "May 1" passes when a cited passage states that day with its year |
@@ -684,8 +707,18 @@ a heading with a unit, such as "Summary (USD MN)", also states its cells without
 
 Two numbers are equal when their units are equal and their values, with the scale applied, are
 equal. The writer may change the scale. It may not round. Two numbers in metres are compared in
-metres only, and so are two in tonnes, in ounces or in pounds: `3.75 tonnes` does not equal
-`3.75Mt`. Code does not convert one of these four into another.
+metres only, and so are two in tonnes, in ounces, in pounds, in years or in months: `3.75 tonnes`
+does not equal `3.75Mt`. Code does not convert one of these six into another.
+
+A number that a table states SHALL also stand in the right place. When the sentence names a term
+or a period, and the table has a column or a row for that one, a cell of another term or of
+another period does not state the number: the 5-year value does not pass in a sentence on the
+10-year yield. A cell whose column and row name no term or no period passes. So does every
+period when the sentence speaks of one that it does not name, such as "a year earlier" or "the
+previous quarter". A sentence that names two periods accepts the cells of both: the rule does not
+see that it changed the two values over. `Q4` under the year 2027 of a header is Q4 2027. The
+support check does not replace this rule: it gave the full score to sentences with the value of
+the next column.
 
 Before the check, code writes an amount and a year in the form of the cited passages, because the
 writer guesses which dollar a bare `$` is. An amount with a dollar currency, such as `USD 51.5
@@ -702,6 +735,12 @@ drops the sentence: a whole number stands in too many tables by chance.
 
 A number after a word of a fall and "by" or "of", such as "decreased by 1,260 basis points",
 also equals the same number with a minus sign: a table prints a change as `-1,260 bps`.
+
+#### Scenario: The value of another column
+
+- **WHEN** a table has the row `Q4:2026` with `2.20` under `5Y` and `2.45` under `10Y`
+- **THEN** "a 10-year yield of 2.45 for Q4 2026" passes the number check
+- **AND** "a 10-year yield of 2.20 for Q4 2026" fails it
 
 #### Scenario: The passage prints a bare dollar sign and a fiscal year
 

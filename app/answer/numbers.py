@@ -8,6 +8,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
+from itertools import groupby, pairwise, zip_longest
 from typing import Any
 
 from app.models.answer import Fact
@@ -75,8 +76,8 @@ _SCALES = {
     "tn": Decimal(10**12),
     "trn": Decimal(10**12),
 }
-# A length or a weight by each of its names, with what one of it is in metres, tonnes, ounces or
-# pounds. Code does not convert between these four.
+# A length, a weight or a term by each of its names, with what one of it is in metres, tonnes,
+# ounces, pounds, years or months. Code does not convert between these six.
 # shortcut: `MT` and `mt` are not read, they are metric tons in one report and million tonnes in the
 # next. Read them by report when the records show correct sentences that this drops.
 _MEASURES = {
@@ -84,6 +85,8 @@ _MEASURES = {
     **dict.fromkeys(("t", "tonne", "tonnes", "metric ton", "metric tons"), ("tonne", Decimal(1))),
     **dict.fromkeys(("oz", "ounce", "ounces"), ("ounce", Decimal(1))),
     **dict.fromkeys(("lb", "lbs", "pound", "pounds"), ("pound", Decimal(1))),
+    **dict.fromkeys(("Y", "yr", "yrs", "year", "years"), ("year", Decimal(1))),
+    **dict.fromkeys(("month", "months"), ("month", Decimal(1))),
     **{
         letter + name: (kind, Decimal(scale))
         for letter, scale in (("k", 10**3), ("K", 10**3), ("M", 10**6), ("B", 10**9))
@@ -95,6 +98,8 @@ _MEASURE = "|".join(_MEASURES)
 _MEASURE_AFTER = re.compile(rf"[ \u00a0-]?({_MEASURE})(?!\w|/(?!ye?a?r))")
 # `Tonnes (Mt)`, `Contained Gold (Koz Au)`, `Ounces Produced (AuEq, Koz)`. Not `AISC (per oz)`.
 _MEASURE_LABEL = re.compile(rf"\((?:\w+, )?({_MEASURE})(?: [A-Z]\w*)?\)")
+# A term as a table of rates heads a column with it: `3M`, `10Y`.
+_TERM = re.compile(r"\d{1,2}[MY]")
 _WORD_UNITS = (
     r"percentage\ points?|percent|per\ cent|basis[\ -]points?|points?|pp|bps?|x"
     r"|thousand|million|billion|trillion|mn|bn|tr?n"
@@ -163,9 +168,18 @@ _PERIOD = re.compile(
     )""",
     re.X,
 )
+# A header cell with no year of its own: `Q4`, `Q4f`, `1H (E)`.
+_PART = re.compile(r"(?:Q[1-4]|[1-4]Q|H[12]|[12]H)\ ?(?:[AEFaef]|\([AEF]\))?")
 # A day with no year: `May 1st`.
 _DAY = re.compile(
     rf"\b({'|'.join(_MONTH_NAMES)})\.? (\d{{1,2}}){_ORDINAL}?(?!\w|[.,]\d|,? \d{{4}}| ?%)"
+)
+# "Up from 4.8 a year earlier": the sentence gives a value of a period that it does not name.
+_OTHER_PERIOD = re.compile(
+    r"\b(?:earlier|ago|before|previous\w*|prior|preceding|last|next|following|sequential\w*)\b"
+    r"|\b(?:year|quarter|month)[\ -](?:over|on)[\ -]"
+    r"|\b(?:first|second|third|fourth)[\ -](?:quarter|half)\b",
+    re.IGNORECASE,
 )
 _RANGE = re.compile(r"\s?(?:-|–|—|to)\s?")
 _WORD_AFTER = re.compile(r"[ \u00a0]([A-Za-z]+)(?!\w)")
@@ -187,9 +201,14 @@ class Number:
     # The word after a number with no unit, one space on: `265 MW` is the `265MW` of a passage.
     word_after: str | None = None
     mark: str | None = None  # the currency of a short form on the number, when `unit` is None
-    # `metre`, `tonne`, `ounce` or `pound`, and what `digits` is multiplied by to give them. The
-    # `m` of `40.5m` is a scale and a length: the text does not say which, so the number has both.
+    # `metre`, `tonne`, `ounce`, `pound`, `year` or `month`, and what `digits` is multiplied by to
+    # give them. The `m` of `40.5m` is a scale and a length, and the `M` of `3M` a scale and a
+    # term: the text does not say which, so the number has both.
     measure: tuple[str, Decimal] | None = None
+    # Of a table cell: the terms and the periods of its column header and its row label, and those
+    # of the whole table.
+    place: frozenset[Period] = frozenset()
+    table: frozenset[Period] = frozenset()
 
     @property
     def value(self) -> Decimal:
@@ -267,13 +286,15 @@ def _with_wider(period: Period) -> set[Period]:
 
 
 def _measure(text: str, found: re.Match[str]) -> tuple[str, Decimal] | None:
-    """The length or the weight that a number can be. An amount of money is none."""
+    """The length, the weight or the term that a number can be. An amount of money is none."""
     if found["currency"] or found["mark"] or found["code"]:
         return None
     scale = (found["scale"] or "").strip()
     if name := _MEASURE_AFTER.match(text, found.end("scale" if scale else "digits")):
         kind, one = _MEASURES[name[1]]
         return kind, one * (_SCALES[scale.lower()] if scale else 1)
+    if _TERM.fullmatch(found[0].strip()):  # `3M`: a `Y` is read above
+        return "month", Decimal(1)
     speed = text.startswith("/", found.end())  # `40.5m/s`
     return _MEASURES["m"] if scale == "m" and not speed else None
 
@@ -419,19 +440,119 @@ def _cell_numbers(cell: str, labels: Sequence[str], row: str, titles: list[str])
     return read
 
 
+def _cells_of(row: str) -> list[str]:
+    return [cell.strip() for cell in row.split("|")]
+
+
+def _header(rows: list[list[str]]) -> list[list[str]]:
+    """The rows before the first row of values. A term such as `10Y` is no value.
+
+    A year that stands once over its `Q1 | Q2 | Q3 | Q4` is given to each of them.
+
+    shortcut: the passage does not say how many header rows a table has. Store the count at load
+    if a report breaks this.
+    """
+    header: list[list[str]] = []
+    for row in rows:
+        if any(_is_value(cell) and not _TERM.fullmatch(cell) for cell in row[1:]):
+            break
+        header.append(list(row))
+    for upper, lower in pairwise(header):
+        for column in range(2, min(len(upper), len(lower))):
+            before = upper[column - 1]
+            if not upper[column] and _PART.fullmatch(lower[column]) and _PERIOD.fullmatch(before):
+                upper[column] = before
+    return header
+
+
+def _with_names(lines: list[str], report_date: str) -> list[str]:
+    """The rows of one table, with the header of its column before each cell of the body."""
+    rows = [_cells_of(line) for line in lines]
+    header = _header(rows)
+    top = len(header)
+    body = [cell for row in rows[top:] for cell in row[1:] if cell]
+    figures = [cell for cell in body if find_numbers(cell) or not any(map(str.isalpha, cell))]
+    # In `Price | 5.40 | Sector | Mining` the first row heads no column.
+    if not top or len(rows[0]) < 4 or len(figures) < 0.8 * len(body):
+        return lines
+    names = [" ".join(filter(None, column)) for column in zip_longest(*header, fillvalue="")]
+    # Rows of days alone are a history. With a row for a quarter or a year it is an outlook.
+    outlook = any(
+        place[0] not in ("term", "date") for row in rows[top:] for place in _places(row[0])
+    )
+    named = lines[:top]
+    for line, row in zip(lines[top:], rows[top:], strict=True):
+        cells = [cell for cell in row[1:] if cell]
+        if len(cells) > 1 and all(map(_PERIOD.fullmatch, cells)):  # a second header, further down
+            names = row
+            named.append(line)
+            continue
+        pairs = zip_longest(names[1:], row[1:], fillvalue="")
+        today = outlook and periods(row[0]) == periods(report_date)
+        label = f"{row[0]} (day of the report, no forecast)" if today else row[0]
+        named.append(
+            " | ".join(
+                [label, *(f"{name}: {cell}" if name and cell else cell for name, cell in pairs)]
+            )
+        )
+    return named
+
+
+def with_column_names(answer_text: str, report_date: str) -> str:
+    """A passage as a model reads it: `Q4:2026 | 2Y: 2.05 | 5Y: 2.20 | 10Y: 2.45`.
+
+    From the bare row `Q4:2026 | 2.05 | 2.20 | 2.45` the writer had to count the columns, and it
+    gave the value of the next one. An outlook often starts with the level on the day of the
+    report, which the writer gave as the first forecast: that row is marked.
+    """
+    lines: list[str] = []
+    for is_table, group in groupby(answer_text.split("\n"), _is_row):
+        part = list(group)
+        lines += _with_names(part, report_date) if is_table else part
+    return "\n".join(lines)
+
+
+def _places(text: str) -> frozenset[Period]:
+    """The terms and the periods of a text: `10-year` and `10Y` are one term, `FY2026` is 2026."""
+    terms = {
+        ("term", number.measure[0], str(number.digits))
+        for number in find_numbers(text)
+        if number.measure and number.measure[0] in ("year", "month")
+    }
+    named = {("year", period[1]) if period[0] == "FY" else period for period in periods(text)}
+    return frozenset(terms | named)
+
+
 def _table_numbers(title: str, rows: list[list[str]]) -> list[Number]:
-    header_rows = 0
-    while header_rows < len(rows) and not any(map(_is_value, rows[header_rows][1:])):
-        header_rows += 1
-    header, values = rows[:header_rows], rows[header_rows:]
+    header = _header(rows)
+    values = rows[len(header) :]
     numbers = [number for row in header for cell in row for number in find_numbers(cell)]
     corner = [row[0] for row in header]
+    # From the last header row up: `Q4` under `2027` is Q4 2027.
+    columns = [_places(" ".join(column)) for column in zip_longest(*header[::-1], fillvalue="")]
+    table = frozenset[Period]().union(*columns[1:], *(_places(row[0]) for row in values))
     for row in values:
         numbers += find_numbers(row[0])
+        of_row = _places(row[0])
         for column, cell in enumerate(row[1:], start=1):
             above = [line[column] for line in reversed(header) if column < len(line)]
-            numbers += _cell_numbers(cell, [*above, row[0]], row[0], [title, *corner])
+            place = of_row.union(*columns[column : column + 1])
+            numbers += [
+                replace(number, place=place, table=table)
+                for number in _cell_numbers(cell, [*above, row[0]], row[0], [title, *corner])
+            ]
     return numbers
+
+
+def _is_of_another_place(cell: Number, named: frozenset[Period]) -> bool:
+    """True for a cell of the column `5Y` or of the row `Q1 2027` when the sentence names the
+    term `10Y` or the period Q4 2026, and the table has a column or a row for that one."""
+    for is_term in (True, False):
+        asked = {place for place in named & cell.table if (place[0] == "term") == is_term}
+        held = {place for place in cell.place if (place[0] == "term") == is_term}
+        if asked and held and not asked & held:
+            return True
+    return False
 
 
 def passage_numbers(
@@ -440,16 +561,13 @@ def passage_numbers(
     """Every number of a passage. A line with ` | ` is a row of a table (docs/specs/04-loading.md).
     `heading` stands over the passage: it is the title of a table that has none of its own, such
     as "Financial Summary (USD MN)".
-
-    shortcut: the passage does not say how many header rows a table has, so the rows before the
-    first row of values are the header. Store the count at load if a report breaks this.
     """
     numbers: list[Number] = []
     title = heading
     rows: list[list[str]] = []
     for line in [*answer_text.split("\n"), ""]:
         if _is_row(line):
-            rows.append([cell.strip() for cell in line.split("|")])
+            rows.append(_cells_of(line))
             continue
         if rows:
             numbers += _table_numbers(title, rows)
@@ -557,9 +675,12 @@ def _cells(passages: Mapping[str, Mapping[str, Any]]) -> list[Number]:
 
 
 def _stated_periods(
-    passages: Mapping[str, Mapping[str, Any]], facts: Sequence[Fact]
+    passages: Mapping[str, Mapping[str, Any]],
+    facts: Sequence[Fact],
+    numbers: Iterable[tuple[Number, str | None]],
 ) -> set[Period]:
-    stated: set[Period] = set()
+    # The quarters and the halves of table headers: the text has `2027` and `Q4` apart.
+    stated = {place for number, _ in numbers for place in number.table if str(place[0])[0] in "QH"}
     for source in [
         *(f"{p['answer_text']}\n{p['report_date']}" for p in passages.values()),
         *(f"{fact.as_of} {fact.period or ''}" for fact in facts),
@@ -601,7 +722,7 @@ def as_printed(text: str, passages: Mapping[str, Mapping[str, Any]], facts: Sequ
         ):
             bare_text = " ".join(_UNIT_WORDS.sub("", number.text).split())
             changes.append((number.start, number.end, bare_text))
-    known = _stated_periods(passages, facts)
+    known = _stated_periods(passages, facts, stated)
     for found in _PERIOD.finditer(masked):
         if found["year"] and _period(found) not in known and ("FY", int(found["year"])) in known:
             changes.append((*found.span(), f"FY{found[0]}"))
@@ -622,18 +743,23 @@ def number_fault(
     """
     text = SLOT.sub(_BLANK, text)
     stated = _stated_numbers(passages)
-    stated_periods = _stated_periods(passages, facts)
+    stated_periods = _stated_periods(passages, facts, stated)
     days = {period[2:] for period in stated_periods if period[0] == "date"}
     text = _DAY.sub(
         lambda day: _BLANK if (_month(day[1]), int(day[2])) in days else day[0], text
     )  # the `May 1` of a `May 1, 2026`
     calculated = calculated_upsides(text)
+    named = _places(text)
+    if _OTHER_PERIOD.search(text):
+        named = frozenset(place for place in named if place[0] == "term")
     for number in find_numbers(text):
         same = [number]
         if _FALL.search(text[: number.start]):
             same.append(replace(number, digits=-number.digits))
         if number.text not in calculated and not any(
-            one.equals(other, currency) for one in same for other, currency in stated
+            one.equals(other, currency) and not _is_of_another_place(other, named)
+            for one in same
+            for other, currency in stated
         ):
             return number.text
 
