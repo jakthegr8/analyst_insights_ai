@@ -11,6 +11,7 @@ import pytest
 from app import texts
 from app.answer.pipeline import TurnContext, TurnOutcome
 from app.models.api import TurnRequest
+from app.policy import snapshot
 from app.records import history, store
 from app.settings import settings
 from app.turns import runner
@@ -550,3 +551,100 @@ def test_a_decline_on_a_stale_snapshot_reaches_the_screen(
         reply = web.get(f"/api/turns/{answered.turn_id}{path}")
         assert reply.status_code == 500
         assert reply.json()["error"]["code"] == "service_problem"
+
+
+# --- The question before the personal-data check has finished --------------------------------
+
+CARD = "4111 1111 1111 1111"  # a published test number
+ASKED = f"Is {CARD} a card of ZZRL?"
+
+
+@pytest.mark.parametrize("end", ["stale", "fault", "unavailable", "fault_before"])
+async def test_the_turn_ends_before_the_personal_data_check(
+    web: Any,
+    loaded: Any,
+    ports: Any,
+    clock: Any,
+    log_lines: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    end: str,
+) -> None:
+    """Scenario: The turn ends before the personal-data check has finished."""
+
+    async def broken(*_: Any) -> Any:
+        raise RuntimeError(ASKED)
+
+    with monkeypatch.context() as patch:
+        if end == "stale":
+            clock.advance(seconds=settings.snapshot_stale_after_s + 1)
+        elif end == "fault":
+            patch.setattr(ports.models, "personal_data", broken)
+        elif end == "unavailable":
+            ports.models.unavailable = frozenset({"personal_data"})
+        else:  # a fault of the runner itself, before `run_turn`
+            patch.setattr(runner, "_add_history", broken)
+        accepted = web.ask(ASKED).json()
+        events = web.events(accepted["turn_id"])
+    ports.models.unavailable = frozenset()
+    turn = web.get(f"/api/turns/{accepted['turn_id']}").json()
+    assert turn["question"] == "[removed]"
+    if end == "fault_before":
+        assert events[-1][1] == "failed" and not records(loaded, "turns")
+    else:
+        assert events[-1] == (len(events), "done", turn)
+        assert turn["decline"]["reason"] == "service_problem"
+        (record,) = records(loaded, "turns").values()
+        assert record["shown"] == turn
+        (item,) = web.get("/api/conversations").json()["items"]
+        assert item["title"] == "[removed]"
+        # The next turn of the conversation: its router gets the earlier question.
+        await snapshot.refresh()
+        clock.advance(seconds=1)
+        web.ask_and_wait("And its target?", conversation_id=accepted["conversation_id"])
+        (prompt,) = [text for role, text in ports.models.calls if role == "router"]
+        assert "[removed]" in prompt and CARD not in prompt
+    for place in (events, records(loaded, "turns"), log_lines):
+        assert CARD not in str(place)
+
+
+async def test_a_turn_that_is_cancelled_in_the_personal_data_check(
+    loaded: Any, ports: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    checking = asyncio.Event()
+
+    async def waits(text: str) -> Any:
+        assert text == ASKED  # the check itself reads the question as typed
+        checking.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(ports.models, "personal_data", waits)
+    await snapshot.startup()
+    try:
+        turn = runner.start(P01, TurnRequest.model_validate({"origin": "ask", "question": ASKED}))
+        (task,) = runner._tasks
+        await checking.wait()
+        assert turn.shown.question == "[removed]"  # also a read of the running turn
+        task.cancel()
+        await asyncio.wait([task])
+        assert task.cancelled()
+        assert CARD not in str(turn) and not records(loaded, "turns")
+    finally:
+        runner.reset()
+        await snapshot.shutdown()
+
+
+@pytest.mark.parametrize(
+    ("question", "kept"),
+    [("Is ZZRL covered?", "Is ZZRL covered?"), (ASKED, "Is [removed] a card of ZZRL?")],
+)
+def test_the_question_after_the_personal_data_check(
+    web: Any, loaded: Any, question: str, kept: str
+) -> None:
+    turn = web.ask_and_wait(question)
+    (record,) = records(loaded, "turns").values()
+    assert turn.question == record["shown"]["question"] == kept
+
+
+def test_a_summary_has_no_question(web: Any) -> None:
+    scope = {"document_id": "RPT000123"}
+    assert web.ask_and_wait(None, action="summary_short", scope=scope).question is None

@@ -230,8 +230,16 @@ def declines(reason: DeclineReason, text: str = "No answer.") -> RunTurn:
 
 @pytest.fixture
 def run_as(monkeypatch: pytest.MonkeyPatch) -> Callable[[RunTurn], None]:
-    """Put a double in the place of `run_turn`."""
-    return lambda double: monkeypatch.setattr(pipeline, "run_turn", double)
+    """Put a double in the place of `run_turn`. Its personal-data check finds nothing."""
+
+    def put(double: RunTurn) -> None:
+        async def run_turn(context: TurnContext, emit: Emit) -> TurnOutcome:
+            context.turn.shown.question = context.request.question
+            return await double(context, emit)
+
+        monkeypatch.setattr(pipeline, "run_turn", run_turn)
+
+    return put
 
 
 @pytest.fixture(autouse=True)

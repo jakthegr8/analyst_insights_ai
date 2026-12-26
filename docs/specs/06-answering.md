@@ -79,8 +79,10 @@ reason "Service problem" and no model or search call is made.
 
 The personal-data check SHALL run on the question before any other model call. Code SHALL
 replace every span that the check finds with `[removed]`. The question with these replacements
-is the only form that a later step, a model, a log or the turn record gets. A finding ends the
-turn. The prompt attack check SHALL then run in parallel with the router, and its result SHALL
+is the only form that a later step, a model, a log or the turn record gets. Until the check has
+finished, the question of the turn SHALL be `[removed]`. So it stays `[removed]` when the turn
+ends before that, for any cause: a stale snapshot, a fault or a stop. A finding ends the turn.
+The prompt attack check SHALL then run in parallel with the router, and its result SHALL
 be read before any router output is used.
 
 For a turn with the action `topic_search` and no scope the prompt attack check SHALL run alone,
@@ -113,6 +115,14 @@ turn record keep their form.
 - **WHEN** the shield or the personal-data check raises `Unavailable`
 - **THEN** the turn declines with `service_problem`, and the check is recorded as `unavailable`
 - **AND** the same holds for a topic search, where the shield runs alone
+
+#### Scenario: The turn ends before the personal-data check has finished
+
+- **WHEN** the snapshot is stale, or a fault of any kind ends the turn before the check has
+  finished
+- **THEN** the turn as shown, its events and its record hold `[removed]` as the question
+- **AND** the next turn of the conversation gives the router `[removed]` for it
+- **AND** no log line holds a word of the question
 
 ### Requirement: Companies are found by one matching rule
 

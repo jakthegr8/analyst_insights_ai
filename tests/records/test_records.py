@@ -13,7 +13,18 @@ from app.records import store
 from app.turns.release import Emit
 from contracts.ports import FileExists, Usage
 from tests.contract.schemas import check, check_api
-from tests.turns.support import P01, P02, answers, as_user, block, declines, put_rows, records
+from tests.turns.support import (
+    P01,
+    P02,
+    REPORTS,
+    answers,
+    as_user,
+    block,
+    declines,
+    put_rows,
+    records,
+    report,
+)
 
 
 def router(question: str, *companies: str) -> RouterOutput:
@@ -325,13 +336,13 @@ def test_the_turns_of_a_conversation_are_read_together(
     assert [turn["question"] for turn in opened["turns"]] == [f"Question {n}?" for n in range(3)]
 
 
-def cites(document_id: str, title: str) -> Any:
+def cites(document_id: str, title: str, **fields: Any) -> Any:
     # The two fields with a default stay out.
     empty = dict.fromkeys(set(Source.model_fields) - {"can_open", "whole_report"})
 
     def change(shown: Turn) -> None:
         values = {"no": 1, "kind": "passage", "document_id": document_id, "title": title}
-        shown.sources = [Source.model_validate({**empty, **values})]
+        shown.sources = [Source.model_validate({**empty, **values, **fields})]
 
     return change
 
@@ -370,6 +381,91 @@ async def test_an_earlier_answer_on_a_company_restricted_since(
     assert web.get(f"/api/turns/{turn.turn_id}").json() == shown
     if other:
         assert web.get(f"/api/turns/{other.turn_id}").json() == other.as_json()
+
+
+NOTE = "RPT000700"
+NAMED = {"named_company_keys": ["ZZRL:XZZA"]}  # in one of its passages, or on a page
+TICKER = {"tickers": ["zzrl"]}  # loaded before the company was in the company list
+
+
+async def ask_on_the_note(web: Any, files: Any, run_as: Any, change: Any, **row: Any) -> Turn:
+    """A turn on a note with no company of its own. No shown text names the company."""
+    from app.policy import snapshot
+
+    note = report(NOTE, "2025-09-20T07:00:00Z") | row
+    await put_rows(files, "catalog/documents.jsonl", [*REPORTS, note])
+    await snapshot.refresh()
+    assert web.get(f"/api/reports/{NOTE}").status_code == 200
+    run_as(answers("Freight volumes rose.", change=None if change == "scope" else change))
+    scope = {"scope": {"document_id": NOTE}} if change == "scope" else {}
+    turn: Turn = web.ask_and_wait("What about the sector?", **scope)
+    return turn
+
+
+@pytest.mark.parametrize("row", [NAMED, TICKER], ids=["named", "ticker"])
+@pytest.mark.parametrize("use", ["scope", "listed", "cited"])
+async def test_an_earlier_answer_from_a_report_restricted_since(
+    web: Any, loaded: Any, run_as: Any, clock: Any, use: str, row: dict[str, Any]
+) -> None:
+    """Scenario: An earlier answer from a report restricted since."""
+    change = {"scope": "scope", "listed": lists(NOTE), "cited": cites(NOTE, "Sector note")}[use]
+    turn = await ask_on_the_note(web, loaded, run_as, change, **row)
+    paths = f"/api/conversations/{turn.conversation_id}", f"/api/turns/{turn.turn_id}"
+
+    await restrict(loaded, "ZZPL:XZZA")  # another company: the report opens and the turn stays
+    assert web.get(f"/api/reports/{NOTE}").status_code == 200
+    assert web.get(paths[0]).json()["turns"] == [turn.as_json()]
+    assert web.get(paths[1]).json() == turn.as_json()
+
+    await restrict(loaded, "ZZRL:XZZA")
+    assert web.get(f"/api/reports/{NOTE}").status_code == 403
+    (shown,) = web.get(paths[0]).json()["turns"]
+    check("answer", "turn", shown)
+    assert (shown["status"], shown["blocks"], shown["sources"]) == ("declined", [], [])
+    assert shown["decline"]["text"] == texts.text("decline.restricted_content")
+    assert web.get(paths[1]).json() == shown
+    assert web.events(turn.turn_id) == [(1, "done", shown)]  # the replayed stream
+    # The list gives the question, which the turn keeps, and nothing of the report.
+    (item,) = web.get("/api/conversations").json()["items"]
+    assert item["title"] == shown["question"] == "What about the sector?"
+
+    seen: list[Turn] = []
+
+    async def follow_up(context: TurnContext, emit: Emit) -> TurnOutcome:
+        seen.extend(context.history)
+        return await answers()(context, emit)
+
+    run_as(follow_up)
+    clock.advance(seconds=1)
+    web.ask_and_wait("And now?", conversation_id=turn.conversation_id)
+    assert [earlier.as_json() for earlier in seen] == [shown]  # what the router gets
+
+
+async def test_an_answer_that_cites_a_report_that_was_closed_already(
+    web: Any, loaded: Any, run_as: Any
+) -> None:
+    """Scenario: An answer that cites a report that was closed already."""
+    # As the answer gives it when the note named a restricted company at that time.
+    closed = cites(NOTE, "Sector note", can_open=False)
+    turn = await ask_on_the_note(web, loaded, run_as, closed, **NAMED)
+    replay = web.events(turn.turn_id)
+    await restrict(loaded, "ZZRL:XZZA")
+    assert web.get(f"/api/reports/{NOTE}").status_code == 403
+    opened = web.get(f"/api/conversations/{turn.conversation_id}").json()
+    assert opened["turns"] == [turn.as_json()]
+    assert web.events(turn.turn_id) == replay
+
+
+async def test_only_the_live_version_of_a_report_closes_an_earlier_answer(
+    web: Any, loaded: Any, run_as: Any
+) -> None:
+    turn = await ask_on_the_note(web, loaded, run_as, cites(NOTE, "Sector note"))
+    old = report(NOTE, "2025-09-20T07:00:00Z") | NAMED | {"status": "replaced"}
+    new = report(NOTE, "2025-09-20T07:00:00Z") | {"version": 2}
+    await put_rows(loaded, "catalog/documents.jsonl", [*REPORTS, old, new])
+    await restrict(loaded, "ZZRL:XZZA")
+    assert web.get(f"/api/reports/{NOTE}").status_code == 200
+    assert web.get(f"/api/turns/{turn.turn_id}").json() == turn.as_json()
 
 
 async def test_a_person_moves_to_another_role(web: Any, loaded: Any, run_as: Any) -> None:

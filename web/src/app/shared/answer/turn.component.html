@@ -151,7 +151,8 @@
     @if (turn.status === 'failed') {
       <div class="notice">
         <p data-testid="failed">The assistant cannot answer at the moment.</p>
-        @if (turn.question) {
+        <!-- '[removed]': the turn failed before the personal-data check, so the server has no question. -->
+        @if (turn.question && turn.question !== '[removed]') {
           <button type="button" class="plain" data-testid="ask-again" (click)="again.emit()">
             Ask again
           </button>

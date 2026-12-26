@@ -144,7 +144,9 @@ def start(user: User, request: TurnRequest) -> RunningTurn:
         conversation_id=request.conversation_id or str(uuid.uuid4()),
         created_at=clock.to_text(created_at),
         origin=request.origin,
-        question=request.question,
+        # The raw question is in no turn that a record, a stream or a later turn can read, however
+        # this one ends. The personal-data check sets the question when it has finished.
+        question="[removed]" if request.question else None,
         action=request.action,
         scope=request.scope,
         status="running",

@@ -206,7 +206,7 @@ class Desk:
             conversation_id=str(uuid.uuid4()),
             created_at=clock.to_text(clock.now()),
             origin=asked.origin,
-            question=question,
+            question="[removed]" if question else None,  # as the runner starts a turn
             action=asked.action,
             scope=asked.scope,
             status="running",

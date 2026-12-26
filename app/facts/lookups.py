@@ -150,8 +150,11 @@ def names_restricted(
     )
 
 
-def _names_one_of(row: CatalogDocument, company_keys: frozenset[str]) -> bool:
-    """By the title as well: a name that entered the company list after the load is in no key."""
+def names_one_of(row: CatalogDocument, company_keys: frozenset[str]) -> bool:
+    """The rule that closes a report, for the lists, for `readable_report` and for the history.
+
+    By the title as well: a name that entered the company list after the load is in no key.
+    """
     return names_restricted(
         company_keys, [*row.named_company_keys, *row.company_keys], row.tickers
     ) or any(
@@ -166,7 +169,7 @@ def _listed(snapshot: Snapshot, role: Role) -> list[CatalogDocument]:
     rows = [
         row
         for row in current_lists().catalogue
-        if _is_readable(snapshot, role, row) and not _names_one_of(row, restricted)
+        if _is_readable(snapshot, role, row) and not names_one_of(row, restricted)
     ]
     return _newest_first(rows)
 
@@ -802,7 +805,7 @@ def readable_report(snapshot: Snapshot, role: Role, document_id: str) -> Catalog
     """
     for row in current_lists().catalogue:
         if row.document_id == document_id and _is_readable(snapshot, role, row):
-            if _names_one_of(row, snapshot.restricted_keys()):
+            if names_one_of(row, snapshot.restricted_keys()):
                 raise ReportRestricted
             return row
     raise ReportNotFound

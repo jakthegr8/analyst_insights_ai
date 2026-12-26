@@ -236,7 +236,11 @@ feedback passes the personal-data check as a question does, and each finding is 
 `GET /api/conversations` SHALL list the user's conversations, newest first.
 `GET /api/conversations/{conversation_id}` SHALL return its turns as shown, in order, each
 screened again against the restricted list in force now: an earlier answer on a company that is
-restricted now is shown as a decline, and its record file does not change. An answer that used
+restricted now is shown as a decline, and its record file does not change. The same SHALL hold
+for an answer that used a report that is restricted now, by the rule of
+[11-lookups.md](11-lookups.md): the report of the scope, a listed report and a cited report. A
+cited report that was closed already when the answer was given, with `can_open` false, closes
+the answer only by its own company. An answer that used
 a report with no live version now is shown as a decline with the text
 `decline.withdrawn_content`. A turn with no record is among the turns of its conversation while
 it runs, with the status `running`, and for 10 minutes after it failed. It has the status `running`
@@ -264,6 +268,23 @@ pilot. Keep an index file, or use the database of versions A and B, when the sta
 - **THEN** the reply holds the recorded turns, and the running turn with the status `running`
 - **AND** the browser can follow the running turn with `streamTurn`
 - **AND** the reply is 404 for another user
+
+#### Scenario: An earlier answer from a report restricted since
+
+- **WHEN** an answer used a report, and `getReport` replies 403 `restricted` for it now, because
+  the report names a company or has the ticker of a company that is restricted now
+- **THEN** the conversation, the turn and its stream give a decline with the text
+  `decline.restricted_content`, and no sentence and no source
+- **AND** a follow-up gives the router the question of that turn and no other text
+
+#### Scenario: An answer that cites a report that was closed already
+
+- **WHEN** an answer cites a passage of a report that did not open at that time, because the
+  report names a restricted company in another passage
+- **THEN** the history shows that answer as it was given
+
+`shortcut: a second company that such a report names and that is restricted later does not close
+the answer. Record the companies of each cited passage when that has to close it.`
 
 #### Scenario: A follow-up uses the conversation
 

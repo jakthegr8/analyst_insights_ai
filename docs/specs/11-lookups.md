@@ -18,7 +18,9 @@ report is restricted when the `named_company_keys` of its catalogue row hold a r
 company, or when one of its `tickers` is the ticker of a restricted company: the second rule
 covers a company that entered the company list after the report was loaded. For a name or an alias
 that entered it later, the matching rule also reads the title of the report. Two companies that
-share a ticker on two exchanges are closed together. The table gives what each lookup does with
+share a ticker on two exchanges are closed together. The history uses the same rule for the
+reports of an earlier answer ([08-turns-and-records.md](08-turns-and-records.md)). The table gives
+what each lookup does with
 a restricted company.
 
 | Lookup | A restricted company |

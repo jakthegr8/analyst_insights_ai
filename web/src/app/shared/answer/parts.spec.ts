@@ -286,6 +286,13 @@ describe('The parts of an answer', () => {
       expect(again).toBe(1);
     });
 
+    it('A failed turn whose question the server removed: it cannot be asked again', () => {
+      show(TurnComponent, {
+        turn: turn({ status: 'failed', question: '[removed]', record_saved_at: null }),
+      });
+      expect(parts('ask-again')).toEqual([]);
+    });
+
     it('shows a found report with its link and its snippet', () => {
       const hit = {
         document_id: 'RPT000123',
