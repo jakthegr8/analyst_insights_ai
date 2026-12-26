@@ -54,7 +54,7 @@ Area = Literal["raw", "passages", "facts", "records"]
 """The four storage areas.
 
 raw       source files as received: PDF, saved web page, publishing metadata
-passages  one passage file per document version
+passages  one passage file per document version; under `parsed/`, the parser result of each file
 facts     list files, reference data and loader outputs
 records   one file per turn and one per later event; written once
 """

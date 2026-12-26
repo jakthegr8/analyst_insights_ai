@@ -178,6 +178,54 @@ uv run python -m eval.render_questions_html > questions.html
 
 Open the page in a browser and print it to PDF.
 
+## Recall test
+
+The recall test measures whether the search returns the page that holds the answer. It calls no
+router and no writer. Run it before and after a change of the split, the embedding or the filter
+of the query. The tool is `app/cli/recall.py`, because no module of this folder may import the
+application. It runs on the adapters that the settings name, as the loader does.
+
+```bash
+# Cases from the turn records: the gold pages are the pages that an answer cites.
+uv run python -m app.cli.recall cases --from records --out cases.jsonl --day 2026/12/25
+# Cases from sampled passages: a model writes one question for each passage.
+uv run python -m app.cli.recall cases --from passages --count 50 --out generated.jsonl --seed 1
+# The run: one query for each case.
+uv run python -m app.cli.recall run --cases cases.jsonl --out results [--no-evidence-filter]
+```
+
+A case is one JSON object on a line. A case file can be written by hand too.
+
+```json
+{"id": "rec-0001", "source": "records", "kind": "prose", "question": "What are the main risks to the target of ZZRL?", "company_keys": ["ZZRL:XZZA"], "gold": [{"document_id": "RPT000123", "pages": [3]}]}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | `rec-` and a number for a case of the records, `gen-` for a case that a model wrote |
+| `source` | `records` or `generated` |
+| `kind` | The content type of the first gold passage, such as `prose` or `table` |
+| `question` | The text that the search gets |
+| `company_keys` | The companies of the filter. An empty list searches all reports |
+| `gold` | The pages that hold the answer, for each report |
+
+The run writes two files to the folder `--out`:
+
+- `results.jsonl` has one row for each case. `found`: a hit is on a gold page. `rank`: the place
+  of the first such hit, from 1. `gate`: a hit passes the evidence gate. `sent`: the writer would
+  get a gold page. `hits`: the passages that came back, best first, each with its report, pages,
+  content type and ranker score.
+- `summary.json` has the counts and the rates of `found`, `gate` and `sent` and the median
+  `rank`: of all cases, by `source` and by `kind`. `evidence_filter` says if the run kept the
+  charts and the generated summaries out of the search, which `--no-evidence-filter` stops.
+
+Cases and results of a real store hold real names. `--out` must be outside this repository: the
+tool refuses a place inside it, and a place that holds an earlier output. It prints counts only.
+
+Limits of the cases: the records know only the pages that an answer cited, so they favour what
+the search finds already. A question on one open report and a cited disclosure part give no case.
+The run sends no clause of an entitlement or of the restricted list.
+
 ## Limits
 
 - The templates are a catalogue, not a test run. Each one becomes a case only when a person fills

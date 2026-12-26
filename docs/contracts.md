@@ -195,7 +195,7 @@ of [specs/01-input.md](specs/01-input.md) and changes nothing.
 | Retention | Files of `records` are kept 7 years and never changed. The platform keeps log lines 30 days |
 | Dates on a screen | UTC |
 | Lookups | 25 reports a page by default; 100 at most. The screens ask for 20 |
-| Loader | `loader_version` is `1`. Raise it when a change of the loader must load every report again |
+| Loader | `loader_version` is `2`. Raise it when a change of the loader must load every report again |
 | Upload limits | A PDF of up to 50 MB and 300 pages |
 | Report with almost no text | Under 100 characters a page on average: not loaded |
 | Run of the loader or the fetch tool | One at a time. A run writes `seen_at` each minute and counts as stopped after 5 minutes without it |

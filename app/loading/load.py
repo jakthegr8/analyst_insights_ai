@@ -12,10 +12,11 @@ import hashlib
 import json
 import logging
 import re
+from base64 import b64decode, b64encode
 from collections import Counter
 from collections.abc import Collection, Sequence
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from io import BytesIO
 from typing import Any, get_args
@@ -100,6 +101,44 @@ def _sha256(data: bytes) -> str:
 
 def _passage_path(document_id: str, version: int) -> str:
     return f"{document_id}/v{version}.json"
+
+
+async def _parse(file_hash: str, data: bytes) -> ParsedDocument:
+    """The elements of a report: the stored result of the parser, or a new one, which is stored.
+
+    A later load of the same file, after a change of the split or of the company list, then
+    costs no parser call: the parser was the largest cost of a load.
+
+    shortcut: a stored result is used whatever the version of the parser is. Remove the files
+    under `parsed/` of the area `passages` to read the reports with a new parser.
+    """
+    files, path = ports().files, f"parsed/{file_hash}.json"
+    try:
+        stored = json.loads(await files.get("passages", path))
+    except FileMissing:
+        parsed = await ports().parser.parse(data)
+        elements = [
+            {**asdict(element), "image": element.image and b64encode(element.image).decode()}
+            for element in parsed.elements
+        ]
+        body = json.dumps({**asdict(replace(parsed, elements=())), "elements": elements})
+        await files.put("passages", path, body.encode(), overwrite=True)
+        return parsed
+    return ParsedDocument(
+        **{
+            **stored,
+            "elements": tuple(
+                ParsedElement(
+                    **{
+                        **element,
+                        "rows": element["rows"] and tuple(map(tuple, element["rows"])),
+                        "image": element["image"] and b64decode(element["image"]),
+                    }
+                )
+                for element in stored["elements"]
+            ),
+        }
+    )
 
 
 def check_pdf(data: bytes) -> str | None:
@@ -270,9 +309,8 @@ class Loader:
             live is None
             or unfinished
             or source.document_id in self.force
-            # shortcut: a change of the company list loads every report again, with its parser and
-            # model calls; tag again from the stored parsed text before the first load on paid
-            # services.
+            # shortcut: a change of the company list loads every report again, with its model
+            # calls; `--tag-again` does that work with no model call.
             or live.loader_version != self.loader_version
             or live.metadata_hash != metadata_hash
         )
@@ -283,7 +321,7 @@ class Loader:
         if reason := await asyncio.to_thread(check_pdf, data):
             raise Failed(reason)
         self.step = "parse"
-        parsed = await ports().parser.parse(data)
+        parsed = await _parse(file_hash, data)
         text = normalised_text(parsed)
         if len(text) < settings.no_text_chars_per_page * parsed.page_count:
             detail = {"characters": len(text), "pages": parsed.page_count}

@@ -38,7 +38,8 @@ def texts_of(suggestions: list[Suggestion]) -> list[str]:
 
 async def test_the_suggester_reads_what_the_answer_cites(desk: Desk) -> None:
     desk.fakes.canned["writer"] = []
-    result = await desk.ask(QUESTION)
+    # A question on a chart: the search then gives the charts too, and no sentence cites one.
+    result = await desk.ask(QUESTION.replace("weekly carloads", "the chart of weekly carloads"))
     numbers = {no for block in result.sentences for no in block.citations}
     cited = {source.passage_id for source in result.shown.sources if source.no in numbers}
     read = {passage["passage_id"] for passage in result.outcome.passages}

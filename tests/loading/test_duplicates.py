@@ -124,8 +124,11 @@ async def test_the_web_page_changes(world: World) -> None:
 
 async def test_the_loader_rules_change(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     await world.run()
-    monkeypatch.setattr(settings, "loader_version", "2")
+    world.forget_calls()
+    monkeypatch.setattr(settings, "loader_version", "next")
     assert {o.outcome for o in (await world.run()).values()} == {"new_version"}
+    # The result of the parser was stored at the first load, and is read from the store now.
+    assert not world.parser.calls
     assert {o.outcome for o in (await world.run()).values()} == {"unchanged"}
 
 

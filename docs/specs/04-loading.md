@@ -14,7 +14,7 @@ application. It uses the same four interfaces.
 | 1 Detect | Lists `raw/reports/` and pairs each PDF with its web page and its publishing record | No |
 | 2 Queue | Hashes the PDF and its metadata and decides what it can without a parse (see "Loading a file again") | No |
 | 3 Sanitise | Rejects a file that is not a PDF, is encrypted, is over 50 MB or has over 300 pages | No |
-| 4 Parse | `Parser.parse`. Removes page headers and footers. Stops a report with almost no text. Hashes the normalised text and decides the rest | Parser |
+| 4 Parse | `Parser.parse`, or its stored result (see "The result of the parser is stored"). Removes page headers and footers. Stops a report with almost no text. Hashes the normalised text and decides the rest | Parser |
 | 5 Tag | Company, analysts, type, research area, sector, region, dates; the first-page box; the disclosure parts | No |
 | 6 Split | Passages by section, tables whole, a header written by code. Each passage gets its companies and its view | No |
 | 7 Enrich | A description for each table and chart; one summary where the analyst wrote none | Yes |
@@ -325,9 +325,33 @@ gives none.
 ### Requirement: Passages follow the structure of the report
 
 The loader SHALL split by section, then by paragraph groups, into passages of 400 to 800 tokens
-with a cap of 1,024. A section under 400 tokens is one passage. Sections are not merged across
-headings. An overlap of 12% applies only where a section is cut. Tokens are counted with
-`Models.count_tokens`.
+with a cap of 1,024. A section at the first level that is under 400 tokens is one passage: it is
+not merged with another first-level section. An overlap of 12% applies only where a section is
+cut. Tokens are counted with `Models.count_tokens`.
+
+Prose sections below one first-level heading that are each under 400 tokens SHALL be joined, in
+reading order, until a passage has 400 tokens or more. A rest under 400 tokens goes on the passage
+before it when the two have 800 tokens or less. In the `answer_text` of a joined passage each part
+stands under its heading. Its section path is the part of the path that all parts share, and then
+the headings of the parts, joined by ` / `. A table or a chart between two such sections ends no
+run, and stays a passage of its own.
+
+On the first 275 real reports, sections under headings at every level gave prose passages of 140
+tokens at the median, and 4 in 10 had under 100 tokens. With the join the median is about 430.
+
+#### Scenario: Small sections below one heading
+
+- **WHEN** a first-level section "Outlook" holds the sections "Grain" and "Coal" of one sentence
+  each, and the next first-level section "Risks" holds one sentence
+- **THEN** the loader writes two prose passages
+- **AND** the first has the section path `Outlook`, `Grain / Coal`, and its `answer_text` is the
+  heading "Grain", its sentence, the heading "Coal" and its sentence, each on a line
+- **AND** the second is the section "Risks" alone
+
+#### Scenario: A section of the usual size among small ones
+
+- **WHEN** a section of 400 tokens or more stands between two small sections of one heading
+- **THEN** the three are three passages
 
 #### Scenario: A table
 
@@ -336,7 +360,9 @@ headings. An overlap of 12% applies only where a section is cut. Tokens are coun
 - **AND** its `answer_text` is the table as text: the title of the table first, when the report
   prints one, then one line per row, the cells joined by ` | `, the header rows first, each cell
   with the characters of the report
-- **AND** its `text` is the description, the caption and the header cells
+- **AND** its `text` is the description, the caption, the header cells and the row labels: the
+  first cell of each row of the passage that holds a letter, each label once, joined by ` | `. A
+  question that names a row then finds the table, although no search field holds the rows
 
 #### Scenario: A table over the cap
 
@@ -364,6 +390,20 @@ headings. An overlap of 12% applies only where a section is cut. Tokens are coun
 - **AND** the disclosure parts of [retrieval.md](../retrieval.md), section 1a.6, are passages of
   the type `disclosure`
 
+### Requirement: The result of the parser is stored
+
+The loader SHALL write the result of `Parser.parse` to `parsed/<file_hash>.json` of the area
+`passages`, with the picture of a figure in base64. For a file whose result is stored, it SHALL
+read that file and call no parser. A load after a change of the split or of the company list
+then costs no parser call. A stored result is used whatever the version of the parser is: an
+engineer removes the files under `parsed/` to read the reports with a new parser.
+
+#### Scenario: A file is parsed once
+
+- **WHEN** `loader_version` is raised and the loader runs on a folder that did not change
+- **THEN** every report is loaded as a new version
+- **AND** the fake parser records no call of that run
+
 ### Requirement: Each passage is tagged with its companies and its view
 
 After the split, the loader SHALL set two fields of every passage by code. No model sets them.
@@ -377,8 +417,7 @@ parsed text of the report: headings, paragraphs, tables, captions, page headers 
 the parts that are stored and not indexed. A report that names a restricted company anywhere is
 a restricted report.
 
-A change of the company list makes the next run load every report again, with its parser and model
-calls. `python -m app.cli.load --tag-again` SHALL do the part of that work that the change needs:
+A change of the company list makes the next run load every report again, with its model calls. `python -m app.cli.load --tag-again` SHALL do the part of that work that the change needs:
 for every live version of the current loader setting, it finds the companies again in the title,
 the section headings, the texts and the stored parts of the passage file, and writes the index, the
 passage file and the catalogue row, with the new `loader_version` and the run as the `load_job_id`.

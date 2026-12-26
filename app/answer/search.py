@@ -20,6 +20,20 @@ from contracts.ports import Clause, SearchHit, SearchQuery, Unavailable
 # a small letter, so "EPS" and "FY2026" are none.
 NAME = re.compile(r"(?<=[\w,;:] )[\"“'(]?([A-Z]\w*[a-z]\w*)")
 
+# A question that asks about a chart. A wrong match only lets the charts back into the search.
+_CHART = re.compile(r"\b(?:charts?|graphs?|figures?|exhibits?|plots?|diagrams?)\b", re.I)
+
+
+def evidence_only(question: str) -> list[Clause]:
+    """The clause that keeps the charts and the generated summaries out of an evidence search.
+
+    Both are stored as no number source, and nothing else is. A chart holds no words of the
+    report, and no sentence may rest on a generated summary. On the live store they took a
+    quarter of the 50 places that the ranker reads; a chart was the best hit of 1 search in 300
+    (turn records of 2026-12-26). A question that asks about a chart gets no such clause.
+    """
+    return [] if _CHART.search(question) else [Clause("number_source", "eq", True)]
+
 
 class RankerDown(Exception):
     """The ranker gave no score, so the gate cannot pass. Holds the hits to show, in fused order."""
@@ -257,6 +271,7 @@ async def evidence(
             document_id=document_id,
             published_from=published_from,
         )
+        + evidence_only(question)
         for published_from in windows
     ]
     await a.status("searching")

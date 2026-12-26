@@ -89,6 +89,25 @@ the moment of the query.
   type
 - **THEN** the query holds `research_area in ["equity"]` and no clause on `doc_kind`
 
+### Requirement: An evidence search leaves out charts and generated summaries
+
+A search for the evidence of an answer SHALL add the clause `number_source eq true`. Only a chart
+and a generated summary are stored with `number_source` false: a chart holds no words of the
+report, and no sentence may rest on a generated summary. A question that names a chart, a graph, a
+figure, an exhibit, a plot or a diagram SHALL get no such clause. A topic search, which asks for
+the summaries, gets none either.
+
+#### Scenario: A question on a company
+
+- **WHEN** a user asks how the volumes of a company moved
+- **THEN** the query holds `number_source eq true`
+- **AND** no hit is a chart or a generated summary
+
+#### Scenario: A question on a chart
+
+- **WHEN** a user asks what the chart of the weekly volumes shows
+- **THEN** the query holds no clause on `number_source`
+
 ### Requirement: A question is one hybrid query
 
 For a search the core SHALL call `Search.query` once, with the standalone question as text, its

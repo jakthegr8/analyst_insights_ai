@@ -347,8 +347,11 @@ The rules in full: [specification 14](specs/14-economics-and-ficc.md).
 ### 2.1 Rules
 
 1. **Split by structure.** A passage follows the document: section first, then paragraph groups.
-2. **Size.** A prose passage has 400 to 800 tokens. The cap is 1,024 tokens. A section under 400
-   tokens is one passage. Sections are not merged across headings (section 1a.4).
+2. **Size.** A prose passage has 400 to 800 tokens. The cap is 1,024 tokens. A first-level
+   section under 400 tokens is one passage, and is not merged with another first-level section
+   (section 1a.4). Small sections below one first-level heading are joined up to that size, each
+   part under its heading: on the first 275 real reports the median prose passage had 140 tokens
+   without the join.
 3. **Overlap.** 12% only where a section is cut. The research gives 10 to 15%, and overlap helps
    only at a cut. Elsewhere there is no overlap.
 4. **Tables stay whole.** A table is one passage. A table over the cap is split into pieces of up
@@ -391,12 +394,15 @@ embedded passage has 450 tokens, or 1,800 characters. A passage sent to the writ
 ### 2.3 Tables and charts
 
 - **Two texts per table.** The index holds a search text and an answer text. The search text is a
-  model-written description with the caption, headers, unit, period and currency. The answer text
+  model-written description with the caption, headers, row labels, unit, period and currency. The answer text
   is the raw table with its title. The writer sees only the answer text.
 - **Why both.** In one study, number match was 22.2% when a summary replaced the table. It was
   39.5% when the summary was used for search and the original context for the answer.
 - **Charts.** A vision model writes a description of up to 150 tokens. The caption is added. A
-  chart is never a number source.
+  chart is never a number source. An evidence search finds a chart only when the question names a
+  chart, a figure or an exhibit ([specs/05-index.md](specs/05-index.md)): in the turn records of
+  the first 275 reports, charts took 18% of the places that the ranker reads and gave the best
+  hit of 1 search in 300.
 - **First-page box.** At load, the rating and price target on the first page are compared with the
   structured data. A mismatch opens a review item. In the narrow first release the box is also a
   source of typed fields (section 1a.5).

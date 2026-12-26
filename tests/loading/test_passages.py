@@ -59,6 +59,7 @@ async def test_a_table(world: World) -> None:
         "Table with 5 rows and 4 columns: $ millions, 2024, 2025E, 2026E",
         "Table 1: Results and estimates",
         "$ millions | 2024 | 2025E | 2026E",
+        "Revenue | EBITDA | Net income | Capital spending",
     ]
     prose = [p for p in await world.passages("RPT000123") if p["content_type"] == "prose"]
     assert not any("Table 1" in p["answer_text"] for p in prose)
@@ -160,23 +161,61 @@ async def test_a_long_text_with_no_sentence_end_stays_under_the_cap(world: World
     assert sum(len(draft.answer_text.split()) for draft in drafts) >= 3000
 
 
-async def test_a_section_with_the_level_below_keeps_its_path(world: World) -> None:
+def lower_sections(sizes: list[int], *, table_after: int | None = None) -> list[ParsedElement]:
+    """A first-level heading "Outlook" and one section below it for each size, in words."""
+    elements = [element("heading", "Outlook", level=1)]
+    for number, words in enumerate(sizes):
+        elements.append(element("heading", f"Part {number}", level=2))
+        elements.append(element("paragraph", f"part{number} " * words, page=1 + number))
+        if number == table_after:
+            elements.append(element("table", rows=(("a", "b"), ("1", "2")), header_rows=1))
+    return elements
+
+
+async def test_small_sections_below_one_heading_are_joined(world: World) -> None:
     parsed = document(
         [
             element("heading", "Outlook", level=1),
             element("heading", "Grain", level=2),
             element("paragraph", "Grain rose."),
             element("heading", "Coal", level=2),
-            element("paragraph", "Coal fell."),
+            element("paragraph", "Coal fell.", page=2),
             element("heading", "Risks", level=1),
-            element("paragraph", "The harvest."),
-        ]
+            element("paragraph", "The harvest.", page=2),
+            element("heading", "Valuation", level=1),
+            element("paragraph", "A multiple of 12.", page=2),
+        ],
+        2,
     )
     drafts, _ = await split(parsed, ())
-    assert [d.section_path for d in drafts] == [
-        ["Outlook", "Grain"],
-        ["Outlook", "Coal"],
-        ["Risks"],
+    # A section at the first level stays a unit of its own, however small.
+    paths = [d.section_path for d in drafts]
+    assert paths == [["Outlook", "Grain / Coal"], ["Risks"], ["Valuation"]]
+    joined = drafts[0]
+    assert joined.answer_text == joined.search_text == "Grain\nGrain rose.\nCoal\nCoal fell."
+    assert (joined.page_from, joined.page_to, joined.content_type) == (1, 2, "prose")
+
+
+async def test_joined_sections_have_the_size_of_a_passage(world: World) -> None:
+    """Seven sections of 150 tokens: three and three, and the rest goes on the second group."""
+    drafts, _ = await split(document(lower_sections([115] * 7), 7), ())
+    assert len(drafts) == 2 and all(400 <= tokens(d.answer_text) <= 800 for d in drafts)
+    words = " ".join(d.answer_text for d in drafts).split()
+    kept = [word for word in words if word.startswith("part")]
+    assert kept == [f"part{n}" for n in range(7) for _ in range(115)]
+    assert [(d.page_from, d.page_to) for d in drafts] == [(1, 3), (4, 7)]
+
+
+async def test_a_section_of_the_usual_size_is_not_joined(world: World) -> None:
+    drafts, _ = await split(document(lower_sections([40, 320, 40])), ())
+    assert [d.section_path[-1] for d in drafts] == ["Part 0", "Part 1", "Part 2"]
+
+
+async def test_a_table_between_two_small_sections_ends_no_run(world: World) -> None:
+    drafts, _ = await split(document(lower_sections([40, 40], table_after=0)), ())
+    assert [(d.content_type, d.section_path[-1]) for d in drafts] == [
+        ("prose", "Part 0 / Part 1"),
+        ("table", "Part 0"),
     ]
 
 
@@ -372,6 +411,7 @@ async def test_the_models_are_unavailable(world: World) -> None:
     assert table["text"].splitlines()[1:] == [
         "Table 1: Estimates after the September data",
         "$ millions | 2025E | 2026E old | 2026E new",
+        "Revenue | EBITDA | Net income",
     ]
     assert not await world.reviews("summary_rejected")
 

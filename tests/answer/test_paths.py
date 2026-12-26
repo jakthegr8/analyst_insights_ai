@@ -320,13 +320,16 @@ async def test_why_a_rating_that_no_report_explains(
     name = "Sample Rail Co. (ZZRL)"
     no_reason = texts.text("reply.no_reason", company=name)
     desk.route("report_question", RAIL, metric="rating", time_intent="current")
-    desk.write(FUEL)
+    # A question on the rating finds the first-page tables by their row "Rating", so the passage
+    # on the volumes is not among the ten of the writer: the claim cites the one on the tariffs.
+    tariffs = claim("Base tariffs rose 3.5%.", "RPT000123_v1_0005")
+    desk.write(tariffs)
     # The newest report has the rating in force: its reasons are the reasons.
     result = await desk.ask(question)
     assert no_reason not in [block.text for block in result.shown.blocks]
     sent = json.loads(desk.called("writer")[0])
     assert sent["question"] == templates.view_question(name)
-    assert sent["facts"] == [] and result.sentences[-1].text == "Fuel costs fell 4%."
+    assert sent["facts"] == [] and result.sentences[-1].text == tariffs["text"]
     # The list has another rating now, and no passage names it.
     codes = {str(one["name"]): one["code"] for one in SCALE}
 

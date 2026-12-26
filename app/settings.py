@@ -124,7 +124,9 @@ class Settings(BaseSettings):
     paths_off: list[Path_] = []
 
     # --- Loading ---------------------------------------------------------
-    loader_version: str = "1"
+    # A change of the split, or of what a passage holds, needs a higher number: the next run then
+    # loads every report again. 2: small sections are joined, and a table is found by its rows.
+    loader_version: str = "2"
     passage_min_tokens: int = 400
     passage_max_tokens: int = 800
     passage_cap_tokens: int = 1024

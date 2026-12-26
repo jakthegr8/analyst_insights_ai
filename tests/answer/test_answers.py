@@ -166,6 +166,25 @@ async def test_the_last_12_months_hold_the_evidence(desk: Desk) -> None:
     assert result.events.count(SEARCHING) == 1
 
 
+async def test_an_evidence_search_leaves_out_charts_and_generated_summaries(desk: Desk) -> None:
+    desk.route("report_question", RAIL)
+    desk.write(FLAT)
+    await desk.ask(QUESTION)
+    (sent,) = desk.queries
+    assert clause(sent, "number_source") is True
+    assert all(hit.passage["number_source"] for hit in await desk.search.query(sent))
+
+
+async def test_a_question_on_a_chart_searches_the_charts_too(desk: Desk) -> None:
+    desk.route("report_question", RAIL)
+    desk.write(FLAT)
+    await desk.ask(QUESTION.replace("weekly carloads", "the chart of weekly carloads"))
+    (sent,) = desk.queries
+    assert clause(sent, "number_source") is None
+    kinds = {hit.passage["content_type"] for hit in await desk.search.query(sent)}
+    assert "chart" in kinds
+
+
 async def test_a_fault_of_the_query_without_the_window(
     desk: Desk, monkeypatch: pytest.MonkeyPatch
 ) -> None:

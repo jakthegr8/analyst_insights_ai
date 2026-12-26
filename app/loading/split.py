@@ -43,7 +43,7 @@ class Draft:
     page_from: int
     page_to: int
     answer_text: str  # empty for a chart
-    search_text: str  # for a table and a chart: the caption and the header cells
+    search_text: str  # for a chart the caption; for a table also the header cells and row labels
     view: View
     source: ParsedElement | None = None  # the table or the chart, for its description
     caption: str = ""
@@ -149,7 +149,72 @@ async def split(
             # The author line above the first heading is a field of every passage.
             section.elements = [e for e in section.elements if e.text.strip() not in analyst_names]
         drafts += await _passages(section, content_type)
-    return drafts, stored + _stored(legal)
+    return await _join_small(drafts), stored + _stored(legal)
+
+
+async def _join_small(drafts: list[Draft]) -> list[Draft]:
+    """Small prose sections below one first-level heading, joined to passages of the usual size.
+
+    A report with a heading over every paragraph gave prose passages of 140 tokens at the median,
+    and 4 in 10 under 100 tokens (live store, 2026-12-26). A section at the first level stays one
+    unit, as the analyst wrote it. A table or a chart between two sections ends no run.
+    """
+    count = ports().models.count_tokens
+    least, most = settings.passage_min_tokens, settings.passage_max_tokens
+    groups: list[list[tuple[int, int]]] = []  # of the open run: the place and the tokens of a part
+    now: dict[int, Draft | None] = {}  # the place of a part to what stands there after the join
+
+    def close() -> None:
+        # A rest under the size goes on the group before it, when the two fit.
+        if len(groups) > 1 and sum(tokens for _, tokens in groups[-1]) < least:
+            if sum(tokens for group in groups[-2:] for _, tokens in group) <= most:
+                groups[-2:] = [groups[-2] + groups[-1]]
+        for group in groups:
+            first, *others = (place for place, _ in group)
+            if others:
+                now[first] = _joined([drafts[place] for place, _ in group])
+                now.update(dict.fromkeys(others))
+        groups.clear()
+
+    top = None
+    for place, draft in enumerate(drafts):
+        if draft.content_type != "prose":
+            continue
+        path = draft.section_path
+        tokens = await count("\n".join((*path[-1:], draft.answer_text)))
+        small = len(path) > 1 and tokens < least
+        if not small or path[0] != top:
+            close()
+        top = path[0] if path else None
+        if small:
+            if not groups or sum(size for _, size in groups[-1]) >= least:
+                groups.append([])
+            groups[-1].append((place, tokens))
+    close()
+    kept = (now.get(place, draft) for place, draft in enumerate(drafts))
+    return [draft for draft in kept if draft]
+
+
+def _joined(parts: list[Draft]) -> Draft:
+    """One passage of several sections. Each part stands under its heading, and the path ends
+    with the headings of all parts, so that a reader of the path still finds each one."""
+    paths = [part.section_path for part in parts]
+    shared = 0
+    while all(len(path) > shared and path[shared] == paths[0][shared] for path in paths):
+        shared += 1
+    names = dict.fromkeys(path[-1] for path in paths if len(path) > shared)
+    text = "\n".join(
+        "\n".join((*part.section_path[shared:][-1:], part.answer_text)) for part in parts
+    )
+    return Draft(
+        content_type="prose",
+        section_path=paths[0][:shared] + [" / ".join(names)] * bool(names),
+        page_from=min(part.page_from for part in parts),
+        page_to=max(part.page_to for part in parts),
+        answer_text=text,
+        search_text=text,
+        view=view_of(sentences(text)),
+    )
 
 
 def _stored(sections: list[_Section]) -> list[StoredPart]:
@@ -290,18 +355,19 @@ async def _table(
     top = [title] * bool(title) + lines[: element.header_rows]
     rest = lines[element.header_rows :]
     count, cap = ports().models.count_tokens, settings.passage_cap_tokens
-    pieces = ["\n".join(top + rest)]
-    if await count(pieces[0]) > cap:
-        pieces, held = [], list(top)
+    bodies = [rest]  # the rows of each piece
+    if await count("\n".join(top + rest)) > cap:
+        bodies = []
+        held: list[str] = []
         start = size = await count("\n".join(top))
         for line in rest:
             tokens = await count(line) + 1  # the line end
-            if size + tokens > cap and len(held) > len(top):
-                pieces.append("\n".join(held))
-                held, size = list(top), start
+            if size + tokens > cap and held:
+                bodies.append(held)
+                held, size = [], start
             held.append(line)
             size += tokens
-        pieces.append("\n".join(held))
+        bodies.append(held)
     header_cells = [cell for row in rows[: element.header_rows] for cell in row if cell]
     return [
         Draft(
@@ -309,11 +375,23 @@ async def _table(
             section_path=path,
             page_from=element.page,
             page_to=element.page,
-            answer_text=piece,
-            search_text="\n".join(filter(None, (title, " | ".join(header_cells)))),
+            answer_text="\n".join(top + body),
+            search_text="\n".join(
+                filter(None, (title, " | ".join(header_cells), " | ".join(_row_labels(body))))
+            ),
             view=view_of(filter(None, (title, *header_cells))),
             source=element,
             caption=title,
         )
-        for piece in pieces
+        for body in bodies
     ]
+
+
+def _row_labels(body: list[str]) -> list[str]:
+    """The first cell of each row, when it holds a letter, each label once.
+
+    Without them a question that names a row found a table only when the description of the
+    table named that row: no search field held the rows. A year or an amount is no label.
+    """
+    cells = (line.partition(" | ")[0] for line in body)
+    return list(dict.fromkeys(cell for cell in cells if any(map(str.isalpha, cell))))
