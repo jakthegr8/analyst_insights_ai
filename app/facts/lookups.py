@@ -857,14 +857,15 @@ async def _summary(row: CatalogDocument) -> ReportSummary | None:
         return None
     kept = _SUMMARIES.setdefault(ports().files, {})
     key = (row.document_id, row.version, row.summary_passage_id, row.load_job_id)
-    summary = kept.get(key)
+    summary = kept.pop(key, None)  # and back in below, as the one used last
     if summary is None:
         summary = await _read_summary(row)
         # A missing file or passage is not kept: the next request reads again.
-        if summary is not None:
-            if len(kept) >= _SUMMARIES_KEPT:
-                del kept[next(iter(kept))]  # the oldest: a dict keeps the order of its entries
-            kept[key] = summary
+        if summary is None:
+            return None
+        if len(kept) >= _SUMMARIES_KEPT:
+            del kept[next(iter(kept))]  # the one used longest ago: a dict keeps its order
+    kept[key] = summary
     return summary
 
 

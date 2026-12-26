@@ -901,8 +901,7 @@ async def _answer_on_report(a: Answer, router: RouterOutput | None, document_id:
 _PASSAGE_FILES: WeakKeyDictionary[FileStore, dict[tuple[str, int, str], PassageFile]] = (
     WeakKeyDictionary()
 )
-# shortcut: 32 is a guess, and the oldest file goes first even when it is the one asked most,
-# set it from the memory of a process and keep by last use when the turn records show slow
+# shortcut: 32 is a guess, set it from the memory of a process when the turn records show slow
 # `load` steps on reports that many turns ask.
 _PASSAGE_FILES_KEPT = 32
 
@@ -921,7 +920,7 @@ async def _passage_file(row: CatalogDocument) -> PassageFile:
     files = ports().files
     kept = _PASSAGE_FILES.setdefault(files, {})
     key = (row.document_id, row.version, row.load_job_id)
-    file = kept.get(key)
+    file = kept.pop(key, None)  # and back in below, as the one used last
     if file is None:
         # shortcut: turns that arrive while one of them reads a file each read it, share that
         # read when the turn records show slow `load` steps of several turns at one moment.
@@ -933,8 +932,8 @@ async def _passage_file(row: CatalogDocument) -> PassageFile:
             if passage.text_exact == passage.text:
                 passage.text_exact = passage.text  # the loader writes the words twice: one copy
         if len(kept) >= _PASSAGE_FILES_KEPT:
-            del kept[next(iter(kept))]  # the oldest: a dict keeps the order of its entries
-        kept[key] = file
+            del kept[next(iter(kept))]  # the one used longest ago: a dict keeps its order
+    kept[key] = file
     return file
 
 

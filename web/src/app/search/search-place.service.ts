@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import { CompanyOption, ReportsQuery } from '../core/api.types';
+import { CompanyOption, ReportFacets, ReportsQuery } from '../core/api.types';
 
 export type Filters = Omit<ReportsQuery, 'company' | 'page' | 'page_size'>;
 export type Applied = Omit<ReportsQuery, 'page' | 'page_size'>;
@@ -26,6 +26,7 @@ export interface SearchPlace {
 @Injectable({ providedIn: 'root' })
 export class SearchPlaceService {
   private kept: { userKey: string; place: SearchPlace } | null = null;
+  private values: { userKey: string; facets: ReportFacets } | null = null;
 
   /** Without a user nothing is kept. */
   keep(userKey: string, place: SearchPlace): void {
@@ -37,5 +38,16 @@ export class SearchPlaceService {
     const kept = this.kept;
     this.kept = null;
     return kept?.userKey === userKey ? kept.place : null;
+  }
+
+  /** The filter values of the last read: the screen shows at once with them, and reads them again. */
+  keepFacets(userKey: string, facets: ReportFacets): void {
+    this.values = userKey ? { userKey, facets } : null;
+  }
+
+  /** The filter values of this user. Those of another user of the same page are dropped. */
+  facets(userKey: string): ReportFacets | null {
+    if (this.values?.userKey !== userKey) this.values = null;
+    return this.values?.facets ?? null;
   }
 }

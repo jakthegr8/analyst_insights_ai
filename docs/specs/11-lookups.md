@@ -158,8 +158,8 @@ file of a report version is read once and not at every request. The key of a kep
 `document_id`, the `version`, the `summary_passage_id` and the `load_job_id` of the catalogue
 row. The loader writes a passage file again only under a new version or in a new run, so a
 report that is loaded again is read again. The rules for 404 and 403 SHALL be applied at every
-request, before a kept summary is used. At most 256 summaries are kept, and the oldest goes
-first. A summary that could not be read, because the file is missing or does not hold the
+request, before a kept summary is used. At most 256 summaries are kept, and the one
+used longest ago goes first. A summary that could not be read, because the file is missing or does not hold the
 passage, is not kept. `getReport` keeps nothing else of a report. The turns on one report keep
 its passage file, by the rules of [06-answering.md](06-answering.md). No text that a model wrote
 for a turn is kept: this is not the answer cache that NFR-042 forbids.

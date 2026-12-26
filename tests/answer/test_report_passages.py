@@ -182,17 +182,18 @@ async def test_a_kept_file_of_a_report_that_another_user_may_not_read(
     assert passage_reads == ["RPT000601/v1.json"]
 
 
-async def test_the_oldest_kept_passage_file_goes_first(
+async def test_the_passage_file_used_longest_ago_goes_first(
     desk: Desk, passage_reads: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert pipeline._PASSAGE_FILES_KEPT == 32  # the number of docs/specs/06-answering.md
     monkeypatch.setattr(pipeline, "_PASSAGE_FILES_KEPT", 2)
-    asked = ["RPT000123", "RPT000124", "RPT000125", "RPT000124", "RPT000123"]
+    asked = ["RPT000123", "RPT000124", "RPT000123", "RPT000125", "RPT000123", "RPT000124"]
     for number in asked:
         result = await desk.ask(report=number, action="summary_short")
         assert result.shown.status == "answered"
-    # RPT000124 was kept when RPT000125 came, and RPT000123, the oldest, was not.
-    assert passage_reads == [f"{number}/v1.json" for number in [*asked[:3], "RPT000123"]]
+    # RPT000123 is the older one and was used last, so RPT000124 went when RPT000125 came.
+    read = ["RPT000123", "RPT000124", "RPT000125", "RPT000124"]
+    assert passage_reads == [f"{number}/v1.json" for number in read]
 
 
 async def test_a_passage_file_that_cannot_be_read_is_not_kept(

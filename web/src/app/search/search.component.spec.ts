@@ -7,7 +7,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterModule } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import { Block, ReportList, ReportListItem } from '../core/api.types';
+import { Block, ReportFacets, ReportList, ReportListItem } from '../core/api.types';
 import { InViewModule } from '../core/in-view.directive';
 import { PagerModule } from '../core/pager.component';
 import { SessionService } from '../core/session.service';
@@ -512,6 +512,24 @@ describe('SearchComponent', () => {
         turnId: TURN.turn_id,
         hitPage: 1,
       });
+    }));
+
+    it('Back to the report search: the filters show at once, and their values are read again', fakeAsync(() => {
+      open();
+      leave();
+      doubles.loader.start.calls.reset();
+      const facets = new Subject<ReportFacets>();
+      doubles.api.getReportFacets.and.returnValue(facets);
+      open();
+      expect(doubles.loader.start).not.toHaveBeenCalled();
+      expect(options('filter-sector')).toContain('Transportation');
+      expect(page(fixture).has('report-row')).toBeFalse(); // no row of the last visit
+
+      facets.next({ ...FACETS, sectors: ['Utilities'] });
+      facets.complete();
+      settle();
+      expect(options('filter-sector')).toEqual(['All sectors', 'Utilities']);
+      expect(page(fixture).has('report-row')).toBeTrue();
     }));
 
     it('Back to the report search: a page after the end of a list that got shorter', fakeAsync(() => {

@@ -42,7 +42,9 @@ export class SearchComponent implements OnInit, OnDestroy {
   /** What the filter fields hold. */
   filters: Filters = {};
   company: CompanyOption | null = null;
-  facets: ReportFacets | null = null;
+  facets: ReportFacets | null = this.places.facets(this.userKey);
+  /** The values above came with this visit: until then they may be those of the last one. */
+  private facetsRead = false;
   list: ReportList | null = null;
   busy = false;
   failed = false;
@@ -175,11 +177,13 @@ export class SearchComponent implements OnInit, OnDestroy {
     this.failed = false;
     if (!this.facets) this.loader.start('search');
     this.loading = forkJoin({
-      facets: this.facets ? of(this.facets) : this.api.getReportFacets(),
+      facets: this.facets && this.facetsRead ? of(this.facets) : this.api.getReportFacets(),
       list: this.api.listReports({ ...this.applied, page: this.page, page_size: 20 }),
     }).subscribe({
       next: ({ facets, list }) => {
         this.facets = facets;
+        this.facetsRead = true;
+        this.places.keepFacets(this.userKey, facets);
         // A page after the last one, when the list got shorter: the last page shows.
         const last = lastPage(list);
         if (list.page > last) return this.show(last);

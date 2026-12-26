@@ -753,8 +753,9 @@ searches" control empties it. The server keeps no such list.
 The screen SHALL keep its place while the page is open: a user who leaves it and comes back, by
 the Back button of the browser, the link "Back to reports" or the link "Reports", finds the
 filters with the chosen company, the page of the list, and the topic search with the page of its
-results as they were. The screen keeps in memory what that user chose and no reply of the
-server: it reads the rows again with `listReports` and the topic search again with `getTurn`, a
+results as they were. The screen keeps in memory what that user chose, and of the
+replies of the server the filter values of `getReportFacets` only: the filters show at once with
+them, and the screen reads them again at each return. It keeps no row and no topic result: it reads the rows again with `listReports` and the topic search again with `getTurn`, a
 topic search that still runs goes on to its end, one that the server no longer gives leaves the
 topic part empty, and a reload of the page or another user of the same page starts with an empty
 screen. The topic search is read and not run again: its results are those of the search, less

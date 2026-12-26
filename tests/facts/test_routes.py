@@ -384,18 +384,19 @@ def test_a_kept_summary_of_a_report_that_the_user_may_no_longer_read(
     assert len(passage_reads) == 2
 
 
-def test_the_oldest_kept_summary_goes_first(
+def test_the_summary_used_longest_ago_goes_first(
     site: Site, passage_reads: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert lookups._SUMMARIES_KEPT == 256  # the number of docs/specs/11-lookups.md
     monkeypatch.setattr(lookups, "_SUMMARIES_KEPT", 2)
     site.run(put_summary, site.files, "RPT000125_v1_0001", "Text of RPT000125.")
     site.run(change, site.files, CATALOGUE, "RPT000125", summary_passage_id="RPT000125_v1_0001")
-    opened = ["RPT000123", "RPT000124", "RPT000125", "RPT000124", "RPT000123"]
+    opened = ["RPT000123", "RPT000124", "RPT000123", "RPT000125", "RPT000123", "RPT000124"]
     for number in opened:
         assert summary_text(site, number)
-    # RPT000124 was kept when RPT000125 came, and RPT000123, the oldest, was not.
-    assert passage_reads == [f"{number}/v1.json" for number in [*opened[:3], "RPT000123"]]
+    # RPT000123 is the older one and was used last, so RPT000124 went when RPT000125 came.
+    read = ["RPT000123", "RPT000124", "RPT000125", "RPT000124"]
+    assert passage_reads == [f"{number}/v1.json" for number in read]
 
 
 def test_a_summary_that_the_file_does_not_hold_is_not_kept(

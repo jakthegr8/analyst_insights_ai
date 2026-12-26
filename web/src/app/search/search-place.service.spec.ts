@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { RAIL } from '../shared/report-viewer/sample-replies';
+import { FACETS, RAIL } from '../shared/report-viewer/sample-replies';
 import { SearchPlace, SearchPlaceService } from './search-place.service';
 
 describe('SearchPlaceService', () => {
@@ -27,6 +27,16 @@ describe('SearchPlaceService', () => {
     expect(places.take('u_two')).toBeNull();
     // The first user signs in again on the same page: the place is not there any more.
     expect(places.take('u_one')).toBeNull();
+  });
+
+  it('gives the filter values to their user only, at every return', () => {
+    places.keepFacets('u_one', FACETS);
+    expect(places.facets('u_one')).toBe(FACETS);
+    expect(places.facets('u_one')).toBe(FACETS);
+    expect(places.facets('u_two')).toBeNull();
+    expect(places.facets('u_one')).toBeNull();
+    places.keepFacets('', FACETS);
+    expect(places.facets('')).toBeNull();
   });
 
   it('keeps nothing when nobody is signed in', () => {

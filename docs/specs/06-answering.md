@@ -1276,7 +1276,7 @@ one, SHALL be applied at every turn, before a kept file is used. The passages wh
 `company_keys` hold a restricted company SHALL be left out at every turn, by the restricted list
 of that moment.
 
-At most 32 files are kept, and the oldest goes first. A file that is missing or not valid is not
+At most 32 files are kept, and the one used longest ago goes first. A file that is missing or not valid is not
 kept: the turn ends with the decline `service_problem`, and the next turn reads again. No text
 that a model wrote for a turn is kept: this is not the answer cache that NFR-042 forbids.
 
