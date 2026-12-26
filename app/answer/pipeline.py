@@ -84,14 +84,15 @@ _CHANGED = re.compile(
 )
 # "The newest report", "the latest drill note". Not "the latest reports", "last year's report" or
 # "the latest target in the first report". The second form counts beside a report that is named:
-# "the previous and the latest report", "the previous report and the newest one".
+# "the previous and the latest report", "the previous report and the newest one". "New" counts
+# beside "report" only, as the suggested questions write it: "new volumes" are no place.
 _WORDS_TO = (
     r"\s+(?!(?:year|quarter|month|week)\b)"
     r"(?:(?!(?:in|of|on|from|since|and|or|the|to|for|by)\b)[\w.&'\u2019-]+\s+){0,5}?"
 )
 _OR_SHORT = r"\s+(?:one|and|with|to|versus|vs)\b"
 _NEW, _OLD = r"\b(?:newest|latest|most recent|last)", r"\b(?:previous|prior|preceding)"
-_NEWEST = re.compile(rf"{_NEW}{_WORDS_TO}(?:report|note)\b", re.IGNORECASE)
+_NEWEST = re.compile(rf"(?:{_NEW}{_WORDS_TO}|\bnew\s+)(?:report|note)\b", re.IGNORECASE)
 _NEWEST_SHORT = re.compile(rf"{_NEW}{_OR_SHORT}", re.IGNORECASE)
 _BEFORE = re.compile(rf"{_OLD}{_WORDS_TO}(?:report|note)\b", re.IGNORECASE)
 _BEFORE_SHORT = re.compile(rf"{_OLD}{_OR_SHORT}", re.IGNORECASE)
@@ -830,10 +831,11 @@ def _reports_meant(a: Answer) -> list[CatalogDocument]:
     if len(a.company_keys) != 1 or not (first or before or newest or two):
         return []
     before = before or two or bool(_BEFORE_SHORT.search(a.question))
-    rows = sorted(
-        (row for row in _readable(a) if a.company_keys[0] in row.company_keys),
-        key=lambda row: (clock.from_text(row.published_at), row.document_id),
-    )
+    # The order of the lists, turned round: of two reports of one time, both take the same.
+    rows = [row for row in _readable(a) if a.company_keys[0] in row.company_keys]
+    rows = lookups.newest_first(rows)[::-1]
+    if a.shown.path in ("D", "E"):  # a closed report has no summary: the newest one that opens
+        rows = [row for row in rows if a.can_open(row.document_id)] or rows
     wanted = []
     if first:  # the title says it: a loaded report has no other mark of it
         wanted.append([row for row in rows if _INITIATION.search(row.title)][:1])

@@ -171,10 +171,10 @@ def _listed(snapshot: Snapshot, role: Role) -> list[CatalogDocument]:
         for row in current_lists().catalogue
         if _is_readable(snapshot, role, row) and not names_one_of(row, restricted)
     ]
-    return _newest_first(rows)
+    return newest_first(rows)
 
 
-def _newest_first(rows: list[CatalogDocument]) -> list[CatalogDocument]:
+def newest_first(rows: list[CatalogDocument]) -> list[CatalogDocument]:
     rows = sorted(rows, key=lambda row: row.document_id)
     return sorted(rows, key=lambda row: clock.from_text(row.published_at), reverse=True)
 
@@ -200,7 +200,7 @@ def _boxes(
         for row in current_lists().catalogue
         if (row.document_id, row.version) in boxes and _is_readable(snapshot, role, row)
     ]
-    return [(row, boxes[row.document_id, row.version]) for row in _newest_first(rows)]
+    return [(row, boxes[row.document_id, row.version]) for row in newest_first(rows)]
 
 
 # --- Coverage facts (path F) ---------------------------------------------------

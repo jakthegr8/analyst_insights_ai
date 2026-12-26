@@ -8,6 +8,8 @@ import pytest
 
 from app import texts
 from app.answer import coverage, templates
+from app.facts import brief
+from app.policy.snapshot import current_snapshot
 from app.settings import settings
 from tests.answer.conftest import (
     BANK,
@@ -886,6 +888,7 @@ async def test_a_summary_of_a_report_that_the_question_names(desk: Desk) -> None
         ("What does the newest report on ZZRL say?", ["RPT000124"]),
         ("What does the most recent ZZRL traffic note say?", ["RPT000124"]),
         ("What does the last report on ZZRL say?", ["RPT000124"]),
+        ("What does the new report on ZZRL say?", ["RPT000124"]),
         ("What did the previous report on ZZRL say?", ["RPT000123"]),
         ("What did the initiation report on ZZRL say?", ["RPT000125"]),
         ("What has changed on ZZRL since the initiation?", ["RPT000125", "RPT000124"]),
@@ -896,6 +899,7 @@ async def test_a_summary_of_a_report_that_the_question_names(desk: Desk) -> None
         ("Compare the previous ZZRL report to the newest one.", ["RPT000123", "RPT000124"]),
         ("Compare the last two reports on ZZRL.", ["RPT000123", "RPT000124"]),
         ("What do the latest reports on ZZRL say?", []),
+        ("What do the new volumes in the August report on ZZRL show?", []),
         ("What did last year's report on ZZRL say?", []),
         ("What is the latest volume in the August report on ZZRL?", []),
         ("What drives the volumes of ZZRL?", []),
@@ -939,6 +943,43 @@ async def test_a_summary_of_the_newest_report(desk: Desk) -> None:
     desk.route("summary_stored", RAIL, PIPELINES)
     result = await desk.ask("Summarise the newest report on ZZRL and ZZPL.")
     assert result.decline[0] == "needs_clarification"
+
+
+@pytest.mark.parametrize("case", ["as loaded", "published at one time", "names a restricted one"])
+async def test_the_question_of_the_brief(desk: Desk, case: str) -> None:
+    """Scenario: The question of the brief. The answer is on the report that its item links to."""
+
+    def changed(row: dict[str, Any]) -> dict[str, Any]:
+        if row["document_id"] == "RPT000123" and case == "published at one time":
+            return row | {"published_at": "2025-09-26T10:00:00Z"}
+        if row["document_id"] == "RPT000124":
+            row = row | {"published_at": "2025-09-26T10:00:00Z"}
+            if case == "names a restricted one":
+                row["named_company_keys"] = [*row["named_company_keys"], BANK]
+        return row
+
+    await desk.change("catalog/documents.jsonl", lambda rows: [changed(row) for row in rows])
+    items = (await brief.brief(current_snapshot(), desk.user)).items
+    item = next(one for one in items if (one.kind, one.company_key) == ("new_report", RAIL))
+    assert item.document_id == ("RPT000124" if case == "as loaded" else "RPT000123")
+    desk.route("summary_stored", RAIL)
+    desk.write()
+    result = await desk.ask(item.question)
+    assert result.shown.status == "answered" and result.shown.path in ("D", "E")
+    assert result.cited == {item.document_id}
+
+
+async def test_a_summary_of_the_newest_report_when_none_opens(desk: Desk) -> None:
+    await desk.change(
+        "catalog/documents.jsonl",
+        lambda rows: [
+            row | {"named_company_keys": [BANK]} if RAIL in row["company_keys"] else row
+            for row in rows
+        ],
+    )
+    desk.route("summary_stored", RAIL)
+    result = await desk.ask("Summarise the new report on ZZRL.")
+    assert result.decline == ("restricted", texts.text("decline.restricted_report"))
 
 
 async def test_a_change_between_two_reports(desk: Desk) -> None:

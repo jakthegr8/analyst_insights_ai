@@ -1195,15 +1195,16 @@ It sends `summary_short` only when the user asks for a summary of a report that 
 
 ### Requirement: A report can be named by its place
 
-A question on one company may name its reports by their place: "the newest report", "the previous
-report", "the initiation". Code SHALL find them in the catalogue, by the publication time, among the
-live reports on that company that the user may read. An initiation is the first report with that
-word in its title. No search can find them: it ranks by the words, and an older report on the
-subject comes before the newest one.
+A question on one company may name its reports by their place: "the newest report" or "the new
+report", "the previous report", "the initiation". Code SHALL find them in the catalogue, by the
+publication time, among the live reports on that company that the user may read. Of two reports of
+one time, the newest is the one that `listReports` gives first. An initiation is the first report
+with that word in its title. No search can find them: it ranks by the words, and an older report
+on the subject comes before the newest one.
 
 | The question | Evidence |
 |---|---|
-| Asks for a summary of one such report | That report, on path D or E |
+| Asks for a summary of one such report | That report, on path D or E. A report that names a restricted company does not open, so it is passed over when another one opens |
 | Path A, on one such report | That report only |
 | Path A or B, on two or more of them | These reports only, the oldest first, on path A |
 | Names an earlier one and asks what has changed | That report and the newest one |
@@ -1220,6 +1221,12 @@ that names none.
 
 - **WHEN** a user asks "summarise the newest report on ZZRL"
 - **THEN** the turn summarises the last published report on that company
+
+#### Scenario: The question of the brief
+
+- **WHEN** a user clicks the question of an item `new_report` of the brief, "Summarise the new
+  report on Sample Rail Co."
+- **THEN** the turn summarises the report of `document_id` of that item
 
 #### Scenario: A change between two reports
 
