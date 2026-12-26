@@ -639,9 +639,12 @@ holds no list of its numbers: code finds them in the sentence.
 | `3.50 - 3.75%`, `3.50–3.75%`, `3.50% to 3.75%` | Two numbers, 3.50 and 3.75, percent. In a range, a unit that stands only after the second number is also the unit of the first |
 | `11.5x` | 11.5, multiple |
 | `1.2 million`, `1.2m`, `1.2M`, `1.2MM`, `1.2mn`, `1.2 billion`, `1.2bn`, `1.2B`, `1.2tn`, `400K` | The value times the scale: 1,200,000, 1,200,000,000, 1,200,000,000,000 and 400,000. A scale letter stands on the number with no space. Other letters on a number are a unit that code does not convert: `265MW`. The same letters one space after the number are the same unit: `265 MW` |
+| `40.5m`, `40.5 metres`, `40.5 meters`, `5,000-metre` | 40.5 metres and 5,000 metres. `m` on a number with no currency is a scale as well, because the text does not say which: `40.5m` equals `40.5 metres` and `40.5 million` |
+| `3.75Mt`, `3.75 million tonnes`, `140kt`, `48.5t`, `48.5 metric tons` | 3,750,000, 3,750,000, 140,000, 48.5 and 48.5 tonnes. `tons` alone is another weight, and `MT` and `mt` are not read: they are metric tons in one report and million tonnes in the next |
+| `18.4Moz`, `18.4 million ounces`, `160 koz/year`, `310Mlbs`, `5.5 billion pounds` | 18,400,000, 18,400,000 and 160,000 ounces, 310,000,000 and 5,500,000,000 pounds. `1.7oz/t` is a grade and no weight |
 | `(12.3)` in a table cell | −12.3 |
-| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In brackets directly after the dollar sign, `M`, `MM`, `mm` and `B` are a scale too: `Revenue ($M)` is in millions. In `USD m2` and `USD m/m` they are none. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
-| `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025 |
+| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In brackets directly after the dollar sign, `M`, `MM`, `mm` and `B` are a scale too: `Revenue ($M)` is in millions. In `USD m2` and `USD m/m` they are none. A length or a weight in brackets in a column header or a row label, such as `(m)`, `(Mt)`, `(Koz Au)` or `(AuEq, Koz)`, is that of the cell, and then nothing of the title counts for it. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
+| `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `Q3/25`, `Q3'25`, `Q3-25`, `Q3:2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025. The same holds for a day: "December 9th" in a report of 22 Dec 2026 is December 9, 2026. `May 1st, 2026` is `May 1, 2026`, and "May 1" passes when a cited passage states that day with its year |
 | "one" to "ten" in words, and the number of a list item | Not checked |
 
 A percentage that no passage states passes in one case: the sentence calls it an upside or a
@@ -652,7 +655,9 @@ and the sentence gets the label `calculated`. A slot that code cannot fill drops
 a heading with a unit, such as "Summary (USD MN)", also states its cells without that unit.
 
 Two numbers are equal when their units are equal and their values, with the scale applied, are
-equal. The writer may change the scale. It may not round.
+equal. The writer may change the scale. It may not round. Two numbers in metres are compared in
+metres only, and so are two in tonnes, in ounces or in pounds: `3.75 tonnes` does not equal
+`3.75Mt`. Code does not convert one of these four into another.
 
 Before the check, code writes an amount and a year in the form of the cited passages, because the
 writer guesses which dollar a bare `$` is. An amount with a dollar currency, such as `USD 51.5
@@ -678,6 +683,31 @@ sentence with a quotation stays as written.
 - **WHEN** the passage says "5MM shares for $1.2B" and the sentence says "5 million shares for
   $1.2 billion"
 - **THEN** the number check passes
+
+#### Scenario: Metres and tonnes in words
+
+- **WHEN** the passage says "3.10 g/t over 40.5m" and "reserves of 3.75Mt", and the sentence says
+  "40.5 meters" and "3.75 million tonnes"
+- **THEN** the number check passes for both numbers
+- **AND** a sentence that says "41.5 meters", "40.5 million metres" or "3.75 tonnes" is dropped
+
+#### Scenario: Ounces and pounds in words
+
+- **WHEN** the passage says "18.4Moz Ag" and the sentence says "18.4 million ounces of silver"
+- **THEN** the number check passes
+- **AND** a sentence that says "18.4 thousand ounces" or "18.4 million tonnes" is dropped
+
+#### Scenario: A day with its ending
+
+- **WHEN** the passage says "effective May 1st, 2026" and the sentence says "effective May 1, 2026"
+- **THEN** the number check passes
+- **AND** a sentence that says "May 2, 2026" or "May 1, 2025" is dropped
+
+#### Scenario: A quarter in another form
+
+- **WHEN** the passage says "Updated study - Q1/27" and the sentence says "in Q1 2027"
+- **THEN** the number check passes
+- **AND** a sentence that says "Q2 2027", "Q1 2026" or "H1 2027" is dropped
 
 #### Scenario: An amount that stands on its currency
 

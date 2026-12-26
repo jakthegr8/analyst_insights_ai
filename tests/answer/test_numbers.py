@@ -140,6 +140,81 @@ def test_a_month_with_the_year_of_the_report() -> None:
     assert fault("The deal closed in Sep 2025.", "It closed in Sept.") is None
 
 
+QUARTERS = "Item | Q1/25A | Q2/25E\nSales ($M) | 100.5 | 120.0"
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passage"),
+    [
+        ("An updated study is due in Q1 2027.", ". Updated study - Q1/27"),
+        ("An updated study is due in Q1/27.", "an updated study in Q1 2027"),
+        ("An updated study is due in 2027.", ". Updated study - Q1/27"),
+        ("It fell in Q3 2021.", "from Q3'21 to Q3'22"),
+        ("It fell in Q3 2021.", "from Q3\u201921 to Q3\u201922"),
+        ("It fell in Q3 2024.", "8% YoY in Q3 '24"),
+        ("It fell in Q1 2022.", "Item | Q1-22 | Q2-22\nSales | 5.1 | 5.2"),
+        ("The rate is 4.25% in Q4 2026.", "Quarter | Target (%)\nQ4:2026 | 4.25"),
+        ("It produces in H2 2027.", "to begin producing in H2/27"),
+        ("Approval is due in 2Q26.", "expected around 2Q:26."),
+        ("Sales were $100.5 million in Q1 2025.", QUARTERS),
+        ("Sales are $120.0 million in Q2 2025.", QUARTERS),
+    ],
+)
+def test_a_quarter_in_another_form(sentence: str, passage: str) -> None:
+    assert fault(sentence, passage) is None
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Due in Q2 2027.",
+        "Due in Q1 2026.",
+        "Due in H1 2027.",
+        "Due in FY2027.",
+        "It drills 27 holes.",
+    ],
+)
+def test_another_quarter(sentence: str) -> None:
+    assert fault(sentence, ". Updated study - Q1/27") is not None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passage"),
+    [
+        ("It is effective May 1, 2026.", "assets effective May 1st, 2026."),
+        ("It is effective 1 May 2026.", "assets effective May 1st, 2026."),
+        ("It is effective May 1st, 2026.", "assets effective 1 May 2026."),
+        ("It is effective May 1.", "assets effective May 1st, 2026."),
+        ("It is effective May 1st.", "assets effective May 1, 2026."),
+        ("It is effective May 1.", "assets effective May 1st."),
+        ("On September 9, 2025, it closed.", "On September 9th, it closed."),  # of the report
+        ("On Sept. 9, 2025, it closed.", "It closed on September 9 at last."),
+        ("In May 10 holes were drilled.", "It drilled 10 holes in May."),
+    ],
+)
+def test_a_day_in_another_form(sentence: str, passage: str) -> None:
+    assert fault(sentence, passage) is None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passage"),
+    [
+        ("It is effective May 2, 2026.", "assets effective May 1st, 2026."),
+        ("It is effective May 1, 2025.", "assets effective May 1st, 2026."),
+        ("It is effective May 2.", "assets effective May 1st, 2026."),
+        ("It is effective June 1.", "assets effective May 1st, 2026."),
+        ("It rose in May 1%.", "assets effective May 1st, 2026."),
+        # The report is of 25 Sep 2025: a later day can be that of another year.
+        ("It closes on December 9, 2025.", "It closes on December 9th."),
+        ("It closed on September 9, 2025.", "It closed on September 9th, 2024."),
+        ("It closed on September 9, 2024.", "It closed on September 9th."),
+        ("It closed on September 1, 2025.", "It closed on September 19th."),
+    ],
+)
+def test_another_day(sentence: str, passage: str) -> None:
+    assert fault(sentence, passage) is not None
+
+
 def test_an_upside_that_code_can_calculate_again() -> None:
     table = "Share Price (USD) | 40.00\nTarget Price (USD) | 50.00"
     assert (
@@ -176,6 +251,76 @@ def test_the_heading_over_a_table_gives_its_unit() -> None:
     for right in ("2,345 million USD", "2,345 million", "2,345"):
         assert number_fault(f"Sales are {right}.", passages, []) is None
     assert number_fault("Sales are 2,345 billion USD.", passages, []) is not None
+
+
+DRILLING = "Hole | From (m) | Interval (m) | Au (g/t)\nH-1 | 120.5 | 40.5 | 3.10"
+RESERVES = "Summary (USD MN)\nCategory | Tonnes (Mt) | Zn (kt)\nProven | 3.75 | 140.6"
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passage"),
+    [
+        ("It cut 3.10 g/t over 40.5 meters.", "3.10 g/t over 40.5m, incl. 6.20 g/t"),
+        ("It cut 3.10 g/t over 40.5 metres.", "3.10 g/t over 40.5m"),
+        ("It cut 3.10 g/t over 40.5m.", "3.10 g/t over 40.5 metres"),
+        ("It cut 3.10 g/t over 40.5 m.", "3.10 g/t over 40.5m"),
+        ("It drilled 6,120 meters.", "results for 6,120m in eight holes"),
+        ("It starts a 30,000-metre program.", "a 30,000m drill program"),
+        ("It is 200 to 300 metres deep.", "a depth of 200-300m"),
+        ("It cut 40.5 metres from 120.5 metres.", DRILLING),
+        ("Reserves are 3.75 million tonnes.", "Reserves total 3.75Mt"),
+        ("Reserves are 3.75 million metric tons.", "Reserves total 3.75Mt"),
+        ("Reserves are 3.75 Mt.", "Reserves total 3.75 million tonnes"),
+        ("Zinc is 140,600 tonnes.", "140.6Kt of zinc"),
+        ("It is 1.0 to 1.2 million tonnes.", "1.0-1.2Mt a year"),
+        ("It made 48.5 tonnes in 2023.", "48.5t in 2023"),
+        ("Reserves are 3.75 million tonnes with 140.6kt of zinc.", RESERVES),
+        # `m` is still a scale: the text of a report does not say which of the two it is.
+        ("It has 1.2 million shares.", "1.2m shares"),
+        ("It made 1.2 million tonnes.", "production of 1.2m tonnes"),
+        ("It holds 18.4 million ounces of silver.", "0.90% Pb (18.4Moz Ag, 210Kt Zn)"),
+        ("It holds 2,050,000 ounces.", "a resource of 2,050Koz Au"),
+        ("It makes 160,000 ounces per year.", "producing ~160 koz/year"),
+        ("It has 14 million ounces.", "14mn oz of gold"),
+        ("It has 200 to 400 thousand ounces.", "a 200-400 thousand ounce producer"),
+        ("It adds 310 million pounds of copper.", "310Mlbs of contained copper"),
+        ("It adds 310 million pounds of copper.", "adding 310Mlb of contained copper"),
+        ("It has 6.2 billion pounds.", "6.2Blbs in the pit"),
+        ("It holds 9.4 million ounces.", "Category | Ounces (Moz Ag)\nP&P | 9.4"),
+        ("It made 130 thousand ounces.", "Item | 2025\nOunces Produced (AuEq, Koz) | 130"),
+    ],
+)
+def test_a_length_or_a_weight_in_another_form(sentence: str, passage: str) -> None:
+    assert fault(sentence, passage) is None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passage"),
+    [
+        ("It cut 41.5 metres.", "3.10 g/t over 40.5m"),
+        ("It cut 40.5 million metres.", "3.10 g/t over 40.5m"),
+        ("It cut 40.5 tonnes.", "3.10 g/t over 40.5m"),
+        ("It cut 40.5 metres.", "a cost of $40.5m"),
+        ("It cut 40.5 metres.", "a cost of R40.5m"),
+        ("It cut 40.5 metres.", "a speed of 40.5m/s"),
+        ("It is 200 metres deep.", "a cost of $200-300m"),
+        ("Reserves are 3.75 tonnes.", "Reserves total 3.75Mt"),
+        ("Reserves are 3.75 tonnes.", RESERVES),
+        ("Reserves are 3.75 thousand tonnes.", "Reserves total 3.75Mt"),
+        ("Reserves are 3.75 million tons.", "Reserves total 3.75Mt"),  # a short ton is less
+        ("Reserves are $3.75 million.", RESERVES),  # the title is not said of the tonnes
+        ("The price is for 26 million tonnes.", "26mt"),  # or 26 metric tons
+        ("It holds 18.4 thousand ounces.", "18.4Moz Ag"),
+        ("It holds 18.4 million tonnes.", "18.4Moz Ag"),
+        ("It holds 18.4 million pounds.", "18.4Moz Ag"),
+        ("It holds 18.5 million ounces.", "18.4Moz Ag"),
+        ("It holds 1.7 thousand ounces.", "a grade of 1.7koz/t"),
+        ("It is worth 18.4 million ounces.", "a value of $18.4M"),
+        ("It made 1,500 thousand ounces.", "US$ | 2025\nAISC (per oz) | 1,500"),
+    ],
+)
+def test_another_length_or_weight(sentence: str, passage: str) -> None:
+    assert fault(sentence, passage) is not None
 
 
 @pytest.mark.parametrize(

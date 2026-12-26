@@ -66,11 +66,32 @@ _SCALES = {
     "tn": Decimal(10**12),
     "trn": Decimal(10**12),
 }
+# A length or a weight by each of its names, with what one of it is in metres, tonnes, ounces or
+# pounds. Code does not convert between these four.
+# shortcut: `MT` and `mt` are not read, they are metric tons in one report and million tonnes in the
+# next. Read them by report when the records show correct sentences that this drops.
+_MEASURES = {
+    **dict.fromkeys(("m", "metre", "metres", "meter", "meters"), ("metre", Decimal(1))),
+    **dict.fromkeys(("t", "tonne", "tonnes", "metric ton", "metric tons"), ("tonne", Decimal(1))),
+    **dict.fromkeys(("oz", "ounce", "ounces"), ("ounce", Decimal(1))),
+    **dict.fromkeys(("lb", "lbs", "pound", "pounds"), ("pound", Decimal(1))),
+    **{
+        letter + name: (kind, Decimal(scale))
+        for letter, scale in (("k", 10**3), ("K", 10**3), ("M", 10**6), ("B", 10**9))
+        for name, kind in (("t", "tonne"), ("oz", "ounce"), ("lb", "pound"), ("lbs", "pound"))
+    },
+}
+_MEASURE = "|".join(_MEASURES)
+# `koz/year` is a weight, and `m/s`, `oz/t` and `m2` are none.
+_MEASURE_AFTER = re.compile(rf"[ \u00a0-]?({_MEASURE})(?!\w|/(?!ye?a?r))")
+# `Tonnes (Mt)`, `Contained Gold (Koz Au)`, `Ounces Produced (AuEq, Koz)`. Not `AISC (per oz)`.
+_MEASURE_LABEL = re.compile(rf"\((?:\w+, )?({_MEASURE})(?: [A-Z]\w*)?\)")
 _WORD_UNITS = (
     r"percentage\ points?|percent|per\ cent|basis[\ -]points?|points?|pp|bps?|x"
     r"|thousand|million|billion|trillion|mn|bn|tr?n"
 )
 
+_ORDINAL = r"(?:st|nd|rd|th)"
 _NUMBER = re.compile(
     rf"""
     (?P<sign>(?<![\w.)%])[-−](?=[\d.$€£¥]|(?:{"|".join((*_MARKS, *_LETTER_MARKS))})\d))?
@@ -92,6 +113,7 @@ _NUMBER = re.compile(
       | (?P<bps>\s?(?i:bps?|basis[\ -]points?)(?!\w))
       | (?P<multiple>\s?x(?!\w))
       | \s?(?P<code>{_CODES})(?!\w)
+      | {_ORDINAL}(?!\w)  # `May 1st` is the `May 1` of a sentence
       | (?P<suffix>(?<=\d)[A-Za-z]+)
     )?
     """,
@@ -120,15 +142,20 @@ _STATUS = r"(?:[AEF]|\([AEF]\))?"
 _PERIOD = re.compile(
     rf"""(?<![\w.,$€£¥])(?:
         (?P<iso>{_YEAR}-\d\d-\d\d)(?!\d)
-      | (?P<day>\d{{1,2}})\ (?P<day_month>{_MONTH})\ (?P<day_year>\d{{4}})(?!\d)
-      | (?P<us_month>{_MONTH})\ (?P<us_day>\d{{1,2}}),\ (?P<us_year>\d{{4}})(?!\d)
+      | (?P<day>\d{{1,2}}){_ORDINAL}?\ (?P<day_month>{_MONTH})\ (?P<day_year>\d{{4}})(?!\d)
+      | (?P<us_month>{_MONTH})\ (?P<us_day>\d{{1,2}}){_ORDINAL}?,\ (?P<us_year>\d{{4}})(?!\d)
       | (?P<month>{_MONTH}),?\ (?P<month_year>{_YEAR})(?!\d)
-      | (?P<part>Q[1-4]|[1-4]Q|H[12]|[12]H|FY|(?i:fiscal(?:\ year)?))\ ?(?:FY)?
+      | (?P<part>Q[1-4]|[1-4]Q|H[12]|[12]H|FY|(?i:fiscal(?:\ year)?))
+          (?:\ ?['\u2019]|[\ /:-])?(?:FY)?  # `Q1/27`, `Q1'27`, `Q1 '27`, `Q1:2027`, `Q1-27`
           (?P<part_year>\d{{4}}|\d{{2}}){_STATUS}(?!\w)
       | (?P<span>{_YEAR}[-–/]\d\d)(?![\w%]|\.\d)
       | (?P<year>{_YEAR}){_STATUS}(?![\w%]|[.,]\d|\s?(?:%|(?i:{_WORD_UNITS})(?!\w)))
     )""",
     re.X,
+)
+# A day with no year: `May 1st`.
+_DAY = re.compile(
+    rf"\b({'|'.join(_MONTH_NAMES)})\.? (\d{{1,2}}){_ORDINAL}?(?!\w|[.,]\d|,? \d{{4}}| ?%)"
 )
 _RANGE = re.compile(r"\s?(?:-|–|—|to)\s?")
 _WORD_AFTER = re.compile(r"[ \u00a0]([A-Za-z]+)(?!\w)")
@@ -150,6 +177,9 @@ class Number:
     # The word after a number with no unit, one space on: `265 MW` is the `265MW` of a passage.
     word_after: str | None = None
     mark: str | None = None  # the currency of a short form on the number, when `unit` is None
+    # `metre`, `tonne`, `ounce` or `pound`, and what `digits` is multiplied by to give them. The
+    # `m` of `40.5m` is a scale and a length: the text does not say which, so the number has both.
+    measure: tuple[str, Decimal] | None = None
 
     @property
     def value(self) -> Decimal:
@@ -161,6 +191,8 @@ class Number:
                 return "CNY"  # the sign of the yen is also that of the yuan
             return report_currency or "$" if number.unit == "$" else number.unit
 
+        if self.measure and other.measure and self.measure[0] == other.measure[0]:
+            return self.digits * self.measure[1] == other.digits * other.measure[1]
         if self.value != other.value or (self.mark and other.mark and self.mark != other.mark):
             return False
         if (self.unit is None and self.mark == unit(other)) or (
@@ -223,6 +255,18 @@ def _with_wider(period: Period) -> set[Period]:
 # --- Numbers ------------------------------------------------------------------------
 
 
+def _measure(text: str, found: re.Match[str]) -> tuple[str, Decimal] | None:
+    """The length or the weight that a number can be. An amount of money is none."""
+    if found["currency"] or found["mark"] or found["code"]:
+        return None
+    scale = (found["scale"] or "").strip()
+    if name := _MEASURE_AFTER.match(text, found.end("scale" if scale else "digits")):
+        kind, one = _MEASURES[name[1]]
+        return kind, one * (_SCALES[scale.lower()] if scale else 1)
+    speed = text.startswith("/", found.end())  # `40.5m/s`
+    return _MEASURES["m"] if scale == "m" and not speed else None
+
+
 def find_numbers(text: str, *, with_periods: bool = True) -> list[Number]:
     """Every number of a line of text. A period or a date is not a number."""
     if with_periods:
@@ -250,6 +294,7 @@ def find_numbers(text: str, *, with_periods: bool = True) -> list[Number]:
                 unit_after=unit_after,
                 word_after=word[1] if word else None,
                 mark=(_MARKS | _LETTER_MARKS).get(found["mark"] or ""),
+                measure=_measure(text, found),
             )
         )
     # In a range, what stands only after the second number is also said of the first.
@@ -258,7 +303,8 @@ def find_numbers(text: str, *, with_periods: bool = True) -> list[Number]:
         if first.unit_after or first.scale or not _RANGE.fullmatch(text[first.end : second.start]):
             continue
         unit = first.unit or (second.unit if second.unit_after else None)
-        numbers[at] = replace(first, unit=unit, scale=second.scale)
+        measure = None if first.unit or first.mark else second.measure
+        numbers[at] = replace(first, unit=unit, scale=second.scale, measure=measure)
     return numbers
 
 
@@ -339,20 +385,25 @@ def _title_label(row: str, titles: Iterable[str]) -> tuple[str | None, Decimal |
     return (given[0], None) if _PER_SHARE.search(row) else given
 
 
-def _cell_numbers(cell: str, labels: Iterable[str], row: str, titles: list[str]) -> list[Number]:
+def _cell_numbers(cell: str, labels: Sequence[str], row: str, titles: list[str]) -> list[Number]:
     inside = re.fullmatch(r"\((.*)\)", cell)
     # In a row of values, four digits that look like a year may be a value.
     numbers = find_numbers(
         inside[1] if inside else cell, with_periods=not re.fullmatch(r"\d{4}", cell)
     )
     given = next((label for text in labels if (label := _label(text))), None)
-    given = given or _title_label(row, titles)
+    measure = next((found[1] for text in labels if (found := _MEASURE_LABEL.search(text))), None)
+    if not given and not measure:  # "USD MN" over the table is not said of a row "Ore (kt)"
+        given = _title_label(row, titles)
     read = []
     for number in numbers:
         if inside:
             number = replace(number, digits=-number.digits)
+        own_scale = number.scale
         if given and number.unit in (None, given[0]):
             number = replace(number, unit=given[0], scale=number.scale or given[1])
+        if measure and number.unit is None and not (own_scale or number.measure):
+            number = replace(number, measure=_MEASURES[measure])
         read.append(number)
     return read
 
@@ -446,19 +497,23 @@ def _with_heading(answer_text: str, heading: str) -> list[Number]:
 # --- Check 2 --------------------------------------------------------------------------
 
 
-def _month_of_the_report_year(period: Period, passages: Mapping[str, Mapping[str, Any]]) -> bool:
-    """True for a month with the year of a report whose passage names the month alone.
+def _is_of_the_report_year(period: Period, passages: Mapping[str, Mapping[str, Any]]) -> bool:
+    """True for a month or a day with the year of a report whose passage names it with no year.
 
     "The August close" in a report of September 2025 is August 2025, and a writer says so. The
-    month must not be after the report date: a later month can be that of another year. Only
-    the name of the month counts, with its capital: "Market" is not March and "may" is not May.
+    month or the day must not be after the report date: a later one can be that of another year.
+    Only the name of the month counts, with its capital: "Market" is not March and "may" is not
+    May. A day that the passage gives another year is not a day with no year.
     """
-    if period[0] != "month":
+    if period[0] not in ("month", "date"):
         return False
-    _, year, month = period
-    name = re.compile(rf"\b(?:{_MONTH_NAMES[int(month) - 1]})\b")
+    _, year, month, *day = period
+    name = re.compile(
+        rf"\b(?:{_MONTH_NAMES[int(month) - 1]})\b"
+        + (rf"\.? {day[0]}{_ORDINAL}?(?!\w|[.,]\d|,? \d{{4}})" if day else "")
+    )
     return any(
-        (year, month) <= tuple(map(int, str(passage["report_date"]).split("-")[:2]))
+        (year, month, *day) <= tuple(map(int, str(passage["report_date"]).split("-")))
         and str(passage["report_date"]).startswith(f"{year}-")
         and name.search(passage["answer_text"]) is not None
         for passage in passages.values()
@@ -529,6 +584,11 @@ def number_fault(
     """
     text = SLOT.sub(_BLANK, text)
     stated = _stated_numbers(passages)
+    stated_periods = _stated_periods(passages, facts)
+    days = {period[2:] for period in stated_periods if period[0] == "date"}
+    text = _DAY.sub(
+        lambda day: _BLANK if (_month(day[1]), int(day[2])) in days else day[0], text
+    )  # the `May 1` of a `May 1, 2026`
     calculated = calculated_upsides(text)
     for number in find_numbers(text):
         if number.text not in calculated and not any(
@@ -536,10 +596,9 @@ def number_fault(
         ):
             return number.text
 
-    stated_periods = _stated_periods(passages, facts)
     for found in _PERIOD.finditer(text):
         period = _period(found)
-        if period not in stated_periods and not _month_of_the_report_year(period, passages):
+        if period not in stated_periods and not _is_of_the_report_year(period, passages):
             return found[0]
 
     for code in re.findall(rf"\b(?:{_CODES})\b", text):
