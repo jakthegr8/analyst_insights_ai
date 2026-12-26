@@ -154,6 +154,11 @@ export class TurnComponent implements OnChanges, OnDestroy {
     return { key: parts[0], value: parts[1] };
   }
 
+  /** The source is the summary of the whole report: no passage of the file. */
+  wholeReport(no: number): boolean {
+    return !!this.turn.sources.find((source) => source.no === no)?.whole_report;
+  }
+
   /** The value in force of a sentence with an old value, from the source that the sentence cites. */
   currentOf(block: Block): Source['current'] {
     if (!block.labels.includes('stale_number')) return null;

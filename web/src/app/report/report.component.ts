@@ -11,8 +11,8 @@ import { ApiError, KeyFact, ReportDetail, Source, Suggestion } from '../core/api
 import { ReportFilesService } from '../core/report-files.service';
 import { ViewService } from '../core/view.service';
 import { AskEvent } from '../shared/answer/ask-box.component';
-import { SourcesComponent } from '../shared/answer/sources.component';
-import { StartedFile } from '../shared/report-viewer/report-viewer.component';
+import { SourcesComponent, textToMark } from '../shared/answer/sources.component';
+import { ReportViewerComponent, StartedFile } from '../shared/report-viewer/report-viewer.component';
 import { TurnPlace } from '../shared/report-viewer/turn-place';
 
 /** The report screen: header, summary, questions on the report, key facts and the viewer. */
@@ -66,6 +66,7 @@ export class ReportComponent implements OnInit, OnDestroy {
     if (this.page > 1 || this.highlight) this.reveal();
   }
   private viewer?: ElementRef<HTMLElement>;
+  @ViewChild('viewer') private pdf?: ReportViewerComponent;
 
   private readonly routeChanges = new Subscription();
   private loading = Subscription.EMPTY;
@@ -197,12 +198,13 @@ export class ReportComponent implements OnInit, OnDestroy {
 
   openReport(source: Source): void {
     this.activeSource = source.no;
+    const highlight = textToMark(source);
     if (this.isHere(source)) {
-      this.showPage(source.page_from ?? 1, source.quote);
+      this.showPage(source.page_from ?? 1, highlight);
     } else if (source.document_id) {
       void this.router.navigate(['/reports', source.document_id], {
         queryParams: { page: source.page_from },
-        state: { highlight: source.quote },
+        state: { highlight },
       });
     }
   }
@@ -214,6 +216,8 @@ export class ReportComponent implements OnInit, OnDestroy {
 
   showPage(page: number, highlight: string | null = null): void {
     this.page = page;
+    // The same source again: the user may have scrolled away from its mark.
+    if (highlight && highlight === this.highlight) this.pdf?.mark();
     this.highlight = highlight;
     this.reveal();
   }

@@ -50,6 +50,32 @@ export class StartedFile {
   }
 }
 
+/** The words of one part of the search below. */
+const PART = 8;
+
+/**
+ * The search for a cited text. The text of a passage and the text layer of the file have the same
+ * letters and digits, but not always the same spaces, bullets, signs and order of columns. So
+ * only letters and digits count, and each part of some words is found by itself.
+ * shortcut: a part that also stands elsewhere in the file is marked there too. Search the cited
+ * pages only when users ask about such a mark.
+ */
+export function searchFor(quote: string): RegExp | null {
+  const words = quote.normalize('NFKD').match(/[a-z0-9]+/gi) ?? [];
+  const parts: string[][] = [];
+  for (let at = 0; at < words.length; at += PART) parts.push(words.slice(at, at + PART));
+  // A short rest is common text: it is found with the part before it only.
+  if (parts.length > 1 && parts[parts.length - 1].length < PART / 2) {
+    const rest = parts.pop()!;
+    parts[parts.length - 1].push(...rest);
+  }
+  if (!parts.length) return null;
+  const between = '[\\W_]*';
+  const found = parts.map((part) => [...part.join('')].join(between));
+  // The part goes on to the next word, so parts in a row show as one mark.
+  return new RegExp(found.length > 1 ? found.join(`${between}|`) : `\\b${found[0]}\\b`, 'i');
+}
+
 /** The PDF of a report, opened at a page, with a cited text marked in it. */
 @Component({
   selector: 'aia-report-viewer',
@@ -74,7 +100,7 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
   failed = false;
   /** 0 until the pages are loaded. */
   pageCount = 0;
-  /** The cited text was found. Text of a table or over two pages is not in the file as quoted. */
+  /** The cited text was found. A page that is a picture has no text. */
   marked = false;
   /** The viewer fills the window, as a dialog. */
   full = false;
@@ -155,11 +181,13 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
   }
 
   /** Marks the cited text after the viewer has moved to the page: the search starts there. */
-  private mark(): void {
+  mark(): void {
     clearTimeout(this.marking);
     this.marked = false;
     this.marking = setTimeout(() => {
-      if (this.pageCount) this.pdf.find(this.highlight ?? '', { highlightAll: true });
+      if (this.pageCount) {
+        this.pdf.find(searchFor(this.highlight ?? '') ?? '', { highlightAll: true });
+      }
     });
   }
 }

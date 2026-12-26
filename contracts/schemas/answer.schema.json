@@ -234,6 +234,10 @@
           "description": "False when this user could not open the report at the time of the answer: another passage of it names a restricted company. The screen then shows no link to the report. Left out in a turn made before this field existed: read as true.",
           "type": "boolean"
         },
+        "whole_report": {
+          "description": "True when the source is the stored summary of the whole report that a model wrote: its quote is no text of the file, so no passage can be marked. Left out in a turn made before this field existed: read as false.",
+          "type": "boolean"
+        },
         "newer_report": {
           "description": "Set when a newer live report on the same company exists.",
           "oneOf": [

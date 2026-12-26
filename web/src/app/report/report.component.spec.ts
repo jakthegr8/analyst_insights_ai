@@ -30,6 +30,10 @@ class StubViewerComponent {
   @Input() highlight: string | null = null;
   @Input() startedFile: StartedFile | null = null;
   @Output() readonly pageChange = new EventEmitter<number>();
+  marks = 0;
+  mark(): void {
+    this.marks += 1;
+  }
 }
 
 const PDF = new Blob(['%PDF'], { type: 'application/pdf' });
@@ -206,6 +210,14 @@ describe('ReportComponent', () => {
     fixture.detectChanges();
     expect(viewer().page).toBe(3);
     expect(viewer().highlight).toBe(SOURCE.quote);
+    // The same source again: the viewer is asked to show its mark again.
+    expect(viewer().marks).toBe(0);
+    part(StubTurnComponent).openSource.emit(SOURCE);
+    expect(viewer().marks).toBe(1);
+    // The summary of the whole report is no text of the file.
+    part(StubTurnComponent).openSource.emit({ ...SOURCE, whole_report: true });
+    fixture.detectChanges();
+    expect(viewer().highlight).toBeNull();
   });
 
   it('opens at the page of the address, with the cited text of the link marked', () => {

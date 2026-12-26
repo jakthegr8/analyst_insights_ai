@@ -8,7 +8,7 @@ import calendar
 from collections.abc import Awaitable, Sequence
 
 from app import clock
-from app.answer.state import Answer, Passage, declined
+from app.answer.state import Answer, Passage, declined, is_generated
 from app.models.answer import EvidenceGate
 from app.models.records import ClauseModel, Retrieved
 from app.ports import ports
@@ -65,12 +65,6 @@ def _clauses(
     if published_from:
         clauses.append(Clause("published_at", "gte", published_from))
     return clauses
-
-
-def is_generated(passage: Passage) -> bool:
-    """True for a stored summary that a model wrote: it is no words of the report, so no sentence
-    may rest on it."""
-    return passage["content_type"] == "doc_summary" and not passage["number_source"]
 
 
 async def _vector(a: Answer, text: str) -> list[float] | None:

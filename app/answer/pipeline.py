@@ -21,8 +21,8 @@ from pydantic import ValidationError
 
 from app import clock, texts
 from app.answer import coverage, templates
-from app.answer.search import RankerDown, evidence, gate, is_generated, query
-from app.answer.state import Answer, Declined, Finished, Passage, declined
+from app.answer.search import RankerDown, evidence, gate, query
+from app.answer.state import Answer, Declined, Finished, Passage, declined, is_generated
 from app.answer.words import best_sentence, sentences
 from app.answer.writing import Task, no_evidence, write
 from app.facts import companies as matching

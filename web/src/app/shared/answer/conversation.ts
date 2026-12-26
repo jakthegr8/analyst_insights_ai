@@ -18,6 +18,7 @@ import { ConversationListService } from '../../core/conversation-list.service';
 import { ShownTurn, TurnRunnerService } from '../../core/turn-runner.service';
 import { waitText } from '../../core/wait-text';
 import { AskBoxComponent, AskEvent } from './ask-box.component';
+import { textToMark } from './sources.component';
 
 /**
  * The conversation of an ask screen: its turns, its place in the address, the scope of the next
@@ -223,7 +224,7 @@ export class Conversation {
     history.replaceState({ ...history.state, place: { turn: this.selectedId, source: source.no } }, '');
     void this.router.navigate(['/reports', source.document_id], {
       queryParams: { page: source.page_from },
-      state: { highlight: source.quote },
+      state: { highlight: textToMark(source) },
     });
   }
 

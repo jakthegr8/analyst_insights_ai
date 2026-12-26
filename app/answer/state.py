@@ -79,6 +79,12 @@ def declined(reason: DeclineReason, offer: Offer | None = None) -> Declined:
     return Declined(reason, texts.text(f"decline.{reason}"), offer)
 
 
+def is_generated(passage: Passage) -> bool:
+    """True for a stored summary that a model wrote: it is no words of the report, so no sentence
+    may rest on it."""
+    return passage["content_type"] == "doc_summary" and not passage["number_source"]
+
+
 def section(passage: Passage) -> str:
     """The heading that a passage stands under, or an empty text. Only the header line that the
     loader writes over the text of a passage has it (`_passage` of app/loading/load.py)."""
@@ -423,6 +429,7 @@ class Answer:
                 current=await self.current(box.company_key) if stale and box else None,
                 newer_report=await self._newer_report(document_id),
                 label=None,
+                whole_report=is_generated(passage),
             ),
         )
 

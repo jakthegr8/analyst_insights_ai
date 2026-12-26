@@ -223,7 +223,15 @@ button.tag:hover {
   background: var(--aia-band);
 }
 
+/* The summary of the whole report: grey, as no passage of the file stands behind the number. */
+.citation.whole {
+  border-color: var(--aia-line-strong);
+  background: var(--aia-card);
+  color: var(--aia-ink);
+}
+
 .citation.on {
+  border-color: var(--aia-brand);
   background: var(--aia-brand);
   color: var(--aia-paper);
 }

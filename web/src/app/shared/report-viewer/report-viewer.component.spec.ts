@@ -3,7 +3,7 @@ import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testin
 import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
 import { of, Subject, throwError } from 'rxjs';
 
-import { ReportViewerComponent, StartedFile } from './report-viewer.component';
+import { ReportViewerComponent, searchFor, StartedFile } from './report-viewer.component';
 import { page, serviceDoubles } from './testing';
 
 /** Stands in for the library, which needs its scripts and a worker. */
@@ -137,13 +137,32 @@ describe('ReportViewerComponent', () => {
     expect(pdf.find).not.toHaveBeenCalled();
     pagesLoaded();
     tick();
-    expect(pdf.find).toHaveBeenCalledOnceWith('the target', { highlightAll: true });
+    expect(pdf.find).toHaveBeenCalledOnceWith(searchFor('the target')!, { highlightAll: true });
 
     fixture.componentRef.setInput('highlight', null);
     fixture.detectChanges();
     tick();
     expect(pdf.find.calls.mostRecent().args[0]).toBe('');
   }));
+
+  it('finds the cited text whatever the signs, the spaces and the order of the columns', () => {
+    const found = (quote: string, page: string) =>
+      page.match(new RegExp(searchFor(quote)!, 'gi')) ?? [];
+    expect(found('Price | $36.00\nTarget | 40', 'x Price: $ 36.00 Target 40 y')).toEqual([
+      'Price: $ 36.00 Target 40',
+    ]);
+    // "é" is two characters in the text of the viewer.
+    expect(found('Café (net) sales', 'our Cafe\u0301 net-sales')).toEqual(['Cafe\u0301 net-sales']);
+    // One short text is found as whole words only.
+    expect(found('Rent', 'current rent')).toEqual(['rent']);
+    // Another column stands between the two parts: each part is marked.
+    const one = 'one two three four five six seven eight';
+    const two = 'nine ten eleven twelve thirteen fourteen';
+    expect(found(`${one} ${two}`, `${one} OTHER COLUMN ${two}`).length).toBe(2);
+    // A short rest is not searched by itself.
+    expect(found(`${one} of the`, 'the end of the page')).toEqual([]);
+    expect(searchFor(' | ')).toBeNull();
+  });
 
   it('says that the cited text is marked only when the file holds it', fakeAsync(() => {
     open({ highlight: 'Price | $36.00' });

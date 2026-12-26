@@ -326,7 +326,8 @@ def test_the_turns_of_a_conversation_are_read_together(
 
 
 def cites(document_id: str, title: str) -> Any:
-    empty = dict.fromkeys(set(Source.model_fields) - {"can_open"})  # the one field with a default
+    # The two fields with a default stay out.
+    empty = dict.fromkeys(set(Source.model_fields) - {"can_open", "whole_report"})
 
     def change(shown: Turn) -> None:
         values = {"no": 1, "kind": "passage", "document_id": document_id, "title": title}

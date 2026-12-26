@@ -639,6 +639,20 @@ async def test_a_stored_summary(desk: Desk) -> None:
     assert result.shown.sources[0].page_from == 1
 
 
+async def test_the_source_of_a_stored_summary(desk: Desk) -> None:
+    """Scenario: The source of a stored summary."""
+    file = json.loads(await desk.ports.files.get("passages", "RPT000123/v1.json"))
+    for entry in file["passages"]:
+        if entry["index_doc"]["content_type"] == "doc_summary":
+            entry["index_doc"]["number_source"] = False
+    await desk.change_passages("RPT000123", passages=file["passages"])
+    summary = await desk.ask(report="RPT000123", action="summary_short")
+    assert [source.whole_report for source in summary.shown.sources] == [True]
+    desk.write(FUEL)
+    answer = await desk.ask("Fuel costs fell and staff costs rose", report="RPT000123")
+    assert [source.whole_report for source in answer.shown.sources] == [False]
+
+
 async def test_no_stored_summary(desk: Desk) -> None:
     await desk.change(
         "catalog/documents.jsonl",

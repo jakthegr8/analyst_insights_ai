@@ -24,6 +24,7 @@
                 <button
                   type="button"
                   class="no"
+                  [class.whole]="source.whole_report"
                   data-testid="source-no"
                   [attr.aria-label]="'Source ' + source.no + ': mark its sentences'"
                   [attr.aria-pressed]="source.no === active"
@@ -34,6 +35,11 @@
                 <div class="text">
                   @if (pagesOf(source); as text) {
                     <p class="meta">{{ text }}</p>
+                  }
+                  @if (source.whole_report) {
+                    <p class="meta" data-testid="whole-report">
+                      Summary of the whole report. No single passage is marked in the PDF.
+                    </p>
                   }
                   @if (source.quote) {
                     <p data-testid="quote">{{ quoteOf(source) }}</p>

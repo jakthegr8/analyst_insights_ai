@@ -16,6 +16,11 @@ interface ReportSources {
   closed: boolean;
 }
 
+/** The text to mark in the file: none for the summary of the whole report, which is not in it. */
+export function textToMark(source: Source): string | null {
+  return source.whole_report ? null : source.quote;
+}
+
 /**
  * The source list, one box for each report: its passages with number, pages and quote, the
  * stated rating and target, the current rating and target when a source has `current`, and the

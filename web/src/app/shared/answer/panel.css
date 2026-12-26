@@ -120,7 +120,15 @@ dd.about {
   background: var(--aia-band);
 }
 
+/* The summary of the whole report, as in the answer. */
+.no.whole {
+  border-color: var(--aia-line-strong);
+  background: var(--aia-card);
+  color: var(--aia-ink);
+}
+
 .no[aria-pressed='true'] {
+  border-color: var(--aia-brand);
   background: var(--aia-brand);
   color: var(--aia-paper);
 }

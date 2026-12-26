@@ -58,7 +58,11 @@
                 class="citation"
                 data-testid="citation"
                 [class.on]="no === active"
-                [attr.aria-label]="'Show source ' + no"
+                [class.whole]="wholeReport(no)"
+                [attr.aria-label]="
+                  'Show source ' + no + (wholeReport(no) ? ', the summary of the whole report' : '')
+                "
+                [title]="wholeReport(no) ? 'Summary of the whole report' : ''"
                 [attr.aria-pressed]="no === active"
                 (click)="cite(no)"
               >

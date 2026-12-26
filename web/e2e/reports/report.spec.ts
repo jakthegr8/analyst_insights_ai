@@ -227,10 +227,11 @@ test('A page link: a citation of an answer opens its page with the cited text ma
     },
   ]);
 
-  // The quote of the fact box is a table: its page opens, and nothing says that it is marked.
+  // The quote of the fact box is a table, with signs that the file does not have: it is marked too.
   await place.getByTestId('citation').first().click();
   await expect(page.getByTestId('viewer-page')).toHaveText('· page 1 of 2');
-  await expect(page.getByTestId('viewer-marked')).toHaveCount(0);
+  await expect(pdfPage(page, 1).locator('.highlight').first()).toBeInViewport();
+  await expect(page.getByTestId('viewer-marked')).toBeVisible();
 });
 
 test('From a report to all reports: the ask screen sends the question with no scope', async ({

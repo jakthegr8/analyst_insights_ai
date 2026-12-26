@@ -606,6 +606,7 @@ export interface components {
                 as_of: string;
             };
             can_open?: boolean;
+            whole_report?: boolean;
             newer_report: null | {
                 document_id: string;
                 published_at: string;

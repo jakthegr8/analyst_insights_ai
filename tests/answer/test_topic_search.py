@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from app import texts
-from app.answer.search import is_generated
+from app.answer.state import is_generated
 from app.models.api import TurnRequest
 from app.records import history, store
 from app.turns import runner

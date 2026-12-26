@@ -697,6 +697,18 @@ user leaves the screen.
 - **THEN** the viewer shows that page
 - **AND** the cited text of an answer is marked on it with the tint and a line of the brand
   colour, with square corners
+- **AND** the search for it compares letters and digits only, in parts of 8 words, so other
+  spaces, signs, bullets and column orders in the file do not hide the mark. A part that is not in
+  the file stays without a mark, as does a page that is a picture
+- **AND** a second choice of the same number shows the mark again
+
+#### Scenario: A source that is the summary of the whole report
+
+- **WHEN** a source has `whole_report` `true`
+- **THEN** its number is grey in the answer and in the source list, and its name for a screen
+  reader ends with "the summary of the whole report"
+- **AND** the source list says "Summary of the whole report. No single passage is marked in the
+  PDF."
 
 #### Scenario: Key facts
 

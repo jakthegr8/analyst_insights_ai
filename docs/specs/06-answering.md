@@ -1153,7 +1153,14 @@ that is on. Code runs the steps and gives all results to the writer in one call.
 Each `source` SHALL hold the title, type, analyst, publication time and pages of the report, a
 quote of up to 400 characters from the passage, the rating and target that the report states
 with the report date, the current rating and target when a block has the label `stale_number`,
-and a note when a newer report on the same company exists that the user may read.
+and a note when a newer report on the same company exists that the user may read. A source that is
+the stored summary of a report, written by a model, SHALL have `whole_report` true: its quote is no
+text of the file.
+
+#### Scenario: The source of a stored summary
+
+- **WHEN** an answer shows the stored summary that a model wrote
+- **THEN** its source has `whole_report` true, and the source of a passage has it false
 
 #### Scenario: An older report
 

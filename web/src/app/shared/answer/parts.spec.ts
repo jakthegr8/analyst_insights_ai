@@ -144,6 +144,17 @@ describe('The parts of an answer', () => {
       ]);
     });
 
+    it('A source that is the summary of the whole report: its number is grey and says so', () => {
+      const sources = [source(), source({ no: 2, whole_report: true })];
+      show(TurnComponent, { turn: turn({ sources, blocks: [block({ citations: [1, 2] })] }) });
+      const numbers = parts('citation');
+      expect(numbers.map((item) => item.classList.contains('whole'))).toEqual([false, true]);
+      expect(numbers.map((item) => item.getAttribute('aria-label'))).toEqual([
+        'Show source 1',
+        'Show source 2, the summary of the whole report',
+      ]);
+    });
+
     it('A citation is chosen: gives the source, and the screen marks its sentences', () => {
       const chosen: Source[] = [];
       const other = block({ seq: 3, text: 'A sentence of another source.', citations: [2] });
@@ -414,6 +425,18 @@ describe('The parts of an answer', () => {
       expect(text('current')).toBe(
         'On the coverage list now: Rating 2, target USD 38.50, as of 2 Oct 2025',
       );
+    });
+
+    it('A source that is the summary of the whole report: the list says that nothing is marked', () => {
+      show(SourcesComponent, { sources: [source(), source({ no: 2, whole_report: true })] });
+      expect(parts('source-no').map((item) => item.classList.contains('whole'))).toEqual([
+        false,
+        true,
+      ]);
+      expect(text('whole-report')).toBe(
+        'Summary of the whole report. No single passage is marked in the PDF.',
+      );
+      expect(parts('whole-report').length).toBe(1);
     });
 
     it('A report that cannot be opened: a fixed text in place of the link', () => {
