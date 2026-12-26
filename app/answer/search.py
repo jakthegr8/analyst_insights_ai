@@ -239,6 +239,7 @@ async def evidence(
     current: bool = False,
     disclosure: bool = False,
     document_id: str | None = None,
+    older_only: bool = False,
 ) -> list[Passage]:
     """The passages that passed the gate, best first: `limit` at most, and none without a pass.
 
@@ -248,7 +249,10 @@ async def evidence(
 
     A question that names a company which no list has gets no clause on the company, so the last
     months can pass the gate with tables of other companies. They then count only when the best
-    one names what the question names, or when no older report passes."""
+    one names what the question names, or when no older report passes.
+
+    `older_only`: the last months passed the gate, and the writer found no answer in them. Only
+    the query without that window runs, and only its older passages count."""
     # shortcut: both queries always leave together. Measured on 2026-12-25 from a laptop: together
     # they take 0.43 s where one after the other takes 0.67 s, but the reply on the last months
     # comes 0.14 s later than alone. In the region a query is about 0.17 s shorter (an estimate:
@@ -260,7 +264,8 @@ async def evidence(
     # reply took 0.43 s with 2 at once, 0.61 s with 4 and 1.04 s with 8, all of them ranked), and
     # a search that ends on the window closes the connection of the other query, so the next
     # search opens one.
-    windows = [_window_start(), None] if current else [None]
+    start = _window_start()
+    windows = [start, None] if current and not older_only else [None]
     names = [] if company_keys or document_id else NAME.findall(question)
     on_others: list[SearchHit] = []
     filters = [
@@ -282,14 +287,13 @@ async def evidence(
         for published_from, clauses, reply in zip(windows, filters, sent, strict=True):
             if reply is not sent[0]:  # the stream names every query that counts
                 await a.status("searching")
-            older = current and published_from is None
+            older = older_only or (current and published_from is None)
             try:
                 hits, found = await _read(a, reply, clauses)
             except RankerDown as down:
                 if older:
                     # Its hits are shown as passages, and no score says which one is good. The
                     # gate of the window has read the newer ones, and it did not pass.
-                    start = windows[0]
                     down.passages = [p for p in down.passages if p["published_at"] < start]
                     if not down.passages:
                         return []
@@ -301,10 +305,10 @@ async def evidence(
             if kept := gate(a, hits, found, drop_under=settings.gate_drop):
                 if older:
                     # As above: the notice says that the sources are older, so each one is.
-                    kept = [hit for hit in kept if hit.passage["published_at"] < windows[0]]
+                    kept = [hit for hit in kept if hit.passage["published_at"] < start]
                     if not kept:
                         break
-                    _rests_on_older(a, windows[0], alone=False)
+                    _rests_on_older(a, start, alone=older_only)
                 elif current:
                     if names and not _is_on(names, kept[0]):
                         on_others = kept

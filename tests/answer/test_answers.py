@@ -132,7 +132,7 @@ async def test_a_name_that_no_list_has_on_the_current_view(
     dates = [passage["published_at"] for passage in older.outcome.passages]
     assert older.notices == ["older_evidence"] and max(dates) < search._window_start()
     # The last 12 months count when their best passage holds the name, and for no name at all.
-    desk.write()
+    desk.write(FLAT)
     for question in ("What are the main risks to the Harvest?", "What are the main risks?"):
         recent = await desk.ask(question)
         dates = [passage["published_at"] for passage in recent.outcome.passages]
@@ -147,6 +147,60 @@ async def test_a_name_that_no_list_has_on_the_current_view(
     recent = await desk.ask("How many barrels a day is the Throughput?")
     dates = [passage["published_at"] for passage in recent.outcome.passages]
     assert dates and min(dates) >= search._window_start()
+
+
+CARRIED = "How much crude oil do the ZZPL pipelines carry?"
+CRUDE = claim("Crude oil made up 70% of the volume.", "RPT000201_v1_0002")
+
+
+def answer_in_the_older_report(desk: Desk) -> None:
+    """The writer finds the answer in the older report, and none in the newer one."""
+    desk.fakes.canned["writer"] = [
+        {"match": "Crude oil made up 70%", "reply": [CRUDE]},
+        {"match": "", "reply": []},
+    ]
+
+
+@pytest.mark.parametrize("type_", ["report_question", "multi_step"])
+async def test_the_answer_is_in_an_older_report_only(desk: Desk, type_: str) -> None:
+    """Scenario: The last 12 months pass the gate and hold no answer. Also after a plan."""
+    desk.route(type_, PIPELINES, time_intent="current")
+    step = {"step_id": "s1", "kind": "search", "question": CARRIED, "companies": [PIPELINES]}
+    desk.reply("planner", {"steps": [step | {"lookup": None, "depends_on": []}]})
+    answer_in_the_older_report(desk)
+    result = await desk.ask(CARRIED)
+    assert result.text == CRUDE["text"] and result.cited == {"RPT000201"}
+    assert result.notices == ["older_evidence"] and result.shown.blocks[0].kind == "notice"
+    assert result.sentences[0].labels == ["older_evidence"]
+    # The passages of the last 12 months went to the writer first, and never again.
+    sent = [json.loads(prompt)["passages"] for prompt in desk.called("writer")]
+    recent, older = [{passage["report_date"] for passage in passages} for passages in sent]
+    assert min(recent) == "2025-08-14" and older == {"2024-06-12"}
+    recorded = [[c.field for c in clauses] for clauses in result.outcome.filters]
+    assert [fields.count("published_at") for fields in recorded] == [1, 0]
+    # The line on the source is given again, before the first block: it counts other reports.
+    names = [name for name, _ in result.events if name in ("source_line", "block")]
+    assert names[:3] == ["source_line", "source_line", "block"]
+
+
+async def test_no_second_look_at_older_reports(desk: Desk) -> None:
+    # No older report is on the company.
+    desk.route("report_question", RAIL, time_intent="current")
+    desk.write()
+    result = await desk.ask(QUESTION)
+    assert result.decline[0] == "no_evidence" and len(desk.called("writer")) == 1
+    assert result.shown.source_line
+    # The question is not on the current view, so the writer had the older reports as well.
+    desk.route("report_question", PIPELINES)
+    desk.write()
+    result = await desk.ask(CARRIED)
+    assert result.decline[0] == "no_evidence" and len(desk.called("writer")) == 1
+    # The writer gave an answer, and the checks removed it: that is no reason to look further.
+    desk.route("report_question", PIPELINES, time_intent="current")
+    desk.write(claim("The new pipeline carried 999 thousand barrels.", "RPT000202_v1_0002"))
+    result = await desk.ask(CARRIED)
+    assert result.decline == ("no_evidence", texts.text("decline.nothing_passed"))
+    assert len(desk.called("writer")) == 1
 
 
 async def test_the_last_12_months_hold_the_evidence(desk: Desk) -> None:
@@ -601,6 +655,15 @@ async def test_managements_comment(desk: Desk) -> None:
         result = await on_report(desk, claim(text, MANAGEMENT, view=view), report="RPT000125")
         assert len(result.sentences) == released
     assert result.sentences[0].view == "management"
+
+
+async def test_the_report_itself_is_no_third_party(desk: Desk) -> None:
+    """Scenario: The report itself speaks. A comment of the management stays what it is."""
+    result = await on_report(desk, claim("Fuel costs fell 4%.", VOLUMES, view="third_party"))
+    assert result.sentences[0].view == "firm"
+    text = "Management said that the network can carry 10% more carloads with no new track."
+    result = await on_report(desk, claim(text, MANAGEMENT, view="third_party"), report="RPT000125")
+    assert not result.sentences
 
 
 async def test_a_passage_with_more_than_one_speaker(desk: Desk) -> None:

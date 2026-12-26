@@ -366,6 +366,17 @@ with "No evidence".
   the turn record holds its filter and its hits, only when the gate of the first query fails
 - **AND** a query that does not count is stopped, and a fault of it is not recorded
 
+#### Scenario: The last 12 months pass the gate and hold no answer
+
+- **WHEN** a question on the current view passes the gate on the last 12 months, and the writer
+  finds no answer in these passages
+- **THEN** the query without the clause runs, and the writer gets its passages that are older than
+  the 12 months
+- **AND** an answer from them holds the notice `older_evidence`, and the source line is sent again
+  with the number of the older reports
+- **AND** the turn declines only when these passages give no answer either
+- **AND** the older reports are not read when the checks removed what the writer wrote
+
 #### Scenario: A question on the current view names a company that no list has
 
 - **WHEN** the best passage of the last 12 months does not hold the name, so it is on another company
@@ -623,6 +634,12 @@ block or the hit is not sent, the suggestion is dropped. The record lists the hi
 - **WHEN** a claim with `view: firm` cites a passage whose `view` is `management`
 - **THEN** the sentence is dropped
 - **AND** the same claim with `view: management` passes this part of the check
+
+#### Scenario: The report itself speaks
+
+- **WHEN** a claim with `view: third_party` cites passages whose `view` is `firm`, alone or beside
+  `mixed`, such as a report that argues against a company
+- **THEN** code gives the claim the view `firm`, because the passages say who speaks
 
 #### Scenario: Sources that disagree
 

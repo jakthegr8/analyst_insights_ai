@@ -295,10 +295,14 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         case "B" if len(meant) > 1:
             a.shown.path = "A"
             await _on_reports(a, router, meant)
-        case "A":
-            await _path_a(a, router)
-        case "B":
-            await _path_b(a, router)
+        case "A" | "B":
+            try:
+                await (_path_a if a.shown.path == "A" else _path_b)(a, router)
+            except Declined as none:
+                # The gate passed on the last months, and the writer found no answer in them.
+                if not a.in_window or none.decline.text != texts.text("decline.no_evidence"):
+                    raise
+                await _path_a(a, router, older_only=True)
         case "C1":
             await _path_c1(a, router)
         case "C2":
@@ -555,7 +559,7 @@ async def _source_line(a: Answer, passages: Sequence[Passage]) -> None:
         await a.source_line(templates.looked_up(_companies(a)))
 
 
-async def _path_a(a: Answer, router: RouterOutput | None) -> None:
+async def _path_a(a: Answer, router: RouterOutput | None, *, older_only: bool = False) -> None:
     # Before the search: a notice that the reports are older is not said of the coverage list.
     led = router is not None and await coverage.lead_with_current(a, router)
     question = a.question
@@ -570,8 +574,11 @@ async def _path_a(a: Answer, router: RouterOutput | None) -> None:
             current=router is not None and router.time_intent == "current",
             # The rating scale of a report is a disclosure part as well.
             disclosure=router is not None and router.type in ("disclosure", "rating_scale"),
+            older_only=older_only,
         )
     except RankerDown as down:
+        if older_only:
+            a.shown.source_line = None
         await _source_line(a, down.passages[:5])
         await a.show_passages(down.passages)
         return
@@ -581,6 +588,8 @@ async def _path_a(a: Answer, router: RouterOutput | None) -> None:
     why = led and len(a.company_keys) == 1 and _asks_why_rated(a, router)
     if passages:
         passages = await _with_risks(a, a.question, passages)
+    if older_only:  # the line on the last months gives the number of their reports
+        a.shown.source_line = None
     await _source_line(a, passages)
     unexplained = why and await coverage.say_no_reason(a, a.company_keys[0], passages)
     if not passages:

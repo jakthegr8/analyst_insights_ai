@@ -44,11 +44,11 @@ events of the turn as server-sent events.
 
 ### Requirement: The events of a turn have a fixed order
 
-The stream SHALL send: `status` events, at any place before the last block; at most one
-`source_line`, before the first block; `source` and `block` events, each `source` before the
-first block that cites it; then at most one `decline`; then at most one `suggestions`; then
-`done` with the whole turn. A turn that cannot end in a record ends with `failed` in place of
-`done`. Each event has an `id` that counts from 1.
+The stream SHALL send: `status` events, at any place before the last block; at most two
+`source_line`, before the first block, of which the second replaces the first; `source` and
+`block` events, each `source` before the first block that cites it; then at most one `decline`;
+then at most one `suggestions`; then `done` with the whole turn. A turn that cannot end in a
+record ends with `failed` in place of `done`. Each event has an `id` that counts from 1.
 
 The event is named `failed` and not `error`: the event source of a browser uses `error` for a
 lost connection, and the two must not be mixed up.

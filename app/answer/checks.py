@@ -229,6 +229,10 @@ def _fact_line(a: Answer, fact: Fact) -> str:
 async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
     """Check 4. Raises `Unavailable` when the support model cannot answer."""
     views = {passage["view"] for passage in v.passages}
+    if claim.view == "third_party" and "firm" in views and views <= {"firm", "mixed"}:
+        # The writer takes a report that argues against a company for a third party. The passages
+        # say who speaks: the report itself.
+        claim.view = "firm"
     # A claim that cites facts only has the view null, and a claim with a passage has a view.
     if (claim.view is None) != (not views) or views - {"mixed", claim.view}:
         v.note("support", "view", failed=True)
