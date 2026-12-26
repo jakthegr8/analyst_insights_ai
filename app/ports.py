@@ -1,6 +1,6 @@
 """The adapters in use.
 
-`app/main.py` chooses one adapter for each of the four interfaces of
+`app/main.py` chooses one adapter for each of the five interfaces of
 `contracts/ports.py` and puts them here with `set_ports`. Every other module
 gets them with `ports()` and never imports an adapter (decision D-03).
 """
@@ -8,7 +8,7 @@ gets them with `ports()` and never imports an adapter (decision D-03).
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from contracts.ports import FileStore, Models, Parser, Search
+from contracts.ports import FileStore, Models, Parser, Search, Speech
 
 
 @dataclass(frozen=True)
@@ -17,9 +17,10 @@ class Ports:
     parser: Parser
     search: Search
     models: Models
-    # Interface name to adapter name: files, parser, search, models. For the
+    # Interface name to adapter name: files, parser, search, models, speech. For the
     # `versions.adapters` of a record and the `start` line of the log.
     adapters: Mapping[str, str]
+    speech: Speech | None = None  # None: the browser reads and listens
 
 
 _ports: Ports | None = None

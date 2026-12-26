@@ -116,7 +116,7 @@
             "prompts": { "description": "Prompt name to prompt version, for every prompt the turn used.", "type": "object" },
             "settings_hash": { "description": "SHA-256 of the retrieval and check settings in force.", "type": "string" },
             "models": { "description": "Role to model name and version, for every model the turn called.", "type": "object" },
-            "adapters": { "description": "Interface name to adapter name: files, parser, search, models.", "type": "object" }
+            "adapters": { "description": "Interface name to adapter name: files, parser, search, models, speech.", "type": "object" }
           }
         },
         "timings_ms": { "description": "Step name to milliseconds. Always holds `total`.", "type": "object", "required": ["total"] },

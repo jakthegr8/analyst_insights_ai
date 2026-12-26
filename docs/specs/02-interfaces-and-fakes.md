@@ -1,4 +1,4 @@
-# Specification 02: the four interfaces and their fakes
+# Specification 02: the five interfaces and their fakes
 
 The interfaces: [ports.py](../../contracts/ports.py). Session: S1. The fixture set and the clock
 are made by S0.
@@ -105,6 +105,12 @@ found in `text`. It SHALL apply every filter clause exactly.
 
 - **WHEN** 11 passages of one document version are in the index
 - **THEN** `count` with clauses on that `document_id` and `version` returns 11
+
+### Requirement: Speech can be left out
+
+The interface `Speech` SHALL be optional: with the adapter `none`, or with no name for it, the
+application has no speech service and the browser reads and listens. The fake returns one second of
+silence for every text, and one fixed question for every recording.
 
 ### Requirement: The fake models answer by rule
 

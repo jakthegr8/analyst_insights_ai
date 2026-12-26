@@ -1,4 +1,4 @@
-"""The four interfaces of the common core: files, parser, search and models.
+"""The five interfaces of the common core: files, parser, search, models and speech.
 
 The common core (loading, answering, suggestions, records, accounts, API) calls
 only these interfaces. It never imports an adapter. One adapter per interface
@@ -320,4 +320,34 @@ class Models(Protocol):
 
     async def personal_data(self, text: str) -> PersonalDataResult:
         """Look for personal data in the text and say where each finding is."""
+        ...
+
+
+# --------------------------------------------------------------------------
+# 5. Speech
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Heard:
+    text: str  # "" when the sound holds no speech
+    seconds: float  # the length of the sound: the service bills by it
+
+
+@runtime_checkable
+class Speech(Protocol):
+    """A voice that reads a text, and a recogniser that writes a spoken one.
+
+    An application can run without it: the browser then does both.
+    """
+
+    async def say(self, text: str) -> bytes:
+        """Return the spoken text as MP3."""
+        ...
+
+    async def hear(self, audio: bytes, phrases: Sequence[str] = ()) -> Heard:
+        """Write down a short recording: WebM, MP4 or Ogg, as browsers record it.
+
+        `phrases` are names that the recogniser is to expect.
+        """
         ...

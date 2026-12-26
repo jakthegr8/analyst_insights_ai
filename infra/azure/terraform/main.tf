@@ -56,10 +56,12 @@ locals {
 
   # The settings of the application. No secret: every sign-in is Microsoft Entra ID.
   settings = merge({
-    AIA_ADAPTERS                   = jsonencode({ for port in ["files", "parser", "search", "models"] : port => "azure" })
-    AIA_AZURE_BLOB_URL             = trimsuffix(azurerm_storage_account.main.primary_blob_endpoint, "/")
-    AIA_AZURE_SEARCH_URL           = "https://${azurerm_search_service.main.name}.search.windows.net"
-    AIA_AZURE_AI_URL               = "https://${azurerm_cognitive_account.ai.custom_subdomain_name}.cognitiveservices.azure.com"
+    AIA_ADAPTERS         = jsonencode({ for port in ["files", "parser", "search", "models", "speech"] : port => "azure" })
+    AIA_AZURE_BLOB_URL   = trimsuffix(azurerm_storage_account.main.primary_blob_endpoint, "/")
+    AIA_AZURE_SEARCH_URL = "https://${azurerm_search_service.main.name}.search.windows.net"
+    AIA_AZURE_AI_URL     = "https://${azurerm_cognitive_account.ai.custom_subdomain_name}.cognitiveservices.azure.com"
+    # The voices and the transcription are in Canada Central and not in Canada East.
+    AIA_AZURE_SPEECH_URL           = "https://${try(azurerm_cognitive_account.parser[0], azurerm_cognitive_account.ai).custom_subdomain_name}.cognitiveservices.azure.com"
     AIA_AZURE_DEPLOYMENTS          = jsonencode(var.deployment_of_role)
     AIA_MODEL_PRICES_USD_PER_TOKEN = jsonencode(local.prices)
     }, {

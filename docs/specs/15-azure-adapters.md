@@ -1,6 +1,6 @@
 # Specification 15: the Azure adapters
 
-One adapter for each of the four interfaces of [ports.py](../../contracts/ports.py), for
+One adapter for each of the five interfaces of [ports.py](../../contracts/ports.py), for
 version C of [azure-stack.md](../azure-stack.md). Rules that hold for every adapter:
 [02-interfaces-and-fakes.md](02-interfaces-and-fakes.md). Decision: [contracts.md](../contracts.md),
 D-03.
@@ -14,9 +14,11 @@ it.
 | `Parser` | `azure` | `app/adapters/azure_parser.py` | `ContentUnderstandingParser` | Azure AI Content Understanding of the same Foundry resource as the models, or of one of its own |
 | `Search` | `azure` | `app/adapters/azure_search.py` | `AzureSearch` | Azure AI Search |
 | `Models` | `azure` | `app/adapters/azure_models.py` | `AzureModels` | Models, Prompt Shields and the personal-data check of one Foundry resource |
+| `Speech` | `azure` | `app/adapters/azure_speech.py` | `AzureSpeech` | Azure Speech of a Foundry resource in a region that has the voices and fast transcription |
 
 Settings (environment variables with the prefix `AIA_`): `azure_blob_url`, `azure_search_url`,
-`azure_search_index`, `azure_ai_url`, `azure_parser_url` and `azure_deployments`. They are read
+`azure_search_index`, `azure_ai_url`, `azure_parser_url`, `azure_speech_url`,
+`azure_speech_voice` and `azure_deployments`. They are read
 only when `adapters` names `azure`. `azure_parser_url` is the Foundry resource of the parser when
 the models are on another one, in another region. When it is empty, the parser uses `azure_ai_url`.
 
@@ -24,6 +26,22 @@ The Terraform files of [16-azure-deployment.md](16-azure-deployment.md) create t
 and give the values of these settings.
 
 ## Requirements
+
+### Requirement: Speech is read and written by Azure Speech
+
+`say` SHALL send the text as SSML in `en-CA` with the voice of the settings, with every mark of the
+text escaped, and return the MP3. `hear` SHALL send the recording to fast transcription in `en-CA`
+with the phrases, and return the text and the length. The service keeps neither.
+
+#### Scenario: A text is read
+
+- **WHEN** the text holds a mark of SSML
+- **THEN** the voice reads it as text
+
+#### Scenario: A recording is written down
+
+- **WHEN** a browser sends WebM, MP4 or Ogg
+- **THEN** `hear` returns its words, or an empty text when nobody spoke
 
 ### Requirement: An adapter signs in with Microsoft Entra ID and holds no key
 

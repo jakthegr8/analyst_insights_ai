@@ -430,14 +430,29 @@ recogniser can write a ticker wrongly. Each answered turn and the stored summary
 SHALL have a "Read aloud" control, which reads the label and then the released sentences, with
 no citation numbers, and which stops the reading on a second use.
 
-The microphone SHALL use the language pack of the device when the browser has one: the sound
+The speech service of the server SHALL do both when it has one (`speech` of the session): one
+voice for every user, `azure_speech_voice`, and a recogniser that is given the names and tickers
+of the company list. The browser records one phrase and sends it (`transcribe`). The recording
+ends by itself 1.5 seconds after the last word, after 8 seconds with no speech, or after 30
+seconds, and with the control "Stop listening", which keeps the words. While the server writes,
+the note reads "Writing…". The text of an answer goes to the server and back as sound
+(`readAloud`), in pieces: the first sentence alone, then whole sentences of 300 characters or more,
+so that the voice starts at once. Neither the sound nor the text is stored or logged. Both count for the cost cap of
+the day, and as one event of the limit of 30 a minute. When the server does not answer in 15
+seconds, or refuses, the browser reads and listens until the page loads again.
+
+`shortcut: a level of sound decides that the speaker has ended. In a loud room the recording ends
+with the control, or after 30 seconds.`
+
+With no speech service at the server, the rules of the browser hold. The microphone SHALL then use
+the language pack of the device when the browser has one: the sound
 then stays on the device. A browser with no pack recognises the speech with the service of its
 maker, which gets the sound of the question, and a pack that the browser can get is fetched for
 the next time. One setting, `ON_DEVICE_ONLY` in `core/speech.service.ts`, forbids that service: a
 browser with no pack then shows no microphone control. It is off for the proof of concept. Turn
 it on where a spoken question must not leave the device, because a question can name a
-restricted company. The reader SHALL use a voice of the device only, never a network voice: the
-text of an answer does not leave the device.
+restricted company: the server then hears nothing either. The reader of the browser SHALL use a
+voice of the device only, never a network voice of its maker.
 
 A problem of the microphone shows as a small note at the control, with a ground of its own.
 
@@ -454,6 +469,29 @@ level from the microphone when a real meter is wanted.`
 
 `shortcut: the language is en-US only. Add a choice of language when a user asks questions in
 another one.`
+
+#### Scenario: The server writes the question down
+
+- **WHEN** the server has a speech service, and the user speaks a phrase and stops
+- **THEN** the recording goes to the server only, and its words reach the field
+- **AND** a full stop at the end of the phrase is left out, and the microphone is off
+
+#### Scenario: The voice of the server
+
+- **WHEN** the server has a speech service, and the user chooses "Read aloud"
+- **THEN** the voice of the server reads, and no voice of the device does
+
+#### Scenario: The server has no speech service, or it does not answer
+
+- **WHEN** a call for speech fails
+- **THEN** the voice of the device reads what is left
+- **AND** the microphone shows "The speech service did not answer. Press the microphone and say it
+  again.", and the browser listens the next time
+
+#### Scenario: The limits of speech
+
+- **WHEN** a user makes a 31st call in a minute, or the cost cap of the day is reached
+- **THEN** the reply is 429 with the seconds to wait
 
 #### Scenario: The microphone: the words are recognised on the device
 

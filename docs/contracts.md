@@ -4,7 +4,7 @@ This file is the build contract for the agent team: a technical lead, four senio
 engineer and a security engineer. It covers the common core of Analyst Insights AI: everything
 that is the same whether the application runs on a developer's machine or on Azure.
 
-The common core was built first, against fake stand-ins for four interfaces. The Azure adapters
+The common core was built first, against fake stand-ins for four interfaces (speech came later). The Azure adapters
 ([specs/15-azure-adapters.md](specs/15-azure-adapters.md)) are built too. An adapter changes no
 file of the core.
 
@@ -36,7 +36,7 @@ Rules for the team:
 |---|---|---|
 | D-01 | The server is one Python application: FastAPI, with Pydantic models that match the schemas. The lock file pins every package | One unit to run on a laptop and on one App Service plan |
 | D-02 | The web front end is Angular 19.2 with NgModules, hash routing and template-driven forms, as [architecture.md](architecture.md), section 1a, gives it. The Python application serves the static build | It follows the front-end stack of the reference product |
-| D-03 | The core calls the outside world only through the four interfaces of [ports.py](../contracts/ports.py): files, parser, search, models. Only `app/main.py` and `app/adapters/` name an adapter. A test fails the build if any other module imports one | The move to Azure then changes adapters only |
+| D-03 | The core calls the outside world only through the five interfaces of [ports.py](../contracts/ports.py): files, parser, search, models, speech. Only `app/main.py` and `app/adapters/` name an adapter. A test fails the build if any other module imports one | The move to Azure then changes adapters only |
 | D-04 | The core has no database. Lists, catalogue, report boxes and accounts are files, read through the file interface and held in memory. Each turn is one record file | Version C has no database ([azure-stack.md](azure-stack.md), section 8). Versions A and B replace the file reads behind the same functions |
 | D-05 | The policy snapshot is built from the list files. Every 10 seconds the application compares the files' entity tags and rebuilds the snapshot when one changed. A snapshot that could not be confirmed for 60 seconds declines every question. The snapshot holds the rows of the restricted list with their periods. Whether a row applies is decided at each use, with the clock | The restricted list must act within 60 seconds. A restriction with a start time acts at that time, with no file change. No restart is needed |
 | D-06 | Sessions are held in the memory of the application. A restart signs everyone out | Version C runs one instance. `shortcut: one instance only; move sessions to a shared store before a second instance runs` |
@@ -59,7 +59,7 @@ Rules for the team:
 
 ```text
 contracts/            the contract (a Python package; read-only for developers)
-  ports.py            the four interfaces
+  ports.py            the five interfaces
   openapi.yaml        the HTTP API
   schemas/            data formats
 app/
@@ -67,7 +67,7 @@ app/
   settings.py         tunable values and pattern lists
   texts.py            fixed texts
   clock.py            the only reader of the system clock
-  adapters/           fake, local and Azure adapters of the four interfaces; SharePoint copy tool
+  adapters/           fake, local and Azure adapters of the five interfaces; SharePoint copy tool
   auth/               accounts, passwords, sessions, request guards
   policy/             the policy snapshot
   facts/              lists, catalogue, report boxes, the lookups on them, type-ahead
@@ -87,7 +87,7 @@ infra/                the Azure deployment: Terraform files and the deploy scrip
 docs/                 this contract, the specifications, the design documents
 ```
 
-## 4. The four interfaces
+## 4. The five interfaces
 
 Full text: [ports.py](../contracts/ports.py). Requirements and the behaviour of the fakes:
 [specs/02-interfaces-and-fakes.md](specs/02-interfaces-and-fakes.md).
@@ -98,8 +98,9 @@ Full text: [ports.py](../contracts/ports.py). Requirements and the behaviour of 
 | `Parser` | `parse(pdf)` gives elements in reading order | Reads the parsed elements of a sample report from `fixtures/parsed/` | A local PDF parser. Content Understanding |
 | `Search` | `ensure_index`, `upsert`, `delete`, `count`, `query` | In memory: keyword overlap, cosine on vectors, reciprocal rank fusion, a ranker score from 0 to 4 | A local engine. Azure AI Search |
 | `Models` | `embed`, `count_tokens`, `structured`, `stream_items`, `support`, `shield`, `personal_data` | Rule-based replies, with canned replies from `fixtures/models/` first | Local models. Foundry deployments |
+| `Speech` | `say`, `hear`. It can be left out: the browser then does both | One second of silence, one fixed question | Azure Speech |
 
-The four Azure adapters of the last column are built. The local adapters of parser, search and
+The five Azure adapters of the last column are built. The local adapters of parser, search and
 models are not.
 
 Prompts. The instructions of a call are its system prompt: a file in `app/prompts/` with a

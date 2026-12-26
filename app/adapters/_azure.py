@@ -149,6 +149,7 @@ class AiRest:
         json: Any = None,
         content: bytes | None = None,
         content_type: str | None = None,
+        headers: Mapping[str, str] | None = None,
         timeout_s: float = 30.0,
         reads: bool = False,
     ) -> Reply:
@@ -162,9 +163,9 @@ class AiRest:
             # The token of the resource goes to no other host.
             raise ValueError("The path is not a route of the resource")
         url = path if path.startswith(f"{self._base}/") else f"{self._base}{path}"
-        headers = {"Content-Type": content_type} if content_type else None
+        sent = {**(headers or {}), **({"Content-Type": content_type} if content_type else {})}
         request = HttpRequest(
-            method, url, params=dict(params or {}), json=json, content=content, headers=headers
+            method, url, params=dict(params or {}), json=json, content=content, headers=sent
         )
         try:
             response = await self._client.send_request(

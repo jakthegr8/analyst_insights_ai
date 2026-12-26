@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { AnswerModule } from './answer.module';
@@ -12,7 +13,8 @@ describe('aia-turn: the hint of a view tag', () => {
   ];
 
   function show(...blocks: ReturnType<typeof block>[]): void {
-    TestBed.configureTestingModule({ imports: [AnswerModule] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient()], imports: [AnswerModule] });
     const fixture = TestBed.createComponent(TurnComponent);
     fixture.componentRef.setInput('turn', turn({ blocks }));
     page = fixture.nativeElement;

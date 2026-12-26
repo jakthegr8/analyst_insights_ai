@@ -46,6 +46,10 @@ RATE_LIMITED: Responses = {
     }
 }
 
+UNAVAILABLE: Responses = {
+    503: {"model": Error, "description": "A service did not answer. Code `service_problem`."}
+}
+
 
 def error_response(
     status: int, code: ErrorCode, headers: Mapping[str, str] | None = None

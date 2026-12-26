@@ -1,5 +1,17 @@
 import { inject, Injectable, NgZone } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import {
+  BehaviorSubject,
+  concatMap,
+  from,
+  Observable,
+  Subscription,
+  switchMap,
+  timeout,
+  timer,
+} from 'rxjs';
+
+import { ApiService } from './api.service';
+import { SessionService } from './session.service';
 
 // shortcut: one language, upgrade when a user asks questions in another one.
 const LANGUAGE = 'en-US';
@@ -22,8 +34,39 @@ export function joinSpelled(words: string): string {
  */
 const ON_DEVICE_ONLY = false;
 
-/** Why the microphone gave no words. */
-export type ListenProblem = 'blocked' | 'no_language' | 'no_service' | 'failed';
+/** Why the microphone gave no words. `again`: the server did not answer, the browser is next. */
+export type ListenProblem = 'again' | 'blocked' | 'no_language' | 'no_service' | 'failed';
+
+/** The longest wait for the server: then the browser reads or listens. */
+const SERVER_WAIT_MS = 15_000;
+/** A recording ends after this much silence behind speech, with no speech at all, or at last. */
+const QUIET_MS = 1500;
+const NO_SPEECH_MS = 8000;
+const LONGEST_MS = 30_000;
+/**
+ * The level of sound that is speech, and the share of the loudest speech that still is.
+ * shortcut: in a loud room the recording ends only with the button, or after 30 seconds: take a
+ * real detector of speech when users report it.
+ */
+const LOUD = 0.02;
+const LOUD_SHARE = 0.15;
+
+/**
+ * The first sentence alone, then whole sentences of 300 characters or more together: the voice
+ * starts after one short call, and the next sound is there before the last one ends.
+ */
+export function inPieces(text: string): string[] {
+  const pieces: string[] = [];
+  let piece = '';
+  for (const word of text.trim().split(/\s+/)) {
+    piece = piece ? `${piece} ${word}` : word;
+    if (/[.!?]$/.test(word) && piece.length >= (pieces.length ? 300 : 20)) {
+      pieces.push(piece);
+      piece = '';
+    }
+  }
+  return piece ? [...pieces, piece] : pieces;
+}
 
 /** The parts of the speech recognition of the browser that this service uses. */
 interface Recognition {
@@ -53,9 +96,10 @@ function recognitionType(): RecognitionType | undefined {
 }
 
 /**
- * Speech in the browser: the microphone writes a question, and a voice reads an answer.
+ * Speech: the microphone writes a question, and a voice reads an answer. The speech service of the
+ * server does both when it has one. When it has none, or did not answer, the browser does.
  *
- * The microphone uses the language pack of the device when the browser has one. With none, the
+ * In the browser, the microphone uses the language pack of the device when the browser has one. With none, the
  * browser recognises the speech with the service of its maker, unless `onDeviceOnly` is set.
  * The reader stays on the device: a network voice would send the text of an answer away, so a
  * device with no voice of its own reads nothing.
@@ -65,6 +109,16 @@ export class SpeechService {
   private readonly zone = inject(NgZone);
   private readonly reader = new BehaviorSubject<object | null>(null);
 
+  private readonly api = inject(ApiService);
+  private readonly session = inject(SessionService);
+  /** The server did not answer: the browser reads and listens until the page loads again. */
+  private serverFailed = false;
+  private player?: AudioContext;
+  private sources: AudioBufferSourceNode[] = [];
+  private fetching = Subscription.EMPTY;
+  /** Ends the recording that runs, and has it written down. */
+  private finishRecording: (() => void) | null = null;
+
   /** A spoken question must not leave the device. */
   onDeviceOnly = ON_DEVICE_ONLY;
 
@@ -73,24 +127,149 @@ export class SpeechService {
 
   constructor() {
     // A browser loads its voices after the first question for them.
-    if (this.canRead) speechSynthesis.getVoices();
+    if ('speechSynthesis' in window) speechSynthesis.getVoices();
   }
 
-  /** The browser can recognise speech: on the device, when `onDeviceOnly` is set. */
+  private get serverSpeaks(): boolean {
+    return !!this.session.state?.speech && !this.serverFailed && 'AudioContext' in window;
+  }
+
+  private get serverListens(): boolean {
+    return (
+      !!this.session.state?.speech &&
+      !this.onDeviceOnly &&
+      !!navigator.mediaDevices &&
+      'MediaRecorder' in window &&
+      // A browser with no recogniser of its own tries the server again.
+      (!this.serverFailed || !recognitionType())
+    );
+  }
+
+  /** The microphone can write: with the server, or with the browser (`onDeviceOnly`: only there). */
   get canListen(): boolean {
+    if (this.serverListens) return true;
     const type = recognitionType();
     return !!type && (!this.onDeviceOnly || (!!type.available && !!type.install));
   }
 
   get canRead(): boolean {
-    return 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+    return (
+      this.serverSpeaks || ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window)
+    );
   }
 
   /**
    * Listens for one phrase and gives its words. Completes when the browser stops listening,
    * and fails with a `ListenProblem`. The end of the subscription ends the listening.
+   * `writing` is called when a recording has ended and the server writes it down.
    */
-  listen(): Observable<string> {
+  listen(writing: () => void = () => undefined): Observable<string> {
+    return this.serverListens ? this.record(writing) : this.recognise();
+  }
+
+  /** Ends the recording and keeps its words. `false`: nothing records, so there is none to keep. */
+  finish(): boolean {
+    this.finishRecording?.();
+    return !!this.finishRecording;
+  }
+
+  /** Records one phrase, and has the server write it down. */
+  private record(writing: () => void): Observable<string> {
+    return new Observable<string>((out) => {
+      let left = false;
+      let release = (): void => undefined;
+      let request = Subscription.EMPTY;
+      const fail = (problem: ListenProblem) => this.zone.run(() => out.error(problem));
+
+      const start = (stream: MediaStream) => {
+        const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32_000 });
+        const parts: Blob[] = [];
+        const input = sound.createMediaStreamSource(stream);
+        const meter = sound.createAnalyser();
+        input.connect(meter);
+        const wave = new Float32Array(meter.fftSize);
+        const began = performance.now();
+        let loudest = 0;
+        let lastLoud = 0;
+
+        const finish = () => recorder.state !== 'inactive' && recorder.stop();
+        const watch = setInterval(() => {
+          meter.getFloatTimeDomainData(wave);
+          const level = Math.sqrt(wave.reduce((sum, at) => sum + at * at, 0) / wave.length);
+          const now = performance.now();
+          loudest = Math.max(loudest, level);
+          if (level > Math.max(LOUD, loudest * LOUD_SHARE)) lastLoud = now;
+          if (!lastLoud && now - began > NO_SPEECH_MS) {
+            // Nobody spoke: nothing is sent.
+            this.zone.run(() => out.complete());
+          } else if ((lastLoud && now - lastLoud > QUIET_MS) || now - began > LONGEST_MS) finish();
+        }, 100);
+        release = () => {
+          clearInterval(watch);
+          input.disconnect();
+          for (const track of stream.getTracks()) track.stop(); // the browser's red dot goes
+          this.finishRecording = null;
+        };
+        recorder.ondataavailable = ({ data }) => parts.push(data);
+        recorder.onstop = () => {
+          if (left) return;
+          release();
+          this.zone.run(() => {
+            writing();
+            request = this.api
+              .transcribe(new Blob(parts, { type: recorder.mimeType || 'audio/webm' }))
+              .pipe(timeout(SERVER_WAIT_MS))
+              .subscribe({
+                next: ({ text }) => {
+                  // The recogniser ends a phrase as a sentence. A topic has no full stop.
+                  const words = joinSpelled(text.trim().replace(/\.$/, ''));
+                  if (words) out.next(words);
+                  out.complete();
+                },
+                error: () => {
+                  this.serverFailed = true;
+                  out.error('again');
+                },
+              });
+          });
+        };
+        this.finishRecording = finish;
+        recorder.start();
+      };
+
+      // In the click itself: a browser lets a page work with sound only then.
+      const sound = this.audio();
+      this.zone.runOutsideAngular(() =>
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(
+          (stream) => {
+            if (left) return stream.getTracks().forEach((track) => track.stop());
+            try {
+              start(stream);
+            } catch {
+              release();
+              stream.getTracks().forEach((track) => track.stop());
+              fail('failed');
+            }
+          },
+          (error: DOMException) => fail(error.name === 'NotAllowedError' ? 'blocked' : 'failed'),
+        ),
+      );
+      return () => {
+        left = true;
+        release();
+        request.unsubscribe();
+      };
+    });
+  }
+
+  /** The one player of the page. It starts in a click, and stays allowed to play after it. */
+  private audio(): AudioContext {
+    this.player ??= new AudioContext();
+    void this.player.resume();
+    return this.player;
+  }
+
+  private recognise(): Observable<string> {
     return new Observable<string>((out) => {
       const type = recognitionType();
       let recognition: Recognition | undefined;
@@ -131,9 +310,57 @@ export class SpeechService {
     });
   }
 
-  /** Reads the text with a voice of the device. `false`: the device has none. */
-  read(text: string, by: object): boolean {
+  /** Reads the text. `noVoice` is called when neither the server nor the device can. */
+  read(text: string, by: object, noVoice: () => void = () => undefined): void {
     this.stop();
+    if (!this.serverSpeaks) {
+      if (!this.readOnDevice(text, by)) noVoice();
+      return;
+    }
+    const player = this.audio();
+    this.reader.next(by);
+    const pieces = inPieces(text);
+    let read = 0;
+    let ends = 0; // when the sound that was given to the player ends, by its clock
+    this.fetching = from(pieces)
+      .pipe(
+        concatMap((piece) =>
+          this.api.readAloud(piece).pipe(
+            timeout(SERVER_WAIT_MS),
+            switchMap((sound) => player.decodeAudioData(sound)),
+          ),
+        ),
+      )
+      .subscribe({
+        next: (sound) => {
+          const source = player.createBufferSource();
+          source.buffer = sound;
+          source.connect(player.destination);
+          const starts = Math.max(player.currentTime, ends);
+          ends = starts + sound.duration;
+          source.start(starts);
+          this.sources.push(source);
+          read += 1;
+          if (read < pieces.length) return;
+          source.onended = () =>
+            this.zone.run(() => this.sources.includes(source) && this.reader.next(null));
+        },
+        error: () => {
+          this.serverFailed = true;
+          // The device reads what is left, after the sound that plays now.
+          const rest = pieces.slice(read).join(' ');
+          this.fetching = timer(Math.max(0, ends - player.currentTime) * 1000).subscribe(() => {
+            if (this.readOnDevice(rest, by)) return;
+            this.reader.next(null);
+            noVoice();
+          });
+        },
+      });
+  }
+
+  /** Reads with a voice of the device. `false`: the device has none. */
+  private readOnDevice(text: string, by: object): boolean {
+    if (!('speechSynthesis' in window)) return false;
     const voices = speechSynthesis.getVoices().filter((voice) => voice.localService);
     // The voice that the user set for the device, when it speaks English: the first English
     // voice of a list can be a novelty voice.
@@ -159,8 +386,11 @@ export class SpeechService {
   }
 
   stop(): void {
-    if (!this.canRead) return;
-    speechSynthesis.cancel();
+    this.fetching.unsubscribe();
+    const playing = this.sources;
+    this.sources = [];
+    for (const source of playing) source.stop();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
     this.reader.next(null);
   }
 

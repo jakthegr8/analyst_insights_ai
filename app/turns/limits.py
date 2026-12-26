@@ -14,7 +14,7 @@ from app import clock
 from app.log import log
 from app.settings import settings
 
-EVENTS_PER_MINUTE = 30  # feedback, copy and later suggestions together, for each user
+EVENTS_PER_MINUTE = 30  # feedback, copy, later suggestions and speech together, for each user
 _MINUTE = timedelta(minutes=1)
 
 _accepted: dict[str, list[datetime]] = {}  # user key to the times of the accepted turns
@@ -65,11 +65,23 @@ def take_event(user_key: str) -> int | None:
     return wait_s
 
 
+def _to_midnight(now: datetime) -> int:
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return math.ceil((midnight + timedelta(days=1) - now).total_seconds())
+
+
+def take_speech(user_key: str) -> int | None:
+    """Count one reading or one recording. None when it is accepted, otherwise the wait."""
+    if spent_today() >= settings.cost_cap_usd_per_day:
+        return _to_midnight(clock.now())
+    return take_event(user_key)
+
+
 def take_turn(user_key: str) -> int | None:
     """Count one turn of the user. None when it is accepted, otherwise the seconds to wait."""
     now = clock.now()
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    to_midnight = math.ceil((midnight + timedelta(days=1) - now).total_seconds())
+    to_midnight = _to_midnight(now)
     if spent_today() >= settings.cost_cap_usd_per_day:
         return to_midnight
 

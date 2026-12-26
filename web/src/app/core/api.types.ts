@@ -33,6 +33,7 @@ export type SignInRequest = Schemas['SignInRequest'];
 export type PasswordChangeRequest = Schemas['PasswordChangeRequest'];
 export type User = Schemas['User'];
 export type SessionState = Schemas['SessionState'];
+export type Transcription = Schemas['Transcription'];
 
 // Turns
 export type TurnRequest = Schemas['TurnRequest'];

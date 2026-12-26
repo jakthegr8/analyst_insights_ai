@@ -22,6 +22,7 @@ import {
   SignInRequest,
   StarterList,
   StartersQuery,
+  Transcription,
   Turn,
   TurnAccepted,
   TurnRequest,
@@ -105,6 +106,15 @@ export class ApiService {
   /** For the user it is gone. The records of the firm are kept. */
   deleteConversation(conversationId: string): Observable<void> {
     return this.http.delete<void>(`/api/conversations/${encodeURIComponent(conversationId)}`);
+  }
+
+  /** The text as sound, for an `AudioContext`. */
+  readAloud(text: string): Observable<ArrayBuffer> {
+    return this.http.post('/api/speech', { text }, { responseType: 'arraybuffer' });
+  }
+
+  transcribe(audio: Blob): Observable<Transcription> {
+    return this.http.post<Transcription>('/api/speech/transcription', audio);
   }
 
   listStarters(query: StartersQuery): Observable<StarterList> {

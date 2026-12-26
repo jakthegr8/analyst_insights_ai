@@ -55,6 +55,7 @@ def test_a_correct_sign_in(
         "must_change_password": False,
         "expires_at": "2025-09-26T17:00:00Z",
         "report_count": 0,
+        "speech": False,
     }
     session, xsrf = reply.headers.get_list("set-cookie")
     assert re.fullmatch(

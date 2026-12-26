@@ -342,6 +342,54 @@ paths:
         "401": { $ref: "#/components/responses/NotSignedIn" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/Invalid" }
+  /api/speech:
+    post:
+      tags: [support]
+      operationId: readAloud
+      summary: >
+        The text as sound. Neither is stored. 404 when the server has no speech
+        service. Counts for the cost cap of the day and as one event a minute.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SpeechRequest" }
+      responses:
+        "200":
+          description: The spoken text.
+          content:
+            audio/mpeg:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/speech/transcription:
+    post:
+      tags: [support]
+      operationId: transcribe
+      summary: >
+        The words of a short recording, of at most 1 MiB. Neither is stored, and
+        nothing is asked. The limits are those of `readAloud`.
+      requestBody:
+        required: true
+        content:
+          audio/*:
+            schema: { type: string, format: binary, minLength: 1 }
+      responses:
+        "200":
+          description: What was said.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transcription" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/companies:
     get:
       tags: [support]
@@ -625,6 +673,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: A service did not answer. Code `service_problem`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     RateLimited:
       description: >
         Too many requests. Code `rate_limited`. For `createTurn`: more than 10
@@ -683,17 +736,35 @@ components:
     SessionState:
       type: object
       additionalProperties: false
-      required: [user, must_change_password, expires_at, report_count]
+      required: [user, must_change_password, expires_at, report_count, speech]
       properties:
         user: { $ref: "#/components/schemas/User" }
         must_change_password: { type: boolean }
         expires_at: { type: string, description: When the session ends at the latest. }
         report_count: { type: integer, minimum: 0, description: Live reports that the user may read. Shown on the scope control. }
+        speech: { type: boolean, description: The server reads aloud and writes down speech. False - the browser does both. }
       examples:
         - user: { user_key: u_3f9a2c7d1b, display_name: Analyst A, role: analyst, side: sell, analyst_key: an_01 }
           must_change_password: false
           expires_at: "2025-09-26T17:00:00Z"
           report_count: 208
+          speech: true
+    SpeechRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 5000 }
+      examples:
+        - text: The rating is unchanged.
+    Transcription:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, description: What was said. Empty when the sound holds no speech. }
+      examples:
+        - text: What drives grain carloads at ZZRL?
     TurnRequest:
       type: object
       additionalProperties: false

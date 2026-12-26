@@ -74,7 +74,10 @@ def _operations(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 request = _resolve(document, operation["requestBody"])
                 body = {
                     "required": request.get("required", False),
-                    "fields": _shape(document, request["content"]["application/json"]["schema"]),
+                    "fields": {
+                        kind: _shape(document, value["schema"])
+                        for kind, value in request["content"].items()
+                    },
                 }
             responses = {}
             for code, response in operation["responses"].items():

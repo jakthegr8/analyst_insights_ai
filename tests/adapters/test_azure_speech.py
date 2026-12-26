@@ -1,0 +1,58 @@
+"""The speech adapter on Azure Speech (docs/specs/15-azure-adapters.md). No test calls it."""
+
+import json
+from typing import Any
+
+import pytest
+
+from app.adapters._azure import Reply
+from app.adapters.azure_speech import AzureSpeech
+from contracts.ports import Heard, Unavailable
+
+
+def serve(monkeypatch: pytest.MonkeyPatch, reply: Reply) -> tuple[AzureSpeech, list[Any]]:
+    speech = AzureSpeech("https://speech.example", "en-CA-ClaraNeural")
+    calls: list[Any] = []
+
+    async def call(method: str, path: str, **options: Any) -> Reply:
+        calls.append((method, path, options))
+        return reply
+
+    monkeypatch.setattr(speech._rest, "call", call)
+    return speech, calls
+
+
+async def test_a_text_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scenario: A text is read. A mark of the text stays text: it is no command to the voice."""
+    speech, calls = serve(monkeypatch, Reply(200, {}, None, b"mp3"))
+    assert await speech.say('R&D <break time="9s"/> rose') == b"mp3"
+    ((method, path, options),) = calls
+    assert (method, path) == ("POST", "/tts/cognitiveservices/v1")
+    ssml = options["content"].decode()
+    assert 'xml:lang="en-CA"' in ssml and '<voice name="en-CA-ClaraNeural">' in ssml
+    assert "R&amp;D &lt;break" in ssml and "<break" not in ssml
+    assert options["headers"] == {"X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3"}
+
+
+async def test_a_recording_is_written_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scenario: A recording is written down."""
+    body = {"durationMilliseconds": 4400, "combinedPhrases": [{"text": "Rating on ZZRL?"}]}
+    speech, calls = serve(monkeypatch, Reply(200, {}, body, b""))
+    assert await speech.hear(b"\x00sound\r\n", ["ZZRL"]) == Heard("Rating on ZZRL?", 4.4)
+    options = calls[0][2]
+    edge = options["content_type"].partition("boundary=")[2]
+    _, first, second, end = options["content"].split(b"--" + edge.encode())
+    definition = json.loads(first.partition(b"\r\n\r\n")[2])
+    assert definition == {"locales": ["en-CA"], "phraseList": {"phrases": ["ZZRL"]}}
+    assert second.partition(b"\r\n\r\n")[2] == b"\x00sound\r\n\r\n"
+    assert end == b"--\r\n"
+
+    silent = Reply(200, {}, {"durationMilliseconds": 900, "combinedPhrases": [{"text": ""}]}, b"")
+    assert await serve(monkeypatch, silent)[0].hear(b"x") == Heard("", 0.9)
+
+
+@pytest.mark.parametrize("reply", [Reply(400, {}, {}, b""), Reply(200, {}, {}, b"")])
+async def test_a_fault_of_the_speech_service(monkeypatch: pytest.MonkeyPatch, reply: Reply) -> None:
+    speech, _ = serve(monkeypatch, reply)
+    with pytest.raises(Unavailable):
+        await speech.hear(b"x")

@@ -80,6 +80,8 @@ API_MODELS: dict[str, type[Model] | None] = {
     "PasswordChangeRequest": api.PasswordChangeRequest,
     "User": api.User,
     "SessionState": api.SessionState,
+    "SpeechRequest": api.SpeechRequest,
+    "Transcription": api.Transcription,
     "TurnRequest": api.TurnRequest,
     "TurnAccepted": api.TurnAccepted,
     "FeedbackRequest": api.FeedbackRequest,

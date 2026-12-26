@@ -23,6 +23,7 @@ from app.log import log
 from app.models.api import Error, PasswordChangeRequest, SessionState, SignInRequest, User
 from app.models.base import Role
 from app.policy.snapshot import SnapshotStale, current_snapshot
+from app.ports import ports
 from app.settings import settings
 
 router = APIRouter(prefix="/api/session", tags=["session"])
@@ -42,6 +43,7 @@ async def _state(session: sessions.Session) -> SessionState:
         must_change_password=session.must_change_password,
         expires_at=clock.to_text(session.ends_at()),
         report_count=await _report_count(session.user.role),
+        speech=ports().speech is not None,
     )
 
 

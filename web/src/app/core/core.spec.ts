@@ -215,6 +215,8 @@ describe('The shell and the session', () => {
       [api.listConversations(), 'GET', '/api/conversations'],
       [api.getConversation('c1'), 'GET', '/api/conversations/c1'],
       [api.deleteConversation('c1'), 'DELETE', '/api/conversations/c1'],
+      [api.readAloud('A text.'), 'POST', '/api/speech'],
+      [api.transcribe(new Blob(['x'], { type: 'audio/webm' })), 'POST', '/api/speech/transcription'],
       [api.listStarters({ screen: 'ask' }), 'GET', '/api/starters?screen=ask'],
       [api.searchCompanies('a&b'), 'GET', '/api/companies?q=a%26b'],
       [

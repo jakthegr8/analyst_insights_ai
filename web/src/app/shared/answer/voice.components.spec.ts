@@ -9,13 +9,15 @@ import { MicComponent, ReadAloudComponent } from './voice.components';
 
 describe('The voice buttons', () => {
   let heard: Subject<string>;
+  let writing: () => void;
   let reader: BehaviorSubject<object | null>;
   let speech: {
     canListen: boolean;
     canRead: boolean;
     hasVoice: boolean;
     reading$: BehaviorSubject<object | null>;
-    listen: () => Subject<string>;
+    listen: (writing: () => void) => Subject<string>;
+    finish: jasmine.Spy;
     read: jasmine.Spy;
     stop: jasmine.Spy;
   };
@@ -31,10 +33,14 @@ describe('The voice buttons', () => {
       canRead: true,
       hasVoice: true,
       reading$: reader,
-      listen: () => (heard = new Subject<string>()),
-      read: jasmine.createSpy('read').and.callFake((_text: string, by: object) => {
+      listen: (called) => {
+        writing = called;
+        return (heard = new Subject<string>());
+      },
+      finish: jasmine.createSpy('finish').and.returnValue(false),
+      read: jasmine.createSpy('read').and.callFake((_text: string, by: object, noVoice: () => void) => {
         if (speech.hasVoice) reader.next(by);
-        return speech.hasVoice;
+        else noVoice();
       }),
       stop: jasmine.createSpy('stop').and.callFake(() => reader.next(null)),
     };
@@ -174,6 +180,24 @@ describe('The voice buttons', () => {
     expect(note.getBoundingClientRect().width).toBeGreaterThan(40);
   });
 
+  it('A second use of the control keeps the recording: "Writing…" until its words come', () => {
+    const { fixture, root, words, click } = mic();
+    speech.finish.and.callFake(() => {
+      writing();
+      return true;
+    });
+    click();
+    click();
+    expect(heard.observed).toBeTrue();
+    expect(text(root, 'mic-status')).toBe('Writing…');
+    expect(part(root, 'mic')!.classList).not.toContain('on');
+    heard.next('rating on ZZRL');
+    heard.complete();
+    fixture.detectChanges();
+    expect(words).toEqual(['rating on ZZRL']);
+    expect(text(root, 'mic-status')).toBe('');
+  });
+
   it('The microphone is blocked: a fixed text', () => {
     const { fixture, root, click } = mic();
     click();
@@ -201,6 +225,7 @@ describe('The voice buttons', () => {
     expect(speech.read).toHaveBeenCalledOnceWith(
       'The target is $36.00.',
       fixture.componentInstance,
+      jasmine.any(Function),
     );
     expect(text(root, 'read-aloud')).toBe('Stop reading');
     expect(part(root, 'read-aloud')!.classList).toContain('on');

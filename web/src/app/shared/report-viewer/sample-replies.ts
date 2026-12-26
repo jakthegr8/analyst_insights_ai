@@ -34,6 +34,7 @@ export const SESSION: SessionState = {
   must_change_password: false,
   expires_at: '2025-09-26T17:00:00Z',
   report_count: 10,
+  speech: false,
 };
 
 export const REPORT: ReportDetail = {

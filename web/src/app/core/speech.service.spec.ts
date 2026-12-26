@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
-import { joinSpelled, SpeechService } from './speech.service';
+import { NEVER, of, throwError } from 'rxjs';
+
+import { ApiService } from './api.service';
+import { SessionService } from './session.service';
+import { inPieces, joinSpelled, SpeechService } from './speech.service';
 
 interface Result {
   isFinal: boolean;
@@ -75,6 +79,8 @@ describe('SpeechService', () => {
     utterance: browser['SpeechSynthesisUtterance'],
   };
   let said: FakeUtterance[];
+  let session: { state: { speech: boolean } };
+  let api: { transcribe: jasmine.Spy; readAloud: jasmine.Spy };
   let voices: SpeechSynthesisVoice[];
 
   /** What a subscriber of `listen` gets. */
@@ -92,6 +98,14 @@ describe('SpeechService', () => {
   const settle = () => new Promise((done) => setTimeout(done));
 
   beforeEach(() => {
+    session = { state: { speech: false } };
+    api = { transcribe: jasmine.createSpy(), readAloud: jasmine.createSpy() };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SessionService, useValue: session },
+        { provide: ApiService, useValue: api },
+      ],
+    });
     Object.assign(FakeRecognition, {
       state: 'available',
       asked: [],
@@ -222,7 +236,7 @@ describe('SpeechService', () => {
 
   it('Read aloud: a voice of the device, in the language of the answers', () => {
     const service = TestBed.inject(SpeechService);
-    expect(service.read('The target is $36.00.', {})).toBeTrue();
+    service.read('The target is $36.00.', {});
     expect(said.map(({ text, voice: by }) => [text, (by as SpeechSynthesisVoice).name])).toEqual([
       ['The target is $36.00.', 'Local'],
     ]);
@@ -245,7 +259,9 @@ describe('SpeechService', () => {
     let reader: object | null = {};
     const service = TestBed.inject(SpeechService);
     service.reading$.subscribe((by) => (reader = by));
-    expect(service.read('The target is $36.00.', {})).toBeFalse();
+    const noVoice = jasmine.createSpy();
+    service.read('The target is $36.00.', {}, noVoice);
+    expect(noVoice).toHaveBeenCalledTimes(1);
     expect(said).toEqual([]);
     expect(reader).toBeNull();
   });
@@ -264,5 +280,178 @@ describe('SpeechService', () => {
     expect(reader!).toBe(second);
     said[1].onend?.();
     expect(reader).toBeNull();
+  });
+
+  // --- With the speech service of the server ---------------------------------
+
+  /** A tone or silence in the place of the microphone. The recorder is that of the browser. */
+  function microphone(loud: boolean): MediaStream {
+    const context = new AudioContext();
+    const tone = context.createOscillator();
+    const volume = context.createGain();
+    volume.gain.value = loud ? 0.5 : 0;
+    const out = context.createMediaStreamDestination();
+    tone.connect(volume).connect(out);
+    tone.start();
+    spyOn(navigator.mediaDevices, 'getUserMedia').and.resolveTo(out.stream);
+    return out.stream;
+  }
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  /** A quarter of a second of silence, as a WAV file. */
+  function wav(): ArrayBuffer {
+    const [rate, samples] = [8000, 2000];
+    const view = new DataView(new ArrayBuffer(44 + samples * 2));
+    const word = (at: number, name: string) =>
+      [...name].forEach((letter, i) => view.setUint8(at + i, letter.charCodeAt(0)));
+    word(0, 'RIFF');
+    view.setUint32(4, 36 + samples * 2, true);
+    word(8, 'WAVEfmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    word(36, 'data');
+    view.setUint32(40, samples * 2, true);
+    return view.buffer;
+  }
+
+  it('The server writes the question down: a recording goes to it, and no browser service hears it', async () => {
+    session.state.speech = true;
+    const stream = microphone(true);
+    api.transcribe.and.returnValue(of({ text: 'Rating on z z r l.' }));
+    const service = TestBed.inject(SpeechService);
+    expect(service.finish()).toBeFalse();
+    const { got } = listen(service);
+    await wait(300);
+    expect(service.finish()).toBeTrue();
+    await wait(200);
+    const sent = api.transcribe.calls.mostRecent().args[0] as Blob;
+    expect(sent.type).toContain('audio/');
+    expect(sent.size).toBeGreaterThan(0);
+    expect([got.words, got.ended]).toEqual([['Rating on ZZRL'], true]);
+    expect(stream.getTracks()[0].readyState).toBe('ended');
+    expect(FakeRecognition.last).toBeNull();
+  });
+
+  it('A user who leaves while it records: nothing is sent, and the microphone is off', async () => {
+    session.state.speech = true;
+    const stream = microphone(true);
+    const { hearing } = listen(TestBed.inject(SpeechService));
+    await wait(200);
+    hearing.unsubscribe();
+    await wait(200);
+    expect(api.transcribe).not.toHaveBeenCalled();
+    expect(stream.getTracks()[0].readyState).toBe('ended');
+  });
+
+  it('The server does not answer: the browser listens the next time', async () => {
+    session.state.speech = true;
+    microphone(true);
+    api.transcribe.and.returnValue(throwError(() => new Error('503')));
+    const service = TestBed.inject(SpeechService);
+    const { got } = listen(service);
+    await wait(200);
+    service.finish();
+    await wait(200);
+    expect(got.problem).toBe('again');
+    listen(service);
+    await settle();
+    expect(FakeRecognition.last!.started).toBeTrue();
+  });
+
+  it('The microphone is blocked for a recording: the listening fails', async () => {
+    session.state.speech = true;
+    spyOn(navigator.mediaDevices, 'getUserMedia').and.rejectWith(
+      new DOMException('no', 'NotAllowedError'),
+    );
+    const { got } = listen(TestBed.inject(SpeechService));
+    await settle();
+    expect(got.problem).toBe('blocked');
+  });
+
+  it('A question must not leave the device: the server hears nothing', () => {
+    session.state.speech = true;
+    const service = TestBed.inject(SpeechService);
+    service.onDeviceOnly = true;
+    listen(service);
+    expect(service.finish()).toBeFalse();
+    expect(api.transcribe).not.toHaveBeenCalled();
+  });
+
+  it('Read aloud with the voice of the server, and a stop before the sound comes', async () => {
+    session.state.speech = true;
+    const by = {};
+    let reader: object | null = null;
+    const service = TestBed.inject(SpeechService);
+    service.reading$.subscribe((now) => (reader = now));
+    api.readAloud.and.returnValue(of(wav()));
+    service.read('The target is $36.00.', by);
+    expect(api.readAloud).toHaveBeenCalledOnceWith('The target is $36.00.');
+    expect(reader!).toBe(by);
+    expect(said).toEqual([]);
+
+    api.readAloud.and.returnValue(NEVER);
+    service.read('Second.', by);
+    service.stop();
+    expect(reader).toBeNull();
+  });
+
+  it('A long answer: the first sentence is fetched alone, and the pieces play in order', async () => {
+    const label = 'AI-generated summary, not a research report.';
+    const sentence = 'The target is $36.00, up from $34.00 a year ago. ';
+    const pieces = inPieces(label + ' ' + sentence.repeat(10));
+    expect(pieces[0]).toBe(label);
+    expect(pieces.join(' ')).toBe((label + ' ' + sentence.repeat(10)).trim());
+    expect(pieces.slice(1).every((piece) => piece.length < 400 && piece.endsWith('.'))).toBeTrue();
+    expect(inPieces('No mark at the end')).toEqual(['No mark at the end']);
+
+    session.state.speech = true;
+    api.readAloud.and.callFake(() => of(wav()));
+    const start = spyOn(AudioBufferSourceNode.prototype, 'start').and.callThrough();
+    let reader: object | null = null;
+    const service = TestBed.inject(SpeechService);
+    service.reading$.subscribe((now) => (reader = now));
+    service.read(pieces.join(' '), {});
+    await wait(150);
+    expect(api.readAloud.calls.allArgs()).toEqual(pieces.map((piece) => [piece]));
+    const times = start.calls.allArgs().map(([at]) => at!);
+    expect(times.length).toBe(pieces.length);
+    // No piece starts before the one ahead of it has ended: each is a quarter of a second.
+    expect(times.slice(1).every((at, i) => at >= times[i] + 0.249)).toBeTrue();
+    expect(reader).not.toBeNull();
+    service.stop();
+    expect(reader).toBeNull();
+  });
+
+  it('The server stops in the middle: the device reads what is left', async () => {
+    session.state.speech = true;
+    const [first, second] = ['The rating is unchanged today.', 'The target is $36.00.'];
+    api.readAloud.and.returnValues(
+      of(wav()),
+      throwError(() => new Error('503')),
+    );
+    TestBed.inject(SpeechService).read(`${first} ${second}`, {});
+    await wait(100);
+    expect(said).toEqual([]);
+    await wait(500);
+    expect(said.map(({ text }) => text)).toEqual([second]);
+  });
+
+  it('The server has no voice now: the voice of the device reads', async () => {
+    session.state.speech = true;
+    const by = {};
+    let reader: object | null = null;
+    const service = TestBed.inject(SpeechService);
+    service.reading$.subscribe((now) => (reader = now));
+    api.readAloud.and.returnValue(throwError(() => new Error('503')));
+    service.read('The target is $36.00.', by);
+    await wait(20);
+    expect(said.map(({ text }) => text)).toEqual(['The target is $36.00.']);
+    expect(reader!).toBe(by);
+    service.read('Second.', by);
+    expect(api.readAloud).toHaveBeenCalledTimes(1);
   });
 });

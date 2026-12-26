@@ -5,7 +5,7 @@ From a report file in `raw` to live passages in the index. Formats:
 [retrieval.md](../retrieval.md), sections 1a.4 to 1a.6 and 2.
 
 The loader is a command-line tool: `python -m app.cli.load`. It is not part of the web
-application. It uses the same four interfaces.
+application. It uses the same interfaces.
 
 ## The steps
 

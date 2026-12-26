@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { ListenProblem, SpeechService } from '../../core/speech.service';
 
 const PROBLEMS: Record<ListenProblem, string> = {
+  again: 'The speech service did not answer. Press the microphone and say it again.',
   blocked: 'The microphone is blocked for this site.',
   no_language: 'This browser cannot recognise speech on this device.',
   no_service: 'Speech recognition does not work in this browser.',
@@ -12,7 +13,7 @@ const PROBLEMS: Record<ListenProblem, string> = {
 
 /**
  * The microphone button: the words of one spoken phrase. The screen puts them in its field,
- * and the user sends them. A browser with no speech recognition shows no button. While it
+ * and the user sends them. With no way to recognise speech there is no button. While it
  * listens, the button shows a square and stops the microphone. Its name tells the state ("Stop
  * listening"), so it has no pressed state beside it: a screen reader would hear "Stop listening,
  * pressed". The button "Read aloud" follows the same rule.
@@ -46,7 +47,7 @@ const PROBLEMS: Record<ListenProblem, string> = {
         data-testid="mic-status"
         [class.unseen]="quiet && listening"
         >{{
-        listening ? 'Listening…' : problem
+        listening ? 'Listening…' : note
       }}</span>
     }
   `,
@@ -67,7 +68,8 @@ export class MicComponent implements OnDestroy {
 
   readonly speech = inject(SpeechService);
   listening = false;
-  problem = '';
+  /** A problem, or that the words are being written. */
+  note = '';
 
   private hearing = Subscription.EMPTY;
 
@@ -76,24 +78,34 @@ export class MicComponent implements OnDestroy {
   }
 
   toggle(): void {
+    // What was recorded until now is kept: `listen` gives its words.
+    if (this.listening && this.speech.finish()) return;
     this.hearing.unsubscribe();
-    this.problem = '';
+    this.note = '';
     if (this.listening) {
       this.show(false);
       return;
     }
     this.show(true);
-    this.hearing = this.speech.listen().subscribe({
+    const writing = () => {
+      this.show(false);
+      this.note = 'Writing…';
+    };
+    this.hearing = this.speech.listen(writing).subscribe({
       next: (words) => this.heard.emit(words),
       error: (problem: ListenProblem) => {
         this.show(false);
-        this.problem = PROBLEMS[problem];
+        this.note = PROBLEMS[problem];
       },
-      complete: () => this.show(false),
+      complete: () => {
+        this.show(false);
+        this.note = '';
+      },
     });
   }
 
   private show(listening: boolean): void {
+    if (listening === this.listening) return;
     this.listening = listening;
     this.listens.emit(listening);
   }
@@ -138,7 +150,8 @@ export class ReadAloudComponent implements OnDestroy {
   }
 
   toggle(): void {
+    this.noVoice = false;
     if (this.reading) this.speech.stop();
-    else this.noVoice = !this.speech.read(this.text, this);
+    else this.speech.read(this.text, this, () => (this.noVoice = true));
   }
 }

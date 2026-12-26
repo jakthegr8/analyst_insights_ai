@@ -30,6 +30,7 @@ export const session: SessionState = {
   must_change_password: false,
   expires_at: '2025-09-26T17:00:00Z',
   report_count: 208,
+  speech: false,
 };
 
 export const block = (given: Partial<Block> = {}): Block => ({

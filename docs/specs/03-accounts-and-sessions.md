@@ -384,7 +384,8 @@ A session from this route is not held by the password-change rule.
 
 ### Requirement: A request body has a size limit
 
-The application SHALL refuse a request whose body is larger than 64 KiB with 413 and the code
+The application SHALL refuse a request whose body is larger than 64 KiB (1 MiB for a recording,
+`transcribe`) with 413 and the code
 `invalid_request`, before any route reads it and whether or not the request has a session.
 
 #### Scenario: A body that is too large

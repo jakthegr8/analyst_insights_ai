@@ -164,10 +164,11 @@ def test_the_adapters_are_chosen_in_one_place(
     """Scenario: The adapters are chosen in one place. The `start` line names them."""
     monkeypatch.setattr(settings, "adapters", {**settings.adapters, "files": "fake"})
     with TestClient(create_app()):
-        assert ports().adapters == settings.adapters
+        assert ports().adapters == {"speech": "none", **settings.adapters}
     (line,) = [line for line in log_lines if line["event"] == "start"]
     assert set(line) == {"level", "event", "app", "loader", "prompts", "adapters"}
     assert line["adapters"] == {
+        "speech": "none",
         "files": "fake",
         "parser": "fake",
         "search": "fake",

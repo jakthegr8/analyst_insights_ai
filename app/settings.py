@@ -84,7 +84,8 @@ class Settings(BaseSettings):
     # --- Where the application runs -------------------------------------
     # Only `app/main.py` reads `adapters` (docs/specs/02-interfaces-and-fakes.md).
     # files: `local` (a folder), `fake` (in memory) or `azure`. parser, search, models: `fake`
-    # or `azure`.
+    # or `azure`. speech: `none` (also when it is not named: the browser reads and listens),
+    # `fake` or `azure`.
     adapters: dict[str, str] = {
         "files": "local",
         "parser": "fake",
@@ -106,6 +107,10 @@ class Settings(BaseSettings):
     # The Foundry resource of the parser, when it is not the one of the models: not every
     # region has both. Empty: the parser uses `azure_ai_url`.
     azure_parser_url: str = ""
+    # The Foundry resource of the voice: not every region has the voices and the transcription.
+    azure_speech_url: str = ""
+    # The name of any voice of Azure Speech, such as `en-US-NovaTurboMultilingualNeural`.
+    azure_speech_voice: str = "en-CA-ClaraNeural"
     # A role of `contracts/ports.py`, `support` or `embedding` to the name of its deployment.
     azure_deployments: dict[str, str] = {}
 
@@ -186,6 +191,9 @@ class Settings(BaseSettings):
     model_prices_usd_per_token: dict[
         str, dict[Literal["input", "output", "cached_input"], float]
     ] = {}
+    # Azure Speech in Canada Central, 2026-12-26. A voice of the kind HD costs 22.
+    speech_usd_per_million_chars: float = 15.0
+    transcription_usd_per_hour: float = 0.36
     records_retention_years: int = 7
     turn_events_kept_s: int = 10 * 60
     stream_quiet_comment_s: int = 15

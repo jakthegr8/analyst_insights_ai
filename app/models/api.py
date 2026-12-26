@@ -59,6 +59,15 @@ class SessionState(Model):
     must_change_password: bool
     expires_at: str
     report_count: int = Field(ge=0)
+    speech: bool
+
+
+class SpeechRequest(Model):
+    text: str = Field(min_length=1, max_length=5000)
+
+
+class Transcription(Model):
+    text: str
 
 
 class TurnRequest(Model):

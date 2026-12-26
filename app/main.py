@@ -28,6 +28,7 @@ from app.adapters.fake_files import MemoryFileStore
 from app.adapters.fake_models import FakeModels
 from app.adapters.fake_parser import FakeParser
 from app.adapters.fake_search import FakeSearch
+from app.adapters.fake_speech import FakeSpeech
 from app.adapters.local_files import LocalFolderFileStore
 from app.api import (
     brief,
@@ -40,6 +41,7 @@ from app.api import (
     my_list,
     reports,
     session,
+    speech,
     starters,
     turns,
 )
@@ -51,7 +53,7 @@ from app.ports import Ports, set_ports
 from app.ports import ports as current_ports
 from app.settings import settings
 from app.turns import runner
-from contracts.ports import FileStore, Models, Parser, Search
+from contracts.ports import FileStore, Models, Parser, Search, Speech
 
 _ROOT = Path(__file__).resolve().parents[1]
 # The build puts the hash of the content of a file in its name: `main-VHOQJW5Q.js`. It does so
@@ -109,6 +111,12 @@ def _azure_models() -> Models:
     return AzureModels(_azure_setting("azure_ai_url"), deployments)
 
 
+def _azure_speech() -> Speech:
+    from app.adapters.azure_speech import AzureSpeech
+
+    return AzureSpeech(_azure_setting("azure_speech_url"), _azure_setting("azure_speech_voice"))
+
+
 # Adapter name to its builder, for each interface. A later adapter is added here.
 _FILES: dict[str, Callable[[], FileStore]] = {
     "local": lambda: LocalFolderFileStore(settings.store_root),
@@ -127,11 +135,16 @@ _MODELS: dict[str, Callable[[], Models]] = {
     "fake": lambda: FakeModels(settings.fixtures_dir / "models"),
     "azure": _azure_models,
 }
+_SPEECH: dict[str, Callable[[], Speech | None]] = {
+    "none": lambda: None,
+    "fake": lambda: FakeSpeech(),
+    "azure": _azure_speech,
+}
 
 
 def build_ports() -> Ports:
     """The adapters that `settings.adapters` names."""
-    names = settings.adapters
+    names = {"speech": "none", **settings.adapters}
 
     def build[T](interface: str, builders: dict[str, Callable[[], T]]) -> T:
         name = names.get(interface, "")
@@ -144,6 +157,7 @@ def build_ports() -> Ports:
         parser=build("parser", _PARSERS),
         search=build("search", _SEARCHES),
         models=build("models", _MODELS),
+        speech=build("speech", _SPEECH),
         adapters=dict(names),
     )
 
@@ -155,7 +169,7 @@ async def close_adapters(ports: Ports) -> None:
     has ended, and its own error must reach the caller.
     """
     closes = [getattr(a, "aclose", None) for a in (ports.files, ports.parser, ports.search)]
-    closes.append(getattr(ports.models, "aclose", None))
+    closes += [getattr(a, "aclose", None) for a in (ports.models, ports.speech)]
     if "azure" in ports.adapters.values():
         from app.adapters._azure import close_credential
 
@@ -178,12 +192,16 @@ async def and_close[T](work: Coroutine[Any, Any, T]) -> T:
 
 # The largest valid body is a question of 2,000 characters.
 _MAX_BODY_BYTES = 64 * 1024
+# A recording of 30 seconds, the longest that the front end makes: 0.5 MB at the 128 kbit/s that a
+# browser takes when it does not follow the rate it is asked for.
+_MAX_SOUND_BYTES = 1024 * 1024
 
 
 async def _read_body(scope: Scope, receive: Receive) -> bytes | None:
     """The whole body of the request. None when it is over the limit: it is then not read on."""
+    limit = _MAX_SOUND_BYTES if scope["path"] == speech.SOUND_PATH else _MAX_BODY_BYTES
     declared = dict(scope["headers"]).get(b"content-length", b"0")
-    if declared.isdigit() and int(declared) > _MAX_BODY_BYTES:
+    if declared.isdigit() and int(declared) > limit:
         return None
     body = b""
     while True:
@@ -191,7 +209,7 @@ async def _read_body(scope: Scope, receive: Receive) -> bytes | None:
         if message["type"] != "http.request":
             return body
         body += bytes(message.get("body", b""))
-        if len(body) > _MAX_BODY_BYTES:
+        if len(body) > limit:
             return None
         if not message.get("more_body", False):
             return body
@@ -488,6 +506,7 @@ def create_app() -> FastAPI:
         coverage,
         my_list,
         brief,
+        speech,
     ):
         app.include_router(module.router)
     # Last: the build of the front end answers every path that no route has.
