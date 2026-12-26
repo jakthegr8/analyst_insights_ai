@@ -61,6 +61,9 @@ Then open http://127.0.0.1:8000. The application works on a copy of `fixtures/st
 For work on the front end, `(cd web && npm start)` serves it on http://localhost:4200 with
 reload, and passes API calls to the application on port 8000.
 
+Two pages for people, to open in a browser: `docs/user-guide.html` explains each screen, and
+`docs/manual-test-cases.html` holds the test cases to do by hand. It keeps the results of the tester.
+
 ## Deploy to Azure
 
     infra/azure/deploy.sh --plan
