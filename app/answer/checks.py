@@ -179,12 +179,17 @@ async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
     )
 
 
-def _report_line(passage: Passage) -> str:
-    """What the writer knows of the report of a passage, as the first line of the evidence."""
+def _report_line(a: Answer, passage: Passage) -> str:
+    """What is known of the report of a passage, as the first line of the evidence.
+
+    The company stands here because a table often does not name the company that it is on."""
     currency = passage["report_currency"]
     heading = section(passage)
+    row = a.live_report(passage["document_id"])
+    company = a.company_name(row.company_keys[0]) if row and len(row.company_keys) == 1 else ""
     return (
         f'[Report "{passage["title"]}" of {templates.day(passage["report_date"])}'
+        + (f", on {company}" if company else "")
         + (f", report currency {currency}" if currency else "")
         + (f', section "{heading}"]' if heading else "]")
     )
@@ -231,10 +236,10 @@ async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
     if "mixed" in views:
         v.labels.append("mixed_attribution")
     # The values that code put in are evidence as well: a passage does not have them. Nor does
-    # it have the title, the date and the currency of its report, which the writer was given.
+    # it have the title, the date, the currency and the company of its report.
     # Facts alone are evidence too: code gave the value, and the writer the words around it.
     facts = [_fact_line(a, fact) for fact in v.facts]
-    passages = [f"{_report_line(passage)}\n{passage['answer_text']}" for passage in v.passages]
+    passages = [f"{_report_line(a, passage)}\n{passage['answer_text']}" for passage in v.passages]
     sums = [
         f"[Code calculated {value} as target / price - 1 from the two amounts of the claim.]"
         for value in calculated_upsides(v.text)

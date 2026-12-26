@@ -787,6 +787,7 @@ async def test_the_support_check_reads_the_title_and_the_date_of_the_report(
     line, text = seen[0].split("\n", 1)
     assert cited["title"] in line and templates.day(cited["report_date"]) in line
     assert "report currency USD" in line and text == cited["answer_text"]
+    assert "on Sample Rail Co. (ZZRL)" in line  # a table often does not name its company
 
 
 async def test_the_words_around_a_fact_are_checked(desk: Desk) -> None:
