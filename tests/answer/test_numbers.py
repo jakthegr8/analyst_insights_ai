@@ -84,6 +84,80 @@ def test_an_amount_and_a_year_take_the_form_of_the_passage(sentence: str, shown:
     assert as_printed(sentence, {"RPT000123_v1_0001": passage}, []) == shown
 
 
+# A table that prints no unit: a rate forecast, and a history of price targets.
+BARE = "Forecast | Target | 3M\nQ4:2026 | 2.35 | 2.38\n06 Feb'25 | 480.00 | 3"
+
+
+@pytest.mark.parametrize(
+    ("sentence", "shown"),
+    [
+        ("The target rate is 2.35% for Q4 2026.", "The target rate is 2.35 for Q4 2026."),
+        ("The rate is 2.38 per cent.", "The rate is 2.38."),
+        ("The target was USD 480.00.", "The target was 480.00."),
+        ("The target was $480.00.", "The target was 480.00."),
+        ("The target was 480.00 CAD.", "The target was 480.00."),
+        # A whole number is in a table by chance too often, and no cell holds 2.80.
+        ("The rate is 3%.", "The rate is 3%."),
+        ("The rate is 2.40%.", "The rate is 2.40%."),
+        ("The target was USD 480.00 million.", "The target was USD 480.00 million."),
+    ],
+)
+def test_a_unit_that_the_table_does_not_print_is_taken_away(sentence: str, shown: str) -> None:
+    passage = {
+        "answer_text": BARE,
+        "report_currency": None,
+        "report_date": "2026-05-11",
+        "number_source": True,
+    }
+    assert as_printed(sentence, {"RPT000123_v1_0001": passage}, []) == shown
+
+
+def test_a_unit_stays_where_the_passage_gives_one() -> None:
+    text = "Rates\nIndicator | 2025\nPolicy rate (%) | 2.50\nSpread | 2.50"
+    passage = {
+        "answer_text": text,
+        "report_currency": None,
+        "report_date": "2026-05-11",
+        "number_source": True,
+    }
+    cited = {"RPT000123_v1_0001": passage}
+    assert as_printed("The rate is 2.50%.", cited, []) == "The rate is 2.50%."
+
+
+def test_an_upside_that_code_calculated_keeps_its_sign() -> None:
+    passage = {
+        "answer_text": "Price | Target | Upside\n512.40 | 610.00 | 19.0",
+        "report_currency": None,
+        "report_date": "2026-05-11",
+        "number_source": True,
+    }
+    sentence = "The upside from 512.40 to 610.00 is 19.0%."
+    assert as_printed(sentence, {"RPT000123_v1_0001": passage}, []) == sentence
+
+
+def test_a_fall_states_a_negative_cell() -> None:
+    text = "Study | 2020 | 2026 | Change\nAfter-Tax IRR | 41.6% | 29.0% | -1,260 bps"
+    assert fault("The IRR decreased by 1,260 basis points.", text) is None
+    assert fault("The IRR fell by about 1,260 bps.", text) is None
+    assert fault("The IRR rose by 1,260 basis points.", text) == "1,260 basis points"
+    assert fault("The IRR decreased by 1,620 basis points.", text)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "cell"),
+    [
+        ("The rate is 2.35 in Q4 2026.", "Q4:2026"),
+        ("The rate is 2.35 on 11 May 2026.", "11-May-26"),
+        ("The rate is 2.35 on May 11, 2026.", "11 May'26"),
+        ("The rate is 2.35 on 11 May 2026.", "11-May-2026"),
+    ],
+)
+def test_a_period_as_a_table_writes_it(sentence: str, cell: str) -> None:
+    table = f"Quarter | Target\n{cell} | 2.35"
+    assert fault(sentence, table) is None
+    assert fault(sentence.replace("2026", "2027"), table)
+
+
 def test_a_rounded_number() -> None:
     assert fault("It rose to 39%.", "The margin rose to 39.4%.") == "39%"
 

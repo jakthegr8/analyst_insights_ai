@@ -644,7 +644,7 @@ holds no list of its numbers: code finds them in the sentence.
 | `18.4Moz`, `18.4 million ounces`, `160 koz/year`, `310Mlbs`, `5.5 billion pounds` | 18,400,000, 18,400,000 and 160,000 ounces, 310,000,000 and 5,500,000,000 pounds. `1.7oz/t` is a grade and no weight |
 | `(12.3)` in a table cell | −12.3 |
 | A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In brackets directly after the dollar sign, `M`, `MM`, `mm` and `B` are a scale too: `Revenue ($M)` is in millions. In `USD m2` and `USD m/m` they are none. A length or a weight in brackets in a column header or a row label, such as `(m)`, `(Mt)`, `(Koz Au)` or `(AuEq, Koz)`, is that of the cell, and then nothing of the title counts for it. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
-| `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `Q3/25`, `Q3'25`, `Q3-25`, `Q3:2025`, `1H26`, `25 Sep 2025` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025. The same holds for a day: "December 9th" in a report of 22 Dec 2026 is December 9, 2026. `May 1st, 2026` is `May 1, 2026`, and "May 1" passes when a cited passage states that day with its year |
+| `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `Q3/25`, `Q3'25`, `Q3-25`, `Q3:2025`, `1H26`, `25 Sep 2025`, `03 Jun'25`, `11-May-26` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025. The same holds for a day: "December 9th" in a report of 22 Dec 2026 is December 9, 2026. `May 1st, 2026` is `May 1, 2026`, and "May 1" passes when a cited passage states that day with its year |
 | "one" to "ten" in words, and the number of a list item | Not checked |
 
 A percentage that no passage states passes in one case: the sentence calls it an upside or a
@@ -666,11 +666,31 @@ amount with a bare `$` only. `2026` becomes `FY2026` when the cited passages and
 the fiscal year. The other checks read the new text, and it is the text that the user sees. A
 sentence with a quotation stays as written.
 
+In the same step, code takes a unit away from a number that a cited table prints bare: a per
+cent sign, a bare `$` or a currency code on a number with a decimal point, when no cited passage
+states the number with that unit and a cell of a cited table states it with none. So `2.35%` of a
+rate table that prints no unit becomes `2.35`. A whole number keeps its unit, and check 2 then
+drops the sentence: a whole number stands in too many tables by chance.
+
+A number after a word of a fall and "by" or "of", such as "decreased by 1,260 basis points",
+also equals the same number with a minus sign: a table prints a change as `-1,260 bps`.
+
 #### Scenario: The passage prints a bare dollar sign and a fiscal year
 
 - **WHEN** the passage has no report currency and states `$51.5` in the row "Revenue ($M)" under
   the column "FY2026F", and the writer writes "Revenue is USD 51.5 million in 2026"
 - **THEN** the answer says "Revenue is $51.5 million in FY2026"
+
+#### Scenario: The table prints no unit
+
+- **WHEN** a cell holds `2.35` in a table that states no unit, and the writer writes "a target
+  rate of 2.35%"
+- **THEN** the answer says "a target rate of 2.35"
+
+#### Scenario: A fall
+
+- **WHEN** a cell holds `-1,260 bps` and the sentence says "decreased by 1,260 basis points"
+- **THEN** the number check passes
 
 #### Scenario: The scale changes
 

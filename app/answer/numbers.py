@@ -32,6 +32,15 @@ _SYMBOLS = {
 # The currencies that a report may print as a bare `$`, and their mark on an amount.
 _DOLLARS = frozenset(("USD", "CAD", "AUD", "NZD", "HKD", "SGD"))
 _DOLLAR_MARK = re.compile(rf"[A-Z]{{1,2}}\$|{'|'.join(sorted(_DOLLARS))}")
+# A unit that the writer may give to a number that a table prints bare, and how it is written.
+_ADDED_UNITS = frozenset(("percent", "$", *_CODE_LIST))
+_UNIT_WORDS = re.compile(rf"[A-Z]{{1,2}}\$|[€£¥$]|\b(?:{_CODES})\b|%|(?i:\bper\ ?cent\b)")
+# Words after which a number is a fall: "decreased by 5%" states the cell "-5%".
+_FALL = re.compile(
+    r"\b(?:decreas\w*|declin\w*|fell|fall\w*|down|drop\w*|reduc\w*|lower\w*)\s+(?:by|of)\s+"
+    r"(?:(?:about|approximately|around|nearly)\s+)?$",
+    re.IGNORECASE,
+)
 # Short forms of a currency that stand on the number: `Rmb35`. A bare amount can be the same
 # amount, because `Rmb 35` and a table cell are read with no unit.
 # shortcut: an amount after other letters is not read, as `Q3` and `B2B` are not. Add the short
@@ -142,7 +151,8 @@ _STATUS = r"(?:[AEF]|\([AEF]\))?"
 _PERIOD = re.compile(
     rf"""(?<![\w.,$€£¥])(?:
         (?P<iso>{_YEAR}-\d\d-\d\d)(?!\d)
-      | (?P<day>\d{{1,2}}){_ORDINAL}?\ (?P<day_month>{_MONTH})\ (?P<day_year>\d{{4}})(?!\d)
+      | (?P<day>\d{{1,2}}){_ORDINAL}?[\ -](?P<day_month>{_MONTH})  # `03 Jun'25`, `11-May-26`
+          (?:[\ -](?P<day_year>\d{{4}})|(?:\ ?['\u2019]|-)(?P<short_year>\d\d))(?!\d)
       | (?P<us_month>{_MONTH})\ (?P<us_day>\d{{1,2}}){_ORDINAL}?,\ (?P<us_year>\d{{4}})(?!\d)
       | (?P<month>{_MONTH}),?\ (?P<month_year>{_YEAR})(?!\d)
       | (?P<part>Q[1-4]|[1-4]Q|H[12]|[12]H|FY|(?i:fiscal(?:\ year)?))
@@ -217,7 +227,8 @@ def _period(found: re.Match[str]) -> Period:
         year, month, day = text.split("-")
         return ("date", int(year), int(month), int(day))
     if found["day"]:
-        return ("date", int(found["day_year"]), _month(found["day_month"]), int(found["day"]))
+        year = int(found["day_year"] or 2000 + int(found["short_year"]))
+        return ("date", year, _month(found["day_month"]), int(found["day"]))
     if found["us_day"]:
         return ("date", int(found["us_year"]), _month(found["us_month"]), int(found["us_day"]))
     if found["month"]:
@@ -423,7 +434,9 @@ def _table_numbers(title: str, rows: list[list[str]]) -> list[Number]:
     return numbers
 
 
-def passage_numbers(answer_text: str, heading: str = "") -> list[Number]:
+def passage_numbers(
+    answer_text: str, heading: str = "", *, cells_only: bool = False
+) -> list[Number]:
     """Every number of a passage. A line with ` | ` is a row of a table (docs/specs/04-loading.md).
     `heading` stands over the passage: it is the title of a table that has none of its own, such
     as "Financial Summary (USD MN)".
@@ -443,7 +456,8 @@ def passage_numbers(answer_text: str, heading: str = "") -> list[Number]:
             rows = []
         if line.strip():
             title = line
-            numbers += find_numbers(line)
+            if not cells_only:
+                numbers += find_numbers(line)
     return numbers
 
 
@@ -530,6 +544,18 @@ def _stated_numbers(passages: Mapping[str, Mapping[str, Any]]) -> list[tuple[Num
     ]
 
 
+def _cells(passages: Mapping[str, Mapping[str, Any]]) -> list[Number]:
+    """The numbers in the tables of the passages, with the units that the table gives them."""
+    return [
+        number
+        for passage in passages.values()
+        if passage["number_source"]
+        for number in passage_numbers(
+            passage["answer_text"], passage.get("section", ""), cells_only=True
+        )
+    ]
+
+
 def _stated_periods(
     passages: Mapping[str, Mapping[str, Any]], facts: Sequence[Fact]
 ) -> set[Period]:
@@ -544,11 +570,14 @@ def _stated_periods(
 
 
 def as_printed(text: str, passages: Mapping[str, Mapping[str, Any]], facts: Sequence[Fact]) -> str:
-    """The sentence with a bare `$` and with a fiscal year where only that is in the passages.
+    """The sentence with a bare `$` and with a fiscal year where only that is in the passages,
+    and with no unit on a number that a cited table prints bare.
 
-    The writer guesses which dollar a `$` is, and writes `2026` for the column `FY2026F`. The
-    amount and the year are right, so the sentence takes the form of the passage, and check 2
-    then reads it. An amount or a year that a passage states as written stays.
+    The writer guesses which dollar a `$` is, writes `2026` for the column `FY2026F`, and adds
+    `%` or a currency to a cell that has none. The amount and the year are right, so the sentence
+    takes the form of the passage, and check 2 then reads it. An amount or a year that a passage
+    states as written stays. A unit is taken away only from a number with a decimal point: a
+    whole number is in too many tables by chance.
     """
     masked = SLOT.sub(lambda slot: _BLANK * len(slot[0]), text)
     changes: list[tuple[int, int, str]] = []
@@ -563,6 +592,15 @@ def as_printed(text: str, passages: Mapping[str, Mapping[str, Any]], facts: Sequ
             amount = _DOLLAR_MARK.sub("", number.text).strip()
             sign = "-" if number.digits < 0 else ""
             changes.append((number.start, number.end, f"{sign}${amount.lstrip('-−')}"))
+        elif (
+            number.unit in _ADDED_UNITS
+            and int(number.digits.as_tuple().exponent) < 0
+            and number.text not in calculated_upsides(masked)
+            and not any(number.equals(other, currency) for other, currency in stated)
+            and any(cell.unit is None and cell.value == number.value for cell in _cells(passages))
+        ):
+            bare_text = " ".join(_UNIT_WORDS.sub("", number.text).split())
+            changes.append((number.start, number.end, bare_text))
     known = _stated_periods(passages, facts)
     for found in _PERIOD.finditer(masked):
         if found["year"] and _period(found) not in known and ("FY", int(found["year"])) in known:
@@ -591,8 +629,11 @@ def number_fault(
     )  # the `May 1` of a `May 1, 2026`
     calculated = calculated_upsides(text)
     for number in find_numbers(text):
+        same = [number]
+        if _FALL.search(text[: number.start]):
+            same.append(replace(number, digits=-number.digits))
         if number.text not in calculated and not any(
-            number.equals(other, currency) for other, currency in stated
+            one.equals(other, currency) for one in same for other, currency in stated
         ):
             return number.text
 
