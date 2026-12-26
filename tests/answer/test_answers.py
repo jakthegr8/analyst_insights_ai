@@ -1066,6 +1066,30 @@ async def test_the_models_read_a_table_with_the_names_of_its_columns(
     assert "Policy rate | 4.25 | " in str(result.shown.sources[0].quote)
 
 
+@pytest.mark.parametrize("second", [1.0, 0.5])
+async def test_a_second_reading_of_a_wide_table(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, second: float
+) -> None:
+    """Scenario: The support check turns down a sentence on a wide table."""
+    judged: list[str] = []
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        judged.extend(passages)
+        return 0.0 if "Second half Forecast: 4.00" in passages[0] else second
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    text = "Forecast policy rate 3.50%, second half 2026."
+    result = await on_report(desk, claim(text, "RPT000601_v1_0004"), report="RPT000601")
+    assert result.failed() == ([] if second == 1.0 else ["support"])
+    named, printed = judged
+    assert "Policy rate | 4.25 | " in printed and "Policy rate | 4.25 | " not in named
+
+
+async def test_a_sentence_on_no_wide_table_gets_one_reading(desk: Desk) -> None:
+    result = await on_report(desk, claim("New wagons arrive every summer.", VOLUMES))
+    assert result.failed() == ["support"] and len(desk.called("support")) == 1
+
+
 async def test_a_recommendation_with_a_rating_word(desk: Desk) -> None:
     passage = "RPT000602_v1_0003"
     text = f"The recommendation is to {rating(1).lower()} 5-year government bonds of Region A."

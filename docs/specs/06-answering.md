@@ -431,7 +431,10 @@ gave the value of the next one. A table is wide when it has 4 columns or more, a
 stands over cells of which at least 8 in 10 are figures. A year that stands once over its quarters
 is given to each of them. A row of periods further down is the header of the rows below it. In a
 table with rows for quarters or years, the row of the day of the report is marked as no forecast:
-it is the level on that day. The support check reads the same rows. The passage itself, the
+it is the level on that day. The support check reads the same rows. When it turns down a sentence
+on such a table, it SHALL read the table once more as the report prints it, and the sentence passes
+when one of the two readings passes it. The model turned down a few right sentences on a table with
+many columns, and mostly other ones in each form. The passage itself, the
 source that the user sees and the other checks keep the row as the report has it.
 
 The facts card is the list of the `fact` items of the turn, as JSON. Code builds it from the
@@ -456,6 +459,13 @@ This is not the answer cache that NFR-042 forbids.
   `Q4:2026 | Target: 1.50 | 5Y: 2.20 | 10Y: 2.45`
 - **AND** a table with its names beside their values, such as `Price | 5.40 | Cap | 300`, stays as
   it is
+
+#### Scenario: The support check turns down a sentence on a wide table
+
+- **WHEN** the support check fails a sentence that cites a wide table
+- **THEN** it reads the sentence once more, against the table as the report prints it
+- **AND** the sentence passes when this reading passes it, and is dropped when it does not
+- **AND** a sentence that cites no wide table gets one reading
 
 #### Scenario: A value from a lookup
 
@@ -688,15 +698,16 @@ holds no list of its numbers: code finds them in the sentence.
 | `2 points`, `2 percentage points`, `2pp` | 2, percentage points. Not equal to 2 percent |
 | `150 bps`, `150bp`, `150 basis points`, `150 basis-point` | 150, basis points. Code does not convert between these three units |
 | `3.50 - 3.75%`, `3.50–3.75%`, `3.50% to 3.75%` | Two numbers, 3.50 and 3.75, percent. In a range, a unit that stands only after the second number is also the unit of the first |
-| `11.5x` | 11.5, multiple |
+| `11.5x` | 11.5, multiple. A cell of a row or a column such as `P/E (x)` is a multiple, and it equals the same number with no unit too |
 | `1.2 million`, `1.2m`, `1.2M`, `1.2MM`, `1.2mn`, `1.2 billion`, `1.2bn`, `1.2B`, `1.2tn`, `400K` | The value times the scale: 1,200,000, 1,200,000,000, 1,200,000,000,000 and 400,000. A scale letter stands on the number with no space. Other letters on a number are a unit that code does not convert: `265MW`. The same letters one space after the number are the same unit: `265 MW` |
 | `40.5m`, `40.5 metres`, `40.5 meters`, `5,000-metre` | 40.5 metres and 5,000 metres. `m` on a number with no currency is a scale as well, because the text does not say which: `40.5m` equals `40.5 metres` and `40.5 million` |
 | `3.75Mt`, `3.75 million tonnes`, `140kt`, `48.5t`, `48.5 metric tons` | 3,750,000, 3,750,000, 140,000, 48.5 and 48.5 tonnes. `tons` alone is another weight, and `MT` and `mt` are not read: they are metric tons in one report and million tonnes in the next |
 | `18.4Moz`, `18.4 million ounces`, `160 koz/year`, `310Mlbs`, `5.5 billion pounds` | 18,400,000, 18,400,000 and 160,000 ounces, 310,000,000 and 5,500,000,000 pounds. `1.7oz/t` is a grade and no weight |
+| `0.61 g/t`, `0.61gpt`, `0.61 grams per tonne` | A grade of 0.61 grams per tonne |
 | `10Y`, `10-year`, `10 years`, `3M`, `3-month` | A term of 10 years and of 3 months. `M` on a number of one or two digits is a scale as well, because the text does not say which |
-| `(12.3)` in a table cell | −12.3 |
-| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. In brackets directly after the dollar sign, `M`, `MM`, `mm` and `B` are a scale too: `Revenue ($M)` is in millions. In `USD m2` and `USD m/m` they are none. A length or a weight in brackets in a column header or a row label, such as `(m)`, `(Mt)`, `(Koz Au)` or `(AuEq, Koz)`, is that of the cell, and then nothing of the title counts for it. The scale of a title does not count for a row per share, such as `EPS`. Nothing of the title counts for a ratio such as `P/E`, or for a number of employees or shares |
-| `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `Q3/25`, `Q3'25`, `Q3-25`, `Q3:2025`, `1H26`, `25 Sep 2025`, `03 Jun'25`, `11-May-26` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025. The same holds for a day: "December 9th" in a report of 22 Dec 2026 is December 9, 2026. `May 1st, 2026` is `May 1, 2026`, and "May 1" passes when a cited passage states that day with its year |
+| `(12.3)`, `$ (12.3)` in a table cell | −12.3 |
+| A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. After a dollar sign, with or without a currency code and a space between them, `M`, `MM`, `mm` and `B` are a scale too: `Revenue ($M)`, `C$MM`, `(in USD$ M, except per share)` and `($CAD M)` are in millions, and so is `($MM's unless specified)`. In `C$ M&A` it is none. `000's` is thousands. In `USD m2` and `USD m/m` they are none. A length or a weight in brackets in a column header or a row label, such as `(m)`, `(Mt)`, `(Koz Au)` or `(AuEq, Koz)`, is that of the cell, and then nothing of the title counts for it. The scale of a title does not count for a row per share, such as `EPS` or `Share price`. Nothing of the title counts for a ratio such as `P/E`, for a number of employees, customers, deliveries or shares, for a discount factor, or for a row in cents. A header cell that holds only a currency and a scale, such as `$ in millions`, is a title of the whole table. Under a title with "unless", such as `$M unless otherwise noted`, a cell with no unit equals the same number with no unit too, because the title does not say which rows it leaves out. A cell with a bare `$` takes the dollar and the scale of its label: `$6,120` in the row `NPV (US$M)` is 6,120,000,000 US dollars. A line that holds only a number, under a line with its label, is read as such a cell too: `$ 410.5` under `Market Cap ($M):` |
+| `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `Q3/25`, `Q3'25`, `Q3-25`, `Q3:2025`, `25Q3`, `3QFY25`, `Q3 Sep-25`, `1H26`, `25 Sep 2025`, `03 Jun'25`, `11-May-26` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025. The same holds for a day: "December 9th" in a report of 22 Dec 2026 is December 9, 2026. `May 1st, 2026` is `May 1, 2026`, and "May 1" passes when a cited passage states that day with its year. A quarter alone is read in the same way, from its first month: "in Q3" in a report of September 2025 is Q3 2025. `3QFY25` states the fiscal year 2025 as well. `Q3 Sep-25` is Q3 2025, and `Q1 Sep-25` is not read: it is a quarter of a fiscal year that ends in another month |
 | "one" to "ten" in words, and the number of a list item | Not checked |
 
 A percentage that no passage states passes in one case: the sentence calls it an upside or a
@@ -708,8 +719,9 @@ a heading with a unit, such as "Summary (USD MN)", also states its cells without
 
 Two numbers are equal when their units are equal and their values, with the scale applied, are
 equal. The writer may change the scale. It may not round. Two numbers in metres are compared in
-metres only, and so are two in tonnes, in ounces, in pounds, in years or in months: `3.75 tonnes`
-does not equal `3.75Mt`. Code does not convert one of these six into another.
+metres only, and so are two in tonnes, in ounces, in pounds, in years, in months or in grams per
+tonne: `3.75 tonnes` does not equal `3.75Mt`. Code does not convert one of these seven into another.
+A currency code in the sentence, such as `CAD`, is stated by an amount with its sign, `C$21.00`.
 
 A number that a table states SHALL also stand in the right place. When the sentence names a term
 or a period, and the table has a column or a row for that one, a cell of another term or of
@@ -724,7 +736,9 @@ the next column.
 Before the check, code writes an amount and a year in the form of the cited passages, because the
 writer guesses which dollar a bare `$` is. An amount with a dollar currency, such as `USD 51.5
 million`, that no cited passage states becomes `$51.5 million` when a cited passage states that
-amount with a bare `$` only. `2026` becomes `FY2026` when the cited passages and facts state only
+amount with a bare `$` only. The other way round, `$3.0 billion` becomes `C$3.0 billion` when no
+cited passage states it with a bare `$` and they state that amount in one other dollar only.
+`2026` becomes `FY2026` when the cited passages and facts state only
 the fiscal year. The other checks read the new text, and it is the text that the user sees. A
 sentence with a quotation stays as written.
 
@@ -742,6 +756,12 @@ also equals the same number with a minus sign: a table prints a change as `-1,26
 - **WHEN** a table has the row `Q4:2026` with `2.20` under `5Y` and `2.45` under `10Y`
 - **THEN** "a 10-year yield of 2.45 for Q4 2026" passes the number check
 - **AND** "a 10-year yield of 2.20 for Q4 2026" fails it
+
+#### Scenario: A table with its unit in a label
+
+- **WHEN** a table has the row `NPV (US$M)` with `$6,120` and the row `P/E (x)` with `17.4`
+- **THEN** "US$6.12 billion", "US$6,120 million" and "a P/E of 17.4" pass the number check
+- **AND** "US$6,120" and "C$6,120 million" fail it
 
 #### Scenario: The passage prints a bare dollar sign and a fiscal year
 

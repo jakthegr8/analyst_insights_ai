@@ -118,6 +118,34 @@ def test_a_unit_that_the_table_does_not_print_is_taken_away(sentence: str, shown
     assert as_printed(sentence, {"RPT000123_v1_0001": passage}, []) == shown
 
 
+@pytest.mark.parametrize(
+    ("sentence", "shown"),
+    [
+        ("The price is $1,870 an ounce.", "The price is US$1,870 an ounce."),
+        ("It pays $3.0 billion.", "It pays C$3.0 billion."),
+        ("The change is -$2.15.", "The change is -US$2.15."),
+        # Two dollars state it, or none does: the sentence stays, and check 2 drops it.
+        ("The fee is $40.", "The fee is $40."),
+        ("It pays $3.1 billion.", "It pays $3.1 billion."),
+        ("It pays US$3.0 billion.", "It pays US$3.0 billion."),
+    ],
+)
+def test_a_bare_dollar_takes_the_sign_of_the_passage(sentence: str, shown: str) -> None:
+    text = (
+        "Gold is at US$1,870/oz, and it pays C$3.0 billion. The fee is C$40 or US$40.\n"
+        "Item | Q4/24\nPrice change (US$/bbl) | -$2.15"
+    )
+    passage = {
+        "answer_text": text,
+        "report_currency": None,
+        "report_date": "2025-09-25",
+        "number_source": True,
+    }
+    cited = {"RPT000123_v1_0001": passage}
+    assert as_printed(sentence, cited, []) == shown
+    assert (number_fault(shown, cited, []) is None) == (sentence != shown)
+
+
 def test_a_unit_stays_where_the_passage_gives_one() -> None:
     text = "Rates\nIndicator | 2025\nPolicy rate (%) | 2.50\nSpread | 2.50"
     passage = {
@@ -220,6 +248,8 @@ def test_a_month_with_the_year_of_the_report() -> None:
     assert fault("The deal closed in Sep 2025.", "It closed in Sept.") is None
 
 
+# A quarter by its last month. The quarters of a fiscal year end in other months.
+MONTHS = "Item | Q1 Mar-24 | Q2 Jun-24 | Q4 E Dec-25 | Q1 Sep-26\nSales | 5.1 | 5.2 | 5.4 | 5.5"
 QUARTERS = "Item | Q1/25A | Q2/25E\nSales ($M) | 100.5 | 120.0"
 
 
@@ -238,6 +268,14 @@ QUARTERS = "Item | Q1/25A | Q2/25E\nSales ($M) | 100.5 | 120.0"
         ("Approval is due in 2Q26.", "expected around 2Q:26."),
         ("Sales were $100.5 million in Q1 2025.", QUARTERS),
         ("Sales are $120.0 million in Q2 2025.", QUARTERS),
+        ("The note is of 25Q2.", "a note of Q2 2025"),
+        ("It fell in Q2 2025.", "Item | 25Q1 | 2025Q2E\nSales | 5.1 | 5.2"),
+        ("It had 310 stores in the second quarter of fiscal year 2025.", "310 stores in 2QFY25"),
+        ("Sales were 5.2 in Q2 2024.", MONTHS),
+        ("Sales are 5.4 in Q4 2025.", MONTHS),
+        # The report is of 25 Sep 2025, and its passage names a quarter alone.
+        ("It fell in Q1 2025.", "The shares fell in Q1."),
+        ("It fell in Q3 2025.", "The shares fell in Q3 to date."),
     ],
 )
 def test_a_quarter_in_another_form(sentence: str, passage: str) -> None:
@@ -256,6 +294,22 @@ def test_a_quarter_in_another_form(sentence: str, passage: str) -> None:
 )
 def test_another_quarter(sentence: str) -> None:
     assert fault(sentence, ". Updated study - Q1/27") is not None
+
+
+@pytest.mark.parametrize(
+    ("sentence", "passage"),
+    [
+        ("Sales were 5.1 in Q2 2024.", MONTHS),  # the value of the column before
+        ("Sales are 5.5 in Q1 2026.", MONTHS),  # a quarter of a fiscal year
+        ("It fell in Q4 2025.", "The shares fall in Q4."),  # after the report of Sep 2025
+        ("It fell in Q1 2024.", "The shares fell in Q1."),
+        ("It fell in Q1 2025.", "The shares fell in Q1/24."),
+        ("It fell in Q1 2025.", "The shares fell in Q1 FY24."),
+        ("It fell in fiscal year 2025.", "The shares fell in Q2 2025."),
+    ],
+)
+def test_a_quarter_that_the_passage_does_not_state(sentence: str, passage: str) -> None:
+    assert fault(sentence, passage) is not None
 
 
 @pytest.mark.parametrize(
@@ -368,6 +422,9 @@ RESERVES = "Summary (USD MN)\nCategory | Tonnes (Mt) | Zn (kt)\nProven | 3.75 | 
         ("It has 6.2 billion pounds.", "6.2Blbs in the pit"),
         ("It holds 9.4 million ounces.", "Category | Ounces (Moz Ag)\nP&P | 9.4"),
         ("It made 130 thousand ounces.", "Item | 2025\nOunces Produced (AuEq, Koz) | 130"),
+        ("It made 130,000 ounces.", "Item | 2025\nGold produced (000's oz) | 130"),
+        ("It cut 0.61 grams per tonne.", "40.5m of 0.61gpt gold"),
+        ("It cut 0.61 g/t.", "40.5m of 0.61 grams per tonne"),
     ],
 )
 def test_a_length_or_a_weight_in_another_form(sentence: str, passage: str) -> None:
@@ -397,6 +454,8 @@ def test_a_length_or_a_weight_in_another_form(sentence: str, passage: str) -> No
         ("It holds 1.7 thousand ounces.", "a grade of 1.7koz/t"),
         ("It is worth 18.4 million ounces.", "a value of $18.4M"),
         ("It made 1,500 thousand ounces.", "US$ | 2025\nAISC (per oz) | 1,500"),
+        ("It made 130 ounces.", "Item | 2025\nGold produced (000's oz) | 130"),
+        ("It cut 0.61 tonnes.", "40.5m of 0.61gpt gold"),
     ],
 )
 def test_another_length_or_weight(sentence: str, passage: str) -> None:
@@ -418,6 +477,13 @@ def test_another_length_or_weight(sentence: str, passage: str) -> None:
         ("Sales are 2,345 in FY26F.", "FY Dec | FY2025(A) | FY2026(F)\nSales | 2,100 | 2,345"),
         ("Sales are 2,345 in 2026.", "Item | 2025A | 2026F\nSales | 2,100 | 2,345"),
         ("In the past 12 months it rose 6.2%.", "It rose 6.2% in the past 12 months."),
+        ("The P/E is 17.4.", "Item | 2025\nP/E (x) | 17.4"),
+        ("The P/E is 17.4x.", "Item | 2025\nP/E (x) | 17.4"),
+        ("The value is US$6,120 million.", "Item | Base\nNPV (US$M) | $6,120"),
+        ("The value is US$6.12 billion.", "Item | Base\nNPV (US$M) | $6,120"),
+        ("The result is -$3,200.", "Item | 2025\nResult | $ (3,200)"),
+        ("The target is CAD 21.00.", "We raise our target to C$21.00."),
+        ("It commits $450 million.", "Phase 1 | $ in millions | 2024 | Total\n | Fee | *** | $450"),
     ],
 )
 def test_the_same_number_in_another_form(sentence: str, passage: str) -> None:
@@ -434,6 +500,11 @@ def test_the_same_number_in_another_form(sentence: str, passage: str) -> None:
         ("FY26 is better.", "2026 is better."),  # a fiscal year is not the calendar year
         ("It grew in Q3 2025.", "It grew in Q2 2025."),
         ("The value in EUR rose.", "The value rose."),
+        ("The value in CAD rose.", "The value rose to US$21.00."),
+        ("The target is USD 21.00.", "We raise our target to C$21.00."),
+        ("The margin is 17.4.", "Item | 2025\nMargin (%) | 17.4"),
+        ("The value is C$6,120 million.", "Item | Base\nNPV (US$M) | $6,120"),
+        ("The value is US$6,120.", "Item | Base\nNPV (US$M) | $6,120"),
     ],
 )
 def test_a_number_that_is_not_equal(sentence: str, passage: str) -> None:
@@ -514,6 +585,62 @@ def test_a_title_in_millions_and_rows_that_are_not(title: str) -> None:
     assert [text for text in right if fault(text, table, report_currency="USD")] == []
     wrong = ("Revenue was USD 1,234.", "EPS was USD 3.62 million.", "Staff costs were USD 88.")
     assert all(fault(text, table, report_currency="USD") for text in wrong)
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "(all figures in $USD M, except per share)",
+        "Income Statements (in USD$ M)",
+        "US$MM",
+        "($USD M) Fiscal Year End",
+        "Forecast in US$ MM",
+    ],
+)
+def test_a_title_with_the_scale_after_the_dollar_sign(title: str) -> None:
+    table = (
+        f"{title}\nItem | 2024 | 2025E\nMkt Cap | 1,234 | 3,620\nShare price | 3.62 | 4.10\n"
+        "Discount factor | 0.95 | 0.85\nCustomers | 210 | 205\nFuel cost (cents) | 7.2 | 7.4"
+    )
+    for right in (
+        "The market cap was USD 1,234 million.", "The market cap was US$1.234 billion.",
+        "The share price was USD 3.62.", "The discount factor is 0.85.", "It has 205 customers.",
+        "Fuel cost 7.4 cents.",
+    ):  # fmt: skip
+        assert fault(right, table, report_currency=None) is None, right
+    for wrong in ("The market cap was USD 1,234.", "The share price was USD 3.62 million."):
+        assert fault(wrong, table, report_currency=None), wrong
+
+
+def test_a_box_with_each_label_over_its_value() -> None:
+    box = "Price\n$ 7.30\nMarket Cap ($M):\n$ 410.5\nP/E (x)\n17.4\nResult ($M)\n(2.5)\nIt rose."
+    for right in (
+        "The price is $7.30.", "The market cap is $410.5 million.", "The P/E is 17.4x.",
+        "The result is -$2.5 million.",
+    ):  # fmt: skip
+        assert fault(right, box) is None, right
+    assert fault("The price is $7.30 million.", box) == "$7.30 million"
+    assert fault("The market cap is $410.5 billion.", box) == "$410.5 billion"
+
+
+def test_a_dollar_sign_before_a_word_is_no_scale() -> None:
+    table = "Item | 2025E\nM&A budget (C$ M&A) | 45.5\nRate (US$/Mt) | 12.5"
+    assert fault("The budget is C$45.5.", table) is None
+    assert fault("The budget is C$45.5 million.", table) is not None
+
+
+def test_a_title_that_is_not_said_of_every_row() -> None:
+    table = (
+        "($MM's unless specified) | Q2/25E | 2025E\nRevenue | 1,234 | 3,620\nJets sold | 38 | 171"
+    )
+    for right in (
+        "Revenue is $3,620 million.",
+        "It sells 171 jets.",
+        "It sells 38 jets in Q2 2025.",
+    ):
+        assert fault(right, table) is None
+    assert fault("Revenue is $3,620.", table) == "$3,620"
+    assert fault("It sells 171 jets.", table.replace(" unless specified", "")) == "171"
 
 
 @pytest.mark.parametrize(

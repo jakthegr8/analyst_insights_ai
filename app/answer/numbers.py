@@ -32,6 +32,7 @@ _SYMBOLS = {
 }
 # The currencies that a report may print as a bare `$`, and their mark on an amount.
 _DOLLARS = frozenset(("USD", "CAD", "AUD", "NZD", "HKD", "SGD"))
+_DOLLAR_SIGNS = {code: sign for sign, code in _SYMBOLS.items() if code in _DOLLARS}
 _DOLLAR_MARK = re.compile(rf"[A-Z]{{1,2}}\$|{'|'.join(sorted(_DOLLARS))}")
 # A unit that the writer may give to a number that a table prints bare, and how it is written.
 _ADDED_UNITS = frozenset(("percent", "$", *_CODE_LIST))
@@ -76,8 +77,8 @@ _SCALES = {
     "tn": Decimal(10**12),
     "trn": Decimal(10**12),
 }
-# A length, a weight or a term by each of its names, with what one of it is in metres, tonnes,
-# ounces, pounds, years or months. Code does not convert between these six.
+# A length, a weight, a term or a grade by each of its names, with what one of it is in metres,
+# tonnes, ounces, pounds, years, months or grams per tonne. Code converts none into another.
 # shortcut: `MT` and `mt` are not read, they are metric tons in one report and million tonnes in the
 # next. Read them by report when the records show correct sentences that this drops.
 _MEASURES = {
@@ -87,6 +88,7 @@ _MEASURES = {
     **dict.fromkeys(("lb", "lbs", "pound", "pounds"), ("pound", Decimal(1))),
     **dict.fromkeys(("Y", "yr", "yrs", "year", "years"), ("year", Decimal(1))),
     **dict.fromkeys(("month", "months"), ("month", Decimal(1))),
+    **dict.fromkeys(("gpt", "g/t", "grams per tonne"), ("grade", Decimal(1))),
     **{
         letter + name: (kind, Decimal(scale))
         for letter, scale in (("k", 10**3), ("K", 10**3), ("M", 10**6), ("B", 10**9))
@@ -108,9 +110,10 @@ _WORD_UNITS = (
 _ORDINAL = r"(?:st|nd|rd|th)"
 _NUMBER = re.compile(
     rf"""
-    (?P<sign>(?<![\w.)%])[-−](?=[\d.$€£¥]|(?:{"|".join((*_MARKS, *_LETTER_MARKS))})\d))?
+    (?P<sign>(?<![\w.)%])[-−](?=
+        [\d.$€£¥]|[A-Z]{{1,2}}\$|(?:{"|".join((*_MARKS, *_LETTER_MARKS))})\d))?
     (?<!\w)(?:
-        (?P<currency>[A-Z]{{0,2}}\$|[€£¥]|(?:{_CODES})\ ?(?=\d))
+        (?P<currency>[A-Z]{{0,2}}\$\ ?(?=[\d.])|[€£¥]|(?:{_CODES})\ ?(?=\d))
       | (?P<mark>(?:{"|".join(_MARKS)})(?=\d)
           | [{"".join(_LETTER_MARKS)}](?=
                 \d{{1,3}}(?:,\d{{3}})+(?!\d)
@@ -163,6 +166,10 @@ _PERIOD = re.compile(
       | (?P<part>Q[1-4]|[1-4]Q|H[12]|[12]H|FY|(?i:fiscal(?:\ year)?))
           (?:\ ?['\u2019]|[\ /:-])?(?:FY)?  # `Q1/27`, `Q1'27`, `Q1 '27`, `Q1:2027`, `Q1-27`
           (?P<part_year>\d{{4}}|\d{{2}}){_STATUS}(?!\w)
+      | (?P<back_year>(?:20)?\d\d)(?P<back>Q[1-4]){_STATUS}(?!\w)  # `25Q2`, `2025Q2E`
+        # `Q2 Jun-24`, `Q4 E Dec-25`. Not `Q1 Jun-24`: that is a quarter of another fiscal year.
+      | (?P<quarter>Q1(?=.{{1,3}}Mar)|Q2(?=.{{1,3}}Jun)|Q3(?=.{{1,3}}Sep)|Q4(?=.{{1,3}}Dec))
+          (?:\ [AEF])?\ {_MONTH}[\ -](?P<quarter_year>\d{{4}}|\d\d)(?!\d)
       | (?P<span>{_YEAR}[-–/]\d\d)(?![\w%]|\.\d)
       | (?P<year>{_YEAR}){_STATUS}(?![\w%]|[.,]\d|\s?(?:%|(?i:{_WORD_UNITS})(?!\w)))
     )""",
@@ -170,6 +177,8 @@ _PERIOD = re.compile(
 )
 # A header cell with no year of its own: `Q4`, `Q4f`, `1H (E)`.
 _PART = re.compile(r"(?:Q[1-4]|[1-4]Q|H[12]|[12]H)\ ?(?:[AEFaef]|\([AEF]\))?")
+# `2QFY25` states the fiscal year 2025 too.
+_PART_OF_FY = re.compile(r"\b(?:Q[1-4]|[1-4]Q|H[12]|[12]H)[ '\u2019]?(FY[ '\u2019]?\d+)")
 # A day with no year: `May 1st`.
 _DAY = re.compile(
     rf"\b({'|'.join(_MONTH_NAMES)})\.? (\d{{1,2}}){_ORDINAL}?(?!\w|[.,]\d|,? \d{{4}}| ?%)"
@@ -258,6 +267,8 @@ def _period(found: re.Match[str]) -> Period:
             part = "FY"
         name = part if part == "FY" else "".join(sorted(part, reverse=True))  # 3Q25 is Q3 2025
         return (name, int(year) if len(year) == 4 else 2000 + int(year))
+    if part := found["back"] or found["quarter"]:
+        return (part, 2000 + int((found["back_year"] or found["quarter_year"])[-2:]))
     if text := found["span"]:
         return ("span", re.sub(r"[–/]", "-", text))
     return ("year", int(found["year"]))
@@ -348,17 +359,19 @@ _LABEL_UNIT = re.compile(
   | (?P<percent>(?<!\d)(?<!\d\ )%|(?i:(?<!\d\ )\bper\ ?cent\b))
   | (?P<bps>(?i:\bbps?\b|\bbasis\ points\b))
   | (?P<multiple>\(x\))
-  | (?P<money>[A-Z]{{0,2}}\$(?!\s?\d)|[€£¥](?!\s?\d)|\b(?:{_CODES})(?=(?:m|k|mn|bn|tr?n)?\b))
+  | (?P<money>[A-Z]{{0,2}}\$(?!\s?\d|(?:{_CODES})\b)|[€£¥](?!\s?\d)
+      |\b(?:{_CODES})(?=(?:m|k|mn|bn|tr?n)?\b))
     """,
     re.X,
 )
 _LABEL_SCALE = re.compile(
     rf"""(?i:\b(?P<word>thousand|million|billion|trillion)s?\b)
-      | \b(?P<thousands>000s)\b
+      | \b(?P<thousands>000['\u2019]?s)\b
       | (?:\b|{_AFTER_CODE})(?P<short>mn|bn|tr?n)\b
       | \b(?:{_CODES})\ ?(?P<capitals>MN|BN|MM)\b  # `USD MN`: alone, the letters may be a name
       | (?<=\()(?P<alone>m)\b
-      | (?<=\$)(?P<label>MM?|mm|B)(?=\))  # `Revenue ($M)`: in brackets, right after the sign
+        # After a dollar sign: `Revenue ($M)`, `C$MM`, `(in USD$ M, except`, `($CAD M)`, `$MM's`.
+      | \$(?:{_CODES})?\ ?(?P<label>MM?|mm|B)(?:['\u2019]s)?(?![\w&/'\u2019-])
       | (?:(?<=[$€£¥])|(?<=[$€£¥]\ )|{_AFTER_CODE}|{_AFTER_CODE_AND_SPACE})
         (?P<letter>[mk])\b(?!/m\b|-o|-\d)  # not `m/m` or `m-o-m`, month on month, and not `W m-1`
     """,
@@ -366,14 +379,23 @@ _LABEL_SCALE = re.compile(
 )
 
 
+# A header cell that is said of the whole table, over whichever column it stands.
+_TABLE_UNIT = re.compile(
+    rf"\(?(?:[A-Z]{{0,2}}\$|{_CODES}) in (?:thousand|million|billion)s\)?", re.IGNORECASE
+)
 # Rows of a table that the scale of its title is not about: "USD m" is not said of an EPS.
 # shortcut: a closed list of names; add the row of a report whose correct sentences are dropped.
-_PER_SHARE = re.compile(r"\b(?:EPS|DPS|BVPS|NAVPS|CFPS|(?i:per\ (?:\w+\ )?share))\b|(?i:/share\b)")
+_PER_SHARE = re.compile(
+    r"\b(?:EPS|DPS|BVPS|NAVPS|CFPS|(?i:per\ (?:\w+\ )?share|share\ price))\b"
+    r"|(?i:/\ ?share\b|^price$)"
+)
 _NO_MONEY = re.compile(
     r"""\b(?:P/\w+|PER?|PEG|EV/\w+|RO(?:E|A|IC|CE)|(?i:ratio))\b
       | /\ ?(?:EBITDA|EBIT|(?i:equity|sales))\b
       | ^(?i:number\ of|no\.?\ of|(?:average\ )?(?:employees|headcount)\b|shares$)
-      | \b(?i:shares\ (?:outstanding|in\ issue))\b""",
+      | \b(?i:shares\ (?:outstanding|in\ issue)|diluted\ shares|customers|deliveries)\b
+      | ^(?:S/O$|(?i:discount\ (?:factor|period)))
+      | \bcents\b""",
     re.X,
 )
 
@@ -418,21 +440,31 @@ def _title_label(row: str, titles: Iterable[str]) -> tuple[str | None, Decimal |
 
 
 def _cell_numbers(cell: str, labels: Sequence[str], row: str, titles: list[str]) -> list[Number]:
-    inside = re.fullmatch(r"\((.*)\)", cell)
+    inside = re.fullmatch(r"([A-Z]{0,2}\$)? ?\((.*)\)", cell)  # a loss: `(12.3)`, `$ (12.3)`
     # In a row of values, four digits that look like a year may be a value.
     numbers = find_numbers(
-        inside[1] if inside else cell, with_periods=not re.fullmatch(r"\d{4}", cell)
+        f"{inside[1] or ''}{inside[2]}" if inside else cell,
+        with_periods=not re.fullmatch(r"\d{4}", cell),
     )
     given = next((label for text in labels if (label := _label(text))), None)
     measure = next((found[1] for text in labels if (found := _MEASURE_LABEL.search(text))), None)
+    # What the row prints with no unit may stay so: "a P/E of 17.4" of the row `P/E (x)`.
+    bare_too = given is not None and given[0] == "multiple"
     if not given and not measure:  # "USD MN" over the table is not said of a row "Ore (kt)"
         given = _title_label(row, titles)
+        # "$MM's unless specified" does not say which rows it is not about.
+        bare_too = any("unless" in text for text in titles)
     read = []
     for number in numbers:
         if inside:
             number = replace(number, digits=-number.digits)
         own_scale = number.scale
-        if given and number.unit in (None, given[0]):
+        if bare_too and number.unit is None and not own_scale:
+            read.append(number)
+        # The `$6,120` of a row "NPV (US$M)" is an amount in US dollars.
+        if given and (
+            number.unit in (None, given[0]) or (number.unit == "$" and given[0] in _DOLLARS)
+        ):
             number = replace(number, unit=given[0], scale=number.scale or given[1])
         if measure and number.unit is None and not (own_scale or number.measure):
             number = replace(number, measure=_MEASURES[measure])
@@ -528,6 +560,7 @@ def _table_numbers(title: str, rows: list[list[str]]) -> list[Number]:
     values = rows[len(header) :]
     numbers = [number for row in header for cell in row for number in find_numbers(cell)]
     corner = [row[0] for row in header]
+    corner += [cell for row in header for cell in row[1:] if _TABLE_UNIT.fullmatch(cell)]
     # From the last header row up: `Q4` under `2027` is Q4 2027.
     columns = [_places(" ".join(column)) for column in zip_longest(*header[::-1], fillvalue="")]
     table = frozenset[Period]().union(*columns[1:], *(_places(row[0]) for row in values))
@@ -573,9 +606,12 @@ def passage_numbers(
             numbers += _table_numbers(title, rows)
             rows = []
         if line.strip():
-            title = line
             if not cells_only:
                 numbers += find_numbers(line)
+                # A box with the label over its value: `Market Cap ($M):`, then `$ 410.5`.
+                if _is_value(line):
+                    numbers += _cell_numbers(line.strip(), [title], title, [])
+            title = line
     return numbers
 
 
@@ -630,20 +666,28 @@ def _with_heading(answer_text: str, heading: str) -> list[Number]:
 
 
 def _is_of_the_report_year(period: Period, passages: Mapping[str, Mapping[str, Any]]) -> bool:
-    """True for a month or a day with the year of a report whose passage names it with no year.
+    """True for a day, a month or a quarter with the year of a report whose passage names it with
+    no year.
 
     "The August close" in a report of September 2025 is August 2025, and a writer says so. The
     month or the day must not be after the report date: a later one can be that of another year.
     Only the name of the month counts, with its capital: "Market" is not March and "may" is not
     May. A day that the passage gives another year is not a day with no year.
     """
-    if period[0] not in ("month", "date"):
+    kind, year, *rest = period
+    day: list[str | int] = []
+    if kind in ("month", "date"):
+        month, *day = rest
+        name = re.compile(
+            rf"\b(?:{_MONTH_NAMES[int(month) - 1]})\b"
+            + (rf"\.? {day[0]}{_ORDINAL}?(?!\w|[.,]\d|,? \d{{4}})" if day else "")
+        )
+    elif str(kind)[0] == "Q":  # it counts from its first month: "Q2 to date"
+        quarter = int(str(kind)[1])
+        month = 3 * quarter - 2
+        name = re.compile(rf"\b(?:Q{quarter}|{quarter}Q)\b(?!\ ?['\u2019/:-]?\ ?(?:FY)?\d)")
+    else:
         return False
-    _, year, month, *day = period
-    name = re.compile(
-        rf"\b(?:{_MONTH_NAMES[int(month) - 1]})\b"
-        + (rf"\.? {day[0]}{_ORDINAL}?(?!\w|[.,]\d|,? \d{{4}})" if day else "")
-    )
     return any(
         (year, month, *day) <= tuple(map(int, str(passage["report_date"]).split("-")))
         and str(passage["report_date"]).startswith(f"{year}-")
@@ -687,37 +731,47 @@ def _stated_periods(
     ]:
         for period in periods(source):
             stated |= _with_wider(period)
+        stated.update(periods(" ".join(_PART_OF_FY.findall(source))))
     return stated
 
 
 def as_printed(text: str, passages: Mapping[str, Mapping[str, Any]], facts: Sequence[Fact]) -> str:
-    """The sentence with a bare `$` and with a fiscal year where only that is in the passages,
-    and with no unit on a number that a cited table prints bare.
+    """The sentence with the dollar sign and with a fiscal year as the passages have them, and
+    with no unit on a number that a cited table prints bare.
 
-    The writer guesses which dollar a `$` is, writes `2026` for the column `FY2026F`, and adds
-    `%` or a currency to a cell that has none. The amount and the year are right, so the sentence
-    takes the form of the passage, and check 2 then reads it. An amount or a year that a passage
-    states as written stays. A unit is taken away only from a number with a decimal point: a
-    whole number is in too many tables by chance.
+    The writer guesses which dollar a `$` is, leaves the `C` of a `C$` out, writes `2026` for the
+    column `FY2026F`, and adds `%` or a currency to a cell that has none. The amount and the year
+    are right, so the sentence takes the form of the passage, and check 2 then reads it. An amount
+    or a year that a passage states as written stays. A unit is taken away only from a number with
+    a decimal point: a whole number is in too many tables by chance.
     """
     masked = SLOT.sub(lambda slot: _BLANK * len(slot[0]), text)
     changes: list[tuple[int, int, str]] = []
     stated = _stated_numbers(passages)
     for number in find_numbers(masked):
-        bare = replace(number, unit="$")
-        if (
-            number.unit in _DOLLARS
-            and not any(number.equals(other, currency) for other, currency in stated)
-            and any(other.unit == "$" and bare.equals(other, None) for other, _ in stated)
+        if number.unit not in _ADDED_UNITS or any(
+            number.equals(other, currency) for other, currency in stated
         ):
-            amount = _DOLLAR_MARK.sub("", number.text).strip()
+            continue
+        # The dollars that the passages state this amount in.
+        dollars = {
+            other.unit
+            for other, _ in stated
+            if number.unit in ("$", *_DOLLARS)
+            and other.unit in ("$", *_DOLLARS)
+            and replace(number, unit=other.unit).equals(other, None)
+        }
+        if number.unit in _DOLLARS:
+            dollars &= {"$"}  # an amount in another dollar is another amount
+        if len(dollars) == 1:
+            (dollar,) = dollars
+            amount = _DOLLAR_MARK.sub("", number.text).strip().lstrip("-−").lstrip("$")
             sign = "-" if number.digits < 0 else ""
-            changes.append((number.start, number.end, f"{sign}${amount.lstrip('-−')}"))
+            mark = _DOLLAR_SIGNS.get(str(dollar), "$" if dollar == "$" else f"{dollar} ")
+            changes.append((number.start, number.end, f"{sign}{mark}{amount}"))
         elif (
-            number.unit in _ADDED_UNITS
-            and int(number.digits.as_tuple().exponent) < 0
+            int(number.digits.as_tuple().exponent) < 0
             and number.text not in calculated_upsides(masked)
-            and not any(number.equals(other, currency) for other, currency in stated)
             and any(cell.unit is None and cell.value == number.value for cell in _cells(passages))
         ):
             bare_text = " ".join(_UNIT_WORDS.sub("", number.text).split())
@@ -768,8 +822,10 @@ def number_fault(
         if period not in stated_periods and not _is_of_the_report_year(period, passages):
             return found[0]
 
+    # `C$18` in a passage states the "CAD" of the sentence.
+    currencies = {fact.currency for fact in facts} | {other.unit for other, _ in stated}
     for code in re.findall(rf"\b(?:{_CODES})\b", text):
-        if code not in {fact.currency for fact in facts} and not any(
+        if code not in currencies and not any(
             code == p["report_currency"]
             or re.search(rf"\b{code}(?![A-Za-z])", f"{p.get('section', '')}\n{p['answer_text']}")
             for p in passages.values()

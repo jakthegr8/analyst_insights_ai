@@ -310,9 +310,11 @@ paths and sentence checks as an equity report. Only this differs:
   table cell takes its unit from the column header, else from the row label, else from the title
   of the table ([specification 6](specs/06-answering.md)). Since 26 December 2026 the check also
   reads metres, tonnes, ounces, pounds, days and quarters in each written form: `40.5m` equals
-  "40.5 meters", `Q1/27` equals "Q1 2027", and `10Y` equals "10-year". It never rounds.
+  "40.5 meters", `Q1/27` equals "Q1 2027", and `10Y` equals "10-year". It takes the unit and the
+  scale from more labels: `P/E (x)`, `000's`, `$ in millions`, `$M unless noted`. It never rounds.
 - **Wide tables.** The writer and the support check read each value with the header of its column,
-  `10Y: 2.45`, so that no model counts columns ([specification 6](specs/06-answering.md)).
+  `10Y: 2.45`, so that no model counts columns ([specification 6](specs/06-answering.md)). When the
+  support check turns down a sentence on such a table, it reads the table once more as printed.
 - **Restricted list.** A passage that names a restricted company is kept out, as in every report.
 
 **What four sample reports showed.** Four public reports of other publishers were read on 23

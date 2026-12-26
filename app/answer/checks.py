@@ -244,7 +244,8 @@ async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
     # it have the title, the date, the currency and the company of its report.
     # Facts alone are evidence too: code gave the value, and the writer the words around it.
     facts = [_fact_line(a, fact) for fact in v.facts]
-    passages = [
+    printed = [f"{_report_line(a, passage)}\n{passage['answer_text']}" for passage in v.passages]
+    named = [
         f"{_report_line(a, passage)}\n"
         + with_column_names(passage["answer_text"], passage["report_date"])
         for passage in v.passages
@@ -255,7 +256,11 @@ async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
     ]
     if sums and v.passages:
         v.labels.append("calculated")
-    score = await ports().models.support(v.text, [*passages, *facts, *sums])
+    score = await ports().models.support(v.text, [*named, *facts, *sums])
+    if score < settings.support_pass and named != printed:
+        # On a wide table the model turns a few right sentences down, and mostly other ones when it
+        # reads the table as printed: a second reading decides.
+        score = max(score, await ports().models.support(v.text, [*printed, *facts, *sums]))
     v.note("support", score, failed=score < settings.support_pass)
 
 
