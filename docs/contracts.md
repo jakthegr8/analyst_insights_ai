@@ -175,7 +175,7 @@ of [specs/01-input.md](specs/01-input.md) and changes nothing.
 | Nearest neighbours of the vector query; results passed to the ranker | 50; 50 |
 | Passages sent to the writer | 10 for a report question; 20 for a step of a multi-step question |
 | Evidence gate | Passes with at least one passage at 2.0 or more. A passage under 1.5 is dropped |
-| Window for a current-view question | 12 months, then one search without the window. Both may be sent at the same time: the second counts only when the gate of the first fails |
+| Window for a current-view question | 12 months, then one search without the window. Both may be sent at the same time: the second counts only when the gate of the first fails, or when the writer finds no answer in the passages of the first |
 | Support check pass mark | 0.8 |
 | Dropped sentences before the answer stops | 2 |
 | Steps of a plan | 4 |
@@ -417,7 +417,7 @@ other answer. The questions are in [../intent.md](../intent.md), section 10, gro
 | NQ12 Which personal data blocks a question | Government identifiers, bank and card numbers | `app/answer/` pre-checks |
 | May an answer cite a passage of a report that the user cannot open, because another passage of it names a restricted company | Yes, as [specs/11-lookups.md](specs/11-lookups.md) says. The source shows the quote and the page, has `can_open` false, and shows "This report is not available." in place of the link | `app/answer/`, `aia-sources` |
 | Is a restricted list with no row accepted | No. A list with no row, or with a key that the company list lacks, is not valid: the held rows stay, and after 60 seconds nothing is answered. A firm with no restriction keeps one row that has ended | `app/policy/lists.py` |
-| Does the history keep an answer whose report the user can no longer read | After a change of role: yes, the history is what the person saw. After the report was withdrawn: no, the turn is shown as a decline | `app/records/history.py` |
+| Does the history keep an answer whose report the user can no longer read | After a change of role: yes, the history is what the person saw. After the report was withdrawn, or a company of it was restricted: no, the turn is shown as a decline | `app/records/history.py` |
 | Does an answer on a rating or a target also give the horizon and the upside | Yes, when the coverage list holds a price | `app/answer/templates.py` |
 | Which wording counts as the assistant's own view | The list `OWN_VIEW_PATTERNS` of section 7 | `app/settings.py` |
 | A report on one company that also names a restricted company | Not listed and not opened. Its passages that do not name the restricted company can still be cited | [specs/11-lookups.md](specs/11-lookups.md) |
@@ -442,7 +442,7 @@ not a fake has no price, because the daily cost cap counts a model with no price
 - The Azure adapters and the local adapters of parser, search and models.
 - An admin application. An engineer replaces a list file; the account tool manages accounts.
 - A database and a ledger. Section 2, D-04 and D-07, name the seams.
-- Estimates, the glossary, drafts, notes, external content, transcripts and every collection
+- The history of the estimates, drafts, notes, external content, transcripts and every collection
   other than `published`.
 - Export of an answer. No screen has it. Copy is recorded.
 - A synonym map for the search. It is set per search adapter.

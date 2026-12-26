@@ -75,7 +75,7 @@ The first release is narrower than the design in this document. The scope is in 
 | Counts for tuning | Per role, kind and template | Per kind and template. The rule of 20 or more still applies. The counts hold no company names |
 | Starters | Filled with events of the last 7 days | The same, if new reports and rating changes keep loading (question Q100). With a fixed corpus there are no report events, so starters use rating changes, the templates and the coverage list |
 | Estimates | A suggestion may ask for an estimate | Since 26 December 2026 an estimates list may be loaded. A candidate on an estimate that the list does not hold fails the answerability check and is not shown. No rule is added |
-| Glossary | A suggestion may ask for a definition | The glossary is off. The same answerability check removes such a candidate |
+| Glossary | A suggestion may ask for a definition | The glossary is on since 26 December 2026. No rule is added: the answerability check searches the reports, so a candidate that they do not answer is not shown |
 | Economics and FICC reports | As every report | A report with no company gets only starters that name no company. A role without `equity` gets no suggestion on a rating or a price target |
 
 **After a question on one report (path I).** Starting values:

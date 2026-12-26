@@ -150,7 +150,7 @@ this section wins for the first release only.
 | 1 | Report summaries | A short summary and a longer one for any report | A stored summary written at load (path D). A custom summary from the whole report (path E) |
 | 2 | Questions on one report | Answers from one chosen report only, with page citations | Path I, new for this release. The whole report goes in the prompt, as in path E. A report over 60,000 tokens uses search limited to that report |
 | 3 | Questions across reports | Answers that draw on many reports, with a citation for each claim | Search, rank, then answer (path A). Comparisons use a plan that code checks (path B) |
-| 4 | Coverage and ratings lookup | Who covers a company, its current rating and price target. Counts by rating and the highest upside on the user's own list. Only for a role that may read equity research | A typed database lookup. No model writes the query (path F). Code runs the calculation |
+| 4 | Coverage and ratings lookup | Who covers a company, its current rating and price target. Counts by rating and a ranking on the upside, on the user's own list or on the whole coverage list. Only for a role that may read equity research | A typed database lookup. No model writes the query (path F). Code runs the calculation |
 | 5 | Report search | Reports found by company, analyst, date, type or research area, and by topic | Attribute filter (path C1). Topic search (path C2) |
 | 6 | Suggested follow-up questions | Up to three next questions after each answer | The suggestion engine, see [docs/suggestions.md](docs/suggestions.md) |
 
@@ -161,7 +161,7 @@ keeps the rule that the assistant reports what the firm published and adds no op
 
 | # | Capability | What the user gets | How the design does it |
 |---|---|---|---|
-| 7 | Estimates lookup | The estimate in force for a company, a metric and a period, and the value that it replaced | A typed lookup on the estimates list (path F). Code writes the sentence |
+| 7 | Estimates lookup | The estimate in force for a company, a metric and a period, and the value that it replaced | A typed lookup on the estimates list (path F). Code writes the sentence. An estimate that the list does not hold is searched in the reports (path A) |
 | 8 | Glossary definitions | The firm's own definition of a term | The glossary first (path G). A term that it lacks is searched in the reports (path A) |
 | 9 | Rating beside model score | The rating of the analyst and the score of the firm's quantitative model, side by side, each with its date. On the coverage screen and in an answer | A typed lookup on the model scores list (path F). No sentence says whether the two agree |
 | 10 | Brief on "my names" | On the ask screen: the newest report and the newest change of a rating, a price target, an estimate and a model score, for each company of the user's list | A lookup by code, with no model. Nothing is sent out |

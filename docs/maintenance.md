@@ -47,7 +47,7 @@ The first release is narrower than the service this document describes. The scop
 |---|---|
 | Application, worker, admin application | Unchanged |
 | Search | One service, tier S1, 3 replicas × 1 partition. One index, `published`, with its alias. No standby |
-| Database | Unchanged. The estimate and glossary tables are empty. Two tables are new: the accounts, and the entitlement list with one row for each role |
+| Database | Unchanged. The estimate and glossary tables are empty: since 26 December 2026 the estimates in force, the model scores and the glossary are list files of the file store. Two tables are new: the accounts, and the entitlement list with one row for each role |
 | Files | Unchanged |
 | Models | Unchanged. Quota of 400,000 tokens a minute for each deployment (starting value) |
 | Edge and identity | Application Gateway as before. Users sign in with accounts kept by the application, not with single sign-on. Managed identities and Key Vault as before |

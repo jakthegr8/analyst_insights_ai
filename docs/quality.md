@@ -341,7 +341,7 @@ Claim-level checks cut unsupported statements by 68% in one self-reported study.
 |---|---|---|
 | Ledger | One transaction writes the block's text and appends its hash-chained row to the ledger | No ledger write, no release |
 | Release | The sentence goes to the browser only after the ledger write | |
-| First words | When the evidence gate passes, code sends a source line: what was searched and which documents were found | |
+| First words | When the evidence gate passes, code sends a source line: what was searched and which documents were found. A second line replaces it when the older reports are read after all | |
 | Record | At the end of the turn the application writes one record to immutable storage. A sweep every 5 minutes writes any missing record from the ledger | The daily count shows a gap |
 | Suggestions | They run after the answer ends and never block it (section 14) | Fewer or none are shown |
 
@@ -387,7 +387,7 @@ A model judge accepted 87 wrong numbers that a rule checker rejected. So code ch
 1. **Facts card.** The writer gets the structured facts the question needs. Each has an identifier, value, unit, period, currency, "as of" date and source link.
 2. **Insert.** The writer names a fact by its identifier. Code inserts the value. The writer never types a structured value.
 3. **Calculate.** A claim may carry a `calc`. Code runs every calculation.
-4. **Match.** Code compares each number in a claim with the cited passage or fact, including unit, period and currency. A mismatch drops the sentence.
+4. **Match.** Code compares each number in a claim with the cited passage or fact, including unit, period and currency. The same value in another written form is no mismatch: `40.5m` and "40.5 meters", or `Q1/27` and "Q1 2027". A mismatch drops the sentence.
 5. **Stale number.** A report number older than the current structured value shows its date beside the current value.
 6. **Coverage facts.** Path F uses typed lookups from a fixed set: current rating, rating history, price target, estimate, estimate revisions, coverage list. Code writes the answer with the "as of" date and link. No model is involved.
 7. **Trends.** Number trends in a multi-step answer come from fact lookups.
@@ -437,7 +437,7 @@ A model judge accepted 87 wrong numbers that a rule checker rejected. So code ch
 
 | Decline reason shown | When |
 |---|---|
-| No evidence | The evidence gate fails, after the one fallback search where it applies. A glossary miss finds nothing in search |
+| No evidence | The evidence gate fails, after the one fallback search where it applies. Or the writer finds no answer in the passages; on a current-view question it gets the older ones first. A glossary miss finds nothing in search |
 | Restricted | The question, a passage or a sentence touches a restricted company |
 | Out of scope | Small talk and sensitive questions get a fixed reply or a fixed decline |
 | Needs clarification | Router validation fails. The assistant asks one clarifying question, then declines if validation fails again |

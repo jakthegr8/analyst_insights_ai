@@ -47,7 +47,7 @@ The product owner narrowed the first release on 21 and 22 December 2026 ([../int
 | Content | Six collections | `published`: about 5,000 in-house published reports on equity, economics and FICC, about 4 GB. Each report arrives as a PDF and as an HTML page of the same report; the PDF is indexed (section 1a.3). `facts`: coverage, ratings and price targets. The other four collections stay off and are not loaded |
 | Sign-in | Single sign-on | Accounts kept by the application (owner decision, Q97 option B). See section 1a.4 |
 | Questions | 1.0 million a month | 40,000 a month: 200 people × 10 a day × 20 days. The 10 a day comes from 50,000 ÷ 5,000 |
-| Paths | A to H | A, B, C1, C2, D, E, F and H. Path G is off. Path I is new |
+| Paths | A to H | A, B, C1, C2, D, E, F and H, and path G since 26 December 2026. Path I is new |
 | Search | Three indexes; a primary and a standby service | One index, `published`. One service. No standby |
 | Migration | Clean break (D8) | None. The reference product keeps running for everyone else (assumption) |
 | Plan | 24 weeks, up to 5 engineers | About 16 weeks, 4 to 5 engineers (section 1a.6) |
@@ -64,7 +64,7 @@ Where a section 1a of this or another design document says "the analyst", every 
 | 1 | Report summaries, short and longer | D, E | Short: the stored summary. Longer: a custom summary from the whole report |
 | 2 | Questions on one report | I | New. See below |
 | 3 | Questions across reports | A, B | One index, so one search per question, not three |
-| 4 | Coverage and ratings lookup | F | For a role with access to `equity` only. Current rating, rating history, price target and coverage list. Also the count by rating and the highest upside on the analyst's own list; code runs the calculation. Since 26 December 2026 also the estimate of the estimates list, with the value that it replaced, and the score of the model scores list beside the rating. A question on an estimate that the list does not hold gets a fixed decline |
+| 4 | Coverage and ratings lookup | F | For a role with access to `equity` only. Current rating, rating history, price target and coverage list. Also the count by rating and a ranking on the upside, on the analyst's own list or on the whole coverage list; code runs the calculation. Since 26 December 2026 also the estimate of the estimates list, with the value that it replaced, and the score of the model scores list beside the rating. A question on an estimate that the list does not hold is answered from the reports, on path A |
 | 5 | Report search | C1, C2 | By attributes from the catalogue; by topic from search |
 | 6 | Suggested follow-up questions | All but H | See [suggestions.md](suggestions.md), section 1a |
 
@@ -77,7 +77,7 @@ Where a section 1a of this or another design document says "the analyst", every 
 - If the report does not hold the answer, the assistant declines and offers the same question across all reports.
 - Budget: source line 0.9 s, first checked sentence 2.35 s, full answer 6.85 s. Cost: $0.0139 on the lower-cost configuration, $0.0264 on the higher-quality one.
 
-**Path G is off.** A question that asks for a definition runs path A, then declines. The glossary table stays empty. One kind of definition has an answer: a question on the rating scale is answered from the disclosure passages of a report.
+**Path G is on since 26 December 2026.** A term that the glossary holds gets its stored definition, with no model. Any other question that asks for a definition runs path A, then declines. A question on the rating scale is answered from the disclosure passages of a report.
 
 ### 1a.3 Components and data
 
@@ -187,7 +187,7 @@ With 4 to 5 engineers that is about one more week. The plan is now about 16 week
 
 The plan and the cost of section 1a.5 were checked again on 23 December 2026, after the owner confirmed that 200 people and 5,000 reports are totals (question Q108).
 
-The rest of the full product follows as a second release: the other collections, estimates, the glossary, the standby service and the migration. Section 10.2 is its plan. It is re-based after the pilot.
+The rest of the full product follows as a second release: the other collections, the history of the estimates, the standby service and the migration. The estimates in force and the glossary moved into this release on 26 December 2026. Section 10.2 is its plan. It is re-based after the pilot.
 
 ### 1a.7 What this release does not prove
 

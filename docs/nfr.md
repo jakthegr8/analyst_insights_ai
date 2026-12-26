@@ -81,7 +81,7 @@ In the first release every speed target is at the 95th percentile at pilot load:
 
 | ID | Full product | Narrow first release |
 |---|---|---|
-| NFR-007 | Lookup paths C1, D, F and G | Paths C1, D and F. Path G is not built |
+| NFR-007 | Lookup paths C1, D, F and G | As written. Path G is on since 26 December 2026 |
 | NFR-010 | About 5,000 users in every role | About 200 people in the three staff groups (question Q108, answered) |
 | NFR-011 | 50,000 questions a day; 1.0 million a month | 2,000 a day; 40,000 a month |
 | NFR-012 | 2 questions a second sustained; 10 in bursts | 4.8 a minute sustained; 24 a minute in bursts. Both are 1/25 of the full load |
@@ -99,8 +99,8 @@ In the first release every speed target is at the 95th percentile at pilot load:
 | NFR-036 | Scan of external content, drafts and notes at load | No such content is loaded. Every document is still sanitised at load. The injection pack still runs |
 | NFR-073 | 10% of answers that cite drafts are reviewed | Not applicable. The rest of the requirement applies |
 | NFR-078 | Ratings, price targets and estimates match the structured data | Ratings and price targets: 300 of 300 |
-| NFR-081 | A glossary miss searches, then declines | No glossary. A definition question searches, then declines. A question on the rating scale is answered from the disclosure passages |
-| NFR-092 | Ratings, price targets and estimates load | Ratings and price targets load on each event. No estimates |
+| NFR-081 | A glossary miss searches, then declines | As written since 26 December 2026, when the glossary was added. A question on the rating scale is answered from the disclosure passages |
+| NFR-092 | Ratings, price targets and estimates load | Ratings and price targets load on each event. The estimates list is a file that an engineer replaces |
 | NFR-097, NFR-098 | About $14,500 or $21,600 a month | About $1,500 or $1,800 a month before the platform cost; about $3,230 or $3,520 with it. See [architecture.md](architecture.md), section 1a.5, and [azure-stack.md](azure-stack.md) |
 | NFR-102 | Platform allowance of $6,000 a month | About $1,660 a month at list prices ([azure-stack.md](azure-stack.md), section 4). A quote in phase 0 confirms it |
 | NFR-130 | One migration; old stores retired | No migration in this release |
@@ -301,7 +301,7 @@ The checks behind these rows, the test packs and the gate method are in [quality
 | NFR-090 | Withdrawal | Answers stop citing a withdrawn document within 60 s. The index delete follows | Admin-change test; sentence check 8 in [quality.md](quality.md) | Canary | Compliance | Must |
 | NFR-091 | Replaced versions | Passages of replaced and withdrawn versions are deleted from the index | Index count against the manifest | Production monitoring | Engineering lead | Must |
 | NFR-092 | Structured facts | Ratings and price targets load on each event. Each estimates delivery replaces the current set only after row-count and range checks. A failed load keeps the previous values. Time target: to be set (the intent's default is within 5 minutes, question Q14) | Load job table | To be set | Content owner | Should |
-| NFR-093 | Current-view window | A current-view question keeps documents from the last 12 months (starting value). If the evidence gate fails, one fallback search runs without the window, and the answer labels the result as older. The two searches may be sent at the same time: the fallback counts only when the gate fails | Filters applied on the turn | Evaluation gate | Product owner | Should |
+| NFR-093 | Current-view window | A current-view question keeps documents from the last 12 months (starting value). If the evidence gate fails, one fallback search runs without the window, and the answer labels the result as older. The two searches may be sent at the same time: the fallback counts only when the gate fails. If the gate passes and the writer finds no answer, the older passages are read before the turn declines, with the same label | Filters applied on the turn | Evaluation gate | Product owner | Should |
 | NFR-094 | Stale numbers | A report number older than the current structured value shows its date beside the current value | Sentence check 3 in [quality.md](quality.md) | Evaluation gate | Engineering lead | Must |
 | NFR-095 | No fast lane | Nothing is searchable before tagging and scanning | Load job states | Audit | Engineering lead | Must |
 

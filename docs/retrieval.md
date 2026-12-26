@@ -69,7 +69,7 @@ section gives the retrieval changes only. Where it is silent, sections 1 to 9 ap
 | Index | Three indexes plus a standby service | One index, `published`, on one service. No standby |
 | Sizing | 2.6 GB vector memory and 36 GB disk at launch | 0.18 GB and 2.6 GB: 150,000 × 1.23 KB and × 17.2 KB |
 | Searches per question on path A | Three, one per index | One. The ranker cost falls from $0.003 to $0.001 |
-| Structured lookups | Ratings, price targets, estimates | Ratings, price targets and the coverage list, with the count by rating and the highest upside on an analyst's list (section 1a.7). The values come from the first-page box of each report and, if one is loaded, from a coverage list (section 1a.5). Since 26 December 2026 also an estimates list and a model scores list, each a file that may be missing |
+| Structured lookups | Ratings, price targets, estimates | Ratings, price targets and the coverage list, with the count by rating and a ranking on the upside (section 1a.7). The values come from the first-page box of each report and, if one is loaded, from a coverage list (section 1a.5). Since 26 December 2026 also an estimates list and a model scores list, each a file that may be missing |
 | Shield on passages | External content, drafts and notes | Not used. Only in-house published reports are loaded. Every document is still sanitised at load |
 | Embedding, ranker, evidence gate | As sections 3 and 5 | Unchanged |
 | Splitting | As section 2 | A section is one passage. Three disclosure parts are indexed (sections 1a.4 and 1a.6). The passage size can still change: the acceptance set fixes what must be retrievable, not a size |
@@ -84,7 +84,7 @@ section gives the retrieval changes only. Where it is silent, sections 1 to 9 ap
 | B Multi-step | On. A plan step may search, or call a path F lookup that is on |
 | C1, C2 Report finding | On |
 | D, E Summaries | On |
-| F Coverage fact | On for current rating, rating history, price target and coverage list, with the count and the screen of section 1a.7. Since 26 December 2026 also the estimate of the estimates list and the model score beside the rating. A question on an estimate that the list does not hold gets a fixed decline |
+| F Coverage fact | On for current rating, rating history, price target and coverage list, with the count and the screen of section 1a.7. Since 26 December 2026 also the estimate of the estimates list and the model score beside the rating. A question on an estimate that the list does not hold is answered from the reports, on path A |
 | G Glossary | On since 26 December 2026 for a term that the glossary holds: the stored definition, with no model. Any other definition question runs path A, then declines. A question on the rating scale is answered from the disclosure passages (section 1a.6) |
 | H Small talk and sensitive | On |
 | I Question on one report | New. Section 1a.3 |
@@ -273,12 +273,12 @@ rules.
 | 1 | Stated then, or current now | A question that names a report or a past date gets the values that the report states, with the report date (path A or I). A question on the current view gets path F. A question that needs both is a multi-step question (path B) |
 | 2 | A wrong premise is corrected | A question such as "we are at this rating, right?" is checked against path F. If the premise is wrong, the answer says no, gives the current value with its date, and says when the other value applied |
 | 3 | A gap is stated | If the history between two dates is not loaded, the answer says that the dates of the changes are unknown. It never infers a change date |
-| 4 | A question scoped to a report is answered from that report | If the report does not hold the answer, the reply is "not in the report". The fixed decline for estimates applies only when no report is in scope |
-| 5 | Whose view | Each sentence names whose view it gives: management's or the firm's. A management comment is never given as the firm's forecast. The support check reads the speaker in the passage |
+| 4 | A question scoped to a report is answered from that report | If the report does not hold the answer, the reply is "not in the report" |
+| 5 | Whose view | Each sentence names whose view it gives: management's or the firm's. A management comment is never given as the firm's forecast. The support check reads the speaker in the passage. When the writer calls the view of a report that of a third party, code corrects it: the passages say who speaks |
 | 6 | Exact quotes | Quotation marks are used only for words that are in a cited passage, character for character. Code checks it and drops a sentence that fails (check 1 of section 6.3) |
 | 7 | Sources that disagree | If two cited passages disagree, the answer gives both with their pages and says that they disagree |
 | 8 | Upside | Upside to the price target is a calculation: target ÷ price − 1. Code runs it. The answer shows the price and its date, and labels the result as a calculation. Question Q102 sets where the price comes from |
-| 9 | Counts and screens on a coverage list | Path F gets two more typed lookups: the count by rating on an analyst's list, and the highest upside on the list. A restricted company is never counted as rated and never appears in a screen |
+| 9 | Counts and screens on a coverage list | Path F gets two more typed lookups: the count by rating, and a ranking on the upside, each on an analyst's list or on the whole coverage list. The words of the question say which rows the ranking gives: the first one, the top ten, the lowest, or every price above its target. A restricted company is never counted as rated and never appears in a screen |
 | 10 | "My names" | The account is linked to an analyst. Question Q105 sets where the analyst's list comes from |
 | 11 | Currency of a bare amount | An amount with a bare "$" takes the currency of the report's currency note. Every passage carries the report currency as a field. The note is on the first page of the PDF. The HTML page does not have it |
 | 12 | Relative dates | A word such as "today" in a passage is read against the report date. Every passage carries the report date as a field |
@@ -307,7 +307,9 @@ paths and sentence checks as an equity report. Only this differs:
 - **Units.** The number check reads basis points as `25bp`, `25 bps`, "25 basis points" and
   "25 basis-point". A range such as `3.50 - 3.75%` is two numbers with the unit of the second. A
   table cell takes its unit from the column header, else from the row label, else from the title
-  of the table ([specification 6](specs/06-answering.md)).
+  of the table ([specification 6](specs/06-answering.md)). Since 26 December 2026 the check also
+  reads metres, tonnes, ounces, pounds, days and quarters in each written form: `40.5m` equals
+  "40.5 meters", and `Q1/27` equals "Q1 2027". It never rounds.
 - **Restricted list.** A passage that names a restricted company is kept out, as in every report.
 
 **What four sample reports showed.** Four public reports of other publishers were read on 23
@@ -467,6 +469,9 @@ Rules:
   sentence is dropped.
 - No rule says "the newest report of the same type wins". That is a business rule nobody
   confirmed. Each answer notes when a newer report on the same company exists.
+- A question may name a report by its place: the newest, the previous or the initiation report on
+  one company. Code finds it in the catalogue by the publication time, and the answer uses that
+  report only. No search can do this, because it ranks by the words.
 - The acceptance set confirms one rule of this kind, for ratings and price targets only. The
   newest value is the current view, and the answer says what it replaced (section 1a.7, rules 1
   to 3). For report prose the rule above stands.
@@ -820,8 +825,8 @@ No usage logs exist, so the shares are estimates. Pilot logs replace them.
 - Lookup paths and fixed replies have no target of their own. Their whole answer arrives inside
   the 2-second first-words target.
 - All targets are in [non-functional requirements](nfr.md).
-- The narrow first release adds path I, a question on one report, and switches path G off
-  (section 1a).
+- The narrow first release adds path I, a question on one report. Path G is on since 26 December
+  2026 (section 1a).
 
 ### 5.3 Path steps and cost
 
@@ -900,6 +905,9 @@ Paths A, B and C2 call one function. No other code queries the indexes.
    - If the gate fails, one fallback search runs without the window. The answer labels the result
      as older. The two searches may be sent at the same time: the fallback counts only when the
      gate fails.
+   - If the gate passes and the writer finds no answer in these passages, the writer gets the
+     older passages before the turn declines. Such an answer has the same label. This does not
+     happen when the checks removed what the writer wrote.
    - History questions have no window.
    - Replaced and withdrawn versions are not in the index.
 7. **Fallbacks.**
@@ -1021,7 +1029,8 @@ sequenceDiagram
   4 claims run at the same time, and the release keeps the order of the writer.
 - **First words.** When the evidence gate passes, code sends a source line: what was searched and
   which documents were found. The launch gate's "first words within 2 seconds" is measured on this
-  line. Its budget is 1.15 seconds.
+  line. Its budget is 1.15 seconds. When the older reports are read after all, a second source line
+  replaces the first.
 - **Second target.** The first checked sentence arrives within 3 seconds (design target). Its
   budget is 2.6 seconds.
 - **Parsing.** The pilot confirms that the structured output can be parsed as it streams. If not,

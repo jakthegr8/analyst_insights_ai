@@ -42,7 +42,7 @@ The first release is narrower than the product this document governs. The scope 
 
 - Users: about 200 people in total (question Q108, answered), all staff of the same firm, in three groups: research analysts on the buy side and the sell side; editorial and compliance; sales, marketing and trading. Clients get no account. Compliance officers and product administrators also use the admin application.
 - Access: the entitlement list says which research areas and report types each role may read ([architecture.md](architecture.md), section 8.2a). The owner set the starting list on 23 December 2026: the six staff roles read every research area and every report type, and application support reads nothing (question Q107). Compliance confirms it before the pilot.
-- Every role of section 2 is still needed. The content owner has less to do: no glossary and no release of drafts.
+- Every role of section 2 is still needed. The content owner has less to do: no release of drafts. The glossary is in use since 26 December 2026, so its monthly review holds.
 - Collections: compliance sets `published` and `facts` to "all signed-in users" before the pilot and records the decision. The other four stay off. No document is loaded into them.
 - The restricted list, the records, the 7-year retention and the release gate are unchanged.
 - The owner's acceptance set is the first test of the release. The product owner owns the set and its pass marks. Its cases name real companies and people, so the set is kept outside the repository.
