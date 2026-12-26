@@ -53,10 +53,11 @@ def _words(text: str) -> set[str]:
     }
 
 
-def _says_again(text: str, said: Sequence[str]) -> bool:
+def _says_again(text: str, said: Sequence[str], company: str) -> bool:
     """Whether a sentence has nothing that one earlier sentence does not have. Any other word,
-    such as "cut" or "not", or another number keeps it."""
-    new = _words(text) - _PLAIN_STATEMENT
+    such as "cut" or "not", or another number keeps it. The name of the only `company` of the
+    answer is nothing new: the sentence on the upside does not give it."""
+    new = _words(text) - _PLAIN_STATEMENT - _words(company)
     return any(new <= _words(one) for one in said)
 
 
@@ -206,6 +207,7 @@ async def _in_order(a: Answer, ahead: _Ahead, slots: asyncio.Semaphore, labels: 
     """Decide on each claim at its turn, and release it when its checks passed."""
     claims = removed = empty = 0
     said = [block.text for block in a.shown.blocks if block.kind == "sentence"]  # by code
+    company = a.company_name(a.company_keys[0]) if len(a.company_keys) == 1 else ""
     while True:
         item = await ahead.get()
         if item is None:
@@ -232,7 +234,7 @@ async def _in_order(a: Answer, ahead: _Ahead, slots: asyncio.Semaphore, labels: 
         a.outcome.claims.append(result)
 
         if not verdict.failed():
-            if _says_again(verdict.text, said):
+            if _says_again(verdict.text, said, company):
                 empty += 1
                 continue
             citations = [

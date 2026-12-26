@@ -414,22 +414,21 @@ async def _in_force(a: Answer, key: str) -> dict[str, Fact]:
 
 
 async def lead_with_current(a: Answer, router: RouterOutput) -> bool:
-    """The first sentence of an answer from the reports to a question on the rating or the target
-    in force now: a report may state an older one, and the reader must see which one counts.
+    """The first sentences of an answer from the reports to a question on the rating or the target
+    in force now: a report may state an older one, and the reader must see which one counts. The
+    horizon and the upside follow, as on path F: the router sends one question to either path.
     False when the question does not ask for it."""
     asked = f"{router.metric or ''}\n{a.question}".casefold()
     if router.time_intent != "current" or not a.reads_equity() or "risk" in asked:
         return False
     metric = asked.partition("\n")[0]
-    upside = "upside" in asked
-    if upside or "rating" in metric or "target" in metric:
+    if "upside" in asked or "rating" in metric or "target" in metric:
         for key in a.company_keys:
             await _say_in_force(a, a.company_name(key), await _in_force(a, key))
-            if upside:
-                found = await lookups.price_target(a.snapshot, a.user.role, key)
-                wanted = ("upside", "price_target", "price")
-                facts = a.add_facts([fact for fact in found.facts if fact.type in wanted])
-                await _horizon_and_upside(a, _by_type(facts))
+            found = await lookups.price_target(a.snapshot, a.user.role, key)
+            wanted = ("horizon", "upside", "price_target", "price")
+            facts = a.add_facts([fact for fact in found.facts if fact.type in wanted])
+            await _horizon_and_upside(a, _by_type(facts))
     return bool(a.released)
 
 

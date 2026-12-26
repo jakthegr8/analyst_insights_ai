@@ -772,12 +772,13 @@ the names that exist. A filter with no company left ends it with `no_evidence`. 
 filter, the answer names no restricted company: its rating would show.
 
 On path A, a question on the rating, the price target or the upside in force now SHALL start with the sentence
-of the coverage list, with its date, written by code. When the best report found
-states other values, a second sentence gives those with the date of the report and the label
-`stale_number`. The writer gets both in `already_said`. Code
+of the coverage list, with its date, written by code. The horizon and the upside of the coverage list follow,
+as on path F: the router sends the same question to either path. When the best report found
+states other values, one more sentence gives those with the date of the report and the label
+`stale_number`. The writer gets all of them in `already_said`. Code
 takes the word "current" out of a sentence that gives the rating, the target or the price of a
 report, and gives the date of the report. Code drops a sentence of the writer that has no word, date or value beyond one of these, and shows no
-notice: nothing is lost. On path B, a lookup of the rating or the target of a company that the coverage list does not have SHALL be a
+notice: nothing is lost. The name of the company is no new word in an answer on one company. On path B, a lookup of the rating or the target of a company that the coverage list does not have SHALL be a
 search of the reports for them.
 
 #### Scenario: A list by sector and rating

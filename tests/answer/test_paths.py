@@ -266,10 +266,11 @@ async def test_the_value_in_force_leads(desk: Desk) -> None:
     result = await desk.ask("What is the target on ZZRL and what drives it?")
     assert "is $38.00, as of 26 Sep 2025" in result.sentences[0].text
     assert json.loads(desk.called("writer")[0])["already_said"] == [
-        sentence.text for sentence in result.sentences[:2]
+        sentence.text for sentence in result.sentences[:4]
     ]
-    assert "states the rating" in result.sentences[1].text and "$36.00" in result.sentences[1].text
-    assert result.sentences[1].labels == ["stale_number"]
+    assert "horizon" in result.sentences[1].text and result.sentences[2].labels == ["calculated"]
+    assert "states the rating" in result.sentences[3].text and "$36.00" in result.sentences[3].text
+    assert result.sentences[3].labels == ["stale_number"]
     # A sentence that only says the old values again is dropped, one with a cause is not.
     (box,) = [f for f in result.shown.facts if f.type == "price_target" and f.label == "$36.00"]
     slot = f"The report states a price target of [[fact:{box.fact_id}]]"
@@ -281,13 +282,29 @@ async def test_the_value_in_force_leads(desk: Desk) -> None:
     again = await desk.ask("What is the target on ZZRL and what drives it?")
     assert [one.text for one in again.sentences] == [one.text for one in result.sentences]
     assert not again.notices
+    # Nor is the upside given twice, once without and once with the name of the company.
+    (now,) = [f for f in result.shown.facts if f.type == "upside" and f.label == "25.0%"]
+    named = f"The upside for Sample Rail Co. (ZZRL) is [[fact:{now.fact_id}]]."
+    desk.write(claim(named, fact_ids=[now.fact_id]), FUEL)
+    again = await desk.ask("What is the target on ZZRL and what drives it?")
+    assert [one.text for one in again.sentences] == [one.text for one in result.sentences]
     # The writer has nothing to add: the value in force stands.
     desk.write()
     assert (await desk.ask("What is the target on ZZRL and what drives it?")).sentences
     # Nor does an older report give the upside alone.
     desk.route("report_question", RAIL, metric="upside", time_intent="current")
     upside = await desk.ask("What is the upside on ZZRL?")
-    assert "$38.00" in upside.text and "calculated" in upside.sentences[1].labels
+    assert "$38.00" in upside.text and "calculated" in upside.sentences[2].labels
+    # The router sends the same question to either path: both give the value, horizon and upside.
+    for metric, lookup in (("price target", "price_target"), ("rating", "current_rating")):
+        question = f"What is the {metric} on ZZRL?"
+        desk.route("report_question", RAIL, metric=metric, time_intent="current")
+        from_reports = await desk.ask(question)
+        desk.route("coverage_fact", RAIL, lookup=lookup, metric=metric, time_intent="current")
+        from_list = await desk.ask(question)
+        assert (from_reports.shown.path, from_list.shown.path) == ("A", "F")
+        said = [one.text for one in from_reports.sentences[:3]]
+        assert said == [one.text for one in from_list.sentences[:3]] and "upside" in said[2]
     # A question on the risks to the target does not ask for the target.
     desk.route("report_question", RAIL, metric="risks to the price target", time_intent="current")
     desk.write(FUEL)
