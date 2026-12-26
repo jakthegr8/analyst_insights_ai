@@ -128,10 +128,11 @@ The application SHALL apply `may_read` in every place of the table.
 
 ### Requirement: The coverage list is equity research
 
-A rating, a price target and a row of the coverage list SHALL be shown only to a user whose role
-has the research area `equity`. The report types of the row do not matter here. For every other
-user, path F SHALL decline with `no_evidence`, and `getCoverage` SHALL return no row, an empty
-`rating_mix` and empty `facets`.
+A rating, a price target, a row of the coverage list, of the estimates list or of the model scores
+list SHALL be shown only to a user whose role has the research area `equity`. The report types of
+the row do not matter here. For every other user, path F SHALL decline with `no_evidence`,
+`getCoverage` SHALL return no row, an empty `rating_mix` and empty `facets`, and `getBrief` SHALL
+return no item.
 
 #### Scenario: A question on a rating without access
 

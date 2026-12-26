@@ -72,7 +72,7 @@ Ten capabilities of the first release:
 3. Questions across reports, with a citation for each claim.
 4. Coverage and ratings lookup. Equity research only.
 5. Report search by company, analyst, date, type, research area and topic.
-6. Up to three suggested follow-up questions after each answer.
+6. Up to three suggested follow-up questions after each answer, when the user turns them on.
 7. Estimates lookup: the estimate in force and the value that it replaced.
 8. Glossary definitions, in the firm's own words.
 9. The rating beside the score of the firm's quantitative model, with no verdict on the two.
@@ -112,7 +112,7 @@ Binding for all design work:
   There are no pill shapes. The citation number stays a circle.
 - The colours, the type and the measures are the CSS variables in `web/src/styles.css`.
 - No clutter: no label, hint or switch is added to the side bar or the header without a clear
-  need. The footer credit is one small line.
+  need. The credit is a small tab at the edge of the window.
 - The switch between the two views floats at the edge of the window and takes no room in the
   layout.
 

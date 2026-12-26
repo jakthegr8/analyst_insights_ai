@@ -224,7 +224,8 @@ tool refuses a place inside it, and a place that holds an earlier output. It pri
 
 Limits of the cases: the records know only the pages that an answer cited, so they favour what
 the search finds already. A question on one open report and a cited disclosure part give no case.
-The run sends no clause of an entitlement or of the restricted list.
+The run sends no clause of an entitlement or of the restricted list. It leaves out the query on
+the last 12 months, which a question on the current view gets in the application.
 
 ## Limits
 

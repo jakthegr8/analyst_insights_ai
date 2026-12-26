@@ -1,6 +1,6 @@
 # Intent: Analyst Insights AI
 
-Working name. Draft 2, 20 December 2026. Updated 24 December 2026. Owner: product owner (to be
+Working name. Draft 2, 20 December 2026. Updated 26 December 2026. Owner: product owner (to be
 named).
 
 This file says what we are building, for whom, under which limits, and how we will know it works.
@@ -17,6 +17,10 @@ cover equity, economics and FICC. Sections 3, 4, 4a and 5 give the new text.
 
 On 24 December 2026 section 4a got a part on the three objectives of an analyst. It changes no
 decision.
+
+On 26 December 2026 the product owner added four capabilities to the first release: an estimates
+lookup, glossary definitions, the model score beside the rating, and a brief on "my names". They
+are in section 4a.
 
 ## How to answer
 
@@ -428,7 +432,7 @@ the same day. The design documents keep a separate risk register with its own nu
 | R17 | Two choices cannot be undone: the retention lock, and customer-managed keys on the search index. | Q79, Q80 |
 | R18 | The web front end uses Angular 19, to match the reference product. That version gets no more fixes from its maintainers, security fixes included. | Q106 |
 | R19 | Sales, marketing and trading read research in the same application as analysts (D1). A wrong row in the entitlement list shows a role a report that it may not read. With the starting list of Q107 every staff role reads every published report, so the list separates no group from another until compliance narrows it. A missing or invalid list stops every answer. | Q107 |
-| R20 | No economics or FICC report of the firm has been read. Four public reports of other publishers were read on 23 December 2026 ([docs/retrieval.md](docs/retrieval.md), section 1a.8). They show three hard points: forecast tables with many columns, pages with two columns, and names of data vendors and markets that match a company. The parser was not run on them. The share of these reports and the content of their publishing metadata are assumptions. | Q104 |
+| R20 | No economics or FICC report of the firm has been read. Four public reports of other publishers were read on 23 December 2026 ([docs/retrieval.md](docs/retrieval.md), section 1a.8). They show three hard points: forecast tables with many columns, pages with two columns, and names of data vendors and markets that match a company. The parser has read them since, and gives the forecast tables as cells. The share of these reports and the content of their publishing metadata are assumptions. | Q104 |
 
 ## 10. Open questions
 
@@ -1291,6 +1295,7 @@ The design documents were written before these questions were answered. In eleve
 
 - [docs/architecture.md](docs/architecture.md): the target architecture, with components, data stores, flows, capacity and cost.
 - [docs/azure-stack.md](docs/azure-stack.md): each Azure service with its tier and size, the monthly cost and the ways to lower it.
+- [docs/deployment.md](docs/deployment.md): how to create and update the proof of concept on Azure.
 - [docs/retrieval.md](docs/retrieval.md): how documents are split, embedded and searched, and which method answers each question type.
 - [docs/suggestions.md](docs/suggestions.md): how follow-up suggestions are made, filtered and measured.
 - [docs/adr/0001-target-architecture.md](docs/adr/0001-target-architecture.md): the architecture decision record, with the options compared and the reasons.
@@ -1298,4 +1303,4 @@ The design documents were written before these questions were answered. In eleve
 - [docs/quality.md](docs/quality.md): the output quality checks, the test set and the release gate.
 - [docs/governance.md](docs/governance.md): roles, decision rights, change control and the risk register.
 - [docs/maintenance.md](docs/maintenance.md): routine tasks, runbooks, model retirements and index rebuilds.
-- [docs/contracts.md](docs/contracts.md): the build contract of the first release. Its 14 specifications are in `docs/specs/`. Access by role is [specification 13](docs/specs/13-users-and-entitlements.md), and economics and FICC are [specification 14](docs/specs/14-economics-and-ficc.md).
+- [docs/contracts.md](docs/contracts.md): the build contract of the first release. Its 16 specifications are in `docs/specs/`. Access by role is [specification 13](docs/specs/13-users-and-entitlements.md), and economics and FICC are [specification 14](docs/specs/14-economics-and-ficc.md).

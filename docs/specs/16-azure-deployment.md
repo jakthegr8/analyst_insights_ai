@@ -20,7 +20,7 @@ The Terraform files of `infra/azure/terraform` describe every Azure resource of 
 The files SHALL create, in one resource group of the signed-in subscription: one storage account
 with the four containers, blob versioning and soft delete, one Foundry resource with the model
 deployments, one search service, and one App Service plan with one web application. The names of the storage
-account, the search service, the Foundry resource and the web application end with a suffix made
+account, the search service, the Foundry resources and the web application end with a suffix made
 from the subscription, so no file holds the name of an environment. The setting `name` is the
 start of every name: another value makes a second environment in the same subscription.
 
@@ -73,13 +73,14 @@ failure moves no request elsewhere: after an hour of failures the platform repla
 
 ### Requirement: Every sign-in is Microsoft Entra ID
 
-The files SHALL turn key sign-in off on the storage account, the Foundry resource and the search
+The files SHALL turn key sign-in off on the storage account, every Foundry resource and the search
 service, and SHALL turn the publishing passwords of the web application off. The web application
 has a managed identity. That identity and the signed-in engineer get the same data roles, the
 ones that the adapters need: `Storage Blob Data Contributor` on the storage account, `Search
 Service Contributor` and `Search Index Data Contributor` on the search service, `Cognitive
-Services User` and `Cognitive Services OpenAI User` on the Foundry resource. No Terraform file,
-setting or output holds a secret.
+Services User` and `Cognitive Services OpenAI User` on the Foundry resource of the models, and
+`Cognitive Services User` on the one of the parser when there are two. No Terraform file, setting
+or output holds a secret.
 
 #### Scenario: No service takes a key
 
@@ -181,6 +182,15 @@ An option that it does not know stops it before any call. So does a missing sett
 
 ## Known limits
 
+- The script does not check a quota. A new subscription can have none for the App Service plan or
+  for a model, and Azure then refuses the resource in the middle of a run. The guide says how to
+  read the quotas and how to ask for one ([deployment.md](../deployment.md), section 2).
+- At a first run the deployment site can end the connection with `504 GatewayTimeout` while it
+  still builds the libraries. The script then ends with an error, and does not stop and start the
+  web application or ask for the mark. The build goes on: the guide says how to read its state.
+- A change of `location` replaces every resource, and Terraform refuses it for the storage account
+  and the search service. An environment moves by a second one and a copy of its files
+  ([deployment.md](../deployment.md), section 9). The repository holds no tool for the copy.
 - One instance and one process. A second instance or a second worker process would each hold its
   own sessions, its own limits and its own "my names" lists: a list that was saved on one would
   stay old on the other ([11-lookups.md](11-lookups.md)). A restart, and so every deployment, signs everyone out.
@@ -207,6 +217,6 @@ An option that it does not know stops it before any call. So does a missing sett
 - A delivery pipeline. The script runs by hand.
 - The load job on the App Service plan. A load runs on the machine of an engineer
   ([04-loading.md](04-loading.md)).
-- A private network, a web firewall, monitoring and a second region: the parts that version C
+- A private network, a web firewall, monitoring and a standby region: the parts that version C
   leaves out.
 - A shared Terraform backend.

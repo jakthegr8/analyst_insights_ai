@@ -139,7 +139,7 @@ end in a decline for a report or a value that is not there.
 | Kind | Question | Made when |
 |---|---|---|
 | deepen | What are the key points of the report "{report}"? | One question for each report that the answer cites or lists, the cited ones first, up to 3. The role may read the report, no other such report has its title, and the turn is not itself the summary of a report (path D or E) |
-| deepen | What do the latest reports say about {company}? | The turn has no passage: its answer came from a lookup or a stored summary. A live report on the company exists that the role may read |
+| deepen | What do the latest reports say about {company}? | The turn has no passage: its answer came from a lookup. A live report on the company exists that the role may read |
 | deepen | What is the price target on {company} based on? | The answer shows the price target that the coverage list holds for the company, and a live report on the company exists that the role may read |
 | compare | How does the view on {company} compare with the view on {other}? | The turn has a second company, and each of the two has a live report that the role may read |
 | compare | How did the rating on {company} change over time? | The report boxes state a rating for the company in more than one report, and the turn was not that lookup |

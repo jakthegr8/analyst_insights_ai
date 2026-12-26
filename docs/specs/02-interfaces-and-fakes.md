@@ -194,8 +194,11 @@ kept in `fixtures/`.
 | `store/facts/coverage.jsonl` | A row for each of the five companies, with a price for three of them |
 | `store/facts/restricted.jsonl` | Sample Bank Co. with no end, and Sample Pipelines Co. with a start one day after the fixed clock of the tests |
 | `store/facts/entitlements.jsonl` | `analyst`: every research area. `sales`: `equity` only. No row for any other role |
+| `store/facts/estimates.jsonl` | Six estimates on four companies, four of them with the value before. One of the companies is Sample Bank Co. |
+| `store/facts/model_scores.jsonl` | A row for each company but Sample Zinc Co., each with six factor scores. The score of Sample Pipelines Co. did not change over one month |
 | `store/facts/ref/rating_scale.json` | Buy, Hold, Sell, and Not rated with `rated` false |
-| `store/facts/ref/templates.json` | Two templates per screen, with every trigger used at least once |
+| `store/facts/ref/templates.json` | Four templates for the ask screen, and two each for the report and the coverage screen, with every trigger used at least once |
+| `store/facts/ref/glossary.json` | Four terms, each with an alias: Upside, Price target, Horizon and Model score |
 | `store/facts/identity/accounts.json` | `p01`: sell side, linked to Analyst A. `p02`: buy side, no analyst. `p03`: sell side, no analyst. `p04`: the role `sales`, no side, no analyst. Each with the hash of a random password that nobody keeps |
 | `parsed/<sha256 of the PDF>.json` | The parsed elements of each PDF |
 | `models/<role>.jsonl`, `models/attack_phrases.txt`, `models/personal_patterns.txt` | The canned replies and the pattern files of the fake models |

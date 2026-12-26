@@ -245,7 +245,9 @@ and exit with the code 3.
 
 In the Azure build a timer SHALL start the tool once a day, at 01:00 UTC (a setting). It SHALL
 start `python -m app.cli.load` after the tool when the exit code of the tool is 0 or 1, and not
-when it is 2 or 3. On an engineer's machine the engineer starts both.
+when it is 2 or 3. `python -m app.adapters.sharepoint.scheduled` does both in this order: it is
+the command of the timer. Version C has no timer. There, and on an engineer's machine, the
+engineer starts both.
 
 #### Scenario: The loader is at work
 

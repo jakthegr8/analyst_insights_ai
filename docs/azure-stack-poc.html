@@ -130,6 +130,9 @@ section,tr{break-inside:avoid}body.b tr.chg{background:none}@page{size:A3 landsc
   <p class="warn"><strong>Proof of concept only.</strong> The data services have public endpoints. There is no web firewall, no ledger and no
   second copy. Do not open this version to real users, and do not load content that is not already published to clients.
   Section 05 lists each part that is left out, its risk and when to add it back.</p>
+  <p class="note">This page is the design and its estimate. A smaller set runs on Azure since 24 December 2026. Since 26 December it is in
+  Canada Central, with the models in Canada East, a second Foundry resource for the parser, and other models:
+  <a href="azure-stack.md">azure-stack.md</a>, section 8.7, has the differences and the measured figures.</p>
   <dl class="tiles five">
     <div class="tile hero"><dt>Proof of concept, a month</dt><dd>$102<small>at 2,000 questions a month</small></dd></div>
     <div class="tile"><dt>Azure services</dt><dd>4<small>App Service, Foundry, AI Search, Blob Storage</small></dd></div>
@@ -222,14 +225,14 @@ text{font-family:"Avenir Next",Avenir,"Segoe UI","Helvetica Neue",Arial,sans-ser
       <div><h3>Basis</h3><ul>
         <li>About 20 testers and 2,000 questions a month. Both are assumptions. The 2,000 include four runs of the acceptance set: 1,300 questions.</li>
         <li>4,000 reports in total. The estimate adds no report after the load. Each report is a PDF and its HTML page: about 3.2 GB, 48,000 pages and 120,000 passages.</li>
-        <li>The index needs about 4.2 GB of disk and 0.14 GB of vector memory. One Basic partition gives 15 GB and 5 GB.</li>
+        <li>The index needs about 4.2 GB of disk and 0.14 GB of vector memory. One Basic partition gives 15 GB and 5 GB. The index of 7,910 passages that runs today takes 144 MB, so 120,000 passages would take about 2.2 GB.</li>
         <li>East US 2, an assumption. The Azure retail price list, read on 23 December 2026. Pay-as-you-go, no tax, no enterprise discount.</li></ul></div>
       <div><h3>Not included</h3><ul>
         <li>The firm's IP ranges and a custom host name. The default host name of App Service has a certificate.</li>
         <li>Entra ID licences, GitHub, a support plan and the cost of people.</li>
         <li>A test environment: version C is one.</li>
         <li>Every part in the table of section 05.</li></ul></div>
-      <div><h3>Not verified</h3><ul><li>Public endpoints for a proof of concept: the firm&#x27;s security owner must accept them. This is a decision, not a measurement.</li><li>Load time and memory on one B1 instance. The rate of 1,200 documents an hour comes from the larger worker of the design.</li><li>The load job on the App Service plan: not built. A load runs on the machine of an engineer.</li><li>Fit of the Basic search tier: Phase 0 measures the disk use on a sample.</li><li>Region: not decided. Model prices: taken from the architecture document.</li><li>No bill exists yet. The first month&#x27;s bill replaces these numbers.</li></ul></div>
+      <div><h3>Not verified</h3><ul><li>Public endpoints for a proof of concept: the firm&#x27;s security owner must accept them. This is a decision, not a measurement.</li><li>Load time and memory on one B1 instance with 4,000 reports. The rate of 1,200 documents an hour comes from the larger worker of the design. With 275 reports the memory of the instance is 77% full.</li><li>The load job on the App Service plan: not built. A load runs on the machine of an engineer.</li><li>Region of the full set: not decided. Model prices: taken from the architecture document.</li><li>No full month has passed on Azure. The first month&#x27;s bill replaces these numbers.</li></ul></div>
     </div>
   </section>
 

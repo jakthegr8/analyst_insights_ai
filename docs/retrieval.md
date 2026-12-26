@@ -72,8 +72,8 @@ section gives the retrieval changes only. Where it is silent, sections 1 to 9 ap
 | Structured lookups | Ratings, price targets, estimates | Ratings, price targets and the coverage list, with the count by rating and a ranking on the upside (section 1a.7). The values come from the first-page box of each report and, if one is loaded, from a coverage list (section 1a.5). Since 26 December 2026 also an estimates list and a model scores list, each a file that may be missing |
 | Shield on passages | External content, drafts and notes | Not used. Only in-house published reports are loaded. Every document is still sanitised at load |
 | Embedding, ranker, evidence gate | As sections 3 and 5 | Unchanged |
-| Splitting | As section 2 | A section is one passage. Three disclosure parts are indexed (sections 1a.4 and 1a.6). The passage size can still change: the acceptance set fixes what must be retrievable, not a size |
-| Writer and sentence checks | As section 6 | The rules of section 1a.7 are added. Check 1 also checks quoted words |
+| Splitting | As section 2 | A short first-level section is one passage, and small sections below one heading are joined (section 2.1, rule 2). Three disclosure parts are indexed (sections 1a.4 and 1a.6). The passage size can still change: the acceptance set fixes what must be retrievable, not a size |
+| Writer and sentence checks | As section 6 | The rules of section 1a.7 are added. Check 1 also checks quoted words. The writer gets the question as the router wrote it to stand alone, and not the last 3 turns. A claim carries no `calc`: the upside is the one calculation (section 1a.7, rule 8). On path B the writer gets up to 20 passages for each search of the plan |
 | Test | Six test packs | The same. The owner's acceptance set runs first ([quality](quality.md), section 1a.5) |
 
 ### 1a.2 Paths
@@ -102,9 +102,9 @@ The router does not guess the scope. The analyst can clear it at any time.
 
 1. Session and policy check. The status check and the restricted check run on the chosen report
    before anything is loaded. A withdrawn or restricted report cannot be asked about.
-2. Router and shield, as for every question. The router sends three kinds of question elsewhere:
-   small talk and sensitive questions to path H; a question about a current rating or price
-   target to path F; a request for a summary to path D or E.
+2. Router and shield, as for every question. The router sends two kinds of question elsewhere:
+   small talk and sensitive questions to path H; a request for a summary to path D or E. Code
+   answers a question about the rating or the price target here, from the first-page box.
 3. Load the report from the passage files as its passages in reading order. So each claim still
    cites passages and page ranges.
 4. A report over 60,000 tokens is not loaded whole. The question runs path A with a filter on
@@ -117,7 +117,8 @@ The router does not guess the scope. The analyst can clear it at any time.
 
 - Every citation points to the chosen report. A claim that cites anything else is dropped.
 - A number quoted from the report must appear on the cited page. A rating or a price target is
-  shown as the report states it, with the report's date. Current values come from path F.
+  shown as the report states it, with the report's date. When the question asks for the current
+  values and those of the coverage list differ, a further sentence gives them.
 - When the report does not hold the answer, the writer returns no claims. The assistant declines
   and offers the same question across all reports (path A).
 - Model knowledge never fills a gap (D11).
@@ -317,8 +318,8 @@ paths and sentence checks as an equity report. Only this differs:
 **What four sample reports showed.** Four public reports of other publishers were read on 23
 December 2026: a weekly economics note, an economics report that holds forecast tables only, a
 monthly fixed-income note and a monthly currency note. They have 6, 2, 6 and 5 pages. They are not
-reports of the firm. The parser was not run on them: a person read each page, and code read the
-text layer of each PDF. The reports stay outside this repository, with the test cases made from
+reports of the firm. For this table a person read each page, and code read the text layer of each
+PDF. The parser has read them since. The reports stay outside this repository, with the test cases made from
 them ([quality.md](quality.md), section 1a.5).
 
 | What was seen | What it means for the design |
@@ -333,16 +334,21 @@ them ([quality.md](quality.md), section 1a.5).
 | In the text layer, the row labels of a table are one line and the values follow apart from them. The annual values of one table are one row out of step with the labels. The rows of two tables that stand side by side alternate | The text layer cannot be used for tables. The layout extraction must give each table as cells, and two tables as two passages. Phase 0 tests this first |
 | The same row label stands in two tables of one report, one for each country. The number check proves that a value is in the passage. Since 26 December 2026 it also proves the column and the row, when the sentence names a term or a period that the table has. It does not prove the right table | New acceptance cases ask for one cell and fail on the value of the same cell in the other table ([quality.md](quality.md), section 1a.5). The same limit holds for a table of an equity report |
 | The pages have two columns. The text layer puts the end of a paragraph first on one page, an author line inside a sentence, and the bullet signs apart from their text. A line break loses a hyphen ("basispoint") | The layout extraction must give the reading order and the words. The exact-text copy of a passage keeps the words of the layout extraction |
-| Number forms: `25 bps`, `25bps`, "75 basis-point", `3.50 - 3.75%`, `1.35–1.41`, `US$265B`, `y/y`, `000s`, a hyphen for a missing value, `3.8` beside `3.80` | The first five are read ([specification 6](specs/06-answering.md)). K, M and B after a money amount, the scale `000s` and the hyphen as an empty cell are not. Phase 0 decides them on reports of the firm |
+| Number forms: `25 bps`, `25bps`, "75 basis-point", `3.50 - 3.75%`, `1.35–1.41`, `US$265B`, `y/y`, `000s`, a hyphen for a missing value, `3.8` beside `3.80` | The number check reads them ([specification 6](specs/06-answering.md)). K, M and B on an amount are a scale. `000s` in a header or a title is the scale of its cells. A hyphen alone is a cell with no number. `3.8` equals `3.80` |
 | A changed forecast is stated in a sentence ("now … up from … previously") and in the table | The sentence answers a "what changed" question. No fact row is written |
 | About half of each page is charts. Axis labels and legends are loose numbers in the text layer | A chart is never a number source (section 2.3). These reports hold more charts than the equity sample, so the chart count of the load can be low ([architecture](architecture.md), section 1a.5) |
 | Names of data vendors, indices and exchanges stand in a source line under each chart. Some hold the name of a listed company. Short market words, such as the name of a commodity grade, are also tickers | A strong match of the matching rule on such a word tags a company that the report is not about. If that company is restricted, the passage is hidden. Phase 0 counts these matches on reports of the firm ([../intent.md](../intent.md), risk R20) |
 | One report has a full disclosure page. It says that the report is not a research report under some rules. Two reports have a short disclaimer, and one has a footer only. None has a rating scale or a ratings distribution | The disclosure parts of section 1a.6 are indexed when a report has them. An economics or FICC report often has none |
 | 2 to 6 pages a report | The 12 pages a report of the plan are high for these reports. The passage count of [architecture](architecture.md), section 1a.5, is an upper value for them |
 
-**Still not tested.** No economics or FICC report of the firm was read. The parser was not run on
-a forecast table with many columns or on a page with two columns. Phase 0 does both, on the four
-reports and on a sample of the firm's own.
+**What the parser gave.** The four reports are loaded on Azure since December 2026. The parser
+gives each forecast table as cells, up to 16 columns wide, and two tables of one report as two
+tables. A value is answered with the header of its column
+([specification 6](specs/06-answering.md)).
+
+**Still not tested.** No economics or FICC report of the firm was read. No person has compared
+every cell, or the reading order of the pages with two columns, with the printed page. Phase 0
+does both, on the four reports and on a sample of the firm's own.
 
 The rules in full: [specification 14](specs/14-economics-and-ficc.md).
 
@@ -355,7 +361,8 @@ The rules in full: [specification 14](specs/14-economics-and-ficc.md).
    section under 400 tokens is one passage, and is not merged with another first-level section
    (section 1a.4). Small sections below one first-level heading are joined up to that size, each
    part under its heading: on the first 275 real reports the median prose passage had 140 tokens
-   without the join.
+   without the join. Only sections with the same view are joined: the words of the management
+   stay apart from those of the firm.
 3. **Overlap.** 12% only where a section is cut. The research gives 10 to 15%, and overlap helps
    only at a cut. Elsewhere there is no overlap.
 4. **Tables stay whole.** A table is one passage. A table over the cap is split into pieces of up
@@ -451,7 +458,7 @@ apart.
 
 | Case | What happens |
 |---|---|
-| Same file loaded again | An unchanged file hash ends the load job |
+| Same file loaded again | An unchanged file hash ends the load job. Narrow first release: a new version of the loader or a changed company list loads the report again, from the stored result of the parser ([specification 4](specs/04-loading.md)) |
 | Same report, new file bytes, same text | The text hash is equal. Only the file hash in the catalogue changes. Nothing is embedded again |
 | Same content under another report identifier | It is not loaded. The catalogue names the report it copies, and a review item is opened |
 | A load that stopped part way is run again | The same passage keys are written again. A version is live only after the passage count check |
@@ -886,6 +893,8 @@ Paths A, B and C2 call one function. No other code queries the indexes.
    - no restricted company;
    - no withdrawn document;
    - no disclosure text, except for the two disclosure question types of section 1a.6;
+   - no chart and no generated summary in a search for evidence, unless the question names a
+     chart (section 2.3);
    - the companies and dates in the question.
 
    An index with no allowed collection is not queried. A role with no row in the entitlement list

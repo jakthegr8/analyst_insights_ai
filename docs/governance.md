@@ -92,7 +92,7 @@ Compliance confirms in writing, before the pilot, whether a barrier applies and 
 | R15 | No standby search service. A region loss stops every search path | Rebuild from the passage files; lookup paths and path I for a report under the size cap still answer; accept for the pilot | Engineering lead |
 | R16 | The pilot does not prove speed or cost at 5,000 users | Load test before the second release | Engineering lead |
 | R17 | An analyst reads a rating in an old report as the current one | Path I labels it with the report's date. Current values come only from path F | Model-risk owner |
-| R18 | The design was checked against one sample report, on equity. Other report types may have another layout. No economics or FICC report of the firm was read. Four public reports of other publishers were read, and the parser was not run on them ([retrieval.md](retrieval.md), section 1a.8) | Parser test in phase 0 on a sample of the 5,000 reports that holds economics and FICC reports, and on the four public reports; the load check of the acceptance set after the load | Engineering lead |
+| R18 | The design was checked against one sample report, on equity. Other report types may have another layout. No economics or FICC report of the firm was read. Four public reports of other publishers were read, and the parser has read them since ([retrieval.md](retrieval.md), section 1a.8) | Parser test in phase 0 on a sample of the 5,000 reports that holds economics and FICC reports, and on the four public reports; the load check of the acceptance set after the load | Engineering lead |
 | R19 | The coverage cases need data that no report holds: the current price and the restricted status | Load the coverage list as data, or change the expected answers (Q101, Q102) | Product owner |
 | R20 | A count on an analyst's list names restricted companies | The ticker and the word "restricted" only; compliance confirms before the pilot (Q103) | Compliance |
 | R21 | The web front end uses Angular 19, to match the reference product. That version gets no more fixes from its maintainers, so a flaw found later stays open | Pin the last 19.2 patch; dependency scan on every release; no script from another site; plan the move to a supported version together with the reference product (NFR-141) | Engineering lead |
@@ -531,7 +531,7 @@ Compliance owns this list and reviews it each quarter.
 - Contract terms: no training on firm data, audit rights, exit plan, data location.
 - Compliance checks suppliers against the DORA list of critical providers.
 - Model versions are pinned. All processing stays in one data zone.
-- Where models may run is not decided (risk R2; Q22 in [../intent.md](../intent.md)). The product owner decides in phase 0.
+- Where models may run is not decided (risk R2; Q22 in [../intent.md](../intent.md)). The product owner decides in phase 0. The proof of concept does not answer the question: its data is in Canada Central, and its models are regional deployments in Canada East ([azure-stack.md](azure-stack.md), section 8.7).
 - A model from a second supplier can change the data processor. For one such model family the platform offers a Data Zone Standard deployment in the US only, and that supplier is then the data processor. A change of supplier is a class 3 change.
 
 ### Licensed content

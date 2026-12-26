@@ -64,6 +64,8 @@ The first release is narrower than the design in this document. The scope is in 
 
 Question types in the core pack: report question (A), multi-step question (B), report finding by attributes (C1), report finding by topic (C2), stored summary (D), custom summary (E), coverage fact (F), small talk and sensitive (H), and question on one report (I). The number of questions per type is still to be set. The shares of live questions are unknown until the pilot. The two disclosure question types of [retrieval.md](retrieval.md), section 1a.6, count as type A.
 
+A recall test measures the search alone, with no router and no writer. `python -m app.cli.recall` takes its cases from the turn records or from sampled passages. It says if a page that holds the answer is among the 50 hits and among the passages for the writer ([../eval/README.md](../eval/README.md)).
+
 Two checks are added for path I:
 
 | Check | Rule | Pass |
@@ -387,7 +389,7 @@ A model judge accepted 87 wrong numbers that a rule checker rejected. So code ch
 1. **Facts card.** The writer gets the structured facts the question needs. Each has an identifier, value, unit, period, currency, "as of" date and source link.
 2. **Insert.** The writer names a fact by its identifier. Code inserts the value. The writer never types a structured value.
 3. **Calculate.** A claim may carry a `calc`. Code runs every calculation.
-4. **Match.** Code compares each number in a claim with the cited passage or fact, including unit, period and currency. The same value in another written form is no mismatch: `40.5m` and "40.5 meters", or `Q1/27` and "Q1 2027". A mismatch drops the sentence.
+4. **Match.** Code compares each number in a claim with the cited passage or fact, including unit, period and currency. The same value in another written form is no mismatch: `40.5m` and "40.5 meters", or `Q1/27` and "Q1 2027". When the sentence names a term or a period that a table has, the number must stand in its column or its row. A mismatch drops the sentence.
 5. **Stale number.** A report number older than the current structured value shows its date beside the current value.
 6. **Coverage facts.** Path F uses typed lookups from a fixed set: current rating, rating history, price target, estimate, estimate revisions, coverage list. Code writes the answer with the "as of" date and link. No model is involved.
 7. **Trends.** Number trends in a multi-step answer come from fact lookups.
@@ -429,7 +431,7 @@ A model judge accepted 87 wrong numbers that a rule checker rejected. So code ch
 
 **Why no own view.** New analysis can itself be a research report under FINRA Rule 2241.
 
-**Citation detail.** The index returns the first and last page of each passage, and code builds links from them. Highlighting the passage on the page is to be set (question Q38 in [../intent.md](../intent.md)). The report view of the web front end can do it with the text search of its PDF viewer ([architecture.md](architecture.md), section 4.3a).
+**Citation detail.** The index returns the first and last page of each passage, and code builds links from them. Highlighting the passage on the page is to be set (question Q38 in [../intent.md](../intent.md)). The report view of the narrow first release marks the passage with the text search of its PDF viewer ([architecture.md](architecture.md), section 4.3a).
 
 ## 6. Declines and restricted content
 
@@ -887,4 +889,4 @@ The controls for each risk in the OWASP Top 10 for LLM applications, 2026 editio
 | Source of current ratings, price targets and prices in the acceptance test | Open questions Q101 and Q102. Default: a coverage list loaded as data |
 | Status line for a restricted company in a count | Open question Q103. Compliance confirms |
 | Pass marks of the acceptance set | Starting values. The owner confirms |
-| Layout of other report types | Not proven. One equity sample report was read, and four public economics and FICC reports of other publishers ([retrieval.md](retrieval.md), section 1a.8). The parser was not run on the four. Parser test in phase 0 |
+| Layout of other report types | Not proven. One equity sample report was read, and four public economics and FICC reports of other publishers ([retrieval.md](retrieval.md), section 1a.8). The parser has read the four, and 271 other reports, most of them of other publishers. Parser test in phase 0 on reports of the firm |

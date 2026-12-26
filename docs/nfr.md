@@ -103,6 +103,7 @@ In the first release every speed target is at the 95th percentile at pilot load:
 | NFR-092 | Ratings, price targets and estimates load | Ratings and price targets load on each event. The estimates list is a file that an engineer replaces |
 | NFR-097, NFR-098 | About $14,500 or $21,600 a month | About $1,500 or $1,800 a month before the platform cost; about $3,230 or $3,520 with it. See [architecture.md](architecture.md), section 1a.5, and [azure-stack.md](azure-stack.md) |
 | NFR-102 | Platform allowance of $6,000 a month | About $1,660 a month at list prices ([azure-stack.md](azure-stack.md), section 4). A quote in phase 0 confirms it |
+| NFR-117 | Up to 3 follow-up suggestions after an answer | The same, for a user who turns them on: they start off ([suggestions.md](suggestions.md), section 1a) |
 | NFR-130 | One migration; old stores retired | No migration in this release |
 
 NFR-022 (availability of 99.9% a month) and NFR-068 (at most 15 minutes of records lost on a region loss) stay as written. The database and the record storage keep their replication to a second region. A region loss still breaks NFR-022, because no standby search service exists.
@@ -405,7 +406,7 @@ If reserved capacity is ever bought, start with the 15-unit minimum: $4,290 a mo
 Notes:
 
 - **Retiring platform features.** The platform's groundedness detection is a preview feature and retires on 2027-04-30. The design never uses it. The managed "On Your Data" feature retired on 2026-10-14 and is not used.
-- **Known retirement dates.** `gpt-6.1-terra` 2027-10-26. `text-embedding-3-large` 2028-02-09. `gpt-6-sol` and `gpt-6-luna` 2028-03-11.
+- **Known retirement dates.** `gpt-6.1-terra` 2027-10-26. `text-embedding-3-large` 2028-02-09. `gpt-6-sol` and `gpt-6-luna` 2028-03-11. The chat models of the proof of concept retire on 2027-04-14 ([maintenance.md](maintenance.md), section 9).
 - **Embedding retirement.** It forces a re-embed and a rebuild. At 5 million passages the re-embed costs 5 million × 450 tokens × $0.143 per 1 million = $322.
 - **Rebuild needed for:** an analyzer change, a new field type, vector settings, a new embedding model.
 

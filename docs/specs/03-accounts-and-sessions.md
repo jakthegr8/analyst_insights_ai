@@ -139,8 +139,9 @@ counter of an account.
 passwords. The limit per address slows this down, and an administrator can unlock. It ends when
 single sign-on replaces these accounts in versions A and B.`
 
-`shortcut: behind a proxy the peer address is the proxy's, so all users share one limit. The
-Azure phase reads the client address from the header that the platform sets.`
+`shortcut: behind a proxy the peer address is the proxy's, so all users share one limit. This is
+so on App Service. Read the client address from the header that the platform sets when 10 tries a
+minute are too few for all users together.`
 
 #### Scenario: The eleventh try in a minute
 
@@ -356,7 +357,7 @@ holds. No setting, variable or flag turns the route on.
 3. The request has no `Forwarded`, `Via` or `X-Real-IP` header and no header that starts with
    `X-Forwarded-`.
 4. The process has no environment variable that a hosting platform sets. The list is in the
-   handler and starts with `WEBSITE_SITE_NAME`. The Azure phase confirms the list.
+   handler and starts with `WEBSITE_SITE_NAME`, which App Service sets.
 5. `next`, after URL decoding, starts with one `/` and not with `//` or `/\`.
 6. The account exists, is active and is an account of the sample data. An account that the
    account tool made is never signed in without its password.

@@ -13,7 +13,7 @@ A later session does not edit this folder: it asks the lead for a change.
 
 | Path | Content | Written |
 |---|---|---|
-| `store/facts/*.jsonl`, `store/facts/ref/*.json` | Companies, analysts, coverage, restricted list, entitlements, rating scale, starter templates | By hand |
+| `store/facts/*.jsonl`, `store/facts/ref/*.json` | Companies, analysts, coverage, restricted list, entitlements, estimates, model scores, rating scale, starter templates, glossary | By hand |
 | `store/facts/identity/accounts.json` | The accounts `p01` to `p04`, each with the hash of a random password that nobody keeps | Once, by the builder |
 | `store/raw/reports/` | Ten PDFs and nine saved web pages (`RPT000201` as `.mhtml`) | By the builder |
 | `store/raw/metadata/publishing.jsonl` | A row for each report but `RPT000401` | By the builder |
@@ -72,8 +72,8 @@ that runs over a page break is one element on the page where it starts.
 ## The canned replies
 
 A row of `models/<role>.jsonl` is `{"match": "<text>", "reply": <the reply of the role>}`. The
-fake models return `reply` when `match` is part of the user prompt. `writer.jsonl` holds one
-reply whose claim states a number that no passage has, for the tests of the failed-sentence
+fake models return `reply` when `match` is part of the user prompt. `writer.jsonl` holds two
+replies with a claim that states a number that no passage has, for the tests of the failed-sentence
 rule. A claim of `writer.jsonl` names a passage as the writer prompt does: by its short name,
 which is its place in the prompt (`p1` is the first passage). A name holds for one prompt: a
 question on all reports lists the passages by rank, a question on one report in reading order.

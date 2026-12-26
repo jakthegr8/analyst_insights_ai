@@ -33,15 +33,16 @@ S7 builds these. S8 uses them and changes none.
 |---|---|---|---|
 | `ApiService` | | | One method per operation of the API description, named as its `operationId` |
 | `TurnStreamService` | `turn_id` | An observable of stream events | Opens an `EventSource`, parses each event, completes on the event `done` or `failed`. The `error` of the event source itself means a lost connection: the browser reconnects with the last event identifier. After a reply that is not 200 the browser gives up: the service opens a new event source, which cannot send that identifier, so the stream starts from 1 again. The service drops an event whose identifier is not above the last one, but never `done` or `failed`: a stream that is opened late or again can be a lone `done` with the identifier 1 |
-| `SessionService` | | The session state | Loads the session at start; signs in and out; holds `report_count` |
+| `SessionService` | | The session state | Loads the session at start; signs in and out; holds `report_count` and gives the greeting |
 | `aia-ask-box` | `placeholder`, `starters`, `busy`, `held` (the server asked to wait) | `ask` with the text and an optional `suggestion_id` | A text area of up to 2,000 characters that grows with the text up to 8 lines, with a counter, the company type-ahead and the starter chips |
 | `aia-turn` | `turn` (a turn, running or ended), `active`, `reportCount`, `problem` (a copy or a feedback of this turn that the server did not take). Content of the screen: one control for this turn | `openSource`, `clearSource`, `stop`, `again`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps with the control "Stop", the label, the source line, the view line, blocks with citation numbers, view tags and labels, notices, a decline with its offer and its next steps, the saved time. With the class `free` it has no frame |
 | `aia-sources` | `sources`, `active` | `openReport`, `choose` (the number of a source), `leave` (Escape on a source) | The source list, one box for each report: its title, kind, date and analyst, a row for each passage with number, pages and quote, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
 | `aia-checks` | `checks` | | The five lines of "Checks on this turn", each with one line that says what the check does. `checkSummary` gives the result in one line |
-| `aia-suggestions` | `items`, `ended` (false while the turn runs) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions". The look of the switch is the class `aia-switch` of `styles.css` |
+| `aia-suggestions` | `items`, `ended` (false while the turn runs), `turn_id` (the answered turn, for which the part asks the server when the switch is on and there is no item) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions". The look of the switch is the class `aia-switch` of `styles.css` |
 | `aia-brief` | `brief` (null when it is not there), `failed`, `busy` | `ask` with the text | The panel "Latest on my names" of an ask screen with no turn: each item with its date, its sentence, its question as a chip and a link to its report. The screen loads the brief. Its `data-testid` values are `brief`, `brief-item`, `brief-question`, `brief-report`, `brief-empty`, `brief-restricted` and `brief-failed` |
 | `aia-report-viewer` (S8) | `document_id`, `page`, `highlight`, `startedFile` (not required: a request for the file that the screen started before the viewer was on the page) | `pageChange` | The PDF of the report, opened at a page. It takes the reply of `startedFile` once, for its first load of that report, and asks `ReportFilesService` itself for every other load and for "Try again" |
 | `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, stop, ask again, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, the wait after too many questions, and the conversation in the address. `#/ask` and `#/chat` use it |
+| `aiaInView` (a directive) | A value: the view goes to the part each time it changes to one that is not empty. `follow`: the view follows the end of the part while it grows | | The rules of "The view goes to what changed". Every screen but sign-in uses it |
 | `ConversationListService` | | The conversations of the user | Reads `listConversations` once for all readers, and forgets the list at sign-out |
 | `ReportFilesService` | `document_id` | The file of the report | The one caller of `getReportFile`. It asks the server at every use, and keeps the files that it got in the memory of the page: the requirement on the report screen has the rules |
 
@@ -257,7 +258,8 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **THEN** the screen shows "No answer shown", the reason text, and the offer when there is one
 - **AND** a decline for lack of evidence after a search says where the search looked: "Searched:
   the 208 reports that you can read. Too little evidence for an answer."
-- **AND** such a decline with no offer has two links: "Find a report" and "Coverage and ratings"
+- **AND** such a decline, and one for a question that is out of scope, has two links when there
+  is no offer: "Find a report" and "Coverage and ratings"
 
 #### Scenario: A clarification
 
@@ -277,7 +279,8 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **WHEN** the stream ends with the event `failed`, or cannot be opened after 3 tries
 - **THEN** the screen shows "The assistant cannot answer at the moment." and the ask box is free
   again
-- **AND** the turn has a control "Ask again", which sends the same question with the same scope
+- **AND** the turn has a control "Ask again", which sends the same question with the same scope.
+  A turn whose question the server does not hold (`[removed]`) has no such control
 - **AND** a question that could not be sent for lack of a connection shows "No connection to the
   server. Check the network, then ask again."
 
@@ -705,8 +708,8 @@ user leaves the screen.
 #### Scenario: A source that is the summary of the whole report
 
 - **WHEN** a source has `whole_report` `true`
-- **THEN** its number is grey in the answer and in the source list, and its name for a screen
-  reader ends with "the summary of the whole report"
+- **THEN** its number is grey in the answer and in the source list, and the name of the number in
+  the answer ends, for a screen reader, with "the summary of the whole report"
 - **AND** the source list says "Summary of the whole report. No single passage is marked in the
   PDF."
 
@@ -908,7 +911,8 @@ The ask screen SHALL load `getBrief` when it opens, in the classic view and in t
 While the screen shows no turn, the panel "Latest on my names" shows the items under the starter
 questions: the date, the sentence, a link to the report when the item has a `document_id`, and
 the question of the item as a chip with the look of a starter. The panel is one shared part,
-`aia-brief`, so that each view stays removable. It shows nothing that the server did not send.
+`aia-brief`, so that each view stays removable. It shows nothing that the server did not send. A
+user who has names, but no item and no restricted name, sees no panel.
 
 #### Scenario: The brief on the empty ask screen
 
@@ -1491,19 +1495,20 @@ this table know that there are two views. All paths are under `web/src/app/`.
 | Belongs to | Files |
 |---|---|
 | The classic view | `ask/`. In `core/shell/`: the tabs, which are the `nav` with `links` |
-| The chat view | `chat/` and `core/chat-frame/`. In `core/shell/`: the element `aia-chat-frame` around `main`, and `full`. In `shared/answer/`: the content and the class `free` of `aia-turn`. In `core/turn-runner.service.ts`: `running` and `ended`. `core/kept.ts`, which the view setting uses too |
-| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/credit.ts`, `core/credit.component.ts`, the header and the footer of the shell, and every other screen and shared part |
+| The chat view | `chat/` and `core/chat-frame/`. In `core/shell/`: the element `aia-chat-frame` around `main`, and `full`. In `shared/answer/`: the content and the class `free` of `aia-turn`. In `core/turn-runner.service.ts`: `running` and `ended` |
+| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/kept.ts`, `core/credit.ts`, `core/credit.component.ts`, the header and the footer of the shell, and every other screen and shared part |
 | Both views exist | `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route), `core/core.module.ts`, `core/shell/` (`frame` and the switch) and `report/report.component.ts` (the ask route of the view) |
 
 To remove the chat view:
 
-1. Delete `chat/`, `core/chat-frame/`, `web/e2e/chat/` and the route `chat`.
+1. Delete `chat/`, `core/chat-frame/`, `web/e2e/chat/` and the route `chat`. Take `#/chat` out of
+   the tests in `web/e2e/scroll/` and `web/e2e/smoke/`.
 2. In the shell, take `main` out of `aia-chat-frame`, and delete `frame`, `full` and the style rules
    of `main.full`. The header and the footer then always show.
 3. Delete the files of the row "Both views exist" and each use of them. The start route is `ask`.
 4. Take the side nav and the menu of Angular Material out of `core/core.module.ts`.
-5. Delete what only the chat view used: `core/kept.ts`, `running` and `ended` in
-   `core/turn-runner.service.ts`, and the content and the class `free` of `aia-turn`.
+5. Delete what only the chat view used: `running` and `ended` in `core/turn-runner.service.ts`,
+   and the content and the class `free` of `aia-turn`.
 6. Delete this section, and the row `#/chat` in [contracts.md](../contracts.md), section 8.
 
 To remove the classic view:
@@ -1526,4 +1531,5 @@ The parts of the chat view have these `data-testid` values: `skip`, `side-bar`,
 `side-toggle`, `menu-toggle`, `conversations-toggle`, `new-conversation`, `new-conversation-top`,
 `navigation`, `conversations`, `no-conversations`, `account`, `user`, `role`, `sign-out`,
 `thread`, `title`, `asked`, `turn-panel`, `panel`, `panel-toggle`, `panel-for`, `help-toggle`,
-`help`, `checks-summary`, `no-sources`, `empty`, `motion`, `starters`, `message` and `scope`.
+`help`, `help-numbers`, `checks-summary`, `no-sources`, `empty`, `greeting`, `motion`, `starters`,
+`message`, `load-failed`, `conversation-loading`, `conversations-loading` and `scope`.

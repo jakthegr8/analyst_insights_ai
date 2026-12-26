@@ -4,8 +4,9 @@ This file is the build contract for the agent team: a technical lead, four senio
 engineer and a security engineer. It covers the common core of Analyst Insights AI: everything
 that is the same whether the application runs on a developer's machine or on Azure.
 
-The common core is built first, against fake stand-ins for four interfaces. The local adapters and
-the Azure adapters come later and change no file of the core.
+The common core was built first, against fake stand-ins for four interfaces. The Azure adapters
+([specs/15-azure-adapters.md](specs/15-azure-adapters.md)) are built too. An adapter changes no
+file of the core.
 
 ## 1. How to read this contract
 
@@ -66,7 +67,7 @@ app/
   settings.py         tunable values and pattern lists
   texts.py            fixed texts
   clock.py            the only reader of the system clock
-  adapters/           fake and local adapters of the four interfaces
+  adapters/           fake, local and Azure adapters of the four interfaces; SharePoint copy tool
   auth/               accounts, passwords, sessions, request guards
   policy/             the policy snapshot
   facts/              lists, catalogue, report boxes, the lookups on them, type-ahead
@@ -77,11 +78,12 @@ app/
   turns/              turn state, event log, rate limits
   records/            turn records and event records
   api/                the HTTP routes
-  cli/                command-line tools: accounts, loader, list check
+  cli/                command-line tools: accounts, loader, list check, review, records, recall test
 web/                  the Angular workspace
 eval/                 the acceptance runner and invented sample cases
 fixtures/             invented sample reports, lists and model replies
 tests/                Python tests; the folders mirror app/
+infra/                the Azure deployment: Terraform files and the deploy script
 docs/                 this contract, the specifications, the design documents
 ```
 
@@ -90,12 +92,15 @@ docs/                 this contract, the specifications, the design documents
 Full text: [ports.py](../contracts/ports.py). Requirements and the behaviour of the fakes:
 [specs/02-interfaces-and-fakes.md](specs/02-interfaces-and-fakes.md).
 
-| Interface | Calls | Fake in the common core | Later adapters |
+| Interface | Calls | Fake in the common core | Other adapters |
 |---|---|---|---|
 | `FileStore` | `get`, `put`, `stat`, `list` on four areas: `raw`, `passages`, `facts`, `records` | In memory for tests. A local folder for a running application | Blob Storage |
 | `Parser` | `parse(pdf)` gives elements in reading order | Reads the parsed elements of a sample report from `fixtures/parsed/` | A local PDF parser. Content Understanding |
 | `Search` | `ensure_index`, `upsert`, `delete`, `count`, `query` | In memory: keyword overlap, cosine on vectors, reciprocal rank fusion, a ranker score from 0 to 4 | A local engine. Azure AI Search |
 | `Models` | `embed`, `count_tokens`, `structured`, `stream_items`, `support`, `shield`, `personal_data` | Rule-based replies, with canned replies from `fixtures/models/` first | Local models. Foundry deployments |
+
+The four Azure adapters of the last column are built. The local adapters of parser, search and
+models are not.
 
 Prompts. The instructions of a call are its system prompt: a file in `app/prompts/` with a
 version. The user prompt is one JSON object that holds the data of the call and nothing else,
@@ -118,7 +123,9 @@ One file per prompt: `app/prompts/<name>.md`. Its first line is `version: <versi
 text of the system prompt follows a blank line. `app/prompts/__init__.py` (S5) gives
 `versions()` and `system_prompt(name)`, and reads every file of the folder. S5 writes the files
 of the router, the planner and the writer, S3 those of the describer and the summariser, S6
-that of the suggester.
+that of the suggester. S5 also writes two files that are no role of the table: `router_report.md`,
+which follows the router prompt when the question has a scope, and `support.md`, with which the
+Azure adapter makes the support check.
 
 A hit of `Search.query` holds the passage without `vector` and `text_exact`.
 
@@ -153,6 +160,7 @@ place; the application never writes it.
 | `facts/review/closed/<review_id>.json` | loading `review_closure` | Review tool, once | Review tool |
 | `facts/runs/<job_id>.json` | loading `run_start` | Loader and fetch tool: created once, then `seen_at` is written each minute | Loader; fetch tool |
 | `passages/<document_id>/v<version>.json` | loading `passage_file` | Loader | Question on one report; custom summary; index rebuild |
+| `passages/parsed/<file_hash>.json` | The result of `Parser.parse` ([specs/04-loading.md](specs/04-loading.md)) | Loader | Loader, in place of a parser call |
 | `records/turns/<yyyy>/<mm>/<dd>/<turn_id>.json` | [records](../contracts/schemas/records.schema.json) `turn_record` | Application, once | History; acceptance runner |
 | `records/events/<yyyy>/<mm>/<dd>/<event_id>.json` | records `event_record` | Application, once | Reports |
 | `records/loads/<load_job_id>.json` | loading `load_job` | Loader, once | Engineer; QA |
@@ -268,10 +276,10 @@ chat view, and they do not change.
 | Route | Module | Artboard | Reads | Sends |
 |---|---|---|---|---|
 | `#/sign-in` | `SignInModule` | 1 Sign in | `getSession` | `signIn`, `changePassword` |
-| `#/ask` | `AskModule` | 2 Ask and answer | `listStarters`, `searchCompanies`, `listConversations`, `getConversation`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy` |
-| `#/reports/:document_id` | `ReportModule` | 3 Report: summary and questions | `getReport`, `getReportFile`, `listStarters`, `streamTurn` | `createTurn`, `suggestLater` |
+| `#/ask` | `AskModule` | 2 Ask and answer | `listStarters`, `getBrief`, `searchCompanies`, `listConversations`, `getConversation`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy` |
+| `#/reports/:document_id` | `ReportModule` | 3 Report: summary and questions | `getReport`, `getReportFile`, `listStarters`, `searchCompanies`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy` |
 | `#/reports` | `SearchModule` | 4 Report search | `getReportFacets`, `listReports`, `searchCompanies`, `getTurn`, `streamTurn` | `createTurn` |
-| `#/coverage` | `CoverageModule` | 5 Coverage and ratings | `getCoverage`, `getMyList`, `listStarters`, `streamTurn` | `createTurn`, `putMyList` |
+| `#/coverage` | `CoverageModule` | 5 Coverage and ratings | `getCoverage`, `getMyList`, `listStarters`, `searchCompanies`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy`, `putMyList` |
 | `#/chat` | `ChatModule` | Chat mockup, option A: A1 to A3, A5, A7 to A11 | The same as `#/ask` | The same as `#/ask`, with the `origin` value `ask` |
 
 Differences from the mockup. The contract wins:
@@ -310,12 +318,12 @@ and share no file. A session touches only the files it owns.
 | S1 Interfaces | Senior developer A | `app/adapters/`, `tests/adapters/`, `tests/ports/` | The fakes, the local folder file store, and a conformance test set that every later adapter must pass | 02 |
 | S2 Accounts | Senior developer B | `app/auth/`, `app/api/session.py`, `app/api/dev_login.py`, `app/cli/accounts.py`, `tests/auth/` | Sign-in, sessions, request guards, the account tool with its admin events, the development sign-in route | 03, 13 |
 | S3 Loading | Senior developer A | `app/loading/`, `app/cli/load.py`, `app/cli/review.py`, `tests/loading/` | The loader, from a file in `raw` to live passages, with the duplicate rules, the rule of one run at a time and the review tool | 01, 04, 05, 14 |
-| S4 Lists and lookups | Senior developer B | `app/policy/`, `app/facts/`, `app/cli/check_lists.py`, `app/api/reports.py`, `app/api/coverage.py`, `app/api/companies.py`, `app/api/my_list.py`, `tests/policy/`, `tests/facts/` | The policy snapshot, company matching, the list check, coverage and catalogue lookups, type-ahead, their routes | 01, 11, 13, 14, and the matching rule of 06 |
+| S4 Lists and lookups | Senior developer B | `app/policy/`, `app/facts/`, `app/cli/check_lists.py`, `app/api/reports.py`, `app/api/coverage.py`, `app/api/companies.py`, `app/api/my_list.py`, `app/api/brief.py`, `tests/policy/`, `tests/facts/` | The policy snapshot, company matching, the list check, coverage and catalogue lookups, type-ahead, the brief, their routes | 01, 11, 13, 14, and the matching rule of 06 |
 | S5 Answering | Senior developer C | `app/answer/`, `app/prompts/`, `tests/answer/` | `run_turn`: every path, the gate, the ten checks, the release order | 06, 13, 14 |
 | S6 Turns | Senior developer D | `app/turns/`, `app/records/`, `app/suggestions/`, `app/api/turns.py`, `app/api/starters.py`, `app/api/conversations.py`, `app/cli/records.py`, `tests/turns/`, `tests/records/`, `tests/suggestions/` | Turn routes, the event stream, rate limits, the cost cap, records, the records tool, history, suggestions and starters | 07, 08, 13, 14 |
-| S7 Web: shell and ask | Senior developer C | `web/src/app/core/` but the generated API types, `web/src/app/shared/answer/`, `web/src/app/sign-in/`, `web/src/app/ask/`, their tests, `web/e2e/ask/` | The shell, the API and event clients, the answer components, two screens | 09 |
+| S7 Web: shell and ask | Senior developer C | `web/src/app/core/` but the generated API types, `web/src/app/shared/answer/`, `web/src/app/sign-in/`, `web/src/app/ask/`, `web/src/app/chat/`, their tests, `web/e2e/ask/`, `web/e2e/chat/`, `web/e2e/scroll/` | The shell, the API and event clients, the answer components, two screens, the chat view | 09 |
 | S8 Web: reports and coverage | Senior developer D | `web/src/app/shared/report-viewer/`, `web/src/app/report/`, `web/src/app/search/`, `web/src/app/coverage/`, their tests, `web/e2e/reports/` | Three screens and the PDF viewer wrapper | 09, 14 |
-| S9 Acceptance | Senior developer A | `eval/`, `tests/eval/` | The load check, the answer run, the grounding rule, the result file | 10 |
+| S9 Acceptance | Senior developer A | `eval/`, `app/cli/recall.py`, `tests/eval/` | The load check, the answer run, the grounding rule, the result file, the recall test of the search | 10 |
 
 Order:
 
@@ -354,7 +362,9 @@ Built after these waves: the SharePoint fetch tool of
 with the copy of the publishing record and the entry point that starts the loader after it. Its
 tests run on a stand-in for Microsoft Graph and call no service. A real run still needs the
 grant of a tenant administrator. The daily timer that starts the entry point is part of the
-Azure build.
+Azure build and is not built yet. Also built after these waves: the Azure adapters
+([specs/15-azure-adapters.md](specs/15-azure-adapters.md)) and the Azure deployment in
+`infra/azure/` ([specs/16-azure-deployment.md](specs/16-azure-deployment.md)).
 
 ## 10. Seams between sessions
 
@@ -367,7 +377,8 @@ calling session builds against the stub.
 | `app/clock.py` `now()` | S0 | Every module | Returns the time in UTC. No other code of `app/` reads the system clock. Tests replace it (D-16) |
 | `app/policy/snapshot.py` `current_snapshot()` | S4 | S3, S5, S6, lookups | Returns the snapshot: `built_at`, `is_restricted(company_key)`, `restricted_keys()`, `is_live(document_id, version=None)`, `entitlement(role)`, `may_read(role, research_area, doc_kind)`, `list_status()`. `entitlement` gives the row of the role or None, for the filter builder. The two restricted calls read the clock at each call. Raises `SnapshotStale` after 60 seconds without a confirmed check |
 | `app/facts/companies.py` `find_companies(text)` | S4 | S3, S5, S6 | The matching rule of [specs/06-answering.md](specs/06-answering.md) (D-17). Returns each mention with its place in the text, every company key it matches, and whether the match is strong or weak |
-| `app/facts/lookups.py` | S4 | S5, routes | `current_rating`, `rating_history`, `price_target`, `coverage_rows`, `count_by_rating`, `highest_upside`, `report_list`, `report_facets`, `report_detail`, `company_search`, `my_company_keys`. Each takes the snapshot and the role of the user, and screens restricted companies and reports that the role may not read itself. Rules: [specs/11-lookups.md](specs/11-lookups.md) |
+| `app/facts/lookups.py` | S4 | S5, routes | `current_rating`, `rating_history`, `price_target`, `coverage_rows`, `count_by_rating`, `highest_upside`, `report_list`, `report_facets`, `report_detail`, `company_search`, `my_company_keys`, `estimate`, `model_score`. Each takes the snapshot and the role of the user, and screens restricted companies and reports that the role may not read itself. `definitions(question)` reads the glossary and takes neither. Rules: [specs/11-lookups.md](specs/11-lookups.md) |
+| `app/facts/brief.py` `brief(snapshot, user)` | S4 | Its route | The items of "Latest on my names", by the rules of [specs/11-lookups.md](specs/11-lookups.md). No model runs |
 | `app/answer/pipeline.py` `run_turn(context, emit)` | S5 | S6 | Runs one turn to its end. Calls `emit` for every event of the stream. Returns the data of the turn record. Never raises: a fault ends the turn with "Service problem" |
 | `app/turns/release.py` `release_block(turn, block)` | S6 | S5 | The only way a block leaves the application (D-07) |
 | `app/records/store.py` `save_turn_record`, `save_event` | S6 | S6 | Write once through `FileStore.put(..., overwrite=False)`. The admin events of S2 and the policy events of S4 are written by their own module, in the same way |
@@ -434,8 +445,9 @@ other answer. The questions are in [../intent.md](../intent.md), section 10, gro
 Accepted after the security review of 23 December 2026: the time of a refused sign-in differs by
 about 1 ms between a known and an unknown name; the limit of 10 tries a minute for each address
 covers it. The development sign-in signs in only the accounts of the sample data, so a store
-that holds real reports must not hold those accounts. A rule for the adapter phase: the application refuses to start when a model that is
-not a fake has no price, because the daily cost cap counts a model with no price as 0.
+that holds real reports must not hold those accounts. The application refuses to start when a
+model that is not a fake has no price, because the daily cost cap counts a model with no price
+as 0.
 
 ## 13. Stays out of the common core
 

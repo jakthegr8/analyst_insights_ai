@@ -1,8 +1,9 @@
 # Specification 11: lookups
 
 The routes that read a table and run no model: the report search by attributes, one report and
-its file, the coverage list, "my names" and the company type-ahead. API:
-[openapi.yaml](../../contracts/openapi.yaml), tags `reports`, `coverage` and `companies`.
+its file, the coverage list, "my names", the brief on them and the company type-ahead. API:
+[openapi.yaml](../../contracts/openapi.yaml), tags `reports` and `coverage`, and
+`searchCompanies` of the tag `support`.
 Session: S4. Decision: [contracts.md](../contracts.md), D-08.
 
 A lookup writes no turn record. It passes the same two screens as an answer: restricted and
@@ -28,6 +29,7 @@ a restricted company.
 | `listReports`, `getReportFacets` | Its reports are not listed and not counted. A value that only its reports have is not offered |
 | `getReport`, `getReportFile` | 403 `restricted`, with no title and no byte of the file |
 | `getCoverage` | One row with the name, the ticker, the sector and `restricted` true. Every other field is null |
+| `getBrief` | No item. Its ticker is in `restricted` |
 | `getMyList`, `searchCompanies` | Listed like any other company, with no mark |
 | `report_count` of the session | Its reports are not counted |
 

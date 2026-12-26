@@ -13,7 +13,7 @@ allowed_ips = ["203.0.113.7/32"]
 # `cached_input` is optional: the price of an input token that the service read from its prompt
 # cache. Without it, such a token counts at the price of `input`. The values here are the meters
 # "gpt 4.1 mini cached Inp regnl Tokens" and "gpt 4o 1120 cached Inp regnl Tokens" of the same
-# source for Sweden Central, read on 2026-12-25.
+# source for Sweden Central, read on 2026-12-25. Canada East had the same prices on 2026-12-26.
 model_prices_usd_per_token = {
   chat-small  = { input = 0.000000484, output = 0.000001936, cached_input = 0.000000121 }
   chat-load   = { input = 0.000000484, output = 0.000001936, cached_input = 0.000000121 }

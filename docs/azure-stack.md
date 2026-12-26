@@ -1,6 +1,6 @@
 # Azure stack, size and monthly cost
 
-Status: draft 1, 23 December 2026. Scope: the narrow first release of Analyst Insights AI.
+Status: draft 1, 23 December 2026. Section 8.7, on what runs today, is of 26 December 2026. Scope: the narrow first release of Analyst Insights AI.
 
 This page lists each Azure service of the design with its tier, its size and its settings. It then gives the monthly cost and the ways to lower it. The design itself is in [architecture.md](architecture.md). This page adds no component. It sets sizes that the design left open, and it replaces the line "Platform: not estimated" of [architecture.md](architecture.md), section 1a.5.
 
@@ -244,11 +244,12 @@ Version C is the smallest Azure stack that keeps every function and every answer
 | Questions | 2,000 a month (assumption). They include four runs of the acceptance set: 1,300 questions |
 | Reports | 4,000 in total. The estimate adds no report after the load. Each report is a PDF and its HTML page. About 3.2 GB, 48,000 pages and 120,000 passages |
 | Other input | The publishing metadata, the coverage list, the restricted list, the entitlement list and the company names, as files |
-| Region | East US 2 (assumption) |
+| Region | East US 2 (assumption of this estimate). The running environment is in Canada: section 8.7 |
 
 ### 8.2 Stack and size
 
-Four Azure services are created.
+Four Azure services are created. The table is the design. Section 8.7 lists what the running
+environment has in its place.
 
 | Layer | Azure service | Tier and size | Settings |
 |---|---|---|---|
@@ -295,7 +296,7 @@ The rows below change speed, scale, security, records and operations. They do no
 | Private network | Public endpoints. The app signs in with its managed identity. Keys are switched off | A data service can be reached from the internet by any identity of the tenant that holds a role on it | Before real users, and before content that is not already published to clients |
 | Gateway and web firewall | The HTTPS endpoint of App Service, open to the firm's IP ranges only | No web firewall | Before real users |
 | Database and ledger | The lists are files that the app holds in memory. Each turn is saved as a file | No tamper-proof ledger. No write-once records. A change of the restricted list or of the entitlement list needs a file upload. The app reads the new file within 10 seconds | Before compliance sign-off |
-| Second region and zones | One region, one instance, locally redundant storage | An outage stops the service | Before a service level is promised |
+| Second region and zones | No standby, one instance, locally redundant storage. The models can be in another region than the rest, which is no standby: each region is needed | An outage of either region stops the service | Before a service level is promised |
 | Monitoring | The log stream of App Service and the record file of each turn | No alerts and no traces | First. Log Analytics has no charge up to 5 GB a month |
 | Admin application | An engineer replaces a list file. Blob versions keep the old file | No record of who approved a change of the restricted list or of the access of a role | Before the restricted list or the access of a role changes often |
 | Container Apps and registry | One App Service plan with one instance | No autoscale. Answers are slower when several testers ask at once. Enough for about 20 testers | When the testers become users |
@@ -308,9 +309,45 @@ The application code is the same in every version. To go from version C to versi
 ### 8.6 Not verified
 
 - Public endpoints for a proof of concept: the firm's security owner must accept them.
-- Load time and memory on one B1 instance. The rate of 1,200 documents an hour comes from the larger worker of the design.
+- Load time and memory on one B1 instance. The rate of 1,200 documents an hour comes from the larger worker of the design. A load on the machine of an engineer ran at 720 to 1,080 reports an hour.
 - The load job on the App Service plan: not built. A load runs on the machine of an engineer.
-- Fit of the Basic search tier: phase 0 measures the disk use on a sample.
+- The memory of one B1 instance with 4,000 reports. With 275 reports it is 77% full (section 8.7).
+- The monthly bill. No full month has passed.
+
+### 8.7 The running environment
+
+The proof of concept runs on Azure since 24 December 2026, and in its present regions since 26 December 2026. It differs from the design in section 8.2 in these points. The guide is [deployment.md](deployment.md).
+
+| Part | Design | Running since 26 December 2026 |
+|---|---|---|
+| Regions | One: East US 2 | Two. Canada Central: storage, search, web application and parser. Canada East: the models, Prompt Shields and the personal-data check. No region had all of them for this subscription |
+| Foundry resources | One | Two: one for the models, one for the parser |
+| Kind of the model deployments | Data Zone Standard | Standard: a request is processed in the region of the resource |
+| Router, planner, suggestions | `gpt-6-luna` | `gpt-4.1-mini` 2025-04-14 |
+| Support check | `Microsoft-Decision-1.1` | `gpt-4.1-mini` 2025-04-14 |
+| Descriptions and summaries at load | Not named in section 8.2 | `gpt-4.1-mini` 2025-04-14, the same deployment as the questions |
+| Writer | `gpt-6.1-terra` or `gpt-6-sol` | `gpt-4o` 2024-11-20 |
+| Embedding | `text-embedding-3-large` | The same |
+| Reports | 4,000, each a PDF and its HTML page | 275, PDF only, with 7,910 passages |
+
+The models are the ones that the subscription has a quota for. By the model list of Azure, both chat models retire on 14 April 2027. On 26 December 2026 the regions offered `gpt-6-luna` and `gpt-5.1` with a price by token only as a Global deployment, which may process a request in any region, and the quota for both was 0. A change of the writer or of the router needs a quota, a decision on where text may be processed, and a run of the acceptance set.
+
+The list prices of the search service, of the B1 plan on Linux and of the three models are the same in Canada as in Sweden Central, read on 26 December 2026.
+
+Measured on 25 and 26 December 2026. The questions ran for the most part before the move to Canada, on the same models, sizes and prices. A test of 204 search questions gave the same result in both places. Three answers after the move are too few to show a difference in time.
+
+| Measure | Value | Against the design |
+|---|---|---|
+| Model cost of a question that the reports answer | $0.014 on average, 69 questions. The support check and the embedding are not in it | $0.0060 in section 8.3, a weighted question with the design models |
+| Model cost over all questions | $0.008 on average, 176 questions, declined ones and lookups included | The same line |
+| Time of an answer, without the suggestions | 3.5 s in the middle, 5.0 s for 9 of 10 | |
+| Index on disk | 144 MB for 7,910 passages, so about 2.2 GB for 120,000 | 4.2 GB. One Basic partition gives 15 GB |
+| Vectors in memory | 8.7 MB, so about 0.13 GB for 120,000 passages | 0.14 GB |
+| Memory of the B1 instance | 77% on average, 84% at most | Not estimated |
+| Cost of a load | The parser is about 70%, the models about 30%, over 1,620 pages | 62% for the parser |
+| Index filled again from the passage files | 13 minutes for 275 reports, with no parser and no model call | |
+
+At $0.008 a question, 2,000 questions a month cost about $17 and the support checks, not $12. The two fixed services, the search service and the App Service plan, do not change.
 
 ## 9. Version D: proof of concept with savings
 

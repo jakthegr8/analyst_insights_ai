@@ -442,7 +442,7 @@ Detail: [architecture](../architecture.md), section 1a, and the section 1a of ea
 
 ### Why the architecture still fits
 
-- A smaller scope removes parts. It does not change them. One index of three is created. Two of six collections are on. Path G is off.
+- A smaller scope removes parts. It does not change them. One index of three is created. Two of six collections are on. Path G is off. Changed on 2026-12-26: path G is on ([intent](../../intent.md), section 4a).
 - The trust and compliance controls do not depend on size: the sentence checks, the restricted list, the ledger and the records. They are built in full, so the second release adds content and users, not controls.
 - The lookup and summary paths already cover three of the six capabilities.
 - One path is new: path I, a question on one report. It reuses the long-context pattern of path E and the checks of path A.
@@ -478,7 +478,7 @@ Bad:
 
 - A password is a weaker control than single sign-on. Compliance must accept in writing that passwords guard the admin application, or that application uses single sign-on.
 - A region loss stops every search path until the index is rebuilt.
-- Estimates and definitions are declined. Analysts will ask for both.
+- Estimates and definitions are declined. Analysts will ask for both. Changed on 2026-12-26: both are answered, from a list first and else from the reports ([intent](../../intent.md), section 4a).
 - The release does not prove speed or cost at 5,000 users, the defences for external content and drafts, or the migration.
 
 Neutral:
@@ -509,7 +509,7 @@ The target architecture of section 5 does not change. The owner's acceptance set
 
 | ID | Was | Now |
 |---|---|---|
-| B5 | Passages of 400 to 800 tokens | The same target for a long section. A section under 400 tokens is one passage, and sections are not merged. The disclosure rule changes: see B30 |
+| B5 | Passages of 400 to 800 tokens | The same target for a long section. A section under 400 tokens is one passage, and sections are not merged. The disclosure rule changes: see B30. Changed on 2026-12-26: small sections below one first-level heading are joined ([specification 04](../specs/04-loading.md)) |
 | B6 | PDF through the parser; web pages on a digital path | The same. Where a report has both forms, the PDF is indexed and the HTML page is read for the rating box only |
 | B13 | No rule that the newest report wins | The same for report prose. For ratings and price targets the newest value is the current view, and the answer says what it replaced |
 | B14 | A glossary miss searches, then declines | The same. A question on the rating scale is answered from the disclosure passages |
@@ -655,7 +655,7 @@ Bad:
 
 - The starting list gives the six staff roles every published report (question Q107, answered on 23 December 2026). So the list separates no staff group from another until compliance narrows it. A missing or invalid list still stops every answer.
 - A report with no publishing metadata and no ticker is hidden until a person adds its research area.
-- No economics or FICC report of the firm was read. Four public reports of other publishers were read on 23 December 2026, and the acceptance set has 46 cases on them. The parser was not run on them. The forecast table with many columns is the hard case ([retrieval](../retrieval.md), section 1a.8).
+- No economics or FICC report of the firm was read. Four public reports of other publishers were read on 23 December 2026, and the acceptance set has 46 cases on them. The parser was not run on them. Changed on 2026-12-26: the parser has read them, and gives the forecast tables as cells. The forecast table with many columns is the hard case ([retrieval](../retrieval.md), section 1a.8).
 - The plan grows by about one week: about 16 weeks, and the pilot starts in week 13. This replaces the 15 weeks and the week 12 of section 11a, and the range of section 11b. The size and the run cost stay, because 200 people and 5,000 reports are totals (question Q108, answered on 23 December 2026). The added tests cost about $16 or $27 a month.
 
 Neutral:

@@ -115,6 +115,9 @@ components:
   citation-active:
     backgroundColor: "{colors.claret}"
     textColor: "{colors.paper}"
+  citation-whole-report:
+    backgroundColor: "{colors.card-grey}"
+    textColor: "{colors.ink}"
   source-number:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.claret}"
@@ -184,8 +187,8 @@ Nothing on the page is decoration. A line separates two things, a band names a r
 One deep red on white paper, held in place by greys.
 
 ### Primary
-- **Claret** (#8b1d41): the one accent. Links, the navigation bar, the fill of a primary button, the border and text of an outline button, the 3-pixel top rule of a panel, panel headings, the citation number, the sparkles before a suggested question, the bars of the sound wave, and the focus ring.
-- **Deep Claret** (#6a1532): a link under the pointer. Nothing else.
+- **Claret** (#8b1d41): the one accent. Links, the navigation bar, the fill of a primary button, the border and text of an outline button, the 3-pixel top rule of a panel, panel headings, the citation number, the sparkles before a suggested question, the bars of the sound wave, the greeting on the empty chat screen, and the focus ring.
+- **Deep Claret** (#6a1532): a link or a filled button under the pointer. Nothing else.
 - **Claret Wash** (#f6ecef): the background of the chosen source, of the sentences it supports, and of the open conversation in the classic view. It shows a selection, never a surface. On a page of a report the cited text has a stronger mark, so that the print shows through it: Claret at 26%, with a 1-pixel Claret line under the text.
 
 ### Neutral
@@ -193,9 +196,9 @@ One deep red on white paper, held in place by greys.
 - **Ink Black** (#000000): text that a person types into a field.
 - **Muted Ink** (#555555): metadata, counters, placeholders, tags.
 - **Rule** (#bbbcbc): the hairline around a quiet box, a citation number and an outline button that is not active, and the rule beside a quoted passage.
-- **Strong Rule** (#707070): the border of a field, a chip, an open list and a floating note. It is darker than Rule so that a control is seen as a control.
+- **Strong Rule** (#707070): the border of a field, a chip, an open list, a floating note and the number of a whole-report summary. It is darker than Rule so that a control is seen as a control.
 - **Band Grey** (#f5f5f5): the header band, the side bar, a notice, a decline, a question in the chat thread, and an outline button that is not active.
-- **Card Grey** (#e4e4e4): a filled tile, the hairline of an answer card, a source card and a tag, a row divider, a primary button that is not active, a search hit mark.
+- **Card Grey** (#e4e4e4): a filled tile, the hairline of an answer card, a source card and a tag, a row divider, a primary button that is not active, a search hit mark, the number of a whole-report summary.
 - **Paper** (#ffffff): the page, every field, every card.
 
 ### Status
@@ -215,7 +218,7 @@ One deep red on white paper, held in place by greys.
 ### Hierarchy
 - **Display** (400, 40px, line height 1.15, 1px spacing, uppercase): the page title on the dark band, and the title of the empty chat screen (30px there in a narrow window). One per screen.
 - **Screen title** (400, 32px, line height 1.25): the title of a screen with no dark band: a report, the search, the coverage list. In sentence case, because the title of a report is a sentence. The question above an answer in the classic view is the same style at 26px.
-- **Headline** (400, 20px, line height 1.5): the lead sentence under a title, and the reason of a decline.
+- **Headline** (400, 20px, line height 1.5): the greeting above the title of an empty ask screen, the lead sentence under a title, and the reason of a decline.
 - **Title** (500, 17px, line height 1.35): the title of a source or of a report in a list (18px in a search hit). The title of a chat thread is the same weight at 20px.
 - **Answer** (400, 18px, line height 1.6): the sentences of an answer. Larger than body, because the answer is what the person came for. A line is at most 31em long, about 74 characters.
 - **Body** (400, 16px on 26px): everything else that is read.
@@ -233,11 +236,13 @@ One deep red on white paper, held in place by greys.
 
 One centred column, at most 1420px wide, with 32px of padding at each side. The classic view stacks three full-width bands above the page: an account line (36px), a brand band on Band Grey (93px) and a Claret navigation bar (60px). The chat view replaces them with a side bar on Band Grey (296px, or a 76px rail of icons) and lets the screen scroll beside it. There the thread is a column of at most 720px, and the panel of sources beside it is 384px wide.
 
+A report has its summary and questions on one side and its pages on the other. With the summary hidden, the pages take the larger part of the width. In the full window the pages stand alone on Paper, with 12px and 24px of padding and no frame.
+
 An answer and its sources sit side by side; the panels beside an answer are separated by 28px. Spacing is on an even rhythm, with 8px and 12px the common small gaps, 14–20px inside a box, and 32px between regions. Boxes of one list keep 12px between them.
 
 The target screen is a laptop. A smaller window changes the layout in steps. By width: at 1200px the chat view gives up padding at its sides; at 900px it becomes one column, with the side bar and the sources over it; and the ask box changes its own grid when its container is narrower than 460px. By height: at 640px the credit tab goes, and at 600px the bars and the question box of the chat view get lower.
 
-A text button is 48px high, an icon button and a side-bar row 44px, and a field 40px. A small button is 32px: a page link in a table or a line of text, and the page buttons of a list of conversations. A citation number and a tag are 24px, the least for a touch target.
+A text button is 48px high, an icon button and a side-bar row 44px, and a field 40px. A small button is 32px: a page link in a table or a line of text, the page buttons of a list of conversations, and the buttons that hide the summary of a report or open its full window. A citation number and a tag are 24px, the least for a touch target.
 
 ### Named Rules
 **The Clear Edge Rule.** Two tabs float at the right edge of the window, and they take no room. So no control and no text stands under them: the chat view keeps 28px free at the right end of its bars, and at the side of its text in a window of 1200px or less.
@@ -282,7 +287,7 @@ Plain and certain: capitals on a block of colour.
 ### Chips
 A suggested question is a button that looks like a line of text in a box.
 - **Style:** two small sparkles in Claret (20px, decoration with no name), then the text. Paper fill, Strong Rule border, 4px corner, Ink text in sentence case, left-aligned, padding 8px 16px, at least 48px high, at most 320px wide on the empty chat screen. The text wraps; the chip grows.
-- **Use:** starter questions and up to three follow-ups. A chip is never a filter toggle and has no selected state. The follow-ups start off, and the switch "Suggestions" turns them on.
+- **Use:** starter questions, up to three follow-ups, and the question of an item of the brief. A chip is never a filter toggle and has no selected state. The follow-ups start off, and the switch "Suggestions" turns them on.
 
 ### Cards
 - **Answer card:** Paper, a Card Grey hairline, a 3-pixel Claret rule on top, padding 22px 28px 24px. In the chat thread the same content has no frame at all.
@@ -290,6 +295,7 @@ A suggested question is a button that looks like a line of text in a box.
 - **Tile:** a Card Grey block with 30px of padding and no border, for a short statement with a Claret heading.
 - **Search hit:** the frame of a source card, padding 16px 20px, with its title at 18px.
 - **Notice and decline:** Band Grey, a 3-pixel Ink rule on the left, no other border.
+- **Brief** ("Latest on my names", under the starter questions): no frame. Its heading is a 14px panel heading. Each item is a row under a Card Grey hairline: the date in a column of 96px, then the sentence, and under it the question as a chip and the link to the report.
 - Cards are never nested, and no card has a shadow or a rounded corner.
 
 ### Inputs
@@ -319,7 +325,7 @@ The place where a question is written. In the classic view it is a square text a
 - **Read aloud:** an outline button at the foot of an answer and beside the summary of a report. It fills with Claret while it reads.
 
 ### Citation (signature)
-A numbered circle after a sentence: small and pale (24px, a Rule border, a Claret number in medium 12px), because the sentence is what the person reads. Under the pointer the border is Claret and the fill Band Grey. When its source is chosen, it fills with Claret, and the sentences it supports take a Claret Wash background that extends 8px past the text on each side. It is a button: it opens the source, and a second press takes the choice away. It stays on the line of the last word. The number of a source in the panel does the same, and is larger there (30px, a Claret border, 14px), because it leads its row.
+A numbered circle after a sentence: small and pale (24px, a Rule border, a Claret number in medium 12px), because the sentence is what the person reads. Under the pointer the border is Claret and the fill Band Grey. When its source is chosen, it fills with Claret, and the sentences it supports take a Claret Wash background that extends 8px past the text on each side. It is a button: it opens the source, and a second press takes the choice away. It stays on the line of the last word. The number of a source in the panel does the same, and is larger there (30px, a Claret border, 14px), because it leads its row. The number of a source that is the summary of the whole report is grey in both places: Card Grey fill, Strong Rule border, Ink number. No passage of the file stands behind it, so nothing is marked on the page of the report.
 
 ### Tag
 A small square label, as pale as the citation beside it: 10.5px capitals with 0.6px spacing, Muted Ink, a Card Grey hairline, padding 0 6px, 24px high. A strong tag has Ink text and border, in medium weight. A tag names a kind of content and is never a control: Claret is for what can be pressed. The firm view has no tag: one line of the answer names it. The hint of a tag says what it means, in a floating note.
@@ -331,7 +337,7 @@ A short text over the page, beside the part it explains: Paper, square, a Strong
 A square switch, for a setting that is on or off: a track of 40px by 24px with a 4px corner and a Strong Rule border, and a square 16px knob. Off: Paper track, Strong Rule knob at the left. On: Claret track and border, Paper knob at the right. Its label stands before it in medium 14px, Muted Ink. The knob moves in 0.12s, and not at all under reduced motion. One class, `aia-switch`, draws it: "Suggestions" and "Motion".
 
 ### Motion
-Motion says that something is happening, and nothing else. A new block rises 6px as it fades in (0.5s, ease-out). A wait is a ring that turns (0.8s, linear). The dot of a running step pulses (1.1s). The mark in the side bar wakes once, when the application opens, and turns while an answer is written (1.4s). The bars of the sound wave move while the microphone listens (about 1.1s). A hint fades in under the pointer (0.15s).
+Motion says that something is happening, and nothing else. A new block rises 6px as it fades in (0.5s, ease-out). A wait is a ring that turns (0.8s, linear). The dot of a running step pulses (1.1s). The mark in the side bar wakes once, when the application opens, and turns while an answer is written (1.4s). The bars of the sound wave move while the microphone listens (about 1.1s). A hint fades in under the pointer (0.15s). The page goes to what changed in one step and never glides.
 
 One exception to "nothing else": the large mark of the empty chat screen blinks without end, because the owner of the product asked for it, and the switch "Motion" beside it stops it. The empty chat screen itself comes in one step of 0.2s, with no delay on its parts.
 

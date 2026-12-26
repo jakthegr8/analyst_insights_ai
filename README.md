@@ -64,8 +64,9 @@ reload, and passes API calls to the application on port 8000.
     infra/azure/deploy.sh
 
 The first shows what would change in Azure and changes nothing. The second creates the Azure
-services of the proof of concept and the web application, then deploys the code. The guide, the
-settings and the costs: `docs/deployment.md`.
+services of the proof of concept and the web application, then deploys the code. The guide, with
+the regions, the quotas, the settings and the move to another region: `docs/deployment.md`. What
+runs today, with its measured cost and speed: `docs/azure-stack.md`, section 8.7.
 
 ## Copy reports from SharePoint
 
@@ -89,6 +90,7 @@ client secret and no sign-in of a person. A tenant administrator first gives the
 | --- | --- |
 | `app/` | The server. `app/main.py` builds it and is, with `app/adapters/`, the only place that names an adapter. |
 | `contracts/` | The schemas, the API description and the ports. Read-only for a build session. |
+| `eval/` | The question set and its grader, and the guide to the acceptance run and the recall test (`eval/README.md`). |
 | `fixtures/` | The invented sample data, and the program that builds it (`fixtures/README.md`). |
 | `infra/azure/` | The Terraform files of the Azure resources, and the script that deploys (`docs/deployment.md`). |
 | `tests/` | The Python tests. `tests/contract/` holds the contract tests. |

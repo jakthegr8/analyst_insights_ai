@@ -438,12 +438,13 @@ The facts card is the list of the `fact` items of the turn, as JSON. Code builds
 lookups and the report boxes, puts it into the writer prompt and stores it in `turn.facts`.
 
 The user prompt of the writer SHALL hold its parts in this order: the passages, the facts card,
-the task, the question, the companies. What repeats stands first. Two turns on one version of a
-report that send the same passages send the same start of the prompt, and the model service
-reads a start that it has seen a short time before from its cache, at a lower price and in less
-time. The file of the prompt names the parts in the same order. That cache holds the reading of
-a start of a prompt, and no reply: the service writes every reply anew, from a prompt that code
-built after the filters of the turn. This is not the answer cache that NFR-042 forbids.
+the task, the question, the companies, the sentences that the answer already holds. What
+repeats stands first. Two turns on one version of a report that send the same passages send the
+same start of the prompt, and the model service reads a start that it has seen a short time
+before from its cache, at a lower price and in less time. The file of the prompt names the
+parts in the same order. That cache holds the reading of a start of a prompt, and no reply: the
+service writes every reply anew, from a prompt that code built after the filters of the turn.
+This is not the answer cache that NFR-042 forbids.
 
 #### Scenario: A wide table
 

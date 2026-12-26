@@ -259,7 +259,7 @@ with the reason as its `error`, when a row of the table fits. The parser gets no
 
 After step 4 the loader SHALL count the characters of the normalised text. A report with fewer
 than 100 characters a page on average (a setting) SHALL get the outcome `failed` with the error
-`no_text` and a review item of the kind `no_text`. Nothing of it is stored or indexed, and a
+`no_text` and a review item of the kind `no_text`. No passage of it is stored or indexed, and a
 replaced version stays live. Such a file is mostly a scan. This release reads no text from an
 image.
 
@@ -417,7 +417,7 @@ After the split, the loader SHALL set two fields of every passage by code. No mo
 `company_keys` holds the companies of the report, from the publishing record or the first-page
 box, and every company that `find_companies` finds with a strong match in the `title` and the
 `answer_text` of the passage, in its section headings and, for a table or a chart, in its title,
-its caption and its cells. The catalogue row holds the companies of the report in
+its caption, its cells and its description. The catalogue row holds the companies of the report in
 `company_keys`. Its `named_company_keys` holds every company that `find_companies` finds in any
 parsed text of the report: headings, paragraphs, tables, captions, page headers and footers, and
 the parts that are stored and not indexed. A report that names a restricted company anywhere is
@@ -530,7 +530,7 @@ report to the model once for each of them.
 #### Scenario: The models are unavailable
 
 - **WHEN** the describer is unavailable
-- **THEN** a table keeps its caption and header cells as search text
+- **THEN** a table keeps its caption, header cells and row labels as search text
 - **AND** the report is loaded, and the load job notes the missing descriptions
 
 ### Requirement: The catalogue and the passage file are the record of a load

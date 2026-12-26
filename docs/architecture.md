@@ -73,7 +73,7 @@ Where a section 1a of this or another design document says "the analyst", every 
 - The analyst opens a report from a result list, a citation or a summary, and asks with the scope "this report". The screen sets the scope. The router does not guess it.
 - A report of up to 60,000 tokens goes into the prompt whole, as on path E. A longer report uses path A with a filter on that one report.
 - The writer, the sentence checks, the ledger and the record are the same as on path A. Every citation must point to the chosen report.
-- A question about a current rating or price target goes to path F, because the report states only the values of its own date.
+- Code answers a question about the rating or the price target, from the values that the report states, with the report date. When the question asks for the current values and those of the coverage list differ, a further sentence gives them.
 - If the report does not hold the answer, the assistant declines and offers the same question across all reports.
 - Budget: source line 0.9 s, first checked sentence 2.35 s, full answer 6.85 s. Cost: $0.0139 on the lower-cost configuration, $0.0264 on the higher-quality one.
 
@@ -90,7 +90,7 @@ Where a section 1a of this or another design document says "the analyst", every 
 - **Indexes.** Only `published` is created, with its alias. `internal` and `external` are not created.
 - **Switches.** Compliance sets `published` and `facts` to "all signed-in users" before the pilot. The other four stay off. The entitlement list then limits each role to its research areas and report types (section 8.2a). The starting list gives the six staff roles every research area and every report type, and gives application support nothing (question Q107, answered). Compliance confirms it before the pilot.
 - **Files.** The three containers of section 5.3. Records: 40,000 × 12 = 480,000 a year × 20 KB (assumption) = 9.6 GB a year, or 67 GB after 7 years.
-- **Loading.** The pipeline of section 6 has three additions: the first-page box is read into `facts`, the HTML page is read for the same box, and three disclosure parts are indexed. The start corpus is 5,000 reports × 12 pages (assumption) = 60,000 pages, × 2.5 = 150,000 passages. The one sample report gave 11 passages on 7 pages, so the figure may be high. Whether new reports load after the start is question Q100. Its default: the reports stay fixed, and rating and price target changes keep loading. Every answer fits the capacity.
+- **Loading.** The pipeline of section 6 has three additions: the first-page box is read into `facts`, the HTML page is read for the same box, and three disclosure parts are indexed. The start corpus is 5,000 reports × 12 pages (assumption) = 60,000 pages, × 2.5 = 150,000 passages. The one sample report gave 11 passages on 7 pages, so the figure may be high. The result of the parser is stored for each file, so a later load of the same file calls no parser ([specification 4](specs/04-loading.md)). Whether new reports load after the start is question Q100. Its default: the reports stay fixed, and rating and price target changes keep loading. Every answer fits the capacity.
 - **Publication.** A report loads only on its publication event. So nobody can ask about a report before it is published.
 - **Ratings and price targets.** Code reads them from the first-page box of each equity report into `facts` ([retrieval.md](retrieval.md), section 1a.5). A coverage list can be loaded as a second source (question Q101).
 - **Disclosure pages.** They are indexed with their own kind, so a question on the rating scale or on a disclosure has an answer ([retrieval.md](retrieval.md), section 1a.6).
@@ -195,8 +195,8 @@ The rest of the full product follows as a second release: the other collections,
 - Defences for external content, drafts and notes. None is loaded.
 - Failover to a standby search service. A region loss stops every search path until the region returns or the index is rebuilt from the passage files. Paths C1, D and F, and path I for a report under the size cap, still answer from the database and the passage files.
 - The migration from the reference product.
-- Answers on the firm's own economics and FICC reports, until such reports have been loaded and tested. Four public reports of other publishers were read, and the acceptance set has cases on them ([retrieval.md](retrieval.md), section 1a.8). The parser was not run on them.
-- Answers on reports of other types and layouts. One sample report was read.
+- Answers on the firm's own economics and FICC reports, until such reports have been loaded and tested. Four public reports of other publishers were read, and the acceptance set has cases on them ([retrieval.md](retrieval.md), section 1a.8). The parser has read them, and their forecast tables come as cells.
+- Answers on every type and layout of report of the firm. One sample report of the firm was read. 275 reports, most of them of other publishers, are loaded on Azure ([azure-stack.md](azure-stack.md), section 8.7), and only a sample of the answers on them was checked by a person.
 
 ## 2. Design principles
 
@@ -364,12 +364,12 @@ The front end is a single-page application. The release pipeline builds it to st
 |---|---|---|
 | Framework | Angular 19.2, pinned to the last 19.2 patch: 19.2.25 | TypeScript. This is Angular, not AngularJS |
 | Structure | NgModules. Each component has `standalone: false` | One feature module for each screen, with code of its own (`loadChildren`): the first screen fetches its own, and the code of the others is fetched ahead |
-| Screens | Sign-in, ask, report, search and coverage | The admin screens are feature modules of the same workspace. The admin application serves them |
+| Screens | Sign-in, ask, chat, report, search and coverage | The front end has a classic view with the ask screen and a chat view, with a switch between them ([specification 9](specs/09-web-ui.md)). The admin screens are feature modules of the same workspace. The admin application serves them |
 | Routing | Hash routing: `RouterModule.forRoot(routes, { useHash: true })` | An address has the form `/#/ask`. The server needs no fallback route |
 | Forms | Template-driven forms with `ngModel` | |
 | State | Fields of a component, and services | No store library |
-| Components | `@angular/material` 19.2.19 with `@angular/cdk` 19.2.19 | Table, sort, paginator, toggle and tooltip |
-| Lists with search | `@ng-select/ng-select` 15.0.0 | The filter lists |
+| Components | `@angular/material` 19.2.19 with `@angular/cdk` 19.2.19 | Autocomplete lists, a menu and the side bar |
+| Lists with search | `@ng-select/ng-select` 14.9.0 | For filter lists. No screen has one yet |
 | Load indicator | `ngx-ui-loader` 19.0.0 | Page loads and data loads. The progress row of an answer is the application's own component |
 | Report view | `ngx-extended-pdf-viewer` 32.1.5 | Shows the report in the page. Its text search finds and highlights the cited passage (question Q38) |
 | Bootstrap widgets | `@ng-bootstrap/ng-bootstrap` 18.0.0, with the Bootstrap style sheet. No screen has such a widget yet, so the page loads only the base rules of the sheet (`bootstrap-reboot`, 10 kB in place of 232 kB). The first such widget brings the whole sheet back in `web/angular.json` | Only where a screen needs a widget that Material does not have |
@@ -381,7 +381,7 @@ The front end is a single-page application. The release pipeline builds it to st
 | Build | Node.js at build time only: 18.19.1 or later in 18, 20.11.1 or later in 20, or 22. TypeScript 5.5 to 5.8 | The lock file pins every package |
 | Tests | Unit tests with Karma and Jasmine. End-to-end tests with Playwright | The accessibility scan of the release runs on the built pages |
 
-Each library version is the newest release whose stated range accepts Angular 19.2 (npm registry, read on 2026-12-23).
+Each library version is the newest release whose stated range accepts Angular 19.2 (npm registry, read on 2026-12-23). One is older: `@ng-select/ng-select` 15.0.0 does not build on Angular 19.2.
 
 The proof-of-concept versions C and D of [azure-stack.md](azure-stack.md) use the same front end. Their one Python application serves the static files.
 
@@ -899,7 +899,7 @@ These questions for the product owner affect this document. Each has a default, 
 
 Not verified. Each item has a test in phase 0 or the pilot: disk use per passage; parser accuracy and speed; support check accuracy; pay-as-you-go speed; search queries per second; same-zone spillover; image token price; price of the personal-data check; availability of other embedding models in the data zone; parsing of structured output as it streams.
 
-Not verified for the web front end (section 4.3a): the size and the build time of the front end; how the PDF viewer opens a given page; the Bootstrap version that `@ng-bootstrap/ng-bootstrap` 18.0.0 needs; server-sent events through the Application Gateway. The first build in phase 0 settles each.
+Not verified for the web front end (section 4.3a): server-sent events through the Application Gateway. The first build settled the other points. The front end builds in seconds. Its first load is 605 kB, about 156 kB as sent. The PDF viewer opens at a given page. The Bootstrap version is 5.3.9.
 
 ## 12. Related documents
 

@@ -154,10 +154,11 @@ hold identifiers, codes and timings, and no question text, answer text or passag
 
 ### Requirement: The application writes one basic log
 
-The application and every command-line tool SHALL write one line of JSON per event to standard
-output, with the time in UTC, the level, the event and the fields of the table. A line SHALL hold
-identifiers, codes, counts and timings only. S0 sets the format in `app/main.py`; each session
-writes the lines of its own module. The platform that runs the application keeps the lines.
+The application and every command-line tool SHALL write one line of JSON per event, with the time
+in UTC, the level, the event and the fields of the table. The application writes to standard
+output. A tool writes to standard error, so that its standard output holds only its result. A line
+SHALL hold identifiers, codes, counts and timings only. The format is in `app/log.py`, and each
+module writes its own lines. The platform that runs the application keeps the lines.
 
 | Event | When | Fields |
 |---|---|---|
@@ -165,9 +166,11 @@ writes the lines of its own module. The platform that runs the application keeps
 | `request` | A request ended | `request_id`, the method, the route as the API description writes it, the status, `duration_ms`, `user_key` or null. No query string |
 | `sign_in` | A sign-in try ended | The result (`ok`, `sign_in_failed`, `locked` or `rate_limited`), and `user_key` when the account exists. Never the name that was typed |
 | `session_end` | A session ended | `user_key`, and the cause: sign-out, time, lock or restart |
-| `turn` | A turn ended | `turn_id`, `user_key`, the path, `answered` or the decline reason, `duration_ms` |
+| `turn` | A turn ended | `turn_id`, `user_key`, the path, `answered`, the decline reason or `failed`, `duration_ms` |
 | `suggestions` | A call for later suggestions ended ([07-suggestions.md](07-suggestions.md)) | `turn_id`, `user_key`, the count, `cost_usd`, `duration_ms` |
 | `policy` | The snapshot was built again, or became stale | The time of the snapshot, the number of restricted companies, the `event_id` of the policy event |
+| `policy` | A list file is not valid | The file, the line and the rule of the first failure, and the number of failures. No content of a row |
+| `policy` | A check of the list files failed | The class of the error |
 | `admin` | A command-line tool wrote an admin event | `event_id` and the action. Never the name after `--by` |
 | `spend_cap` | The cost of the day reached the cap | The cap and the sum of the day |
 | `load`, `fetch` | A run of the loader or of the fetch tool ended | The job identifier and its counts |
@@ -348,7 +351,8 @@ them if stops become common.`
 
 ### Requirement: The cost of a day has a cap
 
-The application SHALL add up `cost_usd` of the turns of the current UTC day. The settings give a
+The application SHALL add up `cost_usd` of the turns of the current UTC day and of the calls for
+later suggestions ([07-suggestions.md](07-suggestions.md)). The settings give a
 cap in US dollars for one day: 20 by default. While the sum is at or above the cap,
 `POST /api/turns` SHALL reply 429 `rate_limited`, with a `Retry-After` header that gives the
 seconds to 00:00 UTC, and SHALL create no turn. A turn that is running ends as usual. The
@@ -356,8 +360,9 @@ application writes one `spend_cap` log line at error level when the sum reaches 
 is held in memory and built at start from the turn records of the day. The cap covers questions
 only: an engineer starts a run of the loader, and it has no cap.
 
-`shortcut: the sum is in memory; one instance. Move it to a shared store before a second
-instance runs.`
+`shortcut: the sum is in memory; one instance. A restart loses the cost of the later suggestions
+of the day, because no record holds it. Move the sum to a shared store before a second instance
+runs.`
 
 #### Scenario: The cap is reached
 
@@ -380,9 +385,10 @@ instance runs.`
 The application SHALL change or delete no file of the area `records`: turn records, event
 records, admin events, policy events, load jobs and fetch jobs. Every write to the area uses
 `overwrite=False`. The files are kept for 7 years (a setting; the legal team confirms the
-period). The common core deletes nothing, so it needs no job for this. The store of the Azure
-build enforces the period. No user deletes or hides a conversation, and no route does. The
-platform keeps the log lines for 30 days.
+period). The common core deletes nothing, so it needs no job for this. In versions A
+and B the store enforces the period. Version C has no write-once storage
+([azure-stack.md](../azure-stack.md), section 8.5). No user deletes or hides a conversation, and
+no route does. The platform keeps the log lines for 30 days, and in version C for 7 days.
 
 #### Scenario: A write to a record that exists
 

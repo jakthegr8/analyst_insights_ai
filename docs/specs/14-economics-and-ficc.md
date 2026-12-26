@@ -14,7 +14,7 @@ report. This file gives only what differs.
 |---|---|---|
 | First-page box | Read into typed fields | None is read |
 | Company | The company of the report | None, or the issuer that the publishing record names |
-| Rating, price target, upside, coverage list | Yes | No. A view is given as the report states it, with its citation |
+| Rating, price target, upside, coverage list, estimates list, model scores list | Yes | No. A view is given as the report states it, with its citation |
 | Tables | Mostly one header row, with the unit in the column header | Forecast tables with many columns, two or three header rows, and the unit in the row label or in the title. The rules are the same for every report: [04-loading.md](04-loading.md) for the passage, [06-answering.md](06-answering.md) for the number check |
 | Who may read it | The roles with `equity` | The roles with `economics` or `ficc`: [13-users-and-entitlements.md](13-users-and-entitlements.md) |
 

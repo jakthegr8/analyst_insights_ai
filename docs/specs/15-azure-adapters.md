@@ -11,7 +11,7 @@ it.
 | Interface | Adapter name | Module | Class | Azure service |
 |---|---|---|---|---|
 | `FileStore` | `azure` | `app/adapters/azure_files.py` | `AzureBlobFileStore` | Blob Storage |
-| `Parser` | `azure` | `app/adapters/azure_parser.py` | `ContentUnderstandingParser` | Azure AI Content Understanding |
+| `Parser` | `azure` | `app/adapters/azure_parser.py` | `ContentUnderstandingParser` | Azure AI Content Understanding of the same Foundry resource as the models, or of one of its own |
 | `Search` | `azure` | `app/adapters/azure_search.py` | `AzureSearch` | Azure AI Search |
 | `Models` | `azure` | `app/adapters/azure_models.py` | `AzureModels` | Models, Prompt Shields and the personal-data check of one Foundry resource |
 
@@ -35,7 +35,7 @@ address of the settings that does not start with `https://` stops the start, bec
 goes to that address. A fault carries the class of the error and the status of the service, and
 not the text or the chain of the error of a library: such a text can name a tenant or an address.
 
-The client of the model calls, the client of the other routes of the Foundry resource (Prompt
+The client of the model calls, the client of the other routes of a Foundry resource (Prompt
 Shields, the personal-data check, the parser) and the client of the passages of the index keep an
 idle connection open for 60 seconds, not for the 5 to 15 seconds of the libraries: a user reads an
 answer for longer than that, and a new connection costs two round trips. A service can end an
@@ -361,7 +361,7 @@ entry without it.
 - The Azure resources, the web application and the script that deploys it:
   [16-azure-deployment.md](16-azure-deployment.md).
 - The SharePoint fetch tool of [12-sharepoint-intake.md](12-sharepoint-intake.md).
-- A private network, a web firewall, monitoring and a second region: the parts that version C
+- A private network, a web firewall, monitoring and a standby region: the parts that version C
   leaves out.
 - Local adapters of parser, search and models.
 - Tickers and company aliases in the synonym map, which [retrieval.md](../retrieval.md) names.

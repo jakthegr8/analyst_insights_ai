@@ -156,6 +156,10 @@ fail a restricted row on such a company.
 The application SHALL resolve a company only through `facts/companies.jsonl`, with the matching
 rule of [06-answering.md](06-answering.md). A company key is the ticker and the exchange.
 
+A stored passage keeps the companies that the loader found with the list of that day. After a
+change of the list, an engineer runs `python -m app.cli.load --tag-again`: it adds the tags that
+are missing ([04-loading.md](04-loading.md)).
+
 #### Scenario: A ticker listed on two exchanges
 
 - **WHEN** a question names a ticker that two rows of the company list share

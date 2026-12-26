@@ -14,6 +14,7 @@ Two labels are used throughout. **Assumption** marks a value chosen without a so
 | [suggestions.md](suggestions.md) | Suggestion engine |
 | [nfr.md](nfr.md) | Non-functional requirements NFR-001 to NFR-144 |
 | [azure-stack.md](azure-stack.md) | Azure services, sizes and monthly cost |
+| [deployment.md](deployment.md) | How to create, update and repair the proof of concept on Azure |
 | [quality.md](quality.md) | Answer checks, test packs, release gate |
 | [governance.md](governance.md) | Roles, change classes, records, regulatory map, risk register |
 | maintenance.md | This document |
@@ -52,6 +53,11 @@ The first release is narrower than the service this document describes. The scop
 | Models | Unchanged. Quota of 400,000 tokens a minute for each deployment (starting value) |
 | Edge and identity | Application Gateway as before. Users sign in with accounts kept by the application, not with single sign-on. Managed identities and Key Vault as before |
 | Monitoring, delivery | Unchanged |
+
+The proof of concept that runs today is smaller. It has one web application, one search service, the file store and the models. It has no worker, no database, no admin application and no alerts. Terraform and one script, run by hand, create and update it: see [deployment.md](deployment.md). What it leaves out is in [azure-stack.md](azure-stack.md), section 8.5. An engineer runs the loader by hand. Two of its options do a part of a runbook of section 6:
+
+- `python -m app.cli.load --rebuild-index` fills the index from the passage files (runbook 6.1).
+- `python -m app.cli.load --tag-again` finds the companies of the stored passages again after a change of the company list (runbook 6.4, step 5).
 
 ### 1a.2 Release plan
 
@@ -587,6 +593,8 @@ Start dates for the 2028 retirements follow the 120-day rule. They are derived h
 | `gpt-6-sol` and `gpt-6-luna`, 2028-03-11 | 2027-11-12 |
 
 No retirement date is stated for the support check model `Microsoft-Decision-1.1`, the ranker, the shield, the parser or the search interface version `2026-10-01`. For models, the daily job reports a date when the platform sets one.
+
+The proof of concept runs on other models ([azure-stack.md](azure-stack.md), section 8.7), and it has no daily job: an engineer reads the dates. By the model list of Azure on 2026-12-26, its two chat models, `gpt-4.1-mini` (2025-04-14) and `gpt-4o` (2024-11-20), retire on 2027-04-14. By the 120-day rule the work on their replacement was due to start on 2026-12-15.
 
 Preview features are not on the live path: query rewriting, agentic retrieval with a stored filter, and spotlighting.
 
