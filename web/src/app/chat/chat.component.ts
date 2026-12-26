@@ -35,7 +35,11 @@ const APPLICATION = 'Analyst Insights AI';
   selector: 'aia-chat',
   standalone: false,
   templateUrl: './chat.component.html',
-  styleUrls: ['./chat.component.css', '../core/chat-frame/mark.css'],
+  styleUrls: [
+    './chat.component.css',
+    '../core/chat-frame/mark.css',
+    '../shared/answer/citation.css',
+  ],
 })
 export class ChatComponent implements OnInit, AfterViewChecked {
   readonly session = inject(SessionService);

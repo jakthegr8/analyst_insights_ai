@@ -34,7 +34,7 @@ const STEPS: Record<TurnStep, string> = {
   selector: 'aia-turn',
   standalone: false,
   templateUrl: './turn.component.html',
-  styleUrl: './turn.component.css',
+  styleUrls: ['./citation.css', './turn.component.css'],
 })
 export class TurnComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) turn!: ShownTurn;

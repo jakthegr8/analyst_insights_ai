@@ -265,6 +265,11 @@ describe('ChatComponent', () => {
     expect(help.getAttribute('aria-expanded')).toBe('true');
     expect(help.getAttribute('aria-controls')).toBe(parts('help')[0].id);
     expect(text('help')).toContain('The number after a sentence is its source.');
+    const [passage, whole] = Array.from(parts('help-numbers')[0].querySelectorAll('li'));
+    expect(passage.textContent).toContain('White: a passage of a report');
+    expect(whole.textContent).toContain('Grey: the summary of the whole report');
+    const grey = (row: Element) => row.querySelector('.citation')!.classList.contains('whole');
+    expect([grey(passage), grey(whole)]).toEqual([false, true]);
   });
 
   it('The panel closes and opens: the toggle keeps its names, and the browser keeps the state', async () => {

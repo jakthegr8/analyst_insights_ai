@@ -1373,8 +1373,9 @@ thread, and the title of the browser tab. A question on one report has the title
 before it.
 
 The head of the panel stays in view while the panel scrolls. It holds the control "Help", which
-shows a short text on what to ask, the citation numbers, the views and the checks. Under the
-head, one line gives the result of the checks, as "Checks: 10 of 10 sentences passed and are
+shows a short text on what to ask, the citation numbers, the views and the checks. The help shows
+the white number of a passage or a list and the grey number of a whole-report summary as they look in an
+answer, each with what it means. Under the head, one line gives the result of the checks, as "Checks: 10 of 10 sentences passed and are
 shown.", and leads to the checks, which stand under the sources. The keyboard can scroll the
 panel as it can scroll the thread.
 

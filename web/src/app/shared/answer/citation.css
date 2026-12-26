@@ -1,0 +1,20 @@
+/* The number of a source: in an answer, and as a sample in the help. */
+.citation {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--aia-line);
+  border-radius: 50%;
+  background: var(--aia-paper);
+  color: var(--aia-brand);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+/* The summary of the whole report: grey, as no passage of the file stands behind the number. */
+.citation.whole {
+  border-color: var(--aia-line-strong);
+  background: var(--aia-card);
+  color: var(--aia-ink);
+}

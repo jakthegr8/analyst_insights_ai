@@ -465,6 +465,28 @@ p.scope {
   display: none;
 }
 
+.numbers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.numbers li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.numbers .citation {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
 /* The emphasis of the application is medium. */
 .help strong {
   font-weight: 500;
