@@ -7,8 +7,9 @@ from typing import Any
 import pytest
 
 from app import texts
-from app.answer import coverage, templates
+from app.answer import coverage, pipeline, templates
 from app.facts import brief
+from app.models.loading import PassageEntry
 from app.policy.snapshot import current_snapshot
 from app.settings import settings
 from tests.answer.conftest import (
@@ -816,8 +817,8 @@ async def test_a_report_with_the_ticker_of_a_restricted_company_and_no_key(desk:
     }
 
 
-async def test_a_report_over_the_cap(desk: Desk) -> None:
-    await desk.change_passages("RPT000123", token_count=60_001)
+async def test_a_report_over_the_cap(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "report_question_max_tokens", 500)
     desk.write(FUEL)
     result = await desk.ask("Fuel costs fell and staff costs rose", report="RPT000123")
     (query,) = desk.queries
@@ -825,6 +826,32 @@ async def test_a_report_over_the_cap(desk: Desk) -> None:
     assert result.text == "Fuel costs fell 4%."
     result = await desk.ask("xa xb xc", report="RPT000123")
     assert result.decline[1] == texts.text("decline.no_evidence_report")
+
+
+async def test_the_size_of_a_report_counts_the_column_names(desk: Desk) -> None:
+    """A table takes more tokens in the prompt than the loader counted in the report."""
+    table = " | 1Q24 | 2Q24 | 3Q24 | 4Q24\nIndex return | 1.4% | 2.5% | 3.1% | 14.6%"
+    file = json.loads(await desk.ports.files.get("passages", "RPT000123/v1.json"))
+    entry = PassageEntry.model_validate(file["passages"][0] | {"tokens": 400})
+    entry.index_doc.answer_text = "Fuel costs fell 4%."
+    assert pipeline._size([entry]) == 450
+    entry.index_doc.answer_text = table
+    assert pipeline._size([entry]) > 550
+
+
+async def test_the_wider_headings_in_the_prompt_on_one_report(desk: Desk) -> None:
+    """The last heading alone does not say which company a part of a sector report is on."""
+    file = json.loads(await desk.ports.files.get("passages", "RPT000123/v1.json"))
+    for entry in file["passages"]:
+        doc = entry["index_doc"]
+        path = "Company profiles > Sample Rail > Risks"
+        doc["text"] = f"{doc['title']} | {doc['report_date']} | {doc['doc_kind']} | {path} | page 1"
+    await desk.change_passages("RPT000123", passages=file["passages"])
+    desk.route()
+    desk.write()
+    await desk.ask("What are the risks?", report="RPT000123")
+    first = json.loads(desk.called("writer")[0])["passages"]
+    assert {p["section"] for p in first} == {"Company profiles > Sample Rail > Risks"}
 
 
 async def test_a_stored_summary(desk: Desk) -> None:
@@ -1010,7 +1037,7 @@ async def test_a_named_report_that_does_not_hold_the_answer(desk: Desk) -> None:
 
 
 async def test_two_long_reports_are_searched(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "whole_report_max_tokens", 500)
+    monkeypatch.setattr(settings, "report_question_max_tokens", 500)
     desk.route("report_question", RAIL)
     desk.write()
     await desk.ask("How did volumes change between the previous and the latest report on ZZRL?")
@@ -1024,6 +1051,59 @@ async def test_a_place_that_no_loaded_report_has(desk: Desk) -> None:
     desk.write()
     await desk.ask("What has changed on ZZRL since the initiation?")
     assert desk.queries
+
+
+# --- A report named by its title -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("ref", "question", "report"),
+    [
+        ("Rail Monitor", "In the Rail Monitor report, what drives volumes?", "RPT000124"),
+        ("newest Rail Monitor", "What drives volumes in the newest Rail Monitor?", "RPT000124"),
+        ("Rail Monitor of 25 Sep 2025", "In the Rail Monitor of 25 Sep 2025, why?", "RPT000123"),
+        # The router may leave the date out: then nothing says which one is meant.
+        ("Rail Monitor", "In the Rail Monitor of 25 Sep 2025, what drives volumes?", None),
+        ("Rail Monitor of May 2024", "In the Rail Monitor of May 2024, what drives it?", None),
+        ("Rail Monitor", "How did volumes change across the Rail Monitor reports?", None),
+        ("ZZRL report", "What does the ZZRL report say?", None),
+        ("the report", "What does the report say?", None),
+        (None, "What drives the volumes of ZZRL?", None),
+    ],
+)
+async def test_the_edition_of_a_report_that_a_question_names(
+    desk: Desk, ref: str | None, question: str, report: str | None
+) -> None:
+    """Scenario: Two editions of a report."""
+    await _two_editions(desk)
+    desk.route("report_question", RAIL, document_ref=ref)
+    desk.write()
+    result = await desk.ask(question)
+    sent = {passage["document_id"] for passage in result.outcome.passages}
+    if report:
+        assert sent == {report} and not desk.queries
+        assert str(result.shown.source_line).startswith("Read one report")
+    else:
+        assert desk.queries  # as a question that names no report
+
+
+async def _two_editions(desk: Desk) -> None:
+    title = {"title": "Sample Publisher: Rail Monitor"}
+    editions = ("RPT000123", "RPT000124")
+    await desk.change(
+        "catalog/documents.jsonl",
+        lambda rows: [row | title if row["document_id"] in editions else row for row in rows],
+    )
+
+
+async def test_a_value_of_a_named_report_is_not_that_of_the_coverage_list(desk: Desk) -> None:
+    """Scenario: The target that a named report states."""
+    await _two_editions(desk)
+    desk.route("coverage_fact", RAIL, lookup="price_target", document_ref="Rail Monitor")
+    desk.write()
+    result = await desk.ask("In the Rail Monitor report, what is the price target on ZZRL?")
+    assert result.shown.path == "A" and not result.shown.facts
+    assert {passage["document_id"] for passage in result.outcome.passages} == {"RPT000124"}
 
 
 # --- Finding reports ---------------------------------------------------------------------

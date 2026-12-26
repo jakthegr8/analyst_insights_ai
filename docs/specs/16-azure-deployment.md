@@ -40,7 +40,7 @@ role when the content must stay in one geography (choose a regional or a data-zo
 The describer and the summariser have a deployment of their own, `chat-load`: their calls do not
 count against the tokens a minute of the questions. Two calls of a load still do: the check of a
 generated summary is a support call on `chat-small`, once for each report that gets such a
-summary, with up to 60,000 tokens of the text of the report, and the passages of a report are
+summary, with up to 40,000 tokens of the text of the report, and the passages of a report are
 embedded on `embedding`, the deployment that embeds each question. `chat-small` and `chat-load`
 are the same small model, and each takes half of its regional quota. The storage account has one
 lifecycle rule: it removes, after one day, what a live test wrote under `test/`. The files own

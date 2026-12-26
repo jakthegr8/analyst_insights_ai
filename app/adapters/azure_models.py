@@ -12,6 +12,7 @@ import asyncio
 import json
 from base64 import b64encode
 from collections.abc import AsyncIterable, AsyncIterator, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import replace
 from functools import cache
 from pathlib import Path
@@ -22,6 +23,7 @@ from azure.core.exceptions import AzureError
 from azure.identity.aio import get_bearer_token_provider
 from jsonschema import Draft202012Validator
 from openai import DEFAULT_CONNECTION_LIMITS, AsyncOpenAI, DefaultAsyncHttpx2Client, OpenAIError
+from openai.lib import rate_limit_retry_budget
 from openai.types import CompletionUsage
 from openai.types.chat import (
     ChatCompletionChunk,
@@ -51,6 +53,11 @@ _DEPLOYMENTS = (*get_args(Role), "support", "embedding")
 _TIMEOUT_S = 30.0  # a question waits for the call
 _LOAD_TIMEOUT_S = 120.0  # these two roles run at load, on the text of a whole report
 _LOAD_ROLES = ("describer", "summariser")
+# How long a question waits when a deployment has had its tokens of the minute. The service often
+# asks for 60 seconds, and the library would wait them twice: the user gets the passages sooner.
+# shortcut: `support` and `embed` still wait as long as the service asks, because a load uses them
+# too. Tell the two uses apart when a record shows a question that waited there.
+_RATE_WAIT_S = 10.0
 # A call of the load is tried more often: a run of several reports at once meets the limit of
 # the deployment, and a report that is loaded with no description is not loaded again.
 _LOAD_TRIES = 6
@@ -415,15 +422,17 @@ class AzureModels:
     ) -> StructuredReply:
         """One call to the deployment `name`."""
         client = self._load_client if name in _LOAD_ROLES else self._client
+        at_load = name in (*_LOAD_ROLES, "support")
         try:
-            completion = await client.chat.completions.create(
-                model=self._deployments[name],
-                messages=_messages(system, user, images),
-                response_format=_format(service_schema(schema)),
-                max_completion_tokens=_REPLY_MAX_TOKENS,
-                temperature=_TEMPERATURE,
-                timeout=_LOAD_TIMEOUT_S if name in _LOAD_ROLES else _TIMEOUT_S,
-            )
+            with nullcontext() if at_load else rate_limit_retry_budget(_RATE_WAIT_S):
+                completion = await client.chat.completions.create(
+                    model=self._deployments[name],
+                    messages=_messages(system, user, images),
+                    response_format=_format(service_schema(schema)),
+                    max_completion_tokens=_REPLY_MAX_TOKENS,
+                    temperature=_TEMPERATURE,
+                    timeout=_LOAD_TIMEOUT_S if name in _LOAD_ROLES else _TIMEOUT_S,
+                )
         except (OpenAIError, AzureError) as error:
             raise unavailable(_SERVICE, error) from None
         choice = completion.choices[0] if completion.choices else None
@@ -450,15 +459,16 @@ class AzureModels:
             "additionalProperties": False,
         }
         try:
-            stream = await self._client.chat.completions.create(
-                model=self._deployments[role],
-                messages=_messages(system, user),
-                response_format=_format(sent),
-                max_completion_tokens=_REPLY_MAX_TOKENS,
-                temperature=_TEMPERATURE,
-                stream=True,
-                stream_options={"include_usage": True},
-            )
+            with rate_limit_retry_budget(_RATE_WAIT_S):  # ends before the first `yield`
+                stream = await self._client.chat.completions.create(
+                    model=self._deployments[role],
+                    messages=_messages(system, user),
+                    response_format=_format(sent),
+                    max_completion_tokens=_REPLY_MAX_TOKENS,
+                    temperature=_TEMPERATURE,
+                    stream=True,
+                    stream_options={"include_usage": True},
+                )
             async with stream:
                 async for item in read_items(stream, item_schema, self._deployments[role]):
                     yield item

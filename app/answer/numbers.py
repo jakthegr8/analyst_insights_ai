@@ -178,6 +178,8 @@ _PERIOD = re.compile(
 )
 # A header cell with no year of its own: `Q4`, `Q4f`, `1H (E)`.
 _PART = re.compile(r"(?:Q[1-4]|[1-4]Q|H[12]|[12]H)\ ?(?:[AEFaef]|\([AEF]\))?")
+# The column `Q225`: the writer did not read it as the second quarter of 2025.
+_JOINED_QUARTER = re.compile(r"\bQ([1-4])([1-3]\d)\b")
 # `2QFY25` states the fiscal year 2025 too.
 _PART_OF_FY = re.compile(r"\b(?:Q[1-4]|[1-4]Q|H[12]|[12]H)[ '\u2019]?(FY[ '\u2019]?\d+)")
 # A day with no year: `May 1st`.
@@ -192,6 +194,7 @@ _OTHER_PERIOD = re.compile(
     re.IGNORECASE,
 )
 _RANGE = re.compile(r"\s?(?:-|–|—|to)\s?")
+_ARROW = re.compile(r"\s?[↑↓]\s?")
 _WORD_AFTER = re.compile(r"[ \u00a0]([A-Za-z]+)(?!\w)")
 
 Period = tuple[str | int, ...]
@@ -279,6 +282,10 @@ def periods(text: str) -> list[Period]:
     return [_period(found) for found in _PERIOD.finditer(text)]
 
 
+def without_periods(text: str) -> str:
+    return _PERIOD.sub(" ", text)
+
+
 def _with_wider(period: Period) -> set[Period]:
     """The period, and the month and the year that it names."""
     match period:
@@ -349,6 +356,11 @@ def find_numbers(text: str, *, with_periods: bool = True) -> list[Number]:
         unit = first.unit or (second.unit if second.unit_after else None)
         measure = None if first.unit or first.mark else second.measure
         numbers[at] = replace(first, unit=unit, scale=second.scale, measure=measure)
+    # `CAD 12.00 ↓ 14.00`: the target and the target before it, in one currency.
+    for at, (first, second) in enumerate(pairwise(numbers), start=1):
+        if first.unit and not first.unit_after and second.unit is None and second.scale is None:
+            if _ARROW.fullmatch(text[first.end : second.start]):
+                numbers[at] = replace(second, unit=first.unit)
     return numbers
 
 
@@ -417,6 +429,9 @@ def _label(text: str) -> tuple[str | None, Decimal | None] | None:
         "thousand",
     )
     return name, _SCALES[word.lower()]
+
+
+_MOST_HEADER_ROWS = 5
 
 
 def _is_row(line: str) -> bool:
@@ -498,6 +513,20 @@ def _header(rows: list[list[str]]) -> list[list[str]]:
     return header
 
 
+def rows_over_values(rows: list[list[str]]) -> int:
+    """How many rows at the top of a table name its columns, for a table that says nothing of it.
+
+    None when no row of values follows, or when it comes late: the rows before it are then text.
+    A last row with a first cell alone, such as "Key drivers", names the rows under it.
+    """
+    header = _header(rows)
+    if len(header) == len(rows):
+        return 0
+    while header and not any(header[-1][1:]):
+        header.pop()
+    return len(header) if len(header) <= _MOST_HEADER_ROWS else 0
+
+
 def _with_names(lines: list[str], report_date: str) -> list[str]:
     """The rows of one table, with the header of its column before each cell of the body."""
     rows = [_cells_of(line) for line in lines]
@@ -520,7 +549,8 @@ def _with_names(lines: list[str], report_date: str) -> list[str]:
             names = row
             named.append(line)
             continue
-        pairs = zip_longest(names[1:], row[1:], fillvalue="")
+        columns = [_JOINED_QUARTER.sub(r"Q\1/\2", name) for name in names[1:]]
+        pairs = zip_longest(columns, row[1:], fillvalue="")
         today = outlook and periods(row[0]) == periods(report_date)
         label = f"{row[0]} (day of the report, no forecast)" if today else row[0]
         named.append(
@@ -723,7 +753,10 @@ def _stated_periods(
     # The quarters and the halves of table headers: the text has `2027` and `Q4` apart.
     stated = {place for number, _ in numbers for place in number.table if str(place[0])[0] in "QH"}
     for source in [
-        *(f"{p['answer_text']}\n{p['report_date']}" for p in passages.values()),
+        *(
+            f"{p['answer_text']}\n{p['report_date']}\n{p.get('section', '')}"
+            for p in passages.values()
+        ),
         *(f"{fact.as_of} {fact.period or ''}" for fact in facts),
     ]:
         for period in periods(source):
@@ -733,8 +766,9 @@ def _stated_periods(
 
 
 def as_printed(text: str, passages: Mapping[str, Mapping[str, Any]], facts: Sequence[Fact]) -> str:
-    """The sentence with the dollar sign and with a fiscal year as the passages have them, and
-    with no unit on a number that a cited table prints bare.
+    """The sentence with the dollar sign and with a fiscal year as the passages have them, with no
+    unit on a number that a cited table prints bare, and with a minus sign on a number that the
+    writer copied from a table in its brackets: `(12.3%)` is `-12.3%`.
 
     The writer guesses which dollar a `$` is, leaves the `C` of a `C$` out, writes `2026` for the
     column `FY2026F`, and adds `%` or a currency to a cell that has none. The amount and the year
@@ -746,6 +780,15 @@ def as_printed(text: str, passages: Mapping[str, Mapping[str, Any]], facts: Sequ
     changes: list[tuple[int, int, str]] = []
     stated = _stated_numbers(passages)
     for number in find_numbers(masked):
+        below_zero = replace(number, digits=-number.digits)
+        if (
+            masked[: number.start].endswith("(")
+            and masked[number.end :].startswith(")")
+            and not any(number.equals(other, currency) for other, currency in stated)
+            and any(below_zero.equals(other, currency) for other, currency in stated)
+        ):
+            changes.append((number.start - 1, number.end + 1, f"-{number.text}"))
+            continue
         if number.unit not in _ADDED_UNITS or any(
             number.equals(other, currency) for other, currency in stated
         ):
@@ -780,6 +823,43 @@ def as_printed(text: str, passages: Mapping[str, Mapping[str, Any]], facts: Sequ
     for start, end, new in sorted(changes, reverse=True):
         text = text[:start] + new + text[end:]
     return text
+
+
+def gives_the_scale(
+    text: str,
+    cited: Mapping[str, Mapping[str, Any]],
+    sent: Mapping[str, Mapping[str, Any]],
+) -> list[str]:
+    """The passages that a sentence rests on beside the cited ones: each states an amount of the
+    sentence with the scale that the cited passage of the same report prints it without.
+
+    One table prints `$1,234` and names no millions, and another table of the report prints that
+    amount under `$MM`. The writer reads both and cites the first one only.
+    """
+    text = SLOT.sub(_BLANK, text)
+    named = _places(text)
+    stated = _stated_numbers(cited)
+    found: list[str] = []
+    for number in find_numbers(text):
+        if not number.scale or any(number.equals(other, money) for other, money in stated):
+            continue
+        reports = {
+            passage["document_id"]
+            for key, passage in cited.items()
+            for other, _ in _stated_numbers({key: passage})
+            if other.scale is None and other.digits == number.digits
+        }
+        digits = re.sub(r"[^\d,.]", "", number.text)
+        for key, passage in sent.items():
+            if key in cited or passage["document_id"] not in reports:
+                continue
+            if digits in passage["answer_text"] and any(
+                number.equals(other, money) and not _is_of_another_place(other, named)
+                for other, money in _stated_numbers({key: passage})
+            ):
+                found.append(key)
+                break
+    return list(dict.fromkeys(found))
 
 
 def number_fault(

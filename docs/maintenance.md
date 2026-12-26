@@ -668,7 +668,7 @@ The path shares are estimates. No usage logs exist. Pilot logs replace them.
 - Cost per question is reported monthly. An alert fires at 120% of plan.
 - Each turn row holds its tokens and cost.
 - Rate limits: 10 questions a minute and 500 a day per user (starting values).
-- Step and token caps: a plan has at most 4 steps; a custom summary is capped at 60,000 tokens; a question is capped at 2,000 characters.
+- Step and token caps: a plan has at most 4 steps; a custom summary is capped at 40,000 tokens; a question is capped at 2,000 characters.
 - The higher-quality configuration must earn its cost: about $7,100 a month more, kept only for a gain of 2 points.
 - No answer cache, at any cost.
 

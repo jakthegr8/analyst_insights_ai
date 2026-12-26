@@ -107,7 +107,7 @@ The router does not guess the scope. The analyst can clear it at any time.
    answers a question about the rating or the price target here, from the first-page box.
 3. Load the report from the passage files as its passages in reading order. So each claim still
    cites passages and page ranges.
-4. A report over 60,000 tokens is not loaded whole. The question runs path A with a filter on
+4. A report over 20,000 tokens is not loaded whole. The question runs path A with a filter on
    that one report, and the evidence gate applies.
 5. Writer, with the claim format of section 6.1.
 6. The sentence checks of section 6.3, the ledger append and sentence release.
@@ -642,7 +642,7 @@ benchmarks and general studies. The project's own test set is the only direct ev
 | Microsoft-managed "Copilot" RAG | A managed product that indexes content and answers in its own interface | Teams that accept the product's own splitting, filters and record format | The firm cannot control splitting, filters, release checks, restricted-list points or the record format | **Reject** |
 | Agentic RAG, including Azure agentic retrieval | A model plans sub-queries and calls tools in a loop | Cross-report comparison. Questions that mix text and structured data | Delay and cost. Hard to test. Can loop. On Azure the stored filter is preview, so a request without a filter returns unfiltered results | **Defer**: not on the live path. Path B uses a typed plan instead |
 | Graph RAG | A graph of entities and themes over the whole corpus | Corpus-wide theme questions | Direct factual answers. Index cost. Updates when reports change | **Defer** |
-| Whole-document long context | The whole document in the prompt, no search | A summary of one document. Questions that need the whole report | A corpus larger than the prompt. Cost per question. Accuracy drops as the input grows | **Use for path E**: custom summaries of one document, capped at 60,000 tokens |
+| Whole-document long context | The whole document in the prompt, no search | A summary of one document. Questions that need the whole report | A corpus larger than the prompt. Cost per question. Accuracy drops as the input grows | **Use for path E**: custom summaries of one document, capped at 40,000 tokens |
 | Structured fact lookups | Fixed, parameterised queries. Code validates the parameters | Ratings, price targets, estimates, number trends, report listings | Questions outside the fixed set | **Use for paths C1 and F**, and for number trends in path B |
 | Text-to-SQL | A model writes the database query | Ad hoc questions over a small, well-described schema | Large schemas. Silent wrong joins. No one reviews each query. Access rules move into the model | **Reject** |
 | Fine-tuning | Training a model to hold report facts | Model behaviour, not knowledge | It cannot cite a page. It cannot forget a withdrawn view. Reports change daily | **Reject** |
@@ -721,8 +721,7 @@ benchmarks and general studies. The project's own test set is the only direct ev
   50% for RAG. An average report is 9,000 tokens (assumption).
 - **Where it fails.** It cannot hold a corpus. Cost per question rises with document length.
   Accuracy drops as the input grows: at 128,000 tokens RAG leads by 3.68 points.
-- **Decision: use for path E.** Custom summaries of one document, capped at 60,000 tokens
-  (starting value). Above the cap the answer is a summary of the top passages per section,
+- **Decision: use for path E.** Custom summaries of one document, capped at 40,000 tokens. Above the cap the answer is a summary of the top passages per section,
   labelled as partial.
 
 #### Structured fact lookups
@@ -853,7 +852,7 @@ configuration.
 | C1 Listing | Catalogue query; code writes the full list | None | $0.0011 |
 | C2 Topic finding | Embed; search on key points, summaries and titles; code writes the list | None | $0.0041 |
 | D Stored summary | Find the document; status check; show the stored summary | None | $0.0011 |
-| E Custom summary | Load the document, writer, checks. Above 60,000 tokens: a summary of the top passages per section, labelled as partial | Writer; support check on 12 claims | $0.0160 / $0.0302 |
+| E Custom summary | Load the document, writer, checks. Above 40,000 tokens: a summary of the top passages per section, labelled as partial | Writer; support check on 12 claims | $0.0160 / $0.0302 |
 | F Coverage fact | Typed lookup from a fixed set: current rating, rating history, price target, estimate, estimate revisions, coverage list. Code writes the answer with "as of" date and link | None | $0.0011 |
 | G Glossary | Term lookup. On a miss: path A, then decline and queue the term for the content owner | None | $0.0011 |
 | H Small talk and sensitive | Fixed reply or fixed decline | None | $0.0006 |

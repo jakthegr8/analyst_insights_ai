@@ -4,6 +4,7 @@ The model calls end in `Wire`: a transport of the HTTP library that answers from
 replies. The REST routes end in a stand-in for `AiRest.call`.
 """
 
+import asyncio
 import copy
 import json
 from collections.abc import AsyncIterator, Callable
@@ -373,6 +374,27 @@ async def test_a_service_fault_is_tried_three_times(
     stream = models.stream_items("writer", "Write.", "{}", ANSWER["claim"])
     with pytest.raises(Unavailable):
         await anext(stream)
+
+
+async def test_a_question_does_not_wait_a_minute_for_the_limit_of_a_deployment(
+    models: AzureModels, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: A deployment has had its tokens of the minute."""
+    sent = []
+
+    async def refuse(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return httpx2.Response(429, json={}, headers={"retry-after": "60"})
+
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(refuse))
+    monkeypatch.setattr(models, "_client", models._client.with_options(http_client=client))
+    async with asyncio.timeout(5):
+        with pytest.raises(Unavailable):
+            await anext(models.stream_items("writer", "Write.", "{}", ANSWER["claim"]))
+        with pytest.raises(Unavailable):
+            await models.structured("router", "Sort it.", "{}", ANSWER["router_output"])
+    assert len(sent) == 2
+    await client.aclose()
 
 
 async def test_a_call_that_does_not_answer_in_time_is_a_fault(

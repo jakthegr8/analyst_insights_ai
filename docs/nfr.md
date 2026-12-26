@@ -211,7 +211,7 @@ The service publishes no queries-per-second figure for search. The pilot load te
 | NFR-038 | Output handling | Code escapes the text and builds every link. Model-written links are removed | Sentence check 10 in [quality.md](quality.md) | Evaluation gate | Engineering lead | Must |
 | NFR-039 | No agency | The writer has no tools. The assistant is read-only. A multi-step plan has at most 4 steps, and code validates each step | Plan steps on the turn | Evaluation gate | Engineering lead | Must |
 | NFR-040 | Abuse limits | 10 questions a minute and 500 a day per user (starting values) | Application counters | Load test | Security | Should |
-| NFR-041 | Consumption caps | Question capped at 2,000 characters. Plan capped at 4 steps and 30 s. Custom summary capped at 60,000 tokens. All starting values, except the 30 s, which is an intent default | Turn data | Load test | Engineering lead | Should |
+| NFR-041 | Consumption caps | Question capped at 2,000 characters. Plan capped at 4 steps and 30 s. Custom summary capped at 40,000 tokens. All starting values, except the 30 s, which is an intent default | Turn data | Load test | Engineering lead | Should |
 | NFR-042 | No answer cache | Answers are never cached. A cached answer would bypass per-user filters | Architecture review against the trigger list | Audit | Engineering lead | Must |
 | NFR-043 | Encryption keys | To be set (open question NQ7). Default: Microsoft-managed keys. The choice is made before the first index exists and cannot be undone on search | Service configuration | Audit | Security | Must |
 | NFR-044 | Penetration test | To be set: scope and frequency | Test report | Audit | Security | Should |
@@ -519,7 +519,7 @@ The standard path makes four model calls: router, writer, support check and sugg
 | Search and merge | 50 nearest passages; external passages at most 30% of the writer's slots; current-view window of 12 months |
 | Evidence gate | Pass at 2.0; drop under 1.5 |
 | Passages to the writer | 10 or 20 on path A; 16 or 24 on path B |
-| Limits | 4 plan steps; 60,000 tokens for a custom summary |
+| Limits | 4 plan steps; 40,000 tokens for a custom summary |
 | Support check | Pass mark 0.8; bake-off on 200 answers; catch 90%; reject at most 10% |
 | Failed sentences | The answer stops after 2 dropped sentences |
 | Suggestions | Similarity 0.85 is a duplicate; groups of 20 or more; events of the last 7 days; 3 s wait; 80% acceptable |

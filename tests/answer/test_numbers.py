@@ -8,7 +8,9 @@ import pytest
 from app.answer.numbers import (
     as_printed,
     find_numbers,
+    gives_the_scale,
     number_fault,
+    rows_over_values,
     with_column_names,
     with_upsides,
 )
@@ -818,3 +820,72 @@ def test_a_quarter_under_the_year_of_its_header() -> None:
     assert fault("The two-year yield is 2.50 for Q4 2027.", QUARTERS) is None
     assert fault("The two-year yield is 2.65 for Q4 2027.", QUARTERS) == "2.65"
     assert fault("The two-year yield is 2.50 for Q1 2027.", QUARTERS) == "Q1 2027"
+
+
+def test_a_number_below_zero_in_the_brackets_of_its_table() -> None:
+    table = "Year over year | 3Q24 | 4Q24\nSearch interest | 5.1% | (12.3%)\nFares | 2.0% | 5.1%"
+    held = {"answer_text": table, "report_currency": "USD", "number_source": True}
+    passages = {"a": {**held, "report_date": "2025-07-07"}}
+
+    def printed(sentence: str) -> str:
+        return as_printed(sentence, passages, [])
+
+    assert printed("In 4Q24 it was (12.3%).") == "In 4Q24 it was -12.3%."
+    assert fault("In 4Q24 it was -12.3%.", table) is None
+    assert fault(printed("In 3Q24 it was (12.3%)."), table)  # the value of another quarter
+    # A number that the table prints above zero stands in brackets for another reason.
+    assert printed("Interest rose in 3Q24 (5.1%).") == "Interest rose in 3Q24 (5.1%)."
+    assert printed("In 4Q24 it was 12.3%.") == "In 4Q24 it was 12.3%."
+
+
+def test_the_passage_that_gives_an_amount_its_scale() -> None:
+    def held(document_id: str, answer_text: str) -> dict[str, Any]:
+        return {
+            "document_id": document_id,
+            "answer_text": answer_text,
+            "report_currency": "USD",
+            "number_source": True,
+        }
+
+    bare = {"a": held("RPT1", "Company | 2024 | 2025E\nSample Rail | $1,234 | $3,620")}
+    sent = {**bare, "b": held("RPT2", MILLIONS), "c": held("RPT1", MILLIONS)}
+    assert gives_the_scale("The 2025 revenue estimate is $3,620 million.", bare, sent) == ["c"]
+    # Another scale, another year, and an amount that the cited passage does not print.
+    assert gives_the_scale("The 2025 revenue estimate is $3,620 billion.", bare, sent) == []
+    assert gives_the_scale("The 2024 revenue estimate is $3,620 million.", bare, sent) == []
+    assert gives_the_scale("Revenue is $3,620 million.", {"d": held("RPT1", "None.")}, sent) == []
+    assert gives_the_scale("Revenue is $3,620.", bare, sent) == []
+    assert gives_the_scale("Revenue is $3,620 million.", {"c": sent["c"]}, sent) == []
+
+
+def test_the_heading_over_a_passage_names_its_period() -> None:
+    prices = "ZZRL | 41.2%\nZZPL | 38.6%"
+    sentence = "In Q2 2025 the share price of ZZRL rose 41.2%."
+    assert fault(sentence, prices) == "Q2 2025"
+    assert fault(sentence, prices, section="Q2/25 share price performance") is None
+
+
+def test_the_header_of_a_table_that_marks_none() -> None:
+    title, years = ["Model (in $M)", "", ""], ["Estimates:", "2025", "2026E"]
+    revenue = ["Revenue", "1,234", "1,310"]
+    assert rows_over_values([title, years, revenue]) == 2
+    assert rows_over_values([title, years, ["Key drivers", "", ""], revenue]) == 2
+    assert rows_over_values([revenue, revenue]) == 0
+    assert rows_over_values([title, years]) == 0  # no values: nothing says what is a header
+    assert rows_over_values([["Term", "Meaning", ""]] * 9 + [revenue]) == 0
+
+
+def test_a_quarter_written_as_one_word_over_a_column() -> None:
+    table = "Fares | 3Q24 | 4Q24 | Q125 | Q225\nIndex | 5.1% | (3.7%) | 1.2% | 6.4%"
+    named = with_column_names(table, "2025-07-07").split("\n")
+    assert named[1] == "Index | 3Q24: 5.1% | 4Q24: (3.7%) | Q1/25: 1.2% | Q2/25: 6.4%"
+    assert fault("The index was 6.4% in 2Q25.", table) is None
+    assert fault("The index was 1.2% in 2Q25.", table) == "1.2%"
+
+
+def test_the_target_before_an_arrow_and_after_it() -> None:
+    box = "ZZRL; CAD 9.75\nPrice Target CAD 12.00 ↓ 14.00"
+    assert fault("The target is CAD 12.00, down from CAD 14.00.", box) is None
+    assert fault("The target is CAD 12.00, down from USD 14.00.", box) == "USD 14.00"
+    assert fault("The target is CAD 12.00, down from CAD 15.00.", box) == "CAD 15.00"
+    assert fault("The volume is CAD 14.00.", "Price CAD 12.00, volume 14.00")

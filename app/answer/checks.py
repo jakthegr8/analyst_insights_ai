@@ -11,6 +11,7 @@ from app.answer.numbers import (
     as_printed,
     calculated_upsides,
     find_numbers,
+    gives_the_scale,
     number_fault,
     with_column_names,
     with_upsides,
@@ -352,6 +353,8 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
         written, [card[key] for key in fact_ids if key in card], ignore_case=not passage_ids
     )
     passages = [sent[key] for key in passage_ids if key in sent]
+    scaled = gives_the_scale(text, _with_sections(passages), _with_sections(list(sent.values())))
+    passages += [sent[key] for key in scaled]
     facts = [card[key] for key in fact_ids if key in card]
     if not _QUOTED.search(text):
         text = as_printed(text, _with_sections(passages), facts)

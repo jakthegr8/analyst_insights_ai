@@ -81,12 +81,18 @@ def is_generated(passage: Passage) -> bool:
     return passage["content_type"] == "doc_summary" and not passage["number_source"]
 
 
-def section(passage: Passage) -> str:
-    """The heading that a passage stands under, or an empty text. Only the header line that the
-    loader writes over the text of a passage has it (`_passage` of app/loading/load.py)."""
+def headings(passage: Passage) -> str:
+    """The headings that a passage stands under, the widest one first, or an empty text. Only the
+    header line that the loader writes over the text of a passage has them (`_passage` of
+    app/loading/load.py)."""
     header = str(passage.get("text") or "").partition("\n")[0]
     after = header.partition(f" | {passage['doc_kind']} | ")[2]
-    return after.rpartition(" | ")[0].rpartition(" > ")[2]
+    return after.rpartition(" | ")[0]
+
+
+def section(passage: Passage) -> str:
+    """The heading that a passage stands under, or an empty text."""
+    return headings(passage).rpartition(" > ")[2]
 
 
 class Answer:

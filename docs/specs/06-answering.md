@@ -32,11 +32,11 @@ every way a turn ends: answered, declined or stopped.
 | C1 | Find reports by attributes | The catalogue | Code: `report_hit` blocks |
 | C2 | Find reports by topic | One hybrid query on key points, summaries and titles | Code: `report_hit` blocks |
 | D | The stored summary of one report | The summary passage | Code: the stored text |
-| E | A longer summary of one report | The whole report, up to 60,000 tokens | Writer |
+| E | A longer summary of one report | The whole report, up to 40,000 tokens | Writer |
 | F | A coverage fact, an estimate or a model score | The coverage list, the report boxes, the estimates list and the model scores list | Code: sentences from templates |
 | G | A definition of a term that the glossary holds | The glossary | Code: the stored definition |
 | H | Small talk; a sensitive question | None | Code: a fixed reply or a decline |
-| I | A question on one report | The whole report, up to 60,000 tokens | Writer |
+| I | A question on one report | The whole report, up to 20,000 tokens, else one hybrid query on it | Writer |
 
 Path G runs only for a question that names a term of the glossary. Every other definition runs
 path A.
@@ -60,7 +60,8 @@ the path.
 Code resolves `document_ref` through the catalogue, among the live reports that the user may
 read: first as a `document_id`, then as a title, case ignored. Exactly one report must match.
 Otherwise the turn declines with `needs_clarification` and no offer. A question that names a report
-by its place needs no `document_ref`: see "A report can be named by its place".
+by its place needs no `document_ref`: see "A report can be named by its place". Words of a title,
+with or without a date, name a report as well: see "The edition of a report that a question names".
 
 ## Requirements
 
@@ -425,11 +426,17 @@ makes the reply longer, and the length of the reply is most of the time of the c
 record that was written until writer prompt 4 holds a list `numbers` in each claim. No code read
 that list. Code SHALL still load such a record, and it drops the list.
 
+The prompt gives each passage with its `section`, the heading that it stands under. When all
+passages are of one report, `section` SHALL hold the wider headings too, the widest one first:
+`Company profiles > Sample Rail > Risks`. A report on a sector has a part on risks for each company,
+and the last heading alone does not name the company: the writer then found no answer.
+
 In a wide table the prompt SHALL give each value of a row with the header of its column:
 `Q4:2026 | 5Y: 2.20 | 10Y: 2.45`. From the bare row the writer has to count the columns, and it
 gave the value of the next one. A table is wide when it has 4 columns or more, and its header
 stands over cells of which at least 8 in 10 are figures. A year that stands once over its quarters
-is given to each of them. A row of periods further down is the header of the rows below it. In a
+is given to each of them. A row of periods further down is the header of the rows below it. A
+column `Q225` is written `Q2/25`: the writer did not read it as the second quarter of 2025. In a
 table with rows for quarters or years, the row of the day of the report is marked as no forecast:
 it is the level on that day. The support check reads the same rows. When it turns down a sentence
 on such a table, it SHALL read the table once more as the report prints it, and the sentence passes
@@ -707,7 +714,7 @@ holds no list of its numbers: code finds them in the sentence.
 | `10Y`, `10-year`, `10 years`, `3M`, `3-month` | A term of 10 years and of 3 months. `M` on a number of one or two digits is a scale as well, because the text does not say which |
 | `(12.3)`, `$ (12.3)` in a table cell | −12.3 |
 | A table cell | The cell with the scale and the unit of its column header, else of its row label, else of the title or the header line of the table, else of the heading that the table stands under: `1,234` under "$ millions" is 1,234,000,000, money, and `6.6` in the row "Unemployment rate (%)" is 6.6, percent. A cell with no unit in any of them is a number with no unit. In a header, `m` and `k` are a scale directly after a currency or one space after it: `$m`, `USDm`, `USD m`, `EUR k`. After a dollar sign, with or without a currency code and a space between them, `M`, `MM`, `mm` and `B` are a scale too: `Revenue ($M)`, `C$MM`, `(in USD$ M, except per share)` and `($CAD M)` are in millions, and so is `($MM's unless specified)`. In `C$ M&A` it is none. `000's` is thousands. In `USD m2` and `USD m/m` they are none. A length or a weight in brackets in a column header or a row label, such as `(m)`, `(Mt)`, `(Koz Au)` or `(AuEq, Koz)`, is that of the cell, and then nothing of the title counts for it. The scale of a title does not count for a row per share, such as `EPS` or `Share price`. Nothing of the title counts for a ratio such as `P/E`, for a number of employees, customers, deliveries or shares, for a discount factor, or for a row in cents. A header cell that holds only a currency and a scale, such as `$ in millions`, is a title of the whole table. Under a title with "unless", such as `$M unless otherwise noted`, a cell with no unit equals the same number with no unit too, because the title does not say which rows it leaves out. A cell with a bare `$` takes the dollar and the scale of its label: `$6,120` in the row `NPV (US$M)` is 6,120,000,000 US dollars. A line that holds only a number, under a line with its label, is read as such a cell too: `$ 410.5` under `Market Cap ($M):` |
-| `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `Q3/25`, `Q3'25`, `Q3-25`, `Q3:2025`, `25Q3`, `3QFY25`, `Q3 Sep-25`, `1H26`, `25 Sep 2025`, `03 Jun'25`, `11-May-26` | A period or a date, not a number. The same period or date must be in a cited passage or fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025. The same holds for a day: "December 9th" in a report of 22 Dec 2026 is December 9, 2026. `May 1st, 2026` is `May 1, 2026`, and "May 1" passes when a cited passage states that day with its year. A quarter alone is read in the same way, from its first month: "in Q3" in a report of September 2025 is Q3 2025. `3QFY25` states the fiscal year 2025 as well. `Q3 Sep-25` is Q3 2025, and `Q1 Sep-25` is not read: it is a quarter of a fiscal year that ends in another month |
+| `2026`, `FY26`, `2026E`, `FY2026F`, `FY2025(A)`, `Q3 2025`, `Q3/25`, `Q3'25`, `Q3-25`, `Q3:2025`, `25Q3`, `3QFY25`, `Q3 Sep-25`, `1H26`, `25 Sep 2025`, `03 Jun'25`, `11-May-26` | A period or a date, not a number. The same period or date must be in a cited passage, in the heading that it stands under, or in a cited fact. A month with a year also passes when a cited passage names that month alone, the year is that of its report date, and the month is not after that date: "the August close" in a report of September 2025 is August 2025. The same holds for a day: "December 9th" in a report of 22 Dec 2026 is December 9, 2026. `May 1st, 2026` is `May 1, 2026`, and "May 1" passes when a cited passage states that day with its year. A quarter alone is read in the same way, from its first month: "in Q3" in a report of September 2025 is Q3 2025. `3QFY25` states the fiscal year 2025 as well. `Q3 Sep-25` is Q3 2025, and `Q1 Sep-25` is not read: it is a quarter of a fiscal year that ends in another month |
 | "one" to "ten" in words, and the number of a list item | Not checked |
 
 A percentage that no passage states passes in one case: the sentence calls it an upside or a
@@ -722,6 +729,19 @@ equal. The writer may change the scale. It may not round. Two numbers in metres 
 metres only, and so are two in tonnes, in ounces, in pounds, in years, in months or in grams per
 tonne: `3.75 tonnes` does not equal `3.75Mt`. Code does not convert one of these seven into another.
 A currency code in the sentence, such as `CAD`, is stated by an amount with its sign, `C$21.00`.
+
+A table prints a number below zero in brackets, `(12.3%)`, and the writer may copy it so. When a
+cited passage states that number below zero, and none states it above zero, code SHALL write it with
+a minus sign, `-12.3%`, before the checks.
+
+A report prints a target and the one before it with an arrow, `CAD 12.00 ↓ 14.00`. The second number
+is in the currency of the first.
+
+A table may print an amount with no scale that another table of the report prints with one: `$1,234`
+in an overview, and `1,234` under `$MM` in the model. When the sentence gives the scale, and a cited
+passage states the same digits with no scale, code SHALL look in the other passages of that report
+that the writer got. The first one that states the amount with that scale, in the right place, is
+cited as well, and all checks read it. When none does, the sentence is dropped.
 
 A number that a table states SHALL also stand in the right place. When the sentence names a term
 or a period, and the table has a column or a row for that one, a cell of another term or of
@@ -1171,7 +1191,14 @@ With no entry found, the turn runs path A as before.
 On path I, code SHALL load the passages of the report in reading order from its passage file and
 give them to the writer. It SHALL leave out every passage whose `company_keys` hold a restricted
 company. A claim that cites another report SHALL be dropped. No search runs when the report has
-60,000 tokens or fewer.
+20,000 tokens or fewer.
+
+The size of a report is that of the text as the writer gets it, with the name of its column before
+each value of a table: a report with many tables is up to 70% longer in the prompt than as printed.
+Code estimates it from the tokens that the loader counted. The limits are under the number of tokens
+that the deployment of the writer takes in a minute (50,000): it refuses a longer prompt at every
+try. A question has a lower limit than a summary, 20,000 against 40,000, so that a few users can ask
+in one minute. The search in one report found the page with the answer in 92 of 93 test cases.
 
 #### Scenario: The report does not hold the answer
 
@@ -1186,7 +1213,7 @@ company. A claim that cites another report SHALL be dropped. No search runs when
 
 #### Scenario: A report over the cap
 
-- **WHEN** the report has more than 60,000 tokens
+- **WHEN** the report has more than 20,000 tokens as the writer gets it
 - **THEN** the turn runs one hybrid query with a clause on that `document_id`, and the gate
   applies
 
@@ -1209,7 +1236,7 @@ It sends `summary_short` only when the user asks for a summary of a report that 
 
 #### Scenario: A long report
 
-- **WHEN** a report over 60,000 tokens is summarised
+- **WHEN** a report over 40,000 tokens is summarised
 - **THEN** the writer gets the top passages of each section
 - **AND** the answer starts with the notice `partial_summary`, and each block has the label
   `partial`
@@ -1230,7 +1257,7 @@ on the subject comes before the newest one.
 | Path A or B, on two or more of them | These reports only, the oldest first, on path A |
 | Names an earlier one and asks what has changed | That report and the newest one |
 
-The writer SHALL get the whole reports when they have 60,000 tokens or fewer together, and else the
+The writer SHALL get the whole reports when they have 20,000 tokens or fewer together, and else the
 passages that a search in each of them finds. The passages are screened as those of a search are, so
 a report that names a restricted company counts, without the passages that name it. When the question
 is on the view, the writer is asked to give first the rating and the target of each report with
@@ -1260,6 +1287,38 @@ that names none.
 - **WHEN** a user asks for the risks in the newest report, and that report names none
 - **THEN** the turn declines with the text `decline.no_evidence_named` and no offer, because other
   reports may hold the answer
+
+### Requirement: The edition of a report that a question names
+
+Two editions of a report have one title and hold the same tables, so a search takes passages of
+both, and the answer can hold a value of the older one. When `document_ref` holds words of a title,
+code SHALL find the report among the live reports that the user may read, and the turn SHALL be
+answered from that report only, on path A (or on path D or E when it asks for a summary).
+
+- Every word of `document_ref` stands in the title. A date and words such as "the newest report of"
+  are no words of a title. The name of a company of the question alone names no report.
+- With a day or a month, the report of that date counts. Without one, the newest edition counts.
+- The words fit one title only. Otherwise, or when no report has the date, the question runs as one
+  that names no report.
+- A question on more than one edition runs in that way too: one with "reports", "editions",
+  "across", "since" or "the previous report", and one that names the date of an older edition which
+  `document_ref` does not hold.
+
+A question on the rating, the target or an estimate that such a report states gets the values of the
+report, not those of the coverage list. When it asks for the view in force now, the values of the
+coverage list come first, as for every question on path A.
+
+#### Scenario: Two editions of a report
+
+- **WHEN** a user asks "in the Rail Monitor report, what drives volumes?", and an edition of August
+  and one of September are live
+- **THEN** the writer gets passages of the edition of September only
+- **AND** the first line of the answer gives the date of that report
+
+#### Scenario: The target that a named report states
+
+- **WHEN** a user asks "in the Rail Monitor report, what is the price target on ZZRL?"
+- **THEN** the answer comes from that report, and no value of the coverage list is given for it
 
 ### Requirement: The passage file of a report is read once, and screened at every turn
 

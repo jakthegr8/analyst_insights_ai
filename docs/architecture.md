@@ -71,7 +71,7 @@ Where a section 1a of this or another design document says "the analyst", every 
 **Path I: a question on one report.** The full specification is in [retrieval.md](retrieval.md), section 1a.
 
 - The analyst opens a report from a result list, a citation or a summary, and asks with the scope "this report". The screen sets the scope. The router does not guess it.
-- A report of up to 60,000 tokens goes into the prompt whole, as on path E. A longer report uses path A with a filter on that one report.
+- A report of up to 20,000 tokens goes into the prompt whole. A longer report uses path A with a filter on that one report.
 - The writer, the sentence checks, the ledger and the record are the same as on path A. Every citation must point to the chosen report.
 - Code answers a question about the rating or the price target, from the values that the report states, with the report date. When the question asks for the current values and those of the coverage list differ, a further sentence gives them.
 - If the report does not hold the answer, the assistant declines and offers the same question across all reports.
@@ -571,7 +571,7 @@ Paths:
 | C1 | Report finding by attributes | Structured lookup on the catalogue. Code writes the full list |
 | C2 | Report finding by topic | Search on key points, summaries and titles. Code writes the list |
 | D | Summary, stored | The stored summary, checked once at load |
-| E | Summary, custom | The whole document in the prompt, capped at 60,000 tokens |
+| E | Summary, custom | The whole document in the prompt, capped at 40,000 tokens |
 | F | Coverage fact | Typed lookup from a fixed set. Code writes the answer with "as of" date and link |
 | G | Definition | Glossary, then path A, then decline |
 | H | Small talk and sensitive | Fixed reply or fixed decline |

@@ -21,6 +21,7 @@ from pydantic import ValidationError
 
 from app import clock, texts
 from app.answer import coverage, templates
+from app.answer.numbers import Period, periods, with_column_names, without_periods
 from app.answer.reader import Passage
 from app.answer.search import NAME, RankerDown, evidence, gate, query
 from app.answer.state import Answer, Declined, Finished, declined, is_generated
@@ -100,6 +101,12 @@ _BEFORE = re.compile(rf"{_OLD}{_WORDS_TO}(?:report|note)\b", re.IGNORECASE)
 _BEFORE_SHORT = re.compile(rf"{_OLD}{_OR_SHORT}", re.IGNORECASE)
 _LAST_TWO = re.compile(rf"{_NEW}\s+(?:two|2){_WORDS_TO}(?:reports|notes)\b", re.IGNORECASE)
 _INITIATION = re.compile(r"\b(?:re-?)?initiation\b", re.IGNORECASE)
+# A question on more than one edition of a report that it names.
+_EDITIONS = re.compile(r"\b(?:editions|reports|notes|across|since)\b", re.IGNORECASE)
+_NO_TITLE_WORD = frozenset(
+    "a an and at by dated for from in its last latest most new newest note of on our published "
+    "recent report research s the this".split()
+)
 _VIEW = re.compile(r"\b(?:views?|stance|opinion|thesis|ratings?|targets?)\b", re.IGNORECASE)
 _RANKING = re.compile(
     r"\b(?:highest|largest|biggest|greatest|most|best|top|maximum|rank\w*|which|who)\b",
@@ -305,7 +312,11 @@ async def _correct_lookup(a: Answer, router: RouterOutput) -> None:
 
 
 async def _answer_on_path(a: Answer, router: RouterOutput | None, terms: Sequence[Fact]) -> None:
-    meant = _reports_meant(a)
+    edition = _edition_named(a, router)
+    meant = edition or _reports_meant(a)
+    if edition and a.shown.path in ("B", "F"):  # the values of that report, and of no list
+        a.shown.path = "A"
+        _check_path_is_on(a)
     match a.shown.path:
         case "A" if meant:
             await _on_reports(a, router, meant)
@@ -637,7 +648,7 @@ async def _with_risks(a: Answer, question: str, passages: list[Passage]) -> list
     row = a.reader.live_report(passages[0]["document_id"]) if passages else None
     if row is None or not _RISK.search(question):
         return passages
-    _, entries = await _load(a, row)
+    entries = await _load(a, row)
     known = {passage["passage_id"] for passage in passages}
     risks = [
         _as_found(entry)
@@ -855,6 +866,49 @@ def _reports_meant(a: Answer) -> list[CatalogDocument]:
     return list({row.document_id: row for (row,) in wanted}.values())
 
 
+def _title_words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", text.casefold())) - _NO_TITLE_WORD
+
+
+def _edition_named(a: Answer, router: RouterOutput | None) -> list[CatalogDocument]:
+    """The one report that the question names by words of its title: "the <title> report of July
+    2025", or its newest edition when the question gives no date. Else none.
+
+    Two editions of a report have one title and hold the same tables. A search takes passages of
+    both, and the answer then had a value of the older one. The words must fit one title only, so
+    the name of a company or of a publisher alone names no report.
+    """
+    named = (router.document_ref if router else None) or ""
+    words = _title_words(without_periods(named))
+    if words <= _title_words(" ".join(_companies(a))):
+        return []
+    if any(p.search(a.question) for p in (_EDITIONS, _BEFORE, _BEFORE_SHORT)):
+        return []
+    rows = [
+        row
+        for row in a.reader.live_reports()
+        if words <= _title_words(row.title)
+        and (
+            not row.company_keys
+            or not a.company_keys
+            or set(row.company_keys) & set(a.company_keys)
+        )
+    ]
+
+    def is_of(row: CatalogDocument, asked: Sequence[Period]) -> bool:
+        year, month, day = map(int, row.report_date.split("-"))
+        return ("date", year, month, day) in asked or ("month", year, month) in asked
+
+    if dated := periods(named):
+        rows = [row for row in rows if is_of(row, dated)]
+    if len({(row.title, *row.company_keys) for row in rows}) != 1:
+        return []
+    # The date of an older edition, which the router may have left out of the title.
+    if any(is_of(row, periods(a.question)) for row in rows[1:]):
+        return []
+    return rows[:1]
+
+
 def _named_report(a: Answer, router: RouterOutput | None) -> str:
     """The one report that the question names: by its identifier, else by its title."""
     wanted = (router.document_ref if router else None) or ""
@@ -904,6 +958,7 @@ _PASSAGE_FILES: WeakKeyDictionary[FileStore, dict[tuple[str, int, str], PassageF
 # shortcut: 32 is a guess, set it from the memory of a process when the turn records show slow
 # `load` steps on reports that many turns ask.
 _PASSAGE_FILES_KEPT = 32
+_TOKENS_OF_FIELDS = 50  # the name, the title, the date and the section of a passage in the prompt
 
 
 async def _passage_file(row: CatalogDocument) -> PassageFile:
@@ -957,9 +1012,8 @@ def _read_ahead(a: Answer) -> None:
     a.read_ahead = row, read
 
 
-async def _load(a: Answer, row: CatalogDocument) -> tuple[PassageFile, list[PassageEntry]]:
-    """The passage file of a report, and its passages in reading order without those that name a
-    restricted company."""
+async def _load(a: Answer, row: CatalogDocument) -> list[PassageEntry]:
+    """The passages of a report in reading order, without those that name a restricted company."""
     with a.timed("load"):
         if a.read_ahead and a.read_ahead[0] == row:
             file = await a.read_ahead[1]  # a fault of the read is raised here, as without it
@@ -968,11 +1022,26 @@ async def _load(a: Answer, row: CatalogDocument) -> tuple[PassageFile, list[Pass
     entries = [e for e in file.passages if not a.reader.passage_is_restricted(_as_found(e))]
     if len(entries) < len(file.passages):
         a.hit("passages")
-    return file, sorted(entries, key=lambda entry: entry.seq)
+    return sorted(entries, key=lambda entry: entry.seq)
 
 
 def _of_the_report(entries: Sequence[PassageEntry]) -> list[PassageEntry]:
     return [entry for entry in entries if not is_generated(_as_found(entry))]
+
+
+def _size(entries: Sequence[PassageEntry]) -> int:
+    """About how many tokens the writer gets for these passages.
+
+    The loader counted the printed text. In the prompt each value of a table has the name of its
+    column before it, and that makes a report with many tables up to 70% longer. An estimate, within
+    7% of the count on 81 reports: a count needs a file that the first question would fetch.
+    """
+    size = 0.0
+    for entry in entries:
+        printed = entry.index_doc.answer_text
+        sent = with_column_names(printed, entry.index_doc.report_date)
+        size += entry.tokens * len(sent) / max(len(printed), 1) + _TOKENS_OF_FIELDS
+    return round(size)
 
 
 def _as_found(entry: PassageEntry) -> Passage:
@@ -984,7 +1053,7 @@ async def _stored_summary(a: Answer, row: CatalogDocument) -> bool:
     """Path D: the stored text, sentence by sentence. False when the report has none."""
     if row.summary_passage_id is None:
         return False
-    _, entries = await _load(a, row)
+    entries = await _load(a, row)
     summary = next(
         (_as_found(e) for e in entries if e.index_doc.passage_id == row.summary_passage_id), None
     )
@@ -1000,9 +1069,8 @@ async def _stored_summary(a: Answer, row: CatalogDocument) -> bool:
 
 async def _write_summary(a: Answer, row: CatalogDocument, task: Task) -> None:
     """Path E: the writer summarises the report."""
-    file, entries = await _load(a, row)
-    entries = _of_the_report(entries)
-    partial = file.token_count > settings.whole_report_max_tokens
+    entries = _of_the_report(await _load(a, row))
+    partial = _size(entries) > settings.whole_report_max_tokens
     if partial:
         entries = _top_of_each_section(entries)
         a.start_with("partial_summary")
@@ -1025,7 +1093,7 @@ def _top_of_each_section(entries: Sequence[PassageEntry]) -> list[PassageEntry]:
         ranked.append((sections[section], entry.seq, entry))
     kept, tokens = [], 0
     for _, _, entry in sorted(ranked, key=lambda item: item[:2]):
-        tokens += entry.tokens
+        tokens += _size([entry])
         if tokens > settings.whole_report_max_tokens:
             break
         kept.append(entry)
@@ -1040,12 +1108,13 @@ async def _path_i(a: Answer, router: RouterOutput | None, row: CatalogDocument) 
             with_current = router.time_intent == "current"
             if await coverage.answer_in_report(a, row, with_current=with_current):
                 return
-    file, entries = await _load(a, row)
+    entries = _of_the_report(await _load(a, row))
+    whole = _size(entries) <= settings.report_question_max_tokens
     try:
-        if file.token_count > settings.whole_report_max_tokens:
-            passages = await _search_report(a, row)
+        if whole:
+            passages = [_as_found(entry) for entry in entries]
         else:
-            passages = [_as_found(entry) for entry in _of_the_report(entries)]
+            passages = await _search_report(a, row)
         if not passages:
             raise no_evidence(a, in_report=True)
         a.card.add_box(row)
@@ -1053,7 +1122,7 @@ async def _path_i(a: Answer, router: RouterOutput | None, row: CatalogDocument) 
         if await write(a, "answer", passages, in_report=True):
             return
         # The whole report is not "the passages that match": the search finds those.
-        if file.token_count <= settings.whole_report_max_tokens:
+        if whole:
             passages = await _search_report(a, row)
             if not passages:
                 raise no_evidence(a, in_report=True)
@@ -1069,16 +1138,14 @@ async def _on_reports(
     """A question on reports that it names by their place, answered from these reports only."""
     if router:
         await coverage.lead_with_current(a, router)
-    read = [await _load(a, row) for row in rows]
-    whole = sum(file.token_count for file, _ in read) <= settings.whole_report_max_tokens
+    read = [_of_the_report(await _load(a, row)) for row in rows]
+    whole = sum(map(_size, read)) <= settings.report_question_max_tokens
     await a.source_line(templates.read_report(*(row.published_at for row in rows)))
     passages: list[Passage] = []
     try:
-        for row, (_, entries) in zip(rows, read, strict=True):
+        for row, entries in zip(rows, read, strict=True):
             passages += (
-                [_as_found(entry) for entry in _of_the_report(entries)]
-                if whole
-                else await _search_report(a, row)
+                [_as_found(entry) for entry in entries] if whole else await _search_report(a, row)
             )
     except RankerDown as down:
         await a.show_passages(down.passages)

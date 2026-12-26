@@ -190,7 +190,7 @@ of [specs/01-input.md](specs/01-input.md) and changes nothing.
 | Support check pass mark | 0.8 |
 | Dropped sentences before the answer stops | 2 |
 | Steps of a plan | 4 |
-| Whole report in the prompt | Up to 60,000 tokens |
+| Whole report in the prompt | Up to 40,000 tokens for a summary; up to 20,000 for a question. Counted as the writer gets the text, with the column names in its tables |
 | Passage size | 400 to 800 tokens; cap 1,024; overlap 12% where a section is cut |
 | Chart description; generated summary | Up to 150 tokens; up to 500 tokens |
 | Embedding | 1,024 dimensions |

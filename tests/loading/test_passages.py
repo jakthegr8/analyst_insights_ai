@@ -89,6 +89,21 @@ async def test_a_table_over_the_cap(world: World) -> None:
     assert sum(len(call.get("rows", ())) == 121 for call in calls) == 1
 
 
+async def test_a_table_over_the_cap_whose_header_the_parser_did_not_mark(world: World) -> None:
+    """Scenario: A long table with no marked header."""
+    top = (("Model (in $M)", "", ""), ("Estimates:", "2025", "2026E"), ("Key drivers", "", ""))
+    values = tuple(
+        (f"Revenue of the sample segment {n}", f"1,{n}", f"2,{n}") for n in range(100, 400)
+    )
+    table = ParsedElement(kind="table", page=1, order=0, rows=(*top, *values), header_rows=0)
+    drafts, _ = await split(document([table]), ())
+    assert len(drafts) > 1
+    for draft in drafts:
+        assert draft.answer_text.startswith("Model (in $M) |  | \nEstimates: | 2025 | 2026E\n")
+    body = [line for draft in drafts for line in draft.answer_text.splitlines()[2:]]
+    assert body == [" | ".join(row) for row in (top[2], *values)]
+
+
 async def test_two_tables_side_by_side(world: World) -> None:
     await world.run()
     tables = by_type(await world.passages("RPT000602"), "table")
@@ -194,6 +209,29 @@ async def test_small_sections_below_one_heading_are_joined(world: World) -> None
     joined = drafts[0]
     assert joined.answer_text == joined.search_text == "Grain\nGrain rose.\nCoal\nCoal fell."
     assert (joined.page_from, joined.page_to, joined.content_type) == (1, 2, "prose")
+
+
+async def test_joined_sections_keep_the_name_of_each_company(world: World) -> None:
+    """Scenario: Small sections on several companies."""
+    parsed = document(
+        [
+            element("heading", "Companies", level=1),
+            element("heading", "Sample Rail", level=2),
+            element("heading", "Risks", level=3),
+            element("paragraph", "Volumes."),
+            element("heading", "Sample Pipelines", level=2),
+            element("heading", "Valuation", level=3),
+            element("paragraph", "A multiple of 12."),
+            element("heading", "Risks", level=3),
+            element("paragraph", "Tolls."),
+        ]
+    )
+    (joined,), _ = await split(parsed, ())
+    assert joined.section_path == ["Companies", "Risks / Valuation"]
+    assert joined.answer_text.split("\n") == [
+        *("Sample Rail", "Risks", "Volumes."),
+        *("Sample Pipelines", "Valuation", "A multiple of 12.", "Risks", "Tolls."),
+    ]
 
 
 async def test_joined_sections_have_the_size_of_a_passage(world: World) -> None:

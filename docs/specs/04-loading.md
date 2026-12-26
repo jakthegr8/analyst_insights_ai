@@ -332,8 +332,9 @@ cut. Tokens are counted with `Models.count_tokens`.
 Prose sections below one first-level heading that are each under 400 tokens SHALL be joined, in
 reading order, until a passage has 400 tokens or more. A rest under 400 tokens goes on the passage
 before it when the two have 800 tokens or less. Only sections with the same `view` are joined:
-a join of the words of management with those of the firm would mark both as `mixed`. In the `answer_text` of a joined passage each part
-stands under its heading. Its section path is the part of the path that all parts share, and then
+a join of the words of management with those of the firm would mark both as `mixed`. In the
+`answer_text` of a joined passage each part stands under its heading, and under each wider heading
+that starts between the part before it and this part. Its section path is the part of the path that all parts share, and then
 the headings of the parts, joined by ` / `. A table or a chart between two such sections ends no
 run, and stays a passage of its own.
 
@@ -348,6 +349,13 @@ tokens at the median, and 4 in 10 had under 100 tokens. With the join the median
 - **AND** the first has the section path `Outlook`, `Grain / Coal`, and its `answer_text` is the
   heading "Grain", its sentence, the heading "Coal" and its sentence, each on a line
 - **AND** the second is the section "Risks" alone
+
+#### Scenario: Small sections on several companies
+
+- **WHEN** small sections "Risks" stand under the headings "Sample Rail" and "Sample Pipelines" of
+  one first-level section, with no text between the name and the heading "Risks"
+- **THEN** the `answer_text` of the joined passage holds "Sample Pipelines" over the second "Risks",
+  so that a reader of the passage does not take these risks for those of the first company
 
 #### Scenario: A change of speaker
 
@@ -375,6 +383,14 @@ tokens at the median, and 4 in 10 had under 100 tokens. With the join the median
 - **WHEN** a table has more than 1,024 tokens
 - **THEN** it is split into pieces of up to 1,024 tokens, and each piece repeats the title and
   the header rows
+
+#### Scenario: A long table with no marked header
+
+- **WHEN** the parser marks no header row in a table over the cap
+- **THEN** the rows before the first row of values are its header, up to 5 of them, and each piece
+  repeats them. Without them a later piece would hold values with no year and no unit
+- **AND** a last row of these with a first cell alone, such as "Key drivers", is no header: it names
+  the rows under it
 
 #### Scenario: Two tables side by side
 

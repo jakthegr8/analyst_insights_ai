@@ -8,8 +8,10 @@ import math
 import re
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from os.path import commonprefix
 from typing import Literal
 
+from app.answer.numbers import rows_over_values
 from app.models.loading import StoredPart
 from app.ports import ports
 from app.settings import MANAGEMENT_TERMS, THIRD_PARTY_TERMS, settings
@@ -197,16 +199,21 @@ async def _join_small(drafts: list[Draft]) -> list[Draft]:
 
 
 def _joined(parts: list[Draft]) -> Draft:
-    """One passage of several sections. Each part stands under its heading, and the path ends
+    """One passage of several sections. Each part stands under its heading, and under each wider
+    heading that starts there: over "Risks", the company that these risks are of. The path ends
     with the headings of all parts, so that a reader of the path still finds each one."""
     paths = [part.section_path for part in parts]
     shared = 0
     while all(len(path) > shared and path[shared] == paths[0][shared] for path in paths):
         shared += 1
     names = dict.fromkeys(path[-1] for path in paths if len(path) > shared)
-    text = "\n".join(
-        "\n".join((*part.section_path[shared:][-1:], part.answer_text)) for part in parts
-    )
+    lines: list[str] = []
+    before = paths[0][:shared]
+    for path, part in zip(paths, parts, strict=True):
+        kept = len(commonprefix([before, path[:-1]]))
+        lines += [*path[max(kept, shared) :], part.answer_text]
+        before = path
+    text = "\n".join(lines)
     return Draft(
         content_type="prose",
         section_path=paths[0][:shared] + [" / ".join(names)] * bool(names),
@@ -353,8 +360,11 @@ async def _table(
     if not any(cell for row in rows for cell in row):
         return []
     lines = [" | ".join(row) for row in rows]
-    top = [title] * bool(title) + lines[: element.header_rows]
-    rest = lines[element.header_rows :]
+    # The parser marks no header row in some tables with a header. Without it a later piece holds
+    # values with no year and no unit.
+    head = element.header_rows or rows_over_values(rows)
+    top = [title] * bool(title) + lines[:head]
+    rest = lines[head:]
     count, cap = ports().models.count_tokens, settings.passage_cap_tokens
     bodies = [rest]  # the rows of each piece
     if await count("\n".join(top + rest)) > cap:

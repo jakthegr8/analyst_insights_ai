@@ -192,7 +192,7 @@ Pattern per question type. Budgets are seconds at the 95th percentile. Costs are
 | C1 | Report finding by attributes | Structured lookup on the catalogue | 13.5% | 0.8 | $0.0011 |
 | C2 | Report finding by topic | Advanced RAG over key points, summaries and titles | 13.5% | 1.15 | $0.0041 |
 | D | Summary, stored | Stored summary | 17.6% | 0.8 | $0.0011 |
-| E | Summary, custom | Long-context answering, capped at 60,000 tokens | 4.4% | 11.85; target 20 | $0.0160 / $0.0302 |
+| E | Summary, custom | Long-context answering, capped at 40,000 tokens | 4.4% | 11.85; target 20 | $0.0160 / $0.0302 |
 | F | Coverage fact | Structured lookup from a fixed set | 12% | 0.8 | $0.0011 |
 | G | Definition | Glossary, then advanced RAG, then decline | 3.5% hit; 1.5% miss | 0.8 on a hit | $0.0011 on a hit; path A cost on a miss |
 | H | Small talk and sensitive | Fixed replies | 7% | 0.7 | $0.0006 |
@@ -253,7 +253,7 @@ Plain statement on the scores: D and B are 0.01 apart, so the score does not cho
 | Graph RAG at launch | Deferred | It wins 72 to 83% of comparisons on comprehensiveness for corpus-wide theme questions | No question type in the mix needs it. The trigger is theme questions passing 5% of logged questions (assumption) |
 | Fine-tuning | Excluded | No figure. Training a model on report facts is excluded by D11, and the evidence agrees | Model knowledge is never a source. Numbers must match structured data 100% |
 | Model-written database queries | Rejected | Accuracy is now high | No one reviews each query, and access rules move into the model. It was gap 4 of the reference product. Fixed, parameterised queries are complete, exact and auditable |
-| Long-context answering for every question | Used for one case only | 79% against 50% for RAG on single documents. RAG leads by 3.68 points at 128,000 tokens | Chosen for custom summaries of one document, capped at 60,000 tokens. It is not the main path |
+| Long-context answering for every question | Used for one case only | 79% against 50% for RAG on single documents. RAG leads by 3.68 points at 128,000 tokens | Chosen for custom summaries of one document, capped at 40,000 tokens. It is not the main path |
 | Keeping the reference product's shape | Rejected | Not scored. D8 requires a clean break | Gaps 4, 5, 6, 8 and 9 are structural. Old passages and vectors do not move, because the old link from file to index cannot be traced. Every document is parsed again |
 
 Other evidence behind the design:
@@ -461,7 +461,7 @@ Detail: [architecture](../architecture.md), section 1a, and the section 1a of ea
 |---|---|---|---|---|
 | B24 | Staging | A narrow first release, then the rest | One release | Value in about 15 weeks; the pilot gives the usage data that R5 lacks |
 | B25 | Sign-in | Accounts kept by the application. Owner decision | Single sign-on; no sign-in | The owner chose it for speed of delivery. No sign-in would break D6, which needs a named person on every record. The design's recommendation was single sign-on |
-| B26 | Question on one report | The screen sets the scope. The whole report goes into the prompt up to 60,000 tokens. A longer report is searched with a filter | Let the router guess the scope; always search | The analyst has chosen the evidence, so no guess is needed. A whole report loses no context |
+| B26 | Question on one report | The screen sets the scope. The whole report goes into the prompt up to 20,000 tokens. A longer report is searched with a filter | Let the router guess the scope; always search | The analyst has chosen the evidence, so no guess is needed. A whole report loses no context |
 | B27 | Two analyst groups | Store the side on each account and each record. No filter yet | Ignore the groups; separate indexes | Costs one field now. Avoids a rebuild if an information barrier applies |
 | B28 | Standby search service | None in the first release | Keep the standby | $491 a month and a second load path, for 200 pilot users. The index rebuilds from the passage files |
 

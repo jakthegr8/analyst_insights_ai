@@ -78,6 +78,15 @@ its connections stay open, and the index definition is read only at a load.
   the adapter, or does not answer in time
 - **THEN** the adapter raises `Unavailable` and no other error
 
+#### Scenario: A deployment has had its tokens of the minute
+
+- **WHEN** the deployment of the router, the planner, the writer or the suggester answers with 429
+  and asks for a wait that ends more than 10 seconds after the call began
+- **THEN** the adapter raises `Unavailable` at once, so that the user gets the passages and does not
+  wait for minutes
+- **AND** the calls that a load makes too (`describer`, `summariser`, `support` and the embedding)
+  wait as long as the service asks
+
 #### Scenario: An idle connection
 
 - **WHEN** one of these three clients has made a call and makes no other

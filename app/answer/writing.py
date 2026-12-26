@@ -10,7 +10,7 @@ from app import texts
 from app.answer.checks import Verdict, check_again, check_claim
 from app.answer.numbers import SLOT, with_column_names
 from app.answer.reader import Passage
-from app.answer.state import Answer, Declined, Finished, Labels, section
+from app.answer.state import Answer, Declined, Finished, Labels, headings, section
 from app.models.answer import Claim, Offer
 from app.models.records import ClaimResult
 from app.ports import ports
@@ -78,6 +78,9 @@ def _prompt(
     names: Mapping[str, str],
     only: str | None,
 ) -> str:
+    # A report on a sector has one part on risks for each company, and only a wider heading names
+    # the company. With passages of one report alone the writer could not tell whose risks they are.
+    of_one_report = len({p["document_id"] for p in passages}) == 1
     # What repeats stands first: the service reads a start that it has seen from its cache.
     return json.dumps(
         {
@@ -85,7 +88,7 @@ def _prompt(
                 {field: p[field] for field in _FOR_THE_WRITER}
                 | {
                     "passage_id": name,
-                    "section": section(p),
+                    "section": headings(p) if of_one_report else section(p),
                     "answer_text": with_column_names(p["answer_text"], p["report_date"]),
                 }
                 for name, p in zip(names, passages, strict=True)

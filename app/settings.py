@@ -127,7 +127,12 @@ class Settings(BaseSettings):
     support_pass: float = 0.8
     dropped_sentences_stop: int = 2
     plan_max_steps: int = 4
-    whole_report_max_tokens: int = 60_000
+    # The size of a report as the writer gets it, with the column names in its tables. Both stay
+    # under what the deployment of the writer takes in a minute (50,000 tokens): it refuses a
+    # larger prompt every time. A question needs a few passages, and the search in the report found
+    # the right page in 92 of 93 cases, so a longer report is searched. A summary needs all of it.
+    whole_report_max_tokens: int = 40_000
+    report_question_max_tokens: int = 20_000
     passage_only: bool = False
     paths_off: list[Path_] = []
 
