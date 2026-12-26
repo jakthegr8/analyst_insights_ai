@@ -242,6 +242,19 @@ async def test_a_change_of_rating_that_the_router_takes_for_a_report_question(de
     desk.write()
     result = await desk.ask("How has the rating on ZZRL changed?")
     assert result.shown.path == "F" and "states the rating" in result.text
+    # The router is not steady: the words decide, and not its lookup or its type.
+    for type_, lookup, metric in (
+        ("report_question", "price_target", "price target"),
+        ("report_question", None, "price target"),
+        ("coverage_fact", "price_target", None),
+    ):
+        desk.route(type_, RAIL, lookup=lookup, metric=metric)
+        result = await desk.ask("How has the price target on ZZRL changed?")
+        assert result.shown.path == "F" and "The report of" in result.text
+    desk.route("report_question", RAIL, lookup="price_target", metric="price target")
+    assert (await desk.ask("How was the price target on ZZRL set?")).shown.path == "A"
+    desk.route("report_question", RAIL, metric="volumes")
+    assert (await desk.ask("How have the volumes of ZZRL changed?")).shown.path == "A"
     # Only the text of a report can give a reason.
     assert (await desk.ask("Why has the rating on ZZRL changed?")).shown.path == "A"
 

@@ -72,7 +72,13 @@ _OF_A_COMPANY = ("current_rating", "price_target", "rating_history")
 # A word with a capital that does not start the question.
 _NAME = re.compile(r"(?<=[\w,;:] )[\"“'(]?[A-Z]")
 _REASON = re.compile(
-    r"\b(?:why|reasons?|because|caus\w+|driv\w+|drove|behind|explain\w*|justif\w+)\b", re.IGNORECASE
+    r"\b(?:why|reasons?|because|caus\w+|driv\w+|drove|behind|explain\w*|justif\w+|deriv\w+)\b",
+    re.IGNORECASE,
+)
+_RATING_OR_TARGET = re.compile(r"\b(?:ratings?|targets?)\b", re.IGNORECASE)
+_CHANGED = re.compile(
+    r"\b(?:chang(?:e|es|ed)|evolved|moved|raised?|lowered|cut|upgraded|downgraded|over time)\b",
+    re.IGNORECASE,
 )
 _RANKING = re.compile(
     r"\b(?:highest|largest|biggest|greatest|most|best|top|maximum|rank\w*|which|who)\b",
@@ -240,15 +246,8 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         a.shown.path = "G"
     else:
         a.shown.path = _PATHS[router.type] if router else "A"
-        if (
-            router
-            and router.type == "report_question"
-            and router.lookup == "rating_history"
-            and a.company_keys
-            and a.reads_equity()
-            and not _REASON.search(a.question)
-        ):
-            # "How has the rating on X changed?": the router names the lookup and not the type.
+        if router and _asks_history(a, router):
+            router.lookup = "rating_history"
             a.shown.path = "F"
         if router and a.shown.path == "F":
             # The router takes "the upside on X" for a ranking, which would answer on another
@@ -284,6 +283,20 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
                 # The definition as stored: no model rewords it.
                 text = templates.definition(str(term.value), term.label, len(terms) == 1)
                 await a.code_sentence(text, [term])
+
+
+def _asks_history(a: Answer, router: RouterOutput) -> bool:
+    """ "How has the target on X changed?" The router gives such a question one type or lookup in
+    one turn and another in the next, so the words of the question decide."""
+    if router.type not in ("report_question", "coverage_fact"):
+        return False
+    if not a.company_keys or not a.reads_equity() or _REASON.search(a.question):
+        return False
+    return router.lookup == "rating_history" or bool(
+        (router.lookup in _OF_A_COMPANY or _RATING_OR_TARGET.search(router.metric or ""))
+        and _RATING_OR_TARGET.search(a.question)
+        and _CHANGED.search(a.question)
+    )
 
 
 def _check_path_is_on(a: Answer) -> None:

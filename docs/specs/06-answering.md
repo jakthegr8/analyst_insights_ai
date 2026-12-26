@@ -792,9 +792,11 @@ turn ends with `needs_clarification`. The ranking by upside SHALL run only when 
 "which". The upside of one company is otherwise the lookup `price_target`, and path A when code does
 not know the company: the ranking would answer on another one.
 
-A question of the type `report_question` with the lookup `rating_history` and a company SHALL be
-answered on path F, unless it asks for a reason, with a word such as "why" or "behind": the router
-often names this lookup and not the type `coverage_fact`.
+A question on a company that asks how its rating or target changed SHALL be answered on path F with
+the lookup `rating_history`: the router gives the lookup, or the question names a rating or a target
+with a word such as "changed", "raised" or "over time". The router gives such a question one type or
+lookup in one turn and another in the next, so the words decide. A question that asks for a reason,
+with a word such as "why" or "behind", is not one of these.
 
 #### Scenario: How a rating changed
 
