@@ -6,6 +6,8 @@ from typing import Any
 
 import pytest
 
+from app.facts import companies
+from app.facts.companies import CompanyMention
 from app.loading import enrich
 from app.loading.split import normalised_text, split, view_of
 from contracts.ports import ParsedElement
@@ -471,3 +473,33 @@ async def test_no_report_is_loaded_without_its_vectors(world: World) -> None:
     outcome = (await world.run())["RPT000124"]
     assert (outcome.outcome, outcome.error) == ("failed", "embed: Unavailable")
     assert not world.indexed() and not await world.catalogue("RPT000124")
+
+
+@pytest.mark.parametrize("named", [True, False])
+async def test_an_abbreviation_counts_in_a_report_that_names_the_company(
+    world: World, monkeypatch: pytest.MonkeyPatch, named: bool
+) -> None:
+    """A row of a table holds the ticker only: another place of the report names the company."""
+    right, key = companies.find_companies, "ZZBK:XZZA"
+
+    def find_companies(text: str) -> list[CompanyMention]:
+        """The ticker as an abbreviation: weak, unless the same text has the name."""
+        weak = "Sample Bank" not in text
+        return [
+            dataclasses.replace(m, strength="weak") if weak and key in m.company_keys else m
+            for m in right(text)
+        ]
+
+    def change(parsed: Any) -> Any:
+        table = element("table", rows=(("Ticker", "Target"), ("ZZBK", "12.00")))
+        name = element("page_footer", "For Sample Bank Co." if named else "For clients.")
+        return document([*parsed.elements[:3], table, name, *parsed.elements[3:]], 1)
+
+    monkeypatch.setattr(companies, "find_companies", find_companies)
+    await world.only("RPT000125")
+    await world.edit("RPT000125", change)
+    await world.run()
+    found = [p for p in await world.passages("RPT000125") if "ZZBK" in p["text"]]
+    assert found and all((key in p["company_keys"]) == named for p in found)
+    (row,) = await world.catalogue("RPT000125")
+    assert (key in row["named_company_keys"]) == named

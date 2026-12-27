@@ -135,14 +135,17 @@ match counts only in a question, and only when the router output lists that comp
 | What is in the text | Rule | Match |
 |---|---|---|
 | A company key, as `ZZRL:XZZA` | Exact, in upper case | Strong |
-| A ticker of 3 or more characters | A whole token in upper case. A token ends at any character that is not a letter, a digit or an underscore, or at the end of the text: `ZZRL's` and `ZZRL:` match. `zzrl` and `ZZRLX` do not match | Strong |
-| A ticker of 1 or 2 characters | A whole token in upper case, and the same text holds the name or an alias of that company, or the token stands directly after `$` or in brackets | Strong |
+| A ticker of 3 or more characters | A whole token in upper case. A token ends at any character that is not a letter, a digit or an underscore, or at the end of the text: `ZZRL's` and `ZZRL:` match. `zzrl` and `ZZRLX` do not match. Not a ticker that is also an abbreviation, as `COO` for an officer: code has the list | Strong |
+| A ticker of 2 characters, or one that is also an abbreviation | A whole token in upper case, and the same text holds the name or an alias of that company, or the token stands directly after `$`, in brackets or beside an exchange: `TSX: ZZ`, `ZZ:NYSE`, `ZZ-T`, `ZZ CN` | Strong |
+| A ticker of 1 character | A whole token in upper case, and the same text holds the name or an alias of that company. `$` and brackets do not count: "(US$B)" is billions, and "(B)" is a column or a clause | Strong |
 | A name or an alias | The whole phrase at word boundaries, case ignored. A last word "Co.", "Inc.", "Ltd." or "Corp." may be missing | Strong |
 | A ticker of 3 or more characters in another case | A whole token, case ignored. Not a plain word such as "are", "key" or "well": code has the list, and such a word is no match | Weak |
-| A ticker of 1 or 2 characters without the support above | A whole token in upper case | Weak |
+| A ticker of 1 or 2 characters, or an abbreviation, without the support above | A whole token in upper case | Weak |
 
 A ticker that two rows of the company list share gives both company keys. The loader and the
-sentence checks use strong matches only.
+sentence checks use strong matches only. The loader also counts an abbreviation in upper case in a
+passage of a report that names the company at another place: a row of a table may hold no more than
+the ticker.
 
 #### Scenario: A ticker that is also a common word
 
@@ -165,6 +168,21 @@ sentence checks use strong matches only.
 
 - **WHEN** a passage holds "Sample Zinc Co. (ZZ)" and another passage holds "ZZ" alone
 - **THEN** the first passage is tagged with that company and the second is not
+
+#### Scenario: A ticker of one letter
+
+- **WHEN** the company list has the ticker `B`, and a report holds "Market cap (US$B)" and
+  "Net sales (B)", and never the name of that company
+- **THEN** the report and its passages do not have the key of that company
+- **AND** the report opens while that company is restricted
+
+#### Scenario: A ticker that is also an abbreviation
+
+- **WHEN** the company list has the ticker `COO`, and a report holds "She was promoted to COO" and
+  no name of that company
+- **THEN** the report does not have the key of that company
+- **AND** a report with "(COO-T)" has it, and so has each passage with `COO` of a report that names
+  the company
 
 ### Requirement: A restricted company gets no answer
 

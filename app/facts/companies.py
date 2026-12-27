@@ -23,6 +23,14 @@ _PLAIN_WORDS = frozenset(
     "main net new next nice now oil one open ore out pay pet plan play post real run "
     "see shop side sun tap team the tip top toy true two use vet war way well you".split()
 )
+# Tickers of 3 letters or more that a report also writes for something else, as the office of a
+# person or a series of reports. Each one needs the support that a short ticker needs.
+# shortcut: a fixed list, add a word when a report shows it taken for a company.
+_ABBREVIATIONS = frozenset("cco ceo cfo cio cmo coo cro cto scr".split())
+
+# An exchange beside a ticker: "TSX: ZZ", "ZZ:NYSE", "ZZ-T", "ZZ CN".
+_EXCHANGE_BEFORE = re.compile(r"\b(?:TSXV?|NYSE|NASDAQ|CSE)\s?[:\-]\s?$", re.IGNORECASE)
+_EXCHANGE_AFTER = re.compile(r"[:\-](?:TSXV?|NYSE|NASDAQ|CSE|[TVNQ])\b|\.TO\b| CN\b")
 
 
 @dataclass(frozen=True)
@@ -83,9 +91,20 @@ def _index(companies: tuple[Company, ...]) -> _Index:
 
 
 def _supported(text: str, start: int, end: int) -> bool:
-    """A short ticker directly after `$`, or in brackets."""
+    """A ticker with an exchange beside it, directly after `$`, or in brackets.
+
+    Nothing but the name supports one letter: "($B)" is billions, "(B)" is a column or a clause,
+    and "ZZ/B CN" is a class of the shares of another company.
+    shortcut: the title of an officer in brackets still counts for a company with that ticker. A
+    report is then closed too often, never too seldom.
+    """
     before, after = text[start - 1 : start], text[end : end + 1]
-    return before == "$" or f"{before}{after}" in ("()", "[]", "{}")
+    return end - start > 1 and (
+        before == "$"
+        or f"{before}{after}" in ("()", "[]", "{}")
+        or _EXCHANGE_BEFORE.search(text[max(0, start - 10) : start]) is not None
+        or _EXCHANGE_AFTER.match(text, end) is not None
+    )
 
 
 def find_companies(text: str) -> list[CompanyMention]:
@@ -114,14 +133,17 @@ def find_companies(text: str) -> list[CompanyMention]:
     for start, end, form in found:
         keys = strong
         if form.kind == "ticker":
-            upper = text[start:end] == text[start:end].upper()
-            if end - start > 2:
-                if not upper and text[start:end].lower() in _PLAIN_WORDS:
+            ticker = text[start:end]
+            short = end - start < 3
+            if ticker != ticker.upper():
+                if short or ticker.lower() in _PLAIN_WORDS:
                     continue
-                keys = strong if upper else weak
-            elif not upper:
-                continue
-            elif form.company_key not in named and not _supported(text, start, end):
+                keys = weak
+            elif (
+                (short or ticker.lower() in _ABBREVIATIONS)
+                and form.company_key not in named
+                and not _supported(text, start, end)
+            ):
                 keys = weak
         if form.company_key not in keys[start, end]:
             keys[start, end].append(form.company_key)

@@ -57,7 +57,7 @@ The first release is narrower than the service this document describes. The scop
 The proof of concept that runs today is smaller. It has one web application, one search service, the file store and the models. It has no worker, no database, no admin application and no alerts. Terraform and one script, run by hand, create and update it: see [deployment.md](deployment.md). What it leaves out is in [azure-stack.md](azure-stack.md), section 8.5. An engineer runs the loader by hand. Two of its options do a part of a runbook of section 6:
 
 - `python -m app.cli.load --rebuild-index` fills the index from the passage files (runbook 6.1).
-- `python -m app.cli.load --tag-again` finds the companies of the stored passages again after a change of the company list (runbook 6.4, step 5).
+- `python -m app.cli.load --tag-again` finds the companies of the stored passages again after a change of the company list or of the matching rule (runbook 6.4, step 5).
 - `python -m app.cli.audit` checks the live reports after a load: the counts, the vectors, and the text against the parser result and the PDF ([specs/04-loading.md](specs/04-loading.md)).
 
 ### 1a.2 Release plan

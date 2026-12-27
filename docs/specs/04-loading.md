@@ -443,10 +443,13 @@ A change of the company list makes the next run load every report again, with it
 for every live version of the current loader setting, it finds the companies again in the title,
 the section headings, the texts and the stored parts of the passage file, and writes the index, the
 passage file and the catalogue row, with the new `loader_version` and the run as the `load_job_id`.
-It calls no parser and no model. It adds tags and takes none away. The version stays the same.
+It calls no parser and no model. It adds the tags that are missing. It takes a tag away only when no
+text of the report names the company now, and it reads the stored result of the parser for that,
+which also holds the page headers and footers. A report with no such result keeps every tag. The
+version stays the same.
 
-`shortcut: page headers and footers are in no passage file, so the tool misses a company that only
-they name. Load such a report again with --force.` Until that run, the screen by ticker of
+`shortcut: page headers and footers are in no passage file, so the tool misses a company that enters
+the list and that only they name. Load such a report again with --force.` Until that run, the screen by ticker of
 [11-lookups.md](11-lookups.md) covers the company of a report, and the screen of an answer reads the
 words of each passage. A report that only names a company in its text can still be opened until then.
 
@@ -455,6 +458,13 @@ words of each passage. A report that only names a company in its text can still 
 - **WHEN** a company gets an alias that a stored passage holds, and an engineer runs `--tag-again`
 - **THEN** the passage, the index and the catalogue row hold the key of the company
 - **AND** no parser and no model is called, and the next load run finds the report `unchanged`
+
+#### Scenario: A tag that nothing in the report supports
+
+- **WHEN** a report has the key of a company from an earlier matching rule, no text of the report
+  names that company now, and an engineer runs `--tag-again`
+- **THEN** the passages, the index and the catalogue row lose the key and its ticker
+- **AND** a report that names the company only in a page footer keeps the key
 
 `view` follows from the sentences of the `answer_text` and the two term lists of
 [contracts.md](../contracts.md), section 7. A table and a chart take the rule on their caption

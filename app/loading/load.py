@@ -90,6 +90,7 @@ class Tags:
     currency: str | None
     shared: dict[str, Any]  # the fields that the catalogue row and every passage share
     box: ReportBox | None
+    named: list[str]  # the companies that the whole parsed text names
     # Only the publishing record gives these two, and only the catalogue row holds them.
     report_reason: str | None = None
     industry: str | None = None
@@ -462,9 +463,8 @@ class Loader:
 
         # The restricted screen of a report uses these keys, and the PDF shows all of its text:
         # also the headings, the page headers and footers and the parts that no passage holds.
-        whole = [text for element in parsed.elements for text in texts_of(element)]
         named = dict.fromkeys(key for entry in entries for key in entry.index_doc.company_keys)
-        named.update(dict.fromkeys(_named_companies([tags.title, *whole])))
+        named.update(dict.fromkeys(tags.named))
         row = CatalogDocument(
             **tags.shared,
             report_reason=tags.report_reason,
@@ -633,6 +633,7 @@ class Loader:
                 "report_date": report_date,
             },
             box=report_box,
+            named=_named_companies([title, *_whole_text(parsed)]),
             report_reason=record.report_reason if record else None,
             industry=record.industry if record else None,
         )
@@ -661,7 +662,7 @@ class Loader:
         description = descriptions.get(draft.source.order) if draft.source else None
         cells = texts_of(draft.source) if draft.source else []
         texts = [tags.title, *draft.section_path, description or "", draft.answer_text, *cells]
-        keys = list(dict.fromkeys(keys + _named_companies(texts)))
+        keys = list(dict.fromkeys(keys + _named_companies(texts, tags.named)))
 
         pages = f"page {draft.page_from}"
         if draft.page_to != draft.page_from:
@@ -778,10 +779,30 @@ def _tickers(ticker: str | None, company_keys: Sequence[str]) -> list[str]:
     return [t for t in dict.fromkeys(map(str.lower, found)) if _TICKER.fullmatch(t)]
 
 
-def _named_companies(texts: Sequence[str]) -> list[str]:
-    """The companies with a strong match. The bar keeps a name from running over two texts."""
+def _texts(entry: dict[str, Any]) -> list[str]:
+    """The texts of an entry of a passage file, which hold its header, title and description."""
+    passage = entry["index_doc"]
+    return [*entry["section_path"], passage["text"], passage["answer_text"]]
+
+
+def _whole_text(parsed: ParsedDocument) -> list[str]:
+    return [text for element in parsed.elements for text in texts_of(element)]
+
+
+def _named_companies(texts: Sequence[str], report_names: Collection[str] = ()) -> list[str]:
+    """The companies with a strong match. The bar keeps a name from running over two texts.
+
+    A row of a table may hold no more than the ticker. A ticker of 3 letters or more in capitals
+    counts there for a company in `report_names`, also when it is an abbreviation.
+    """
     mentions = matching.find_companies("\n|\n".join(filter(None, texts)))
-    return [key for m in mentions if m.strength == "strong" for key in m.company_keys]
+    return [
+        key
+        for m in mentions
+        for key in m.company_keys
+        if m.strength == "strong"
+        or (key in report_names and len(m.text) > 2 and m.text == m.text.upper())
+    ]
 
 
 async def _write_rows(path: str, rows: Sequence[Model]) -> None:
@@ -845,11 +866,13 @@ async def _rebuild_index(counts: dict[str, int]) -> None:
 
 async def _tag_again(job_id: str, counts: dict[str, int]) -> None:
     """Find the companies of the live reports again, in their stored text, after a change of the
-    company list. No parser and no model is called.
+    company list or of the matching rule. No parser and no model is called.
 
-    A tag is added and never taken away: a passage stays closed for a company that lost a name.
-    shortcut: page headers and footers are in no passage file, so a company that only they name is
-    not found. `--force` loads such a report again.
+    A tag goes only when nothing in the report names the company now: not the passage file, and
+    not the stored result of the parser, which also holds the page headers and footers. With no
+    such result every tag stays.
+    shortcut: a company that enters the list and that only a page header or footer names is not
+    found. `--force` loads such a report again.
     """
     counts.update(tagged=0, failed=0)
     companies = await ports().files.get("facts", "companies.jsonl")
@@ -873,15 +896,24 @@ async def _tag_again(job_id: str, counts: dict[str, int]) -> None:
                 counts["failed"] += 1
                 continue
             file["load_job_id"] = job_id  # the application reads a changed file by its run
-            named = [*row.named_company_keys, *_named_companies([row.title])]
-            for part in file["stored_parts"]:
-                named += _named_companies([part["text"]])
+            whole = [row.title, *(part["text"] for part in file["stored_parts"])]
+            for entry in file["passages"]:
+                whole += _texts(entry)
+            named = _named_companies(whole)
+            if gone := {*row.named_company_keys} - {*named, *row.company_keys}:
+                try:
+                    whole += _whole_text(await read_parsed(row.file_hash))
+                    named = _named_companies(whole)
+                except FileMissing:
+                    named += gone
+                gone -= {*named}
             for entry in file["passages"]:
                 passage = entry["index_doc"]
-                texts = [*entry["section_path"], passage["text"], passage["answer_text"]]
-                keys = list(dict.fromkeys(passage["company_keys"] + _named_companies(texts)))
-                tickers = dict.fromkeys(passage["tickers"] + _tickers(None, keys))
-                passage |= {"company_keys": keys, "tickers": list(tickers), "load_job_id": job_id}
+                keys = [key for key in passage["company_keys"] if key not in gone]
+                keys = list(dict.fromkeys(keys + _named_companies(_texts(entry), named)))
+                tickers = [*row.tickers, *_tickers(None, keys)]
+                passage["tickers"] = list(dict.fromkeys(tickers))
+                passage |= {"company_keys": keys, "load_job_id": job_id}
                 named += keys
             # The row is last: a run that stops before it does the report again.
             if file["passages"]:

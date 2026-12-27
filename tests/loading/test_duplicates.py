@@ -4,6 +4,7 @@ import asyncio
 import dataclasses
 import json
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -12,9 +13,9 @@ from app.facts.companies import CompanyMention
 from app.loading import load
 from app.policy import snapshot
 from app.settings import settings
-from contracts.ports import Clause, Unavailable
+from contracts.ports import Clause, FileMissing, Unavailable
 from tests.contract.schemas import check
-from tests.loading.conftest import World, reworded
+from tests.loading.conftest import World, document, element, reworded
 
 REPORTS = 10
 
@@ -594,6 +595,48 @@ async def test_a_passage_on_two_companies_one_restricted_is_held_back(world: Wor
     held = await world.search.count([Clause("document_id", "eq", "RPT000123")])
     left = await world.search.count([Clause("document_id", "eq", "RPT000123"), clause])
     assert left == held - 1
+
+
+@pytest.mark.parametrize("why_kept", ["", "page header", "no parser result"])
+async def test_a_wrong_tag_is_taken_away(
+    world: World, monkeypatch: pytest.MonkeyPatch, why_kept: str
+) -> None:
+    """The matching rule changed. A tag stays while any text of the report names the company."""
+    words, key, report = "the pipeline fills faster", "ZZRH:XZZA", "RPT000202"
+    if why_kept == "page header":
+
+        def change(parsed: Any) -> Any:
+            header = element("page_header", "Sample Rail Holdings Co.")
+            return document([*parsed.elements, header], parsed.page_count)
+
+        await world.edit(report, change)
+    right = companies.find_companies
+
+    def find_companies(text: str) -> list[CompanyMention]:
+        at = text.find(words)
+        wrong = [CompanyMention(at, at + len(words), words, (key,), "strong")] if at >= 0 else []
+        return [*right(text), *wrong]
+
+    with monkeypatch.context() as before:
+        before.setattr(companies, "find_companies", find_companies)
+        await world.run()
+    tagged = [p for p in await world.passages(report) if key in p["company_keys"]]
+    assert tagged and all("zzrh" in p["tickers"] for p in tagged)
+    (row,) = await world.catalogue(report)
+    assert key in row["named_company_keys"]
+    if why_kept == "no parser result":
+        monkeypatch.setattr(load, "read_parsed", AsyncMock(side_effect=FileMissing))
+
+    world.forget_calls()
+    await world.run(tag_again=True)
+    assert not world.models.calls and not world.parser.calls
+    (after,) = await world.catalogue(report)
+    kept = [k for k in row["named_company_keys"] if why_kept or k != key]
+    assert sorted(after["named_company_keys"]) == sorted(kept)
+    for old in tagged:
+        new = world.search._passages[old["passage_id"]]
+        assert (key in new["company_keys"]) == ("zzrh" in new["tickers"]) == bool(why_kept)
+        assert new["company_keys"] == [k for k in old["company_keys"] if why_kept or k != key]
 
 
 async def test_the_reports_are_tagged_again(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

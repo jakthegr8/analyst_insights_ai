@@ -80,6 +80,50 @@ async def test_a_short_ticker(files: FileStore) -> None:
     assert found("ZZ rose. Sample Zinc said so.")[0] == ("ZZ", (ZINC,), "strong")
 
 
+async def _list_company(files: FileStore, ticker: str, name: str) -> str:
+    rows = await rows_of(files, "companies.jsonl")
+    key = f"{ticker}:XZZA"
+    row = rows[0] | {"company_key": key, "ticker": ticker, "name": name, "aliases": []}
+    await put_rows(files, "companies.jsonl", [*rows, row])
+    await snapshot.refresh()
+    return key
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Market cap (US$B)",
+        "Net value ($B) | 1.00",
+        "Net sales (B) | 2.00",
+        "under section 1(a)(B) of the rules",
+        "ZZHB/B CN | Outperform | TSX: ZZHB/B CN",
+    ],
+)
+async def test_one_letter_is_no_company_without_its_name(files: FileStore, text: str) -> None:
+    """Scenario: A ticker of one letter: billions, a column, a clause or a class of shares."""
+    key = await _list_company(files, "B", "Sample Harbour Co.")
+    assert {m.strength for m in find_companies(text)} == {"weak"}
+    assert ("B", (key,), "strong") in found(f"{text} | Sample Harbour")
+
+
+async def test_a_ticker_that_is_also_an_abbreviation(files: FileStore) -> None:
+    """Scenario: A ticker that is also an abbreviation."""
+    key = await _list_company(files, "COO", "Sample Harbour Co.")
+    officer = 'She was promoted to COO in 2022. The operating officer ("COO") reports to the board.'
+    assert found(officer) == [("COO", (key,), "weak")] * 2
+    for real in (
+        "Sample Harbour: COO rose",
+        "$COO rose",
+        "Harbour (COO)",
+        "Harbour (COO-T) rose",
+        "Harbour (COO-NYSE, an analyst)",
+        "Harbour (COO:TSXV)",
+        "TSX: COO",
+        "COO CN rose",
+    ):
+        assert ("COO", (key,), "strong") in found(real), real
+
+
 async def test_a_ticker_listed_on_two_exchanges(files: FileStore) -> None:
     rows = await rows_of(files, "companies.jsonl")
     second = rows[0] | {"company_key": "ZZRL:XZZB", "exchange": "XZZB", "name": "Sample Other Co."}
