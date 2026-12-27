@@ -4,11 +4,11 @@ Rules: docs/specs/04-loading.md, "Model-written text is checked before it is sto
 """
 
 import json
-import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from app import prompts
+from app.answer.numbers import number_fault
 from app.loading.split import sentences
 from app.ports import ports
 from app.settings import settings
@@ -20,14 +20,6 @@ _REPLY = {
     "required": ["text"],
     "properties": {"text": {"type": "string"}},
 }
-
-# A number with the letters, the currency sign and the unit that stand at it.
-_NUMBER = re.compile(
-    r"(?:US)?[$€£]?\w*\d(?:\w|[.,](?=\d))*"
-    r"(?:\s?(?:%|(?:percentage points?|percent|per cent|points?|pp|bps?|basis[ -]points?"
-    r"|million|billion|mn|bn|m|x)\b))?",
-    re.I,
-)
 
 
 async def _write(
@@ -69,33 +61,33 @@ async def describe(element: ParsedElement, caption: str) -> str | None:
         return None
 
 
-def _numbers(text: str) -> set[str]:
-    """`$1,240 million` as `$1240million`; an estimate year `2026E` as `2026`."""
-    found = (re.sub(r"[\s,]", "", match[0]).lower() for match in _NUMBER.finditer(text))
-    return {re.sub(r"^(\d{4})e$", r"\1", number) for number in found}
-
-
-async def summarise(title: str, text: str, evidence: Sequence[str]) -> tuple[str | None, str]:
+async def summarise(
+    title: str, passages: Mapping[str, Mapping[str, Any]]
+) -> tuple[str | None, str]:
     """A summary and "", or None and why: `unavailable`, `number` or `support`.
 
-    shortcut: a number passes only as the report writes it, with its unit. A summary that changes
-    a scale is rejected. Use the number check of the answer path when it can be shared.
+    `passages`: what it is written from and checked against, each with its `section`, as
+    `number_fault` reads them.
     """
+    evidence = [passage["answer_text"] for passage in passages.values()]
+    data: dict[str, Any] = {"title": title, "text": "\n".join(evidence)}
     try:
-        limit = settings.generated_summary_max_tokens
-        data: dict[str, Any] = {"title": title, "text": text}
-        known = {number for held in evidence for number in _numbers(held)}
         for _ in range(2):
-            summary = await _write("summariser", data, limit)
-            if not summary:
+            written = sentences(
+                await _write("summariser", data, settings.generated_summary_max_tokens)
+            )
+            if not written:
                 return None, "unavailable"
-            if not (unknown := _numbers(summary) - known):
+            faults = [number_fault(sentence, passages, []) for sentence in written]
+            if not (unknown := [fault for fault in faults if fault]):
                 break
-            # A model writes a period or a unit in its own form (`Q4` for `4Q25`): the second
-            # try names the forms that the text does not hold.
-            data = {**data, "not_in_text": sorted(unknown)}
-        else:
+            # The second try names the numbers and the periods that the text does not hold.
+            data = {**data, "not_in_text": unknown}
+        # What the second try still states wrongly goes, sentence by sentence. A summary that
+        # loses more than a third is none.
+        if 3 * len(unknown) > len(written):
             return None, "number"
+        summary = " ".join(s for s, fault in zip(written, faults, strict=True) if not fault)
         # One call for the whole summary: a call for each sentence would send the text of the
         # report to the model that many times.
         if await ports().models.support(summary, evidence) < settings.support_pass:

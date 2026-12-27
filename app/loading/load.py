@@ -50,13 +50,27 @@ from app.models.loading import (
 from app.policy import snapshot
 from app.ports import ports
 from app.settings import settings
-from contracts.ports import Clause, FileMissing, ParsedDocument, ParsedElement
+from contracts.ports import Clause, FileMissing, ParsedDocument, ParsedElement, PortError
 
 CATALOGUE, REPORT_BOXES = "catalog/documents.jsonl", "report_box.jsonl"
 # In place of the loader version, while the passages of a withdrawn version are deleted: it tells
 # this row from one that a stopped run left and that was never live.
 _WITHDRAWN = "withdrawn"
 _REPORTS = "reports/"
+# The fields that a catalogue row and its passages share, `load_job_id` aside.
+_SHARED = (
+    "document_id",
+    "version",
+    "collection",
+    "research_area",
+    "sector",
+    "region",
+    "doc_kind",
+    "language",
+    "author_ids",
+    "published_at",
+    "report_date",
+)
 _DOCUMENT_ID = re.compile(r"[A-Za-z0-9_\-]{1,64}")
 _AS_OF = re.compile(r"\bas of (\d{4}-\d{2}-\d{2})\b", re.I)
 _TICKER = re.compile(r"[a-z0-9.\-]{1,12}")
@@ -436,21 +450,8 @@ class Loader:
         if missing := sum(text is None for text in descriptions.values()):
             notes.append(f"descriptions_missing: {missing}")
         if analyst_summary is None:
-            summary, reason = await self._summary(tags, entries)
-            if summary:
-                draft = Draft(
-                    content_type="doc_summary",
-                    section_path=[],
-                    page_from=1,
-                    page_to=parsed.page_count,
-                    answer_text=summary,
-                    search_text=summary,
-                    view=view_of(sentences(summary)),
-                )
-                entry = await self._entry(tags, len(entries) + 1, draft, {}, generated=True)
-                entries.append(entry)
-                summary_id = entry.index_doc.passage_id
-            elif reason == "unavailable":
+            summary_id, reason = await self._add_summary(tags, entries, parsed.page_count)
+            if reason == "unavailable":
                 notes.append("summary_missing")
             elif reason:
                 await self._review("summary_rejected", source, version, {"check": reason})
@@ -704,22 +705,87 @@ class Loader:
             index_doc=passage,
         )
 
-    async def _summary(self, tags: Tags, entries: list[PassageEntry]) -> tuple[str | None, str]:
-        """The generated summary, for a report whose analyst wrote none."""
+    async def _add_summary(
+        self, tags: Tags, entries: list[PassageEntry], page_count: int
+    ) -> tuple[str | None, str]:
+        """Add the generated summary, for a report whose analyst wrote none, to the entries.
+
+        Its passage and "", or None and why there is none.
+        """
         held = [e for e in entries if e.index_doc.number_source]
         analysis = [e for e in held if e.index_doc.content_type != "disclosure"]
         prose = [e for e in analysis if e.index_doc.content_type != "table"] or analysis
-        texts, tokens = [], 0
+        passages, tokens = {}, 0
         for entry in prose:  # a very long report is summarised from its first part
             tokens += entry.tokens
             if tokens > settings.whole_report_max_tokens:
                 break
-            texts.append(entry.index_doc.answer_text)
-        if not texts:
+            section = entry.section_path[-1] if entry.section_path else ""
+            passages[entry.index_doc.passage_id] = {**entry.index_doc.as_json(), "section": section}
+        if not passages:
             return None, ""
         # The check reads what the summary was written from, and no more: the passages of a
         # long report beyond the limit would go to the model once for each sentence.
-        return await summarise(tags.title, "\n".join(texts), texts)
+        summary, reason = await summarise(tags.title, passages)
+        if not summary:
+            return None, reason
+        draft = Draft(
+            content_type="doc_summary",
+            section_path=[],
+            page_from=1,
+            page_to=page_count,
+            answer_text=summary,
+            search_text=summary,
+            view=view_of(sentences(summary)),
+        )
+        entry = await self._entry(tags, entries[-1].seq + 1, draft, {}, generated=True)
+        entries.append(entry)
+        return entry.index_doc.passage_id, ""
+
+    async def add_summary(self, source: Source, row: CatalogDocument) -> str:
+        """Write the summary that a live version misses, from its passage file. The version, its
+        other passages and the loader version stay. The outcome, as the job file counts it."""
+        path = _passage_path(row.document_id, row.version)
+        file = PassageFile.model_validate_json(await ports().files.get("passages", path))
+        if not file.passages:
+            return "rejected"
+        tags = Tags(
+            title=row.title,
+            company=next(
+                (c for c in self.lists.companies if c.company_key in row.company_keys), None
+            ),
+            ticker=row.tickers[0].upper() if row.tickers else None,
+            currency=file.passages[0].index_doc.report_currency,
+            shared={name: getattr(row, name) for name in _SHARED} | {"load_job_id": self.job_id},
+            box=None,
+            named=row.named_company_keys,
+        )
+        summary_id, reason = await self._add_summary(tags, file.passages, row.page_count)
+        if summary_id is None:
+            if reason == "unavailable":
+                return "failed"
+            await self._review("summary_rejected", source, row.version, {"check": reason})
+            return "rejected"
+        entry = file.passages[-1]
+        [entry.index_doc.vector] = await ports().models.embed([entry.index_doc.text])
+        file.load_job_id = self.job_id  # the application reads a changed file by its run
+        file.passage_count += 1
+        file.token_count += entry.tokens
+        await ports().search.upsert([entry.index_doc.as_json()])
+        await ports().files.put("passages", path, file.model_dump_json().encode(), overwrite=True)
+        # The row is last: a run that stops before it writes the summary again, on the same key.
+        keys = [*row.named_company_keys, *entry.index_doc.company_keys]
+        written = {
+            "named_company_keys": list(dict.fromkeys(keys)),
+            "summary_passage_id": summary_id,
+            "load_job_id": self.job_id,
+        }
+        await self._save_row(row.model_copy(update=written))
+        for item in self.open_items:
+            if (item.kind, item.document_id) == ("summary_rejected", row.document_id):
+                note = f"{self.job_id} wrote the summary."
+                await review.close_item(item.review_id, "loader", note)
+        return "summarised"
 
     # --- the files that the loader writes -------------------------------------------
 
@@ -930,6 +996,32 @@ async def _tag_again(job_id: str, counts: dict[str, int]) -> None:
         await snapshot.shutdown()
 
 
+async def _add_summaries(job_id: str, counts: dict[str, int]) -> None:
+    """Write the summary of each live report that has none, after a change of the summariser or
+    of its checks. No parser is called, and no other text of the report is written again."""
+    counts.update(summarised=0, rejected=0, failed=0)
+    companies = await ports().files.get("facts", "companies.jsonl")
+    await snapshot.startup()  # `find_companies` reads the lists that the snapshot holds
+    try:
+        snapshot.current_snapshot()  # no valid lists: `SnapshotStale`, and nothing is written
+        loader = Loader(job_id, (), companies)
+        sources = {source.document_id: source for source in await loader.start()}
+        gate = asyncio.Semaphore(settings.load_concurrency)
+
+        async def one(row: CatalogDocument) -> None:
+            async with gate:
+                try:
+                    outcome = await loader.add_summary(sources[row.document_id], row)
+                except PortError:  # the other reports go on, and the next run does this one
+                    outcome = "failed"
+            counts[outcome] += 1
+
+        missing = [r for r in loader.catalogue if r.status == "live" and not r.summary_passage_id]
+        await asyncio.gather(*(one(row) for row in missing if row.document_id in sources))
+    finally:
+        await snapshot.shutdown()
+
+
 async def _end(
     run: RunStart, counts: dict[str, int], outcomes: list[LoadOutcome], *, refused: bool = False
 ) -> LoadJob:
@@ -949,7 +1041,11 @@ async def _end(
 
 
 async def run(
-    *, force: Collection[str] = (), rebuild_index: bool = False, tag_again: bool = False
+    *,
+    force: Collection[str] = (),
+    rebuild_index: bool = False,
+    tag_again: bool = False,
+    add_summaries: bool = False,
 ) -> LoadJob:
     """One run of the tool, from its claim to its job file."""
     started = await claim_run("load")
@@ -963,6 +1059,8 @@ async def run(
                 await _rebuild_index(counts)
             elif tag_again:
                 await _tag_again(started.job_id, counts)
+            elif add_summaries:
+                await _add_summaries(started.job_id, counts)
             else:
                 await _load_all(started.job_id, force, outcomes)
         except Exception:

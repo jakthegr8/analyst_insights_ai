@@ -541,17 +541,42 @@ print the number of open items at the end of each run.
 A chart description SHALL have at most 150 tokens, and a chart passage SHALL have
 `number_source` false. A generated summary SHALL have at most 500 tokens, SHALL be written only
 where the analyst wrote none, and SHALL pass the number check and the support check of
-[06-answering.md](06-answering.md) against the passages that it was written from. The support
+[06-answering.md](06-answering.md) against the passages that it was written from. The number check
+reads one sentence at a time. When a sentence fails, the model writes the summary a second time and
+is told which numbers and periods the report does not hold. A sentence that still fails is left out,
+and a summary that loses more than a third of its sentences is rejected. The support
 check is one call for the whole summary: a call for each sentence would send the text of the
 report to the model once for each of them.
 
+#### Scenario: A summary writes an amount in another form
+
+- **WHEN** a generated summary states `$1.6 million`, and the report writes `$1.6M`
+- **THEN** the number check passes
+
+#### Scenario: One sentence of a summary fails
+
+- **WHEN** one of four sentences of the second summary states a number that the report does not hold
+- **THEN** the summary is stored without that sentence
+
 #### Scenario: A summary fails a check
 
-- **WHEN** a generated summary states a number that the report does not hold, and a second
-  summary, written after the model was told which numbers the report does not hold, does so too
+- **WHEN** more than a third of the sentences of the second summary state a number that the report
+  does not hold, or the summary fails the support check
 - **THEN** no summary passage is stored, and `summary_passage_id` is null
 - **AND** a review item of the kind `summary_rejected` is opened
 - **AND** the report is loaded
+
+`python -m app.cli.load --add-summaries` SHALL write the summary of each live version that has none,
+from its passage file. It adds one passage to the index and to the passage file, sets
+`summary_passage_id`, and takes the run as the `load_job_id`. The version and every other passage
+stay the same, and no parser is called. It closes the open `summary_rejected` items of a report that
+gets its summary.
+
+#### Scenario: A missing summary is added after the load
+
+- **WHEN** a live report has no summary, and an engineer runs `--add-summaries`
+- **THEN** the report has a checked summary under the same version
+- **AND** the next load run finds the report `unchanged`
 
 #### Scenario: The models are unavailable
 

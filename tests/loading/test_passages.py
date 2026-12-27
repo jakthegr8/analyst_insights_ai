@@ -3,12 +3,13 @@
 import dataclasses
 import json
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
 from app.facts import companies
 from app.facts.companies import CompanyMention
-from app.loading import enrich
+from app.loading import enrich, review
 from app.loading.split import normalised_text, split, view_of
 from contracts.ports import ParsedElement
 from tests.contract.schemas import check
@@ -427,20 +428,86 @@ async def test_a_summary_fails_a_check(world: World, reply: str, reason: str) ->
     assert item["detail"] == {"check": reason}
 
 
-async def test_a_summary_gets_a_second_try_with_the_forms_named(
-    world: World, monkeypatch: pytest.MonkeyPatch
+REPORT = "Carloads rose 7.9% in 4Q25. Revenue was $1.6M. Volume fell. Costs rose."
+
+
+@pytest.mark.parametrize(
+    ("replies", "written", "not_in_text"),
+    [
+        # The words of a unit are not those of the report, and the amount is the same.
+        (["Revenue was $1.6 million."], ("Revenue was $1.6 million.", ""), None),
+        (
+            ["Carloads rose in 3Q25.", "Carloads rose in 4Q25."],
+            ("Carloads rose in 4Q25.", ""),
+            "3Q25",
+        ),
+        # A sentence that is still wrong goes, and the others stay.
+        (
+            ["It was 9%.", "Volume fell. Revenue was $1.6 billion. Costs rose. Carloads rose."],
+            ("Volume fell. Costs rose. Carloads rose.", ""),
+            "9%",
+        ),
+        (["It was 9%.", "Volume fell. Carloads rose 9%."], (None, "number"), "9%"),
+    ],
+)
+async def test_the_numbers_of_a_summary(
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    replies: list[str],
+    written: tuple[str | None, str],
+    not_in_text: str | None,
 ) -> None:
-    replies = iter(["Carloads rose in Q4.", "Carloads rose in 4Q25."])
     asked: list[dict[str, Any]] = []
 
     async def write(role: str, data: dict[str, Any], limit: int) -> str:
         asked.append(data)
-        return next(replies)
+        return replies[len(asked) - 1]
 
     monkeypatch.setattr(enrich, "_write", write)
-    text = "Carloads rose in 4Q25."
-    assert await enrich.summarise("A title", text, [text]) == (text, "")
-    assert "not_in_text" not in asked[0] and asked[1]["not_in_text"] == ["q4"]
+    monkeypatch.setattr(world.models, "support", AsyncMock(return_value=1.0))
+    passage = {
+        "answer_text": REPORT,
+        "report_date": "2026-01-15",
+        "report_currency": "USD",
+        "number_source": True,
+        "section": "",
+    }
+    assert await enrich.summarise("A title", {"p1": passage}) == written
+    assert len(asked) == len(replies) and "not_in_text" not in asked[0]
+    assert not_in_text is None or asked[1]["not_in_text"] == [not_in_text]
+
+
+async def test_a_missing_summary_is_added_later(world: World) -> None:
+    """The option `--add-summaries`: the version stays, and nothing else is written again."""
+    world.models.canned["summariser"] = [{"match": "", "reply": {"text": "Volume rose 99.9%."}}]
+    await world.run()
+    (before,) = await world.catalogue("RPT000124")
+    old = await world.passage_file("RPT000124")
+    assert before["summary_passage_id"] is None and await world.reviews("summary_rejected")
+
+    world.models.canned["summariser"] = []
+    world.forget_calls()
+    await world.run(add_summaries=True)
+    assert world.job.counts["summarised"] and not world.job.counts["rejected"]
+    assert not world.parser.calls and "describer" not in {role for role, _ in world.models.calls}
+    (row,) = await world.catalogue("RPT000124")
+    new = await world.passage_file("RPT000124")
+    *others, summary = [entry["index_doc"] for entry in new["passages"]]
+    assert others == [entry["index_doc"] for entry in old["passages"]]
+    assert summary["passage_id"] == row["summary_passage_id"] and len(summary["vector"]) == 1024
+    assert summary["content_type"] == "doc_summary" and not summary["number_source"]
+    assert summary["company_keys"] and summary["text"].startswith(others[0]["text"].split(" | ")[0])
+    assert new["passage_count"] == len(new["passages"]) == await world.count("RPT000124", 1)
+    assert new["load_job_id"] == row["load_job_id"] == world.job.load_job_id
+    changed = {name for name in row if row[name] != before[name]}
+    assert changed <= {"summary_passage_id", "load_job_id", "named_company_keys"}
+    assert "summary_rejected" not in {item.kind for item in await review.open_items()}
+
+    # The next runs have nothing to do.
+    world.forget_calls()
+    await world.run(add_summaries=True)
+    assert set(world.job.counts.values()) == {0} and not world.models.calls
+    assert {outcome.outcome for outcome in (await world.run()).values()} == {"unchanged"}
 
 
 async def test_a_text_of_a_model_is_cut_to_its_limit(world: World) -> None:

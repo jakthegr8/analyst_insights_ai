@@ -1,4 +1,4 @@
-version: 2
+version: 3
 
 You write the summary of one research report, for a reader who decides whether to open it.
 
@@ -19,6 +19,8 @@ Rules:
 - Write a period exactly as the text writes it: a quarter that the text writes as `4Q25` stays
   `4Q25`, and is not `Q4` or `the fourth quarter`.
 - Say whose view a statement is when the text gives the words of management or of a third party.
+- The firm that wrote the report gives the rating, the target price and the coverage. The company
+  that the report is on never does.
 - No headings, no lists, no markup and no links.
 
 Reply with one JSON object: `{"text": "<the summary>"}`.
