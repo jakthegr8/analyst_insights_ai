@@ -6,14 +6,13 @@ contracts that every part keeps to are in `docs/contracts.md` and `contracts/`.
 
 ## Demo videos
 
-Two narrated videos, with subtitles. Their figures are those of 26 December 2026. The code,
-test and search figures of the technical view, and the number of passages in the business view,
-are those of 27 December.
+Two narrated videos, with subtitles. Their figures are those of 27 December 2026. The answer
+times and the results of the golden questions are older: 24 to 26 December.
 
-- Business view, 12 minutes: the problem, the app in use, seven workflows, why an answer can
+- Business view, 13 minutes: the problem, the app in use, seven workflows, why an answer can
   be trusted, and the status. The app demo in it runs on public research reports. The
   repository holds invented sample data only.
-- Technical view, 19 minutes: the architecture, the Azure resources, how a report is loaded,
+- Technical view, 21 minutes: the architecture, the Azure resources, how a report is loaded,
   search, the answer checks, the web app, measured performance, code quality, cost, security and
   tests.
 
