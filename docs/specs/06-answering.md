@@ -62,6 +62,8 @@ read: first as a `document_id`, then as a title, case ignored. Exactly one repor
 Otherwise the turn declines with `needs_clarification` and no offer. A question that names a report
 by its place needs no `document_ref`: see "A report can be named by its place". Words of a title,
 with or without a date, name a report as well: see "The edition of a report that a question names".
+A question on a value that names an outside publisher goes to the reports of that publisher: see "A
+value that an outside publisher gives".
 
 ## Requirements
 
@@ -1337,6 +1339,40 @@ coverage list come first, as for every question on path A.
 
 - **WHEN** a user asks "in the Rail Monitor report, what is the price target on ZZRL?"
 - **THEN** the answer comes from that report, and no value of the coverage list is given for it
+
+### Requirement: A value that an outside publisher gives
+
+The coverage list holds the values of the firm. The view of another publisher is in its reports only,
+so a question on the rating, the target, the fair value or an estimate of one company that names an
+outside publisher SHALL be answered from the reports of that publisher on that company, on path A.
+The router output has no field for the publisher, so code finds it in the question.
+
+- An outside publisher is a row of `analysts.jsonl` that covers no company of the coverage list. A
+  row whose name holds a period, such as "2025 Q1", names no publisher.
+- Its name in the name of the company, or beside that name in brackets, means the company.
+- A report is on the company when its `company_keys` hold it, or when it has none and its title names
+  the company. When the publisher has no such report, its reports that name the company count, such as
+  one on a sector: those with the company in `named_company_keys`.
+- The newest report of each named publisher counts. A question that names a period, or asks how a
+  value changed, gets every report of the publisher on the company.
+- No value of the coverage list is given, unless the question asks for ours too ("we", "our").
+- When the publisher has no such report, the values of the coverage list follow the text
+  `reply.no_report_by`, which says so.
+
+A question that names two companies runs as before.
+
+#### Scenario: The target of an outside publisher
+
+- **WHEN** a user asks "what fair value does Sample Publisher give for ZZRL?", and a report of that
+  publisher on the company is live
+- **THEN** the writer gets the passages of that report only, and the turn holds no value of the
+  coverage list
+
+#### Scenario: A publisher with no report on the company
+
+- **WHEN** a user asks for the target that Sample Publisher gives for a covered company, and no report
+  of that publisher on it is live
+- **THEN** the first block is the text `reply.no_report_by`, and the values of the coverage list follow
 
 ### Requirement: The passage file of a report is read once, and screened at every turn
 

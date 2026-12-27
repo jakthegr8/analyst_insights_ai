@@ -1106,6 +1106,104 @@ async def test_a_value_of_a_named_report_is_not_that_of_the_coverage_list(desk: 
     assert {passage["document_id"] for passage in result.outcome.passages} == {"RPT000124"}
 
 
+# --- A publisher that the question names -----------------------------------------------------
+
+
+async def _publisher(desk: Desk, *reports: str, name: str = "Sample Publisher") -> None:
+    """These reports are of an outside publisher, which covers no company."""
+    row = {"analyst_key": "pub_01", "name": name}
+    await desk.change("analysts.jsonl", lambda rows: [*rows, row])
+    author = {"author_ids": ["pub_01"]}
+    await desk.change(
+        "catalog/documents.jsonl",
+        lambda rows: [row | author if row["document_id"] in reports else row for row in rows],
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "sent"),
+    [
+        ("What fair value does Sample Publisher give for ZZRL?", {"RPT000123"}),
+        ("what is sample publisher's price target on ZZRL?", {"RPT000123"}),
+        # The newest report on the company is of another author.
+        ("What target does the latest Sample Publisher report on ZZRL give?", {"RPT000123"}),
+        ("What target did Sample Publisher give for ZZRL in 2025?", {"RPT000125", "RPT000123"}),
+        ("How has the target of Sample Publisher on ZZRL changed?", {"RPT000125", "RPT000123"}),
+    ],
+)
+@pytest.mark.parametrize("type_", ["coverage_fact", "report_question"])
+async def test_the_value_that_a_publisher_gives(
+    desk: Desk, type_: str, question: str, sent: set[str]
+) -> None:
+    """Scenario: The target of an outside publisher."""
+    await _publisher(desk, "RPT000123", "RPT000125")
+    lookup = "price_target" if type_ == "coverage_fact" else None
+    values = {"lookup": lookup, "metric": "price target", "time_intent": "current"}
+    desk.route(type_, RAIL, **values)
+    desk.write()
+    result = await desk.ask(question)
+    assert result.shown.path == "A" and not result.shown.facts and not desk.queries
+    assert {passage["document_id"] for passage in result.outcome.passages} == sent
+
+
+async def test_a_report_of_a_publisher_on_a_sector(desk: Desk) -> None:
+    """It is on no company, and names some of them. One on the company alone comes before it."""
+    await _publisher(desk, "RPT000123", "RPT000124")
+    sector = {
+        "company_keys": [],
+        "title": "Sample Publisher: Transport",
+        "named_company_keys": [RAIL],
+    }
+    values = {"lookup": "price_target", "metric": "price target", "time_intent": "current"}
+    desk.route("coverage_fact", RAIL, **values)
+    desk.write()
+    for changed, sent in (("RPT000124", "RPT000123"), ("RPT000123", "RPT000124")):
+        await desk.change(
+            "catalog/documents.jsonl",
+            lambda rows, changed=changed: [
+                row | sector if row["document_id"] == changed else row for row in rows
+            ],
+        )
+        result = await desk.ask("What target does Sample Publisher give for ZZRL?")
+        assert {passage["document_id"] for passage in result.outcome.passages} == {sent}
+
+
+async def test_our_target_beside_that_of_a_publisher(desk: Desk) -> None:
+    await _publisher(desk, "RPT000123")
+    values = {"lookup": "price_target", "metric": "price target", "time_intent": "current"}
+    desk.route("coverage_fact", RAIL, **values)
+    desk.write()
+    result = await desk.ask("How does our target on ZZRL compare with that of Sample Publisher?")
+    assert result.shown.facts
+    assert {passage["document_id"] for passage in result.outcome.passages} == {"RPT000123"}
+
+
+@pytest.mark.parametrize(
+    ("name", "question", "notice"),
+    [
+        ("Sample Publisher", "What target does Sample Publisher give for ZZRL?", True),
+        # The analyst who covers the company: that view is the coverage list.
+        ("Sample Publisher", "What target does Analyst A give for ZZRL?", False),
+        # Another name of the company, a part of its name, and a period in the list of names.
+        ("SRC", "What is the price target on Sample Rail Co. (SRC)?", False),
+        ("SRC", "What is the price target on SRC (ZZRL)?", False),
+        ("Sample Rail", "What is the price target on Sample Rail Co.?", False),
+        ("2025 Q1", "What was the price target on ZZRL in 2025 Q1?", False),
+    ],
+)
+async def test_a_publisher_with_no_report_on_the_company(
+    desk: Desk, name: str, question: str, notice: bool
+) -> None:
+    """Scenario: A publisher with no report on the company."""
+    await _publisher(desk, name=name)
+    values = {"lookup": "price_target", "metric": "price target", "time_intent": "current"}
+    desk.route("coverage_fact", RAIL, **values)
+    result = await desk.ask(question)
+    assert result.shown.path == "F" and result.shown.status == "answered" and result.shown.facts
+    told = result.shown.blocks[0].text.startswith("No report by Sample Publisher on Sample Rail")
+    assert told == notice
+
+
 # --- Finding reports ---------------------------------------------------------------------
 
 

@@ -479,11 +479,16 @@ async def _in_force(a: Answer, key: str) -> dict[str, Fact]:
     return {name: facts[name] for name in ("rating", "price_target") if name in facts}
 
 
+OURS = re.compile(r"\b(?:we|ours?)\b", re.IGNORECASE)
+
+
 async def lead_with_current(a: Answer, router: RouterOutput) -> bool:
     """The first sentences of an answer from the reports to a question on the rating or the target
     in force now: a report may state an older one, and the reader must see which one counts. The
     horizon and the upside follow, as on path F: the router sends one question to either path.
-    False when the question does not ask for it."""
+    False when the question does not ask for it, as one that asks for the view of a publisher."""
+    if a.asks_outside_view:
+        return False
     asked = f"{router.metric or ''}\n{a.question}".casefold()
     if router.time_intent != "current" or not a.reader.reads_equity() or "risk" in asked:
         return False

@@ -107,6 +107,8 @@ class Answer:
         self.outcome = outcome
         self.question = ""  # as the search and the writer get it: the standalone question
         self.company_keys: list[str] = []  # the companies of the turn
+        # The question asks for the view of an outside publisher, and not for that of the firm too.
+        self.asks_outside_view = False
         self.checks: Checks | None = None
         self.older_than: str | None = None  # set when the answer rests on the older evidence
         self.in_window = False  # set when a search found its evidence in the last months

@@ -64,6 +64,10 @@ TEXTS: Final[dict[str, str]] = {
     "reply.no_reason": (
         "No report that you can read gives the reason for the current rating of {company}."
     ),
+    "reply.no_report_by": (
+        "No report by {publisher} on {company} is in the research that you can read. The values "
+        "below are those of our own coverage list."
+    ),
     "notice.passage_only": (
         "The assistant cannot write an answer at the moment. These passages match the question."
     ),

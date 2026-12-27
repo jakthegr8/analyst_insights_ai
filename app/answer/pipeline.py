@@ -10,7 +10,7 @@ in `app/turns/`.
 import asyncio
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -312,8 +312,12 @@ async def _correct_lookup(a: Answer, router: RouterOutput) -> None:
 
 
 async def _answer_on_path(a: Answer, router: RouterOutput | None, terms: Sequence[Fact]) -> None:
+    publishers = _publishers_named(a)
+    a.asks_outside_view = bool(publishers) and not coverage.OURS.search(a.question)
     edition = _edition_named(a, router)
-    meant = edition or _reports_meant(a)
+    meant = edition or _reports_meant(a, publishers)
+    if publishers and a.shown.path in ("A", "F") and _asks_value(a, router):
+        edition = meant = meant or _reports_by(a, router, publishers)
     if edition and a.shown.path in ("B", "F"):  # the values of that report, and of no list
         a.shown.path = "A"
         _check_path_is_on(a)
@@ -340,6 +344,12 @@ async def _answer_on_path(a: Answer, router: RouterOutput | None, terms: Sequenc
             await _answer_on_report(a, router, named)
         case "F":
             assert router
+            if publishers:  # else our values read as those of the publisher
+                names = " and ".join(publishers.values())
+                company = a.reader.company_name(a.company_keys[0])
+                await a.release(
+                    "notice", texts.text("reply.no_report_by", publisher=names, company=company)
+                )
             await coverage.answer(a, router)
         case "G":
             await a.status("lookup")
@@ -838,7 +848,69 @@ def _check_a_hit_was_sent(a: Answer) -> None:
 # --- Paths D, E and I: one report ------------------------------------------------------
 
 
-def _reports_meant(a: Answer) -> list[CatalogDocument]:
+def _publishers_named(a: Answer) -> dict[str, str]:
+    """The outside publishers that a question on one company names, as key and name.
+
+    The list of analysts holds the analysts of the firm and the publishers of outside reports. One
+    that covers a company is of the firm: its view is the coverage list. A name in the name of the
+    company or beside it in brackets, "Sample Bank (SB)", means the company.
+    """
+    if len(a.company_keys) != 1:
+        return {}
+    lists = policy.current_lists()
+    of_the_firm = {row.analyst_key for row in lists.coverage}
+    companies = [(found.start, found.end) for found in matching.find_companies(a.question)]
+    named = {}
+    for one in lists.analysts:
+        # A list may hold a period in the place of a name: "2025 Q1" names no publisher.
+        if one.analyst_key in of_the_firm or without_periods(one.name) != one.name:
+            continue
+        name = rf"(?<![\w(]){re.escape(one.name)}(?!\w|\s*\()"
+        for found in re.finditer(name, a.question, re.IGNORECASE):
+            if not any(start <= found.start() and found.end() <= end for start, end in companies):
+                named[one.analyst_key] = one.name
+    return named
+
+
+def _asks_value(a: Answer, router: RouterOutput | None) -> bool:
+    """The question asks for a value that the coverage list holds as well."""
+    return router is not None and (
+        a.shown.path == "F"
+        or router.type == "coverage_fact"
+        or bool(_RATING_OR_TARGET.search(router.metric or ""))
+    )
+
+
+def _on_the_company(a: Answer, publishers: Collection[str]) -> list[CatalogDocument]:
+    """The live reports on the one company of the question, of these publishers when it names any.
+    The order of the lists, turned round: of two reports of one time, both take the same."""
+    (key,) = a.company_keys
+    rows = a.reader.live_reports()[::-1]
+    if not publishers:
+        return [row for row in rows if key in row.company_keys]
+    rows = [row for row in rows if any(author in publishers for author in row.author_ids)]
+    # An outside report often comes with no company, and its title names it.
+    on_it = [row for row in rows if key in (row.company_keys or matching.title_keys(row.title))]
+    # One on a sector gives its view of the company as well.
+    return on_it or [row for row in rows if key in row.named_company_keys]
+
+
+def _reports_by(
+    a: Answer, router: RouterOutput | None, publishers: Collection[str]
+) -> list[CatalogDocument]:
+    """The newest report of each publisher on the company. All of them when the question names a
+    period or asks how a value changed: the newest one may not hold it.
+
+    shortcut: no limit on the number, set one when a publisher has more than a few on a company."""
+    rows = _on_the_company(a, publishers)
+    # Not by the lookup alone: it is taken away for a company that is not on the coverage list.
+    history = router is not None and router.lookup == "rating_history"
+    if history or periods(a.question) or _CHANGED.search(a.question):
+        return rows
+    return list({row.author_ids[0]: row for row in rows}.values())
+
+
+def _reports_meant(a: Answer, publishers: Collection[str]) -> list[CatalogDocument]:
     """The reports on the one company of the question that it names by their place: its initiation,
     the report before the newest, the newest. In this order, and none when one is not loaded.
 
@@ -849,8 +921,7 @@ def _reports_meant(a: Answer) -> list[CatalogDocument]:
     if len(a.company_keys) != 1 or not (first or before or newest or two):
         return []
     before = before or two or bool(_BEFORE_SHORT.search(a.question))
-    # The order of the lists, turned round: of two reports of one time, both take the same.
-    rows = [row for row in a.reader.live_reports() if a.company_keys[0] in row.company_keys][::-1]
+    rows = _on_the_company(a, publishers)
     if a.shown.path in ("D", "E"):  # a closed report has no summary: the newest one that opens
         rows = [row for row in rows if a.reader.can_open(row.document_id)] or rows
     wanted = []
