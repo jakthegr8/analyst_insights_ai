@@ -7,7 +7,8 @@ contracts that every part keeps to are in `docs/contracts.md` and `contracts/`.
 ## Demo videos
 
 Two narrated videos, with subtitles. Their figures are those of 26 December 2026. The code,
-test and search figures of the technical view are those of 27 December.
+test and search figures of the technical view, and the number of passages in the business view,
+are those of 27 December.
 
 - Business view, 12 minutes: the problem, the app in use, seven workflows, why an answer can
   be trusted, and the status. The app demo in it runs on public research reports. The
