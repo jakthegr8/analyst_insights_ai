@@ -136,6 +136,8 @@ def test_a_company_that_enters_the_lists_after_its_report_was_loaded(site: Site)
     assert "RPT000701" in ids(site)
     # A box with no company key is not shown, also while nothing is restricted.
     assert site.get("/api/reports/RPT000701").json()["key_facts"] == []
+    site.run(change, site.files, CATALOGUE, "RPT000701", first_pages=PAGES)
+    assert site.get("/api/reports/RPT000701").json()["key_facts"] == []
     assert site.get("/api/reports/RPT000701/file").status_code == 200
 
     site.run(restrict)
@@ -240,6 +242,71 @@ def test_a_row_that_was_written_before_the_two_fields_existed(site: Site) -> Non
     assert reply["report_reason"] is None
 
 
+PAGES: dict[str, Any] = {
+    "prompt_version": "1",
+    "headline": "A strong quarter",
+    "company_name": "Sample Quarry Inc.",
+    "ticker": "ZZQQ",
+    "analysts": ["Analyst A", "Analyst Z"],
+    "rating": "Speculative Buy",
+    "previous_rating": "Hold",
+    "price_target": 5.5,
+    "previous_price_target": 4.75,
+    "currency": "CAD",
+    "facts_page": 2,
+    "subject": "Fund",
+    "frequency": "Monthly",
+    "series": "Morning Note",
+}
+
+
+def test_what_the_first_pages_state(site: Site) -> None:
+    site.run(change, site.files, CATALOGUE, "RPT000601", first_pages=PAGES)
+    reply = site.get("/api/reports/RPT000601").json()
+    check_api("ReportDetail", reply)
+    assert (reply["headline"], reply["company"]) == ("A strong quarter", None)
+    assert reply["stated_company"] == "Sample Quarry Inc. (ZZQQ)"
+    assert (reply["subject"], reply["frequency"], reply["series"]) == (
+        "Fund",
+        "Monthly",
+        "Morning Note",
+    )
+    names = [analyst["name"] for analyst in reply["analysts"]]
+    assert names.count("Analyst A") == 1 and names[-1] == "Analyst Z"
+    assert [(fact["name"], fact["value"], fact["page"]) for fact in reply["key_facts"]] == [
+        ("rating", "Speculative Buy", 2),
+        ("previous_rating", "Hold", 2),
+        ("price_target", "CAD 5.50", 2),
+        ("previous_price_target", "CAD 4.75", 2),
+    ]
+    for query in (
+        {"subject": "fund"},
+        {"frequency": "monthly"},
+        {"series": "morning note"},
+        {"analyst": "Analyst Z"},
+        {"name": "strong quarter"},
+    ):
+        assert ids(site, **query) == ["RPT000601"], query
+    (item,) = site.get("/api/reports", series="Morning Note").json()["items"]
+    assert (item["company_names"], item["tickers"]) == (["Sample Quarry Inc."], ["ZZQQ"])
+    facets = site.get("/api/reports/facets").json()
+    check_api("ReportFacets", facets)
+    assert (facets["subjects"], facets["frequencies"]) == (["Fund"], ["Monthly"])
+    assert facets["series"] == ["Morning Note"]
+    assert {"analyst_key": "Analyst Z", "name": "Analyst Z"} in facets["analysts"]
+
+
+def test_the_box_goes_before_the_first_pages(site: Site) -> None:
+    before = site.get("/api/reports/RPT000123").json()
+    pages = PAGES | {"headline": before["title"].upper()}
+    site.run(change, site.files, CATALOGUE, "RPT000123", first_pages=pages)
+    reply = site.get("/api/reports/RPT000123").json()
+    assert (reply["headline"], reply["stated_company"]) == (None, None)
+    added = [fact for fact in reply["key_facts"] if fact not in before["key_facts"]]
+    assert [fact["name"] for fact in added] == ["previous_rating"]
+    assert len(reply["key_facts"]) == len(before["key_facts"]) + 1
+
+
 def test_a_part_of_the_title_or_of_the_file_name(site: Site) -> None:
     site.run(change, site.files, CATALOGUE, "RPT000125", title="Notes from the Investor Day")
     assert ids(site, name="investor_day") == ["RPT000125"]
@@ -270,6 +337,9 @@ def test_a_sector_with_restricted_reports_only(site: Site) -> None:
         # No industry of the bank: its only report is restricted.
         "industries": ["Metals and mining", "Pipelines", "Railways"],
         "sectors": ["Energy", "Materials", "Transportation"],
+        "subjects": [],
+        "frequencies": [],
+        "series": [],
         "regions": ["Region A"],
         "analysts": [
             {"analyst_key": "an_01", "name": "Analyst A"},

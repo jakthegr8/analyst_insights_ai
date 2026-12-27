@@ -10,7 +10,7 @@ import contextlib
 import json
 import re
 from collections import Counter
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -41,7 +41,7 @@ from app.models.api import (
 )
 from app.models.base import ResearchArea, Role
 from app.models.input import Company, CoverageRow, Rating, UserList
-from app.models.loading import CatalogDocument, ReportBox
+from app.models.loading import CatalogDocument, FirstPages, ReportBox
 from app.policy.snapshot import Snapshot, current_lists
 from app.ports import ports
 from app.settings import settings
@@ -702,6 +702,23 @@ def _plain(text: str) -> str:
     return " ".join(word for word in words if word)
 
 
+_NOT_READ = FirstPages(prompt_version="none")
+
+
+def _stated(row: CatalogDocument) -> FirstPages:
+    """What the first pages of the report state. Nothing for a report that no model read."""
+    return row.first_pages or _NOT_READ
+
+
+def _authors(rows: Sequence[CatalogDocument]) -> list[AnalystOption]:
+    """The analysts of the reports, each once: those of the list, then the other printed names."""
+    options = _analyst_options(dict.fromkeys(key for row in rows for key in row.author_ids))
+    listed = {option.name.casefold() for option in options}
+    names = dict.fromkeys(name for row in rows for name in _stated(row).analysts)
+    others = [name for name in names if name.casefold() not in listed]
+    return options + [AnalystOption(analyst_key=name, name=name) for name in others]
+
+
 def _industries() -> dict[str, str]:
     """Company key to the industry that the coverage list gives it."""
     return {key: row.industry for key, row in _current_rows(current_lists().coverage).items()}
@@ -738,6 +755,9 @@ async def report_list(
     report_reason: str | None = None,
     sector: str | None = None,
     industry: str | None = None,
+    subject: str | None = None,
+    frequency: str | None = None,
+    series: str | None = None,
     region: str | None = None,
     analyst: str | None = None,
     name: str | None = None,
@@ -765,11 +785,15 @@ async def report_list(
             and (report_reason is None or _same(report_reason, row.report_reason))
             and _same(sector, row.sector)
             and (industry is None or _same(industry, _industry(row, industries)))
+            and _same(subject, _stated(row).subject)
+            and _same(frequency, _stated(row).frequency)
+            and _same(series, _stated(row).series)
             and _same(region, row.region)
-            and (analyst is None or analyst in row.author_ids)
+            and (analyst is None or analyst in (*row.author_ids, *_stated(row).analysts))
             and (
                 not wanted_name
                 or wanted_name in _plain(row.title)
+                or wanted_name in _plain(_stated(row).headline or "")
                 or wanted_name in _plain(row.document_id)
             )
         )
@@ -778,18 +802,26 @@ async def report_list(
     items = []
     for row in found[(page - 1) * page_size : page * page_size]:
         companies = company_options(row.company_keys)
+        names, tickers = [one.name for one in companies], [one.ticker for one in companies]
+        said = _stated(row)
+        if not companies:  # the company list does not have it: as the first pages print it
+            names = [one for one in (said.company_name or said.ticker,) if one]
+            tickers = [one for one in (said.ticker,) if one]
         items.append(
             ReportListItem(
                 document_id=row.document_id,
                 title=row.title,
                 doc_kind=row.doc_kind,
                 published_at=row.published_at,
-                company_names=[one.name for one in companies],
-                tickers=[one.ticker for one in companies],
+                company_names=names,
+                tickers=tickers,
                 sector=row.sector,
                 region=row.region,
                 report_reason=row.report_reason,
                 industry=_industry(row, industries),
+                subject=said.subject,
+                frequency=said.frequency,
+                series=said.series,
                 page_count=row.page_count,
                 has_summary=row.summary_passage_id is not None,
             )
@@ -808,8 +840,11 @@ async def report_facets(snapshot: Snapshot, role: Role) -> ReportFacets:
         report_reasons=_a_to_z(row.report_reason for row in rows),
         sectors=_a_to_z(row.sector for row in rows),
         industries=_a_to_z(_industry(row, industries) for row in rows),
+        subjects=_a_to_z(_stated(row).subject for row in rows),
+        frequencies=_a_to_z(_stated(row).frequency for row in rows),
+        series=_a_to_z(_stated(row).series for row in rows),
         regions=_a_to_z(row.region for row in rows),
-        analysts=_by_name(_analyst_options({key for row in rows for key in row.author_ids})),
+        analysts=_by_name(_authors(rows)),
     )
 
 
@@ -831,14 +866,20 @@ async def report_detail(snapshot: Snapshot, role: Role, document_id: str) -> Rep
     row = readable_report(snapshot, role, document_id)
     summary = await _summary(row)
     companies = company_options(row.company_keys[:1])
+    said = _stated(row)
+    printed = said.company_name or said.ticker
+    if said.company_name and said.ticker:
+        printed = f"{said.company_name} ({said.ticker})"
     return ReportDetail(
         document_id=row.document_id,
         version=row.version,
         title=row.title,
+        headline=None if _plain(said.headline or "") in _plain(row.title) else said.headline,
         doc_kind=row.doc_kind,
         published_at=row.published_at,
         report_date=row.report_date,
         company=companies[0] if companies else None,
+        stated_company=None if companies else printed,
         # A report that names a restricted company is not readable, so none is in this list.
         mentioned_companies=company_options(
             key for key in row.named_company_keys if key not in row.company_keys
@@ -847,11 +888,14 @@ async def report_detail(snapshot: Snapshot, role: Role, document_id: str) -> Rep
         region=row.region,
         report_reason=row.report_reason,
         industry=_industry(row, _industries()),
-        analysts=_analyst_options(row.author_ids),
+        subject=said.subject,
+        frequency=said.frequency,
+        series=said.series,
+        analysts=_authors([row]),
         page_count=row.page_count,
         has_summary=summary is not None,
         summary=summary,
-        key_facts=list(_key_facts(snapshot, role, row)),
+        key_facts=_key_facts(snapshot, role, row),
         newer_report=_newer_report(snapshot, role, row),
     )
 
@@ -903,11 +947,32 @@ async def _read_summary(row: CatalogDocument) -> ReportSummary | None:
     return None
 
 
-def _key_facts(snapshot: Snapshot, role: Role, row: CatalogDocument) -> Iterator[KeyFact]:
+def _key_facts(snapshot: Snapshot, role: Role, row: CatalogDocument) -> list[KeyFact]:
+    """The values of the box, and for a value that it does not have that of the first pages."""
     box = index().boxes.get((row.document_id, row.version))
-    # A box with no company key cannot be screened.
-    if box is None or box.company_key is None or snapshot.is_restricted(box.company_key):
-        return
+    # A box with no company key cannot be screened, and the first pages state the same values.
+    if box and (box.company_key is None or snapshot.is_restricted(box.company_key)):
+        return []
+    said, facts = _stated(row), {}
+    old, new = said.previous_price_target, said.price_target
+    for name, value in (
+        ("rating", said.rating),
+        ("previous_rating", said.previous_rating),
+        ("price_target", new and money(new, said.currency)),
+        ("previous_price_target", old and money(old, said.currency)),
+    ):
+        if value:
+            fact = {"name": name, "value": value, "page": said.facts_page or 1}
+            facts[name] = KeyFact.model_validate(fact)
+    if box:
+        facts |= {fact.name: fact for fact in _box_facts(snapshot, role, row, box)}
+    order = get_args(KeyFact.model_fields["name"].annotation)
+    return sorted(facts.values(), key=lambda fact: order.index(fact.name))
+
+
+def _box_facts(
+    snapshot: Snapshot, role: Role, row: CatalogDocument, box: ReportBox
+) -> Iterator[KeyFact]:
     values, currency = box.box, box.box.currency
     if values.rating_code is not None:
         yield KeyFact(name="rating", value=rating_name(values.rating_code), page=box.page)
@@ -919,7 +984,7 @@ def _key_facts(snapshot: Snapshot, role: Role, row: CatalogDocument) -> Iterator
     before = next(
         (
             earlier
-            for report, earlier in boxes_on(snapshot, role, box.company_key)
+            for report, earlier in boxes_on(snapshot, role, box.company_key or "")
             if clock.from_text(report.published_at) < published
         ),
         None,

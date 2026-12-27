@@ -435,9 +435,12 @@ paths:
         - { name: report_reason, in: query, required: false, schema: { type: string } }
         - { name: sector, in: query, required: false, schema: { type: string } }
         - { name: industry, in: query, required: false, schema: { type: string } }
+        - { name: subject, in: query, required: false, schema: { type: string }, description: What the report is about. }
+        - { name: frequency, in: query, required: false, schema: { type: string } }
+        - { name: series, in: query, required: false, schema: { type: string }, description: The name of the publication series. }
         - { name: region, in: query, required: false, schema: { type: string } }
-        - { name: analyst, in: query, required: false, schema: { type: string }, description: An analyst key. }
-        - { name: name, in: query, required: false, schema: { type: string, maxLength: 100 }, description: Words of the title or of the file name. }
+        - { name: analyst, in: query, required: false, schema: { type: string }, description: "An analyst key, or the printed name of an author who is not on the list of analysts." }
+        - { name: name, in: query, required: false, schema: { type: string, maxLength: 100 }, description: "Words of the title, of the headline or of the file name." }
         - { name: published_from, in: query, required: false, schema: { type: string, format: date } }
         - { name: published_to, in: query, required: false, schema: { type: string, format: date } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
@@ -863,18 +866,21 @@ components:
     ReportListItem:
       type: object
       additionalProperties: false
-      required: [document_id, title, doc_kind, published_at, company_names, tickers, sector, region, report_reason, industry, page_count, has_summary]
+      required: [document_id, title, doc_kind, published_at, company_names, tickers, sector, region, report_reason, industry, subject, frequency, series, page_count, has_summary]
       properties:
         document_id: { type: string }
         title: { type: string }
         doc_kind: { type: string }
         published_at: { type: string }
-        company_names: { type: array, items: { type: string } }
+        company_names: { type: array, items: { type: string }, description: "Of the company list, else the one company as the first pages print it." }
         tickers: { type: array, items: { type: string } }
         sector: { type: [string, "null"] }
         region: { type: [string, "null"] }
         report_reason: { type: [string, "null"] }
         industry: { type: [string, "null"] }
+        subject: { type: [string, "null"] }
+        frequency: { type: [string, "null"] }
+        series: { type: [string, "null"] }
         page_count: { type: integer, minimum: 1 }
         has_summary: { type: boolean }
     ReportList:
@@ -891,13 +897,16 @@ components:
     ReportFacets:
       type: object
       additionalProperties: false
-      required: [research_areas, doc_kinds, report_reasons, sectors, industries, regions, analysts]
+      required: [research_areas, doc_kinds, report_reasons, sectors, industries, subjects, frequencies, series, regions, analysts]
       properties:
         research_areas: { type: array, items: { $ref: "schemas/input.schema.json#/$defs/research_area" } }
         doc_kinds: { type: array, items: { type: string } }
         report_reasons: { type: array, items: { type: string } }
         sectors: { type: array, items: { type: string } }
         industries: { type: array, items: { type: string } }
+        subjects: { type: array, items: { type: string } }
+        frequencies: { type: array, items: { type: string } }
+        series: { type: array, items: { type: string } }
         regions: { type: array, items: { type: string } }
         analysts:
           type: array
@@ -907,25 +916,28 @@ components:
       additionalProperties: false
       required: [analyst_key, name]
       properties:
-        analyst_key: { type: string }
+        analyst_key: { type: string, description: "The name itself for an author who is not on the list of analysts." }
         name: { type: string }
     KeyFact:
       type: object
       additionalProperties: false
       required: [name, value, page]
-      description: One typed value of the box on the first page. Code reads it; no model does.
+      description: >
+        One value that the first pages state: of the box, which code reads, else
+        one that a model read and that code found on the page.
       properties:
-        name: { enum: [rating, price_target, previous_price_target, price, horizon] }
+        name: { enum: [rating, previous_rating, price_target, previous_price_target, price, horizon] }
         value: { type: string, description: "The value as shown. Code writes it." }
         page: { type: integer, minimum: 1 }
     ReportDetail:
       type: object
       additionalProperties: false
-      required: [document_id, version, title, doc_kind, published_at, report_date, company, mentioned_companies, sector, region, report_reason, industry, analysts, page_count, has_summary, summary, key_facts, newer_report]
+      required: [document_id, version, title, headline, doc_kind, published_at, report_date, company, stated_company, mentioned_companies, sector, region, report_reason, industry, subject, frequency, series, analysts, page_count, has_summary, summary, key_facts, newer_report]
       properties:
         document_id: { type: string }
         version: { type: integer, minimum: 1 }
         title: { type: string }
+        headline: { type: [string, "null"], description: "The headline that the report prints, when the title does not hold it." }
         doc_kind: { type: string }
         published_at: { type: string }
         report_date: { type: string }
@@ -933,6 +945,7 @@ components:
           oneOf:
             - type: "null"
             - { $ref: "#/components/schemas/CompanyOption" }
+        stated_company: { type: [string, "null"], description: "The company as the first pages print it, with its ticker, when it is not on the company list." }
         mentioned_companies:
           description: The other companies that the report names, in the order of the catalogue.
           type: array
@@ -941,6 +954,9 @@ components:
         region: { type: [string, "null"] }
         report_reason: { type: [string, "null"] }
         industry: { type: [string, "null"] }
+        subject: { type: [string, "null"] }
+        frequency: { type: [string, "null"] }
+        series: { type: [string, "null"] }
         analysts:
           type: array
           items: { $ref: "#/components/schemas/AnalystOption" }

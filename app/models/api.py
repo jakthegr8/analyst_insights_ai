@@ -134,6 +134,9 @@ class ReportListItem(Model):
     region: str | None
     report_reason: str | None
     industry: str | None
+    subject: str | None
+    frequency: str | None
+    series: str | None
     page_count: int = Field(ge=1)
     has_summary: bool
 
@@ -156,12 +159,17 @@ class ReportFacets(Model):
     report_reasons: list[str]
     sectors: list[str]
     industries: list[str]
+    subjects: list[str]
+    frequencies: list[str]
+    series: list[str]
     regions: list[str]
     analysts: list[AnalystOption]
 
 
 class KeyFact(Model):
-    name: Literal["rating", "price_target", "previous_price_target", "price", "horizon"]
+    name: Literal[
+        "rating", "previous_rating", "price_target", "previous_price_target", "price", "horizon"
+    ]
     value: str
     page: int = Field(ge=1)
 
@@ -183,15 +191,20 @@ class ReportDetail(Model):
     document_id: str
     version: int = Field(ge=1)
     title: str
+    headline: str | None
     doc_kind: str
     published_at: str
     report_date: str
     company: CompanyOption | None
+    stated_company: str | None
     mentioned_companies: list[CompanyOption]
     sector: str | None
     region: str | None
     report_reason: str | None
     industry: str | None
+    subject: str | None
+    frequency: str | None
+    series: str | None
     analysts: list[AnalystOption]
     page_count: int = Field(ge=1)
     has_summary: bool

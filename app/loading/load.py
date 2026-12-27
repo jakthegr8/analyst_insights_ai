@@ -14,7 +14,7 @@ import logging
 import re
 from base64 import b64decode, b64encode
 from collections import Counter
-from collections.abc import Collection, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
 from datetime import date
@@ -29,6 +29,7 @@ from app.facts import companies as matching
 from app.loading import box as boxes
 from app.loading import review
 from app.loading.enrich import describe, summarise
+from app.loading.first_pages import prompt_version, read_first_pages
 from app.loading.lists import CannotLoad, Lists, read_lists, read_rows
 from app.loading.runs import claim_run, keep_seen, open_runs
 from app.loading.split import Draft, body, normalised_text, sentences, split, texts_of, view_of
@@ -38,6 +39,7 @@ from app.models.input import Company, PublishingRecord
 from app.models.loading import (
     CatalogDocument,
     EmbeddingInfo,
+    FirstPages,
     LoadJob,
     LoadOutcome,
     ParserInfo,
@@ -74,6 +76,7 @@ _SHARED = (
 _DOCUMENT_ID = re.compile(r"[A-Za-z0-9_\-]{1,64}")
 _AS_OF = re.compile(r"\bas of (\d{4}-\d{2}-\d{2})\b", re.I)
 _TICKER = re.compile(r"[a-z0-9.\-]{1,12}")
+_MIDNIGHT = re.compile(r"T00:00:00(?:\.0+)?Z$")
 
 # pypdf warns with bytes of the file, and no content of a report goes to the output.
 logging.getLogger("pypdf").setLevel(logging.CRITICAL)
@@ -105,9 +108,10 @@ class Tags:
     shared: dict[str, Any]  # the fields that the catalogue row and every passage share
     box: ReportBox | None
     named: list[str]  # the companies that the whole parsed text names
-    # Only the publishing record gives these two, and only the catalogue row holds them.
+    # Only the catalogue row holds these three.
     report_reason: str | None = None
     industry: str | None = None
+    first_pages: FirstPages | None = None  # None: no model could read them
 
 
 def _sha256(data: bytes) -> str:
@@ -352,6 +356,8 @@ class Loader:
         )
         if live and not must_load:
             tags = {name: getattr(source.record, name, None) for name in _ROW_TAGS}
+            if live.first_pages:
+                tags["report_reason"] = tags["report_reason"] or live.first_pages.report_type
             if tags != {name: getattr(live, name) for name in _ROW_TAGS}:
                 live = live.model_copy(update=tags)
                 await self._save_row(live)
@@ -464,7 +470,7 @@ class Loader:
             None,
         )
         summary_id = analyst_summary
-        notes = []
+        notes = ["first_pages_missing"] if tags.first_pages is None else []
         if missing := sum(text is None for text in descriptions.values()):
             notes.append(f"descriptions_missing: {missing}")
         if analyst_summary is None:
@@ -488,6 +494,7 @@ class Loader:
             **tags.shared,
             report_reason=tags.report_reason,
             industry=tags.industry,
+            first_pages=tags.first_pages,
             tickers=_tickers(tags.ticker, []),
             **hashes,
             status="loading",
@@ -565,7 +572,7 @@ class Loader:
     async def _tag(
         self, source: Source, version: int, parsed: ParsedDocument, page: bytes | None
     ) -> Tags:
-        """Step 5: what the publishing record gives, else what the first page gives."""
+        """Step 5: what the publishing record gives, else the box, else the first pages."""
         record = source.record
         first_page = [element for element in parsed.elements if element.page == 1]
         header = next((e.text for e in first_page if e.kind == "page_header"), "")
@@ -575,12 +582,23 @@ class Loader:
             printed_date = date.fromisoformat(parts[-1]).isoformat()
         except ValueError:
             printed_date = None
-        report_date = printed_date or (record.published_at[:10] if record else None)
-        if not report_date:
-            raise Failed("no_report_date")
         doc_kind = record.doc_kind if record else (parts[-2] if len(parts) > 1 else "")
         if not doc_kind:
             raise Failed("no_report_type")
+
+        async with self._model_calls:
+            sectors = sorted({one.sector for one in self.lists.companies if one.sector})
+            first_pages = await read_first_pages(parsed, sectors)
+        said = first_pages or FirstPages(prompt_version="none")
+        printed_date = printed_date or said.report_date
+        report_date = printed_date or (record.published_at[:10] if record else None)
+        if not report_date:
+            raise Failed("no_report_date")
+        published_at = record.published_at if record else f"{report_date}T00:00:00Z"
+        # A record at midnight states a day and no time. The day that the report prints is right.
+        if record and _MIDNIGHT.search(published_at) and published_at[:10] != report_date:
+            published_at = f"{report_date}T00:00:00Z"
+            await self._review("date_difference", source, version, {"fields": ["published_at"]})
 
         # An economics or FICC report has no box, and none is looked for.
         with_box = record is None or record.research_area == "equity"
@@ -605,7 +623,15 @@ class Loader:
         if record and record.ticker:
             ticker, exchange = record.ticker, record.exchange
         company = self._company(ticker, exchange)
-        if ticker and not company:
+        title = (record.title if record else None) or said.headline
+        title = title or next(
+            (e.text.strip() for e in body(parsed) if e.kind == "title"), source.document_id
+        )
+        named = _named_companies([title, *_whole_text(parsed)])
+        if not ticker:
+            company = self._stated_company(said, named)
+            ticker = company.ticker if company else said.ticker
+        elif not company:
             detail = {"ticker": ticker, "exchange": exchange}
             await self._review("company_not_found", source, version, detail)
         area = record.research_area if record else ("equity" if pdf.ticker else None)
@@ -613,12 +639,9 @@ class Loader:
             await self._review("research_area_missing", source, version, {})
 
         lines = {element.text.strip() for element in first_page if element.kind == "paragraph"}
+        lines.update(said.analysts)
         printed = [a.analyst_key for a in self.lists.analysts if a.name in lines]
         lead = [record.lead_analyst_key] if record else []
-        published_at = record.published_at if record else f"{report_date}T00:00:00Z"
-        title = (record.title if record else None) or next(
-            (e.text.strip() for e in body(parsed) if e.kind == "title"), source.document_id
-        )
         report_box = None
         if has_box:
             report_box = ReportBox(
@@ -643,7 +666,10 @@ class Loader:
                 "load_job_id": self.job_id,
                 "collection": "published",
                 "research_area": area,
-                "sector": (record.sector if record else None) or pdf.sector,
+                "sector": (record.sector if record else None)
+                or pdf.sector
+                or (company.sector if company else None)
+                or said.sector,
                 "region": record.region if record else None,
                 "doc_kind": doc_kind,
                 "language": (record.language if record else None) or "en",
@@ -652,9 +678,10 @@ class Loader:
                 "report_date": report_date,
             },
             box=report_box,
-            named=_named_companies([title, *_whole_text(parsed)]),
-            report_reason=record.report_reason if record else None,
+            named=named,
+            report_reason=(record.report_reason if record else None) or said.report_type,
             industry=record.industry if record else None,
+            first_pages=first_pages,
         )
 
     def _company(self, ticker: str | None, exchange: str | None) -> Company | None:
@@ -663,6 +690,18 @@ class Loader:
             company
             for company in self.lists.companies
             if company.ticker == ticker and exchange in (None, company.exchange)
+        ]
+        return found[0] if len(found) == 1 else None
+
+    def _stated_company(self, said: FirstPages, named: Collection[str]) -> Company | None:
+        """The one company of the list that the first pages state: by its name, or by its ticker
+        when the report names it too. Two companies of two countries can have one ticker."""
+        by_name = _named_companies([said.company_name or ""])
+        found = [
+            company
+            for company in self.lists.companies
+            if company.company_key in by_name
+            or (company.ticker == said.ticker and company.company_key in named)
         ]
         return found[0] if len(found) == 1 else None
 
@@ -683,20 +722,10 @@ class Loader:
         texts = [tags.title, *draft.section_path, description or "", draft.answer_text, *cells]
         keys = list(dict.fromkeys(keys + _named_companies(texts, tags.named)))
 
-        pages = f"page {draft.page_from}"
-        if draft.page_to != draft.page_from:
-            pages = f"pages {draft.page_from}-{draft.page_to}"
-        header = (
-            f"{company.name} ({company.ticker})" if company else tags.ticker,
-            tags.title,
-            shared["report_date"],
-            shared["doc_kind"],
-            " > ".join(draft.section_path),
-            pages,
-        )
+        header = _header(tags, draft.section_path, draft.page_from, draft.page_to)
         # A description that repeats the caption is not written twice.
         search_text = dict.fromkeys(filter(None, (description, draft.search_text)))
-        text = "\n".join((" | ".join(filter(None, header)), *search_text))
+        text = "\n".join((header, *search_text))
         stated = set(_AS_OF.findall(draft.answer_text))
         passage = Passage(
             **shared,
@@ -805,6 +834,62 @@ class Loader:
                 await review.close_item(item.review_id, "loader", note)
         return "summarised"
 
+    async def read_again(self, source: Source, row: CatalogDocument) -> str:
+        """Read the first pages of a live version again, and write what follows from them: in its
+        row, and in the fields and the header of its passages. The version and the loader version
+        stay, and no parser is called. The outcome, as the job file counts it."""
+        page = await ports().files.get("raw", source.page_path) if source.page_path else None
+        try:
+            tags = await self._tag(source, row.version, await read_parsed(row.file_hash), page)
+        except Failed:
+            return "failed"
+        if tags.first_pages is None:
+            return "failed"
+        path = _passage_path(row.document_id, row.version)
+        file = PassageFile.model_validate_json(await ports().files.get("passages", path))
+        own = [tags.company.company_key] if tags.company else []
+        # The company of an earlier reading goes, unless the report names it.
+        gone = {*row.company_keys} - {*own, *tags.named}
+        moved = []
+        for entry in file.passages:
+            passage = entry.index_doc
+            header = _header(tags, entry.section_path, passage.page_from, passage.page_to)
+            text = "\n".join((header, *passage.text.split("\n")[1:]))
+            if text != passage.text:
+                moved.append(passage)
+            if passage.as_of == row.report_date:
+                passage.as_of = tags.shared["report_date"]
+            for name in (*_SHARED, "load_job_id"):
+                setattr(passage, name, tags.shared[name])
+            kept = [key for key in passage.company_keys if key not in gone]
+            passage.company_keys = list(dict.fromkeys([*own, *kept]))
+            passage.tickers = _tickers(tags.ticker, passage.company_keys)
+            passage.title, passage.text, passage.text_exact = tags.title, text, text
+        if moved:  # the header is a part of what the vector stands for
+            vectors = await ports().models.embed([passage.text for passage in moved])
+            for passage, vector in zip(moved, vectors, strict=True):
+                passage.vector = vector
+        file.load_job_id = self.job_id  # the application reads a changed file by its run
+        if file.passages:
+            await ports().search.upsert([entry.index_doc.as_json() for entry in file.passages])
+        await ports().files.put("passages", path, file.model_dump_json().encode(), overwrite=True)
+        # The row is last: a run that stops before it reads the report again.
+        named = [key for key in (*own, *row.named_company_keys, *tags.named) if key not in gone]
+        written = {
+            **{name: tags.shared[name] for name in (*_SHARED, "load_job_id")},
+            "title": tags.title,
+            "company_keys": own,
+            "named_company_keys": list(dict.fromkeys(named)),
+            "tickers": _tickers(tags.ticker, []),
+            "report_reason": tags.report_reason,
+            "industry": tags.industry,
+            "first_pages": tags.first_pages,
+        }
+        row = row.model_copy(update=written)
+        await self._save_box(row, tags.box)
+        await self._save_row(row)
+        return "read"
+
     # --- the files that the loader writes -------------------------------------------
 
     async def _remove(self, row: CatalogDocument, status: str) -> None:
@@ -855,6 +940,20 @@ class Loader:
         same = (kind, source.document_id, version, detail)
         if all((i.kind, i.document_id, i.version, i.detail) != same for i in self.open_items):
             self.open_items.append(await review.write_item(*same))
+
+
+def _header(tags: Tags, section_path: Sequence[str], page_from: int, page_to: int) -> str:
+    """The first line of the text of a passage."""
+    company = tags.company
+    parts = (
+        f"{company.name} ({company.ticker})" if company else tags.ticker,
+        tags.title,
+        tags.shared["report_date"],
+        tags.shared["doc_kind"],
+        " > ".join(section_path),
+        f"page {page_from}" if page_to == page_from else f"pages {page_from}-{page_to}",
+    )
+    return " | ".join(filter(None, parts))
 
 
 def _tickers(ticker: str | None, company_keys: Sequence[str]) -> list[str]:
@@ -1018,6 +1117,27 @@ async def _add_summaries(job_id: str, counts: dict[str, int]) -> None:
     """Write the summary of each live report that has none, after a change of the summariser or
     of its checks. No parser is called, and no other text of the report is written again."""
     counts.update(summarised=0, rejected=0, failed=0)
+    await _add_to_live(job_id, counts, Loader.add_summary, lambda row: not row.summary_passage_id)
+
+
+async def _read_pages(job_id: str, counts: dict[str, int]) -> None:
+    """Read the first pages of each live report that this version of the prompt did not read."""
+    counts.update(read=0, failed=0)
+    now = prompt_version()
+
+    def is_due(row: CatalogDocument) -> bool:
+        return row.first_pages is None or row.first_pages.prompt_version != now
+
+    await _add_to_live(job_id, counts, Loader.read_again, is_due)
+
+
+async def _add_to_live(
+    job_id: str,
+    counts: dict[str, int],
+    work: Callable[[Loader, Source, CatalogDocument], Awaitable[str]],
+    is_due: Callable[[CatalogDocument], bool],
+) -> None:
+    """Do `work` on each live report that is due, and count its outcomes."""
     companies = await ports().files.get("facts", "companies.jsonl")
     await snapshot.startup()  # `find_companies` reads the lists that the snapshot holds
     try:
@@ -1029,13 +1149,13 @@ async def _add_summaries(job_id: str, counts: dict[str, int]) -> None:
         async def one(row: CatalogDocument) -> None:
             async with gate:
                 try:
-                    outcome = await loader.add_summary(sources[row.document_id], row)
+                    outcome = await work(loader, sources[row.document_id], row)
                 except PortError:  # the other reports go on, and the next run does this one
                     outcome = "failed"
             counts[outcome] += 1
 
-        missing = [r for r in loader.catalogue if r.status == "live" and not r.summary_passage_id]
-        await asyncio.gather(*(one(row) for row in missing if row.document_id in sources))
+        due = [row for row in loader.catalogue if row.status == "live" and is_due(row)]
+        await asyncio.gather(*(one(row) for row in due if row.document_id in sources))
     finally:
         await snapshot.shutdown()
 
@@ -1064,6 +1184,7 @@ async def run(
     rebuild_index: bool = False,
     tag_again: bool = False,
     add_summaries: bool = False,
+    read_pages: bool = False,
 ) -> LoadJob:
     """One run of the tool, from its claim to its job file."""
     started = await claim_run("load")
@@ -1079,6 +1200,8 @@ async def run(
                 await _tag_again(started.job_id, counts)
             elif add_summaries:
                 await _add_summaries(started.job_id, counts)
+            elif read_pages:
+                await _read_pages(started.job_id, counts)
             else:
                 await _load_all(started.job_id, force, outcomes)
         except Exception:

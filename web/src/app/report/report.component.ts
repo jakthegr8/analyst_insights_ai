@@ -37,6 +37,7 @@ export class ReportComponent implements OnInit, OnDestroy {
 
   readonly factNames: Record<KeyFact['name'], string> = {
     rating: 'Rating',
+    previous_rating: 'Previous rating',
     price_target: 'Price target',
     previous_price_target: 'Previous price target',
     price: 'Price',

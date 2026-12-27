@@ -39,6 +39,13 @@ export class SearchComponent implements OnInit, OnDestroy {
     ficc: 'FICC',
   };
 
+  /** The filters that show only when a report has a value for them. */
+  readonly statedFields = [
+    { name: 'subject', values: 'subjects', label: 'Subject', all: 'All subjects' },
+    { name: 'frequency', values: 'frequencies', label: 'Frequency', all: 'All frequencies' },
+    { name: 'series', values: 'series', label: 'Series', all: 'All series' },
+  ] as const;
+
   /** What the filter fields hold. */
   filters: Filters = {};
   company: CompanyOption | null = null;

@@ -6,6 +6,9 @@ from pydantic import Field, StringConstraints
 
 from app.models.base import CompanyKey, Date, DateTime, DocumentId, Model, ResearchArea, Sha256
 
+ReportType = Literal[
+    "Initiating Coverage", "Industry Reports", "Top Picks", "Quarterly Results", "Flash Reports"
+]
 ReviewId = Annotated[str, StringConstraints(pattern=r"^rv_[0-9a-f]{32}$")]
 
 
@@ -114,6 +117,57 @@ class ReportBox(Model):
     differences: list[str]
 
 
+class _PageFacts(Model):
+    """What the first pages of a report state. Null: they do not state it."""
+
+    # First: a model writes the fields in this order, and the subject decides the rest.
+    subject: (
+        Literal["Company", "Sector", "Economy and markets", "Fund", "Securities offering"] | None
+    ) = None
+    headline: str | None = None
+    report_date: str | None = None  # a model can write a month alone: the check drops it
+    company_name: str | None = None
+    ticker: str | None = None
+    sector: str | None = None
+    analysts: list[str] = []
+    rating: str | None = None
+    previous_rating: str | None = None
+    price_target: float | None = None
+    previous_price_target: float | None = None
+    currency: str | None = None
+    frequency: Literal["Daily", "Weekly", "Monthly", "Quarterly", "Annual"] | None = None
+    series: str | None = None
+
+
+class StatedOnFirstPages(_PageFacts):
+    """The reply of the model."""
+
+    # The last four are none of the report types: a small model that has no name for such a report
+    # takes a type instead. An industry report is one whose subject is a sector: code sets it.
+    report_type: (
+        Literal[
+            "Initiating Coverage",
+            "Quarterly Results",
+            "Flash Reports",
+            "Top Picks",
+            "Company Profile",
+            "Short Report",
+            "Offering Document",
+            "Other",
+        ]
+        | None
+    ) = None
+
+
+class FirstPages(_PageFacts):
+    """The same after the checks of `app/loading/first_pages.py`, as the catalogue row holds it."""
+
+    prompt_version: str = Field(min_length=1)
+    report_type: ReportType | None = None
+    report_date: Date | None = None
+    facts_page: int | None = Field(default=None, ge=1, le=3)
+
+
 class CatalogDocument(Model):
     """One row of `facts/catalog/documents.jsonl`."""
 
@@ -141,6 +195,7 @@ class CatalogDocument(Model):
     # Not required: a row that was written before these two fields existed has neither.
     report_reason: str | None = None
     industry: str | None = None
+    first_pages: FirstPages | None = None  # the same: an older row does not have it
     language: str
     author_ids: list[str]
     page_count: int = Field(ge=1)
@@ -156,6 +211,7 @@ class ReviewItem(Model):
     opened_at: DateTime
     kind: Literal[
         "box_difference",
+        "date_difference",
         "duplicate_content",
         "company_not_found",
         "research_area_missing",

@@ -184,6 +184,52 @@
         }
       ]
     },
+    "first_pages": {
+      "description": "What the first three pages of one report version state. A model proposes the values. Code keeps a value only when the pages print it, or when it is a name of a closed list. A value that no page states is null.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt_version"],
+      "properties": {
+        "prompt_version": { "description": "The version of app/prompts/first_pages.md that read the pages. `--read-pages` reads a report again when it is another one.", "type": "string", "minLength": 1 },
+        "report_type": { "description": "`Initiating Coverage`: the first report of the publisher on a company. `Industry Reports`: a sector, or several companies of one. `Top Picks`: a list of the best ideas with their returns. `Quarterly Results`: the results of a quarter and the new guidance. `Flash Reports`: a short comment on one piece of news. Null for every other report.", "enum": ["Initiating Coverage", "Industry Reports", "Top Picks", "Quarterly Results", "Flash Reports", null] },
+        "headline": { "description": "The headline as printed.", "type": ["string", "null"] },
+        "report_date": { "description": "The date of the report as printed, with its day.", "oneOf": [{ "$ref": "input.schema.json#/$defs/date" }, { "type": "null" }] },
+        "company_name": { "description": "The one company that the report is about, as printed.", "type": ["string", "null"] },
+        "ticker": { "description": "Its ticker, with no exchange.", "type": ["string", "null"] },
+        "sector": { "description": "A sector of the company list.", "type": ["string", "null"] },
+        "analysts": { "description": "The authors, as printed.", "type": "array", "items": { "type": "string" } },
+        "rating": { "description": "The rating in the words of the publisher. It is no rating of the rating scale.", "type": ["string", "null"] },
+        "previous_rating": { "description": "The rating that `rating` replaced, when the pages state a change.", "type": ["string", "null"] },
+        "price_target": { "type": ["number", "null"] },
+        "previous_price_target": { "description": "The target that `price_target` replaced, when the pages state a change.", "type": ["number", "null"] },
+        "currency": { "description": "The currency of the targets, when the pages print its sign or its code. A bare `$` gives none.", "type": ["string", "null"] },
+        "facts_page": { "description": "The first page that prints the target, or the rating when there is no target. Null without both.", "type": ["integer", "null"], "minimum": 1, "maximum": 3 },
+        "subject": { "description": "What the report is about.", "enum": ["Company", "Sector", "Economy and markets", "Fund", "Securities offering", null] },
+        "frequency": { "description": "How often the publication comes out.", "enum": ["Daily", "Weekly", "Monthly", "Quarterly", "Annual", null] },
+        "series": { "description": "The name of the publication series, as printed.", "type": ["string", "null"] }
+      },
+      "examples": [
+        {
+          "prompt_version": "1",
+          "report_type": "Quarterly Results",
+          "headline": "Volume recovery supports a higher multiple",
+          "report_date": "2025-09-25",
+          "company_name": "Sample Rail Co.",
+          "ticker": "ZZRL",
+          "sector": "Transportation",
+          "analysts": ["Analyst A"],
+          "rating": "Buy",
+          "previous_rating": null,
+          "price_target": 36.0,
+          "previous_price_target": 34.0,
+          "currency": "USD",
+          "facts_page": 1,
+          "subject": "Company",
+          "frequency": null,
+          "series": "Rail Quick Take"
+        }
+      ]
+    },
     "catalog_document": {
       "description": "One row of facts/catalog/documents.jsonl: one document version. The catalogue is the source for report finding by attributes and for the status check.",
       "type": "object",
@@ -205,14 +251,15 @@
         "title": { "type": "string" },
         "doc_kind": { "type": "string" },
         "collection": { "enum": ["published"] },
-        "company_keys": { "description": "The companies that the report is about, from the publishing record or the first-page box.", "type": "array", "items": { "type": "string" } },
+        "company_keys": { "description": "The companies that the report is about, from the publishing record, the first-page box or the first pages.", "type": "array", "items": { "type": "string" } },
         "named_company_keys": { "description": "Every company key of a passage of this version: the companies of the report and every company that a passage names. The restricted screen of a lookup uses this field.", "type": "array", "items": { "type": "string" } },
         "tickers": { "type": "array", "items": { "type": "string" } },
         "research_area": { "description": "Null when no publishing record and no ticker gives it; then no role may read the report.", "oneOf": [{ "type": "null" }, { "$ref": "input.schema.json#/$defs/research_area" }] },
         "sector": { "type": ["string", "null"] },
         "region": { "type": ["string", "null"] },
-        "report_reason": { "description": "Why the report was published, from the publishing record. Null without one. A row that was written before this field existed does not have it, and is read as null.", "type": ["string", "null"] },
+        "report_reason": { "description": "Why the report was published, from the publishing record, else the `report_type` of `first_pages`. Null without both. A row that was written before this field existed does not have it, and is read as null.", "type": ["string", "null"] },
         "industry": { "description": "The industry of the report, from the publishing record. Null without one: a lookup then gives the industry of the coverage list for the company of the report. A row that was written before this field existed does not have it, and is read as null.", "type": ["string", "null"] },
+        "first_pages": { "description": "What the first pages state. Null when no model could read them. A row that was written before this field existed does not have it, and is read as null.", "oneOf": [{ "$ref": "#/$defs/first_pages" }, { "type": "null" }] },
         "language": { "type": "string" },
         "author_ids": { "type": "array", "items": { "type": "string" } },
         "page_count": { "type": "integer", "minimum": 1 },
@@ -263,7 +310,7 @@
         "review_id": { "description": "`rv_` and 32 random hex characters.", "type": "string", "pattern": "^rv_[0-9a-f]{32}$" },
         "opened_at": { "$ref": "input.schema.json#/$defs/date_time" },
         "kind": {
-          "enum": ["box_difference", "duplicate_content", "company_not_found", "research_area_missing", "no_text", "summary_rejected", "count_mismatch", "restricted_in_answer", "own_view_in_answer"]
+          "enum": ["box_difference", "date_difference", "duplicate_content", "company_not_found", "research_area_missing", "no_text", "summary_rejected", "count_mismatch", "restricted_in_answer", "own_view_in_answer"]
         },
         "document_id": { "type": ["string", "null"] },
         "version": { "type": ["integer", "null"] },

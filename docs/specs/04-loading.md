@@ -15,7 +15,7 @@ application. It uses the same interfaces.
 | 2 Queue | Hashes the PDF and its metadata and decides what it can without a parse (see "Loading a file again") | No |
 | 3 Sanitise | Rejects a file that is not a PDF, is encrypted, is over 50 MB or has over 300 pages | No |
 | 4 Parse | `Parser.parse`, or its stored result (see "The result of the parser is stored"). Removes page headers and footers. Stops a report with almost no text. Hashes the normalised text and decides the rest | Parser |
-| 5 Tag | Company, analysts, type, research area, sector, region, dates; the first-page box; the disclosure parts | No |
+| 5 Tag | Company, analysts, type, research area, sector, region, dates; the first-page box; the first pages; the disclosure parts | One, small |
 | 6 Split | Passages by section, tables whole, a header written by code. Each passage gets its companies and its view | No |
 | 7 Enrich | A description for each table and chart; one summary where the analyst wrote none | Yes |
 | 8 Embed and push | Embeds header plus search text; writes the passage file; upserts to the index | Embedding |
@@ -322,6 +322,139 @@ gives none.
   the currency of the amounts, and the ticker, exchange and sector of the company line
 - **AND** a heading that is no name of a rating gives no rating
 
+### Requirement: The first pages are read by a model and checked by code
+
+Most publishers print their facts in no box that a pattern can read. The loader SHALL send the text
+of the first three pages, with the page headers and the tables, to the small model of a load, once
+for each report. The instructions are the prompt `app/prompts/first_pages.md`. The reply is
+`first_pages` of [loading.schema.json](../../contracts/schemas/loading.schema.json). The parser
+gets no instruction: its stored result is read again with a new prompt at no parser cost.
+
+Code SHALL check each value and write null in the place of one that fails. The report itself is
+the evidence, so no value of the model alone is stored but a name of a closed list.
+
+| Value | Kept when |
+|---|---|
+| `headline`, `company_name`, `analysts`, `series` | The words stand in the text in this order. Case, line ends and marks do not count |
+| `rating`, `previous_rating` | As above, and it holds a word of a rating, such as "buy", "hold" or "outperform". "Unchanged" is none |
+| `ticker` | It stands in the text in capitals, and not as a part of a word |
+| `report_date` | The text prints the date with its day, not only after "as at", "as of", "ended" or "ending", and it is not after today. In a letter of a fund, not the last day of a month |
+| `price_target`, `previous_price_target` | The text prints the number. For the first, the word "target", "TP" or "PT" stands near it, and it is no target for several years |
+| `currency` | The text prints the code or its sign, such as `C$`. A bare `$` gives none |
+| `previous_rating`, `previous_price_target` | The new value is kept as well, and is another one |
+| `sector` | It is a sector of the company list |
+| `report_type`, `subject`, `frequency` | They are names of the closed lists of the schema |
+
+The five report types are `Initiating Coverage`, `Industry Reports`, `Top Picks`, `Quarterly
+Results` and `Flash Reports`. A report of another kind has none. The model gets a name for these
+kinds too, such as `Short Report` and `Company Profile`, and code writes null for them: with no name
+to choose, the small model took one of the five.
+
+The `subject` goes before the type, because the model reads it more surely. A report whose subject
+is a `Sector` is one of `Industry Reports`: the model is not asked for that type. A report on a
+`Fund` or on `Economy and markets` has no type. `Top Picks` may stand with each subject but `Fund`.
+A report on one of these three subjects, or of the type `Top Picks`, has no company, no ticker, no
+rating and no target of its own: the model can name one holding of a fund.
+
+The catalogue row holds all of it in `first_pages`. These fields of the row and of the passages
+take a value from there only when nothing before it states one:
+
+| Field | In this order |
+|---|---|
+| `report_reason` | The publishing record, `report_type` |
+| `title` | The publishing record, `headline`, the first title of the parser |
+| Company and ticker | The publishing record, the box, the first pages |
+| `sector` | The publishing record, the box, the company list, the first pages |
+| `author_ids` | The lead analyst of the record, and each analyst of the list whose name is printed |
+| `report_date` | The page header, the first pages, the publishing record |
+
+The company of the first pages is the one of the company list that `company_name` names, or the
+one with the `ticker` that the text of the report names as well: two companies of two countries
+can share a ticker. A company that is not on the list gives the report its ticker and no key.
+
+A record whose `published_at` is at midnight states a day and no time. When the report prints
+another day, `published_at` takes that day, and a review item of the kind `date_difference` is
+opened. A record with a time of the day keeps its time.
+
+A rating or a target of `first_pages` SHALL never reach `facts/report_box.jsonl`: that file is the
+history of the view of the firm, and an outside publisher has its own rating words.
+
+`shortcut: the check proves that a value is printed, not that it is the right one: a model can take
+the share price for the target. Compare a sample with the reports after a change of the prompt.`
+
+#### Scenario: Every value is printed
+
+- **WHEN** the first pages print each value of the reply
+- **THEN** the row holds them all, with the first page that prints the target
+
+#### Scenario: A value that the pages do not print
+
+- **WHEN** the reply holds a headline, an analyst, a ticker, a date or a number that is not in the
+  text
+- **THEN** that value is left out, and the others are kept
+
+#### Scenario: The end of a period
+
+- **WHEN** the reply gives June 30 as the date, and the text prints it only in "As at June 30, 2025"
+- **THEN** `report_date` is null, and the report keeps the date of its record
+
+#### Scenario: A letter of a fund that tells about one of its holdings
+
+- **WHEN** the reply gives the subject `Fund`, and a company with its ticker
+- **THEN** `first_pages` holds no company and no ticker
+
+#### Scenario: The type does not fit the subject
+
+- **WHEN** the reply gives the subject `Sector` and the type `Quarterly Results`
+- **THEN** the type is `Industry Reports`
+- **AND** with the subject `Fund` there is no type
+
+#### Scenario: A fair value
+
+- **WHEN** the text prints the number of the reply as the middle of a range, and no word for a target
+- **THEN** `price_target` is null
+
+#### Scenario: The publishing record states the value
+
+- **WHEN** the publishing record states a reason, a sector and a title
+- **THEN** the row holds those of the record, and `first_pages` holds what the report prints
+
+#### Scenario: The company of the first pages is on the company list
+
+- **WHEN** the record and the box name no company, and the first pages name one of the list
+- **THEN** the row and every passage hold its key and its ticker, and the header of a passage its
+  name
+
+#### Scenario: The company of the first pages is not on the company list
+
+- **WHEN** the first pages name a company that the list does not have
+- **THEN** the row holds its ticker and no company key, and no review item is opened
+
+#### Scenario: The record states another day than the report
+
+- **WHEN** the record states a day at midnight, and the report prints another day
+- **THEN** `report_date` and `published_at` hold the day of the report
+- **AND** a review item of the kind `date_difference` is opened
+
+#### Scenario: No model can read the first pages
+
+- **WHEN** the model is unavailable
+- **THEN** the report is loaded with `first_pages` null, and the outcome says `first_pages_missing`
+
+`python -m app.cli.load --read-pages` SHALL read the first pages of each live version that no model
+read, or that another version of the prompt read. It takes the stored result of the parser and
+writes the row, and in each passage the shared fields, the companies and the header. A passage
+whose header changed is embedded again. It calls no parser, and it writes no description and no
+summary. The version and the loader version stay the same, so the next load run finds the report
+`unchanged`. A report with no stored result of the parser, or with no reply of the model, stays as
+it is and is counted as failed.
+
+#### Scenario: The fields are added after the load
+
+- **WHEN** a live report has no `first_pages`, and an engineer runs `--read-pages`
+- **THEN** its row and its passages are as a new load writes them, under the same version
+- **AND** a second run has nothing to do
+
 ### Requirement: Passages follow the structure of the report
 
 The loader SHALL split by section, then by paragraph groups, into passages of 400 to 800 tokens
@@ -430,8 +563,8 @@ engineer removes the files under `parsed/` to read the reports with a new parser
 
 After the split, the loader SHALL set two fields of every passage by code. No model sets them.
 
-`company_keys` holds the companies of the report, from the publishing record or the first-page
-box, and every company that `find_companies` finds with a strong match in the `title` and the
+`company_keys` holds the companies of the report, from the publishing record, the first-page box
+or the first pages, and every company that `find_companies` finds with a strong match in the `title` and the
 `answer_text` of the passage, in its section headings and, for a table or a chart, in its title,
 its caption, its cells and its description. The catalogue row holds the companies of the report in
 `company_keys`. Its `named_company_keys` holds every company that `find_companies` finds in any
@@ -589,24 +722,31 @@ gets its summary.
 The loader SHALL write one passage file per document version, with every passage and its vector,
 and one catalogue row per version. The index can be built again from the passage files alone.
 
-The catalogue row holds two tags that only the publishing record states: `report_reason`, why
-the report was published, and `industry`. Both are null without a publishing record, and
-neither is read from the PDF. No passage holds them, so the index and the retrieval do not
-change, and a report that is loaded already needs no new load: when only these two change in its
-publishing record, the next load run writes them into the catalogue row, and the outcome is
-`unchanged`.
+The catalogue row holds three fields that no passage holds: `report_reason`, why the report was
+published, `industry` and `first_pages`. Only the publishing record states an industry. The index and
+the retrieval do not change with them, and a report that is loaded already needs no new load: when
+only the reason or the industry changes in its publishing record, the next load run writes them into
+the catalogue row, and the outcome is `unchanged`. A record with no reason leaves the one that the
+first pages gave.
+
 
 #### Scenario: A reason and an industry in the publishing record
 
 - **WHEN** the publishing record of a report states a reason and an industry
 - **THEN** the catalogue row holds both, and no passage of the report holds either
-- **AND** the row of a report with no publishing record holds null for both
+- **AND** the row of a report with no publishing record holds no industry, and the reason that the
+  first pages give
 
 #### Scenario: An industry is added to a live report
 
 - **WHEN** the publishing record of a live report gets an industry, and nothing else changes
 - **THEN** the outcome of the next load run is `unchanged`, and the catalogue row holds the industry
 - **AND** the version, the passages and the vectors stay as they were
+
+#### Scenario: A load run after the first pages gave the type
+
+- **WHEN** the publishing record states no reason, the first pages gave one, and the loader runs again
+- **THEN** the outcome is `unchanged`, and the catalogue row keeps that reason
 
 #### Scenario: The index is rebuilt
 

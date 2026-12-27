@@ -128,7 +128,7 @@ describe('SearchComponent', () => {
       '26 Sep 2025',
       'ZZRL: Target raised after the September traffic data',
       'Sample Rail Co.',
-      'Company report',
+      'Company report Target change',
       '3',
     ]);
     expect(rows[0].querySelector('a')!.getAttribute('href')).toContain('/reports/RPT000124');
@@ -208,11 +208,38 @@ describe('SearchComponent', () => {
     expect(options('filter-reason')).toEqual(['All reasons', 'Earnings update', 'Target change']);
   }));
 
+  it('By attributes: the subject, the frequency and the series', fakeAsync(() => {
+    open();
+    choose('filter-subject', 'Fund');
+    choose('filter-frequency', 'Monthly');
+    choose('filter-series', 'Morning Note');
+    page(fixture).click('search');
+    settle();
+    expect(lastQuery()).toEqual({
+      subject: 'Fund',
+      frequency: 'Monthly',
+      series: 'Morning Note',
+      page: 1,
+      page_size: 20,
+    });
+    expect(options('filter-subject')).toEqual(['All subjects', 'Company', 'Fund']);
+  }));
+
   it('A store with no report reason: no empty list', fakeAsync(() => {
     doubles.api.getReportFacets.and.returnValue(
-      of({ ...FACETS, report_reasons: [], industries: [] }),
+      of({
+        ...FACETS,
+        report_reasons: [],
+        industries: [],
+        subjects: [],
+        frequencies: [],
+        series: [],
+      }),
     );
     open();
+    for (const name of ['subject', 'frequency', 'series']) {
+      expect(page(fixture).has(`filter-${name}`)).toBeFalse();
+    }
     expect(page(fixture).has('filter-reason')).toBeFalse();
     expect(page(fixture).has('filter-industry')).toBeFalse();
     expect(page(fixture).has('filter-name')).toBeTrue();

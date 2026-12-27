@@ -48,6 +48,7 @@ MODELS: dict[str, dict[str, type[Model] | None]] = {
         "passage_file": loading.PassageFile,
         "box_reading": loading.BoxReading,
         "report_box": loading.ReportBox,
+        "first_pages": loading.FirstPages,
         "catalog_document": loading.CatalogDocument,
         "review_item": loading.ReviewItem,
         "review_closure": loading.ReviewClosure,

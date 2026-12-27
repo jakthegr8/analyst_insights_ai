@@ -61,9 +61,10 @@ a restricted company.
 | `company` | The company key is in the `company_keys` of the report |
 | `research_area` | The value equals that of the report |
 | `doc_kind`, `report_reason`, `sector`, `region` | The value equals that of the report, with letter case ignored |
+| `subject`, `frequency`, `series` | The value equals that of the `first_pages` of the report, with letter case ignored |
 | `industry` | The value equals the industry of the report, with letter case ignored |
-| `analyst` | The analyst key is in the `author_ids` of the report |
-| `name` | The words are in the title or in the `document_id`, which is the file name with no ending |
+| `analyst` | The analyst key is in the `author_ids` of the report, or the name is in the `analysts` of its `first_pages` |
+| `name` | The words are in the title, in the headline of the `first_pages` or in the `document_id`, which is the file name with no ending |
 | `published_from` | `published_at` is at or after 00:00:00 UTC of that date |
 | `published_to` | `published_at` is before 00:00:00 UTC of the day after that date |
 
@@ -74,7 +75,10 @@ The industry of a report is the `industry` of its catalogue row. A row with none
 industry that the coverage list gives for the first company of the report. So a report that was
 loaded with no publishing record, or before the field existed, has an industry with no new load.
 A report with no company and no stated industry has none. The reason of a report comes from the
-publishing record only: `report_reason` is null without one.
+publishing record, else from its first pages ([04-loading.md](04-loading.md)).
+
+An item of the list names the companies of the company list. A report on a company that the list
+does not have gives the name and the ticker as its first pages print them.
 
 `name` is compared with letter case ignored, with the ending `.pdf` dropped, and with an
 underscore, a hyphen and a run of spaces each read as one space. `Q3_Results.pdf` finds the
@@ -129,9 +133,10 @@ reports that pass.
 ### Requirement: The filter values come from the reports that can be listed
 
 `getReportFacets` SHALL return the research areas, report types, report reasons, sectors,
-industries, regions and analysts of the reports that `listReports` can list, each once, from A
+industries, subjects, frequencies, series, regions and analysts of the reports that `listReports` can list, each once, from A
 to Z. A store in which no report has a reason gives an empty list of reasons. An analyst is given with the key
-and the display name, in the order of the display names.
+and the display name, in the order of the display names. An author who is not on the list of
+analysts has the printed name for both.
 
 #### Scenario: A sector with restricted reports only
 
@@ -146,12 +151,21 @@ the fields of the catalogue row and these three parts.
 
 | Part | Rule |
 |---|---|
-| `key_facts` | The typed values of the report box of the live version, in the order rating, price target, previous price target, price, horizon, each with the page of the box. A field that the box does not have is left out. Code writes each `value`: the rating as its name in the rating scale, money with its currency. The previous price target is the price target of the report box before this one on the same company. A report box is a fact on its own company: the box of a report that names another, restricted company stays in the history and in the previous values, and only the box of a restricted company is left out |
+| `key_facts` | The typed values of the report box of the live version, in the order rating, previous rating, price target, previous price target, price, horizon, each with the page of the box. A value that the box does not have is that of the `first_pages`, with the page that prints it: the rating is then the word of the publisher. A field that the box does not have is left out. Code writes each `value`: the rating as its name in the rating scale, money with its currency. The previous price target is the price target of the report box before this one on the same company. A report box is a fact on its own company: the box of a report that names another, restricted company stays in the history and in the previous values, and only the box of a restricted company is left out. When the box of the report is left out, or has no company key, the values of the `first_pages` are left out too |
 | `summary` | The passage that `summary_passage_id` names: its `answer_text` and its pages, which are null for a generated summary. The source is `analyst` when `has_analyst_summary` is true, else `generated`. Null without a stored summary. `has_summary` is true when `summary` is not null |
 | `newer_report` | The newest report that `listReports` can list, on the first company of this report, with a later `published_at`. Null when there is none |
 | `mentioned_companies` | The companies of `named_company_keys` that are not in `company_keys`: the other companies that the report names. A report that names a restricted company is a restricted report, so this list never holds one |
 
-The reply gives `report_reason` and `industry` by the rules of `listReports`.
+The reply gives `report_reason` and `industry` by the rules of `listReports`. From the
+`first_pages` it gives `subject`, `frequency` and `series`, the `headline` when the title does not
+hold it, the authors who are not on the list of analysts, and in `stated_company` the company when
+it is not on the company list.
+
+#### Scenario: What the first pages state
+
+- **WHEN** the row of a report with no box and no company of the list has `first_pages`
+- **THEN** the reply gives the headline, the company as printed, the ratings and the targets
+- **AND** a report with a box keeps the values of the box
 
 `getReport` SHALL keep a summary that it has read in the memory of the process, so the passage
 file of a report version is read once and not at every request. The key of a kept summary is the

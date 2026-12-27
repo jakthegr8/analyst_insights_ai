@@ -17,9 +17,14 @@
     <header class="band panel" data-testid="report-header">
       <div class="heading">{{ report.doc_kind }}</div>
       <h1 class="title" data-testid="report-title">{{ report.title }}</h1>
+      @if (report.headline) {
+        <p class="headline" data-testid="report-headline">{{ report.headline }}</p>
+      }
       <p class="facts">
         @if (report.company; as company) {
           <span>{{ company.name }} ({{ company.ticker }})</span>
+        } @else if (report.stated_company) {
+          <span data-testid="stated-company">{{ report.stated_company }}</span>
         }
         <span data-testid="report-date">{{ report.published_at | aiaUtc }}</span>
         <span>{{ report.page_count }} {{ report.page_count === 1 ? 'page' : 'pages' }}</span>
@@ -37,6 +42,25 @@
           <span>
             <span class="visually-hidden">Report reason: </span>
             <span data-testid="report-reason">{{ report.report_reason }}</span>
+          </span>
+        }
+        <!-- "Company" says no more than the name of the company does. -->
+        @if (report.subject && report.subject !== 'Company') {
+          <span>
+            <span class="visually-hidden">Subject: </span>
+            <span data-testid="report-subject">{{ report.subject }}</span>
+          </span>
+        }
+        @if (report.series) {
+          <span>
+            <span class="visually-hidden">Series: </span>
+            <span data-testid="report-series">{{ report.series }}</span>
+          </span>
+        }
+        @if (report.frequency) {
+          <span>
+            <span class="visually-hidden">Frequency: </span>
+            <span data-testid="report-frequency">{{ report.frequency }}</span>
           </span>
         }
         @for (analyst of report.analysts; track analyst.analyst_key) {

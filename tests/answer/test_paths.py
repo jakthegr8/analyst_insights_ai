@@ -948,14 +948,21 @@ async def test_the_report_that_a_question_names_by_its_place(
     assert result.shown.source_line.startswith("Read one" if len(reports) == 1 else "Read 2")
 
 
-async def _initiation(desk: Desk, document_id: str) -> None:
+async def _initiation(desk: Desk, document_id: str, **values: str) -> None:
+    values = values or {"title": "ZZRL: Initiation"}
     await desk.change(
         "catalog/documents.jsonl",
-        lambda rows: [
-            row | ({"title": "ZZRL: Initiation"} if row["document_id"] == document_id else {})
-            for row in rows
-        ],
+        lambda rows: [row | (values if row["document_id"] == document_id else {}) for row in rows],
     )
+
+
+async def test_an_initiation_by_its_type(desk: Desk) -> None:
+    """Scenario: The report type says that a report is the initiation."""
+    await _initiation(desk, "RPT000125", report_reason="Initiating Coverage")
+    desk.route("report_question", RAIL)
+    desk.write()
+    result = await desk.ask("What did the initiation report on ZZRL say?")
+    assert {passage["document_id"] for passage in result.outcome.passages} == {"RPT000125"}
 
 
 async def test_a_summary_of_the_newest_report(desk: Desk) -> None:

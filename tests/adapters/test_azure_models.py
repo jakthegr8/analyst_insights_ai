@@ -21,7 +21,7 @@ from app import prompts
 from app.adapters import azure_models
 from app.adapters._azure import Reply
 from app.adapters.azure_models import AzureModels, read_items, service_schema
-from app.loading import enrich
+from app.loading import enrich, first_pages
 from app.models.answer import Claim, Plan, RouterOutput
 from app.suggestions import engine
 from contracts.ports import PersonalDataSpan, Role, Unavailable, Usage
@@ -56,6 +56,7 @@ SCHEMAS = {
     "writer": Claim.model_json_schema(),
     "suggester": engine._Reply.model_json_schema(),
     "describer": enrich._REPLY,
+    "first pages": first_pages._REPLY,
     "support": azure_models._SUPPORT,
     "router file": ANSWER["router_output"],
     "planner file": ANSWER["plan"],

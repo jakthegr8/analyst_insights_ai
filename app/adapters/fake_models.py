@@ -12,12 +12,12 @@ may hold more:
     planner     question, companies: [{company_key}]
     writer      passages: [{passage_id, answer_text, view}], best first
     suggester   companies: [{name}], passages: [{passage_id}]
-    describer   a table: rows, header_rows. A chart: caption
+    describer   a table: rows, header_rows. A chart: caption. The first pages: sectors, text
     summariser  text
 
 The replies are `router_output`, `plan` and `claim` of contracts/schemas/answer.schema.json,
 `{"candidates": [suggestion_candidate]}` for the suggester, and `{"text": "..."}` for the
-describer and the summariser.
+describer and the summariser. For the first pages of a report the describer states nothing.
 
 For tests: `calls` holds each call as (role or call name, user prompt or text), in order.
 `unavailable` takes the same names. `canned[role]` is the list of the canned rows of a role.
@@ -158,6 +158,8 @@ def _suggester(prompt: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _describer(prompt: Mapping[str, Any]) -> dict[str, Any]:
+    if "sectors" in prompt:  # the first pages of a report: the fake states nothing
+        return {}
     rows = prompt.get("rows")
     if not rows:
         return {"text": prompt["caption"]}

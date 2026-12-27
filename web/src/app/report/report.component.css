@@ -3,6 +3,11 @@
   margin-bottom: 12px;
 }
 
+.headline {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
 .facts {
   display: flex;
   flex-wrap: wrap;

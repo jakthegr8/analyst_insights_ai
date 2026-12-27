@@ -118,13 +118,15 @@ cached part of the input ([specs/02-interfaces-and-fakes.md](specs/02-interfaces
 | `writer` | `passages`: a list of `{passage_id, answer_text, view, section}`, best first, and `already_said`: the sentences that code released before | Items: `claim` of the same file |
 | `suggester` | `companies`: a list of `{name}`, `passages`: a list of `{passage_id}` | `{"candidates": [suggestion_candidate]}` |
 | `describer` | For a table: `rows`, `header_rows`. For a chart: `caption` | `{"text": "..."}` |
+| `describer`, with the prompt `first_pages` | `sectors`: the names of the company list, and `text` | `first_pages` of [loading.schema.json](../contracts/schemas/loading.schema.json), without `prompt_version` and `facts_page`. Its `report_type` has other names too: `StatedOnFirstPages` in `app/models/loading.py` |
 | `summariser` | `text` | `{"text": "..."}` |
 
 One file per prompt: `app/prompts/<name>.md`. Its first line is `version: <version>`, and the
 text of the system prompt follows a blank line. `app/prompts/__init__.py` (S5) gives
 `versions()` and `system_prompt(name)`, and reads every file of the folder. S5 writes the files
 of the router, the planner and the writer, S3 those of the describer and the summariser, S6
-that of the suggester. S5 also writes two files that are no role of the table: `router_report.md`,
+that of the suggester. `first_pages.md` is a second prompt of the describer. S5 also writes two
+files that are no role of the table: `router_report.md`,
 which follows the router prompt when the question has a scope, and `support.md`, with which the
 Azure adapter makes the support check.
 

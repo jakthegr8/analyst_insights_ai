@@ -1267,7 +1267,7 @@ A question on one company may name its reports by their place: "the newest repor
 report", "the previous report", "the initiation". Code SHALL find them in the catalogue, by the
 publication time, among the live reports on that company that the user may read. Of two reports of
 one time, the newest is the one that `listReports` gives first. An initiation is the first report
-with that word in its title. No search can find them: it ranks by the words, and an older report
+with the `report_reason` `Initiating Coverage` or with that word in its title. No search can find them: it ranks by the words, and an older report
 on the subject comes before the newest one.
 
 | The question | Evidence |
@@ -1301,6 +1301,12 @@ that names none.
 - **WHEN** a user asks "what changed in the view on ZZRL between the initiation and the newest report?"
 - **THEN** the writer gets the passages of these two reports and of no other
 - **AND** the first line of the answer gives the dates of both
+
+#### Scenario: The report type says that a report is the initiation
+
+- **WHEN** a user asks about the initiation, and a report has the type `Initiating Coverage` and no
+  such word in its title
+- **THEN** the writer gets the passages of that report only
 
 #### Scenario: The named report does not hold the answer
 

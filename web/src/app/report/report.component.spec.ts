@@ -120,6 +120,31 @@ describe('ReportComponent', () => {
     }
   });
 
+  it('What the first pages state: the headline, a company that is on no list, and the series', () => {
+    open({
+      headline: 'A strong quarter',
+      company: null,
+      stated_company: 'Sample Quarry Inc. (ZZQQ)',
+      subject: 'Fund',
+      frequency: 'Monthly',
+      series: 'Morning Note',
+      key_facts: [{ name: 'previous_rating', value: 'Hold', page: 1 }],
+    });
+    const texts = {
+      'report-headline': 'A strong quarter',
+      'stated-company': 'Sample Quarry Inc. (ZZQQ)',
+      'report-subject': 'Fund',
+      'report-frequency': 'Monthly',
+      'report-series': 'Morning Note',
+    };
+    for (const [id, text] of Object.entries(texts)) expect(page(fixture).text(id)).toBe(text);
+    expect(page(fixture).text('key-fact')).toContain('Previous rating');
+
+    // A report on a company of the list, with none of them: no empty place.
+    open();
+    for (const id of Object.keys(texts)) expect(page(fixture).has(id)).withContext(id).toBeFalse();
+  });
+
   it('Read aloud: the stored summary is read with its kind first', () => {
     const spoken = () => part(StubReadAloudComponent).text;
     open();

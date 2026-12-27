@@ -949,6 +949,10 @@ def _reports_by(
     return list({row.author_ids[0]: row for row in rows}.values())
 
 
+def _is_initiation(row: CatalogDocument) -> bool:
+    return row.report_reason == "Initiating Coverage" or bool(_INITIATION.search(row.title))
+
+
 def _reports_meant(a: Answer, publishers: Collection[str]) -> list[CatalogDocument]:
     """The reports on the one company of the question that it names by their place: its initiation,
     the report before the newest, the newest. In this order, and none when one is not loaded.
@@ -964,8 +968,8 @@ def _reports_meant(a: Answer, publishers: Collection[str]) -> list[CatalogDocume
     if a.shown.path in ("D", "E"):  # a closed report has no summary: the newest one that opens
         rows = [row for row in rows if a.reader.can_open(row.document_id)] or rows
     wanted = []
-    if first:  # the title says it: a loaded report has no other mark of it
-        wanted.append([row for row in rows if _INITIATION.search(row.title)][:1])
+    if first:  # the report type says it, or the title
+        wanted.append([row for row in rows if _is_initiation(row)][:1])
     if before:
         wanted.append(rows[-2:-1])
     # "What has changed since the initiation?" is up to the newest report.

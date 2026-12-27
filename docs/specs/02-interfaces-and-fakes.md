@@ -123,7 +123,7 @@ whose `match` text is part of the user prompt. Without one, each call follows it
 | `count_tokens` | The number of words times 1.3, rounded up |
 | `structured`, router | Type `report_question`; the companies that code found with a strong match; the question as `standalone_question` |
 | `structured`, planner | One search step per company of the question |
-| `structured`, describer | "Table with R rows and C columns:" and the header cells; for a chart, its caption |
+| `structured`, describer | "Table with R rows and C columns:" and the header cells; for a chart, its caption; for the first pages of a report, nothing |
 | `structured`, summariser | The first sentences of the document, up to 500 tokens |
 | `structured`, suggester | One candidate per kind, from four fixed sentence forms filled with the first company |
 | `stream_items`, writer | One claim per passage, best first: the first sentence of the passage's `answer_text`, with that passage as its evidence, and the view of the passage (`firm` for a passage with the view `mixed`) |

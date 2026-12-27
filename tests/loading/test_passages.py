@@ -513,7 +513,7 @@ async def test_a_missing_summary_is_added_later(world: World) -> None:
 async def test_a_text_of_a_model_is_cut_to_its_limit(world: World) -> None:
     await world.only("RPT000125")
     reply = {"text": "The chart shows carloads. " * 100}
-    world.models.canned["describer"] = [{"match": "Figure 1", "reply": reply}]
+    world.models.canned["describer"] = [{"match": '"caption": "Figure 1', "reply": reply}]
     await world.run()
     (chart,) = by_type(await world.passages("RPT000125"), "chart")
     assert 100 < tokens(chart["text"].splitlines()[1]) <= 150
@@ -524,7 +524,7 @@ async def test_the_models_are_unavailable(world: World) -> None:
     world.models.unavailable = frozenset({"describer", "summariser"})
     outcome = (await world.run())["RPT000124"]
     assert outcome.outcome == "loaded"
-    assert outcome.error == "descriptions_missing: 2; summary_missing"
+    assert outcome.error == "first_pages_missing; descriptions_missing: 2; summary_missing"
     table = by_type(await world.passages("RPT000124"), "table")[1]
     assert table["text"].splitlines()[1:] == [
         "Table 1: Estimates after the September data",

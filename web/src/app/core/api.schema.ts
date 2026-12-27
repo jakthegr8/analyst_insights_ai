@@ -451,6 +451,9 @@ export interface components {
             region: string | null;
             report_reason: string | null;
             industry: string | null;
+            subject: string | null;
+            frequency: string | null;
+            series: string | null;
             page_count: number;
             has_summary: boolean;
         };
@@ -466,6 +469,9 @@ export interface components {
             report_reasons: string[];
             sectors: string[];
             industries: string[];
+            subjects: string[];
+            frequencies: string[];
+            series: string[];
             regions: string[];
             analysts: components["schemas"]["AnalystOption"][];
         };
@@ -474,7 +480,7 @@ export interface components {
             name: string;
         };
         KeyFact: {
-            name: "rating" | "price_target" | "previous_price_target" | "price" | "horizon";
+            name: "rating" | "previous_rating" | "price_target" | "previous_price_target" | "price" | "horizon";
             value: string;
             page: number;
         };
@@ -482,15 +488,20 @@ export interface components {
             document_id: string;
             version: number;
             title: string;
+            headline: string | null;
             doc_kind: string;
             published_at: string;
             report_date: string;
             company: null | components["schemas"]["CompanyOption"];
+            stated_company: string | null;
             mentioned_companies: components["schemas"]["CompanyOption"][];
             sector: string | null;
             region: string | null;
             report_reason: string | null;
             industry: string | null;
+            subject: string | null;
+            frequency: string | null;
+            series: string | null;
             analysts: components["schemas"]["AnalystOption"][];
             page_count: number;
             has_summary: boolean;
@@ -1262,6 +1273,9 @@ export interface operations {
                 report_reason?: string;
                 sector?: string;
                 industry?: string;
+                subject?: string;
+                frequency?: string;
+                series?: string;
                 region?: string;
                 analyst?: string;
                 name?: string;

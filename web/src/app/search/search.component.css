@@ -2,8 +2,19 @@
   flex-basis: 260px;
 }
 
+/* A field that is alone on the last row keeps the size of a field. */
+@media (min-width: 768px) {
+  .field:not(.wide) {
+    max-width: 240px;
+  }
+}
+
 .date {
   white-space: nowrap;
+}
+
+.reason {
+  color: var(--aia-muted);
 }
 
 .hits {

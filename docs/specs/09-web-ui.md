@@ -640,7 +640,9 @@ A question with a report scope is sent with `scope.document_id`.
 
 The screen SHALL load `getReport` and show the header, the summary panel, the "Ask about this
 report" panel, the key facts table and the report viewer. A tag of the header that does not say
-what it is has a name for a screen reader: "Industry", "Region", "Report reason" and "Analyst".
+what it is has a name for a screen reader: "Industry", "Region", "Report reason", "Subject",
+"Series", "Frequency" and "Analyst". The headline that the report prints stands under the title.
+The subject `Company` is not shown: the name of the company says it.
 
 The screen SHALL ask for the file with `getReportFile` at the same moment as `getReport`, so the
 file loads while the screen waits for the report. The viewer takes that request once, for its
@@ -775,6 +777,12 @@ user leaves the screen.
 - **WHEN** `getReport` gives a `report_reason`, an `industry` and `mentioned_companies`
 - **THEN** the header shows the reason and the industry, and the line "Also names" with each
   company
+- **AND** a report with none of them shows no empty place for them
+
+#### Scenario: What the first pages state
+
+- **WHEN** `getReport` gives a `headline`, a `stated_company`, a subject, a series and a frequency
+- **THEN** the header shows them, and the key facts show the previous rating
 - **AND** a report with none of them shows no empty place for them
 
 #### Scenario: A report with no stored summary
@@ -964,10 +972,16 @@ the scroll position, drop such a value and show that text when users report one 
   and searches
 - **THEN** the screen calls `listReports` with `name`, `report_reason` and `industry`
 
+#### Scenario: By attributes: the subject, the frequency and the series
+
+- **WHEN** the user chooses a subject, a frequency and a series, and searches
+- **THEN** the screen calls `listReports` with the three
+- **AND** a row of the table shows the reason of the report under its type
+
 #### Scenario: A store with no report reason: no empty list
 
-- **WHEN** `getReportFacets` gives no reason and no industry
-- **THEN** the screen shows no list for the reason and none for the industry
+- **WHEN** `getReportFacets` gives no reason, no industry, no subject, no frequency and no series
+- **THEN** the screen shows no list for any of them
 - **AND** the field for the title or the file name stays
 
 #### Scenario: Recent topics: kept, offered and cleared

@@ -113,6 +113,24 @@
           </select>
         </div>
       }
+      @for (field of statedFields; track field.name) {
+        @if (facets?.[field.values]?.length) {
+          <div class="field">
+            <label [for]="'filter-' + field.name">{{ field.label }}</label>
+            <select
+              [id]="'filter-' + field.name"
+              [name]="field.name"
+              [attr.data-testid]="'filter-' + field.name"
+              [(ngModel)]="filters[field.name]"
+            >
+              <option [ngValue]="undefined">{{ field.all }}</option>
+              @for (value of facets?.[field.values]; track value) {
+                <option [ngValue]="value">{{ value }}</option>
+              }
+            </select>
+          </div>
+        }
+      }
       <div class="field">
         <label for="filter-region">Region</label>
         <select
@@ -208,7 +226,12 @@
                     <a [routerLink]="['/reports', report.document_id]">{{ report.title }}</a>
                   </th>
                   <td>{{ report.company_names.join(', ') }}</td>
-                  <td>{{ report.doc_kind }}</td>
+                  <td>
+                    {{ report.doc_kind }}
+                    @if (report.report_reason) {
+                      <div class="reason" data-testid="row-reason">{{ report.report_reason }}</div>
+                    }
+                  </td>
                   <td>{{ report.page_count }}</td>
                 </tr>
               }
