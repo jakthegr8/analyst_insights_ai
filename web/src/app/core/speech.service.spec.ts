@@ -31,6 +31,8 @@ class FakeRecognition {
 
   lang = '';
   processLocally = false;
+  continuous = false;
+  stopped = false;
   started = false;
   aborted = false;
   onresult: ((event: { resultIndex: number; results: Result[] }) => void) | null = null;
@@ -43,6 +45,10 @@ class FakeRecognition {
 
   start(): void {
     this.started = true;
+  }
+
+  stop(): void {
+    this.stopped = true;
   }
 
   abort(): void {
@@ -84,9 +90,9 @@ describe('SpeechService', () => {
   let voices: SpeechSynthesisVoice[];
 
   /** What a subscriber of `listen` gets. */
-  function listen(service: SpeechService) {
-    const got = { words: [] as string[], problem: '', ended: false };
-    const hearing = service.listen().subscribe({
+  function listen(service: SpeechService, held = false) {
+    const got = { words: [] as string[], problem: '', ended: false, writing: 0 };
+    const hearing = service.listen(() => (got.writing += 1), held).subscribe({
       next: (words) => got.words.push(words),
       error: (problem: string) => (got.problem = problem),
       complete: () => (got.ended = true),
@@ -221,6 +227,24 @@ describe('SpeechService', () => {
     expect(FakeRecognition.last!.aborted).toBeTrue();
   });
 
+  it('A held button: the browser listens until the end, and gives all phrases at once', async () => {
+    const service = TestBed.inject(SpeechService);
+    const { got } = listen(service, true);
+    expect(service.finish()).withContext('nothing listens yet').toBeFalse();
+    await settle();
+    const recognition = FakeRecognition.last!;
+    expect(recognition.continuous).toBeTrue();
+    recognition.hear(['rating on', true]);
+    recognition.hear(['z z r l', true]);
+    expect(got.words).toEqual([]);
+    expect(service.finish()).toBeTrue();
+    expect([recognition.stopped, recognition.aborted, got.writing]).toEqual([true, false, 1]);
+    // The end is asked for once: a next press that does not listen yet has nothing to end.
+    expect(service.finish()).toBeFalse();
+    recognition.onend?.();
+    expect([got.words, got.ended]).toEqual([['rating on ZZRL'], true]);
+  });
+
   it('A browser with no speech recognition: it cannot listen', () => {
     const service = TestBed.inject(SpeechService);
     browser['SpeechRecognition'] = browser['webkitSpeechRecognition'] = undefined;
@@ -345,6 +369,26 @@ describe('SpeechService', () => {
     expect([got.words, got.ended]).toEqual([['Rating on ZZRL'], true]);
     expect(stream.getTracks()[0].readyState).toBe('ended');
     expect(FakeRecognition.last).toBeNull();
+  });
+
+  it('Silence ends a recording, and does not end one that a held button records', async () => {
+    session.state.speech = true;
+    const stream = microphone(false);
+    // The end of one recording turns its own stream off.
+    const getUserMedia = navigator.mediaDevices.getUserMedia as jasmine.Spy;
+    getUserMedia.and.callFake(() => Promise.resolve(stream.clone()));
+    const now = spyOn(performance, 'now').and.returnValue(1000);
+    const service = TestBed.inject(SpeechService);
+    const [click, press] = [listen(service), listen(service, true)];
+    await wait(200);
+    now.and.returnValue(10_000);
+    await wait(200);
+    expect([click.got.ended, press.got.ended, press.got.writing]).toEqual([true, false, 0]);
+    // The longest recording ends in both cases.
+    api.transcribe.and.returnValue(of({ text: '' }));
+    now.and.returnValue(32_000);
+    await wait(300);
+    expect([press.got.ended, press.got.writing]).toEqual([true, 1]);
   });
 
   it('A user who leaves while it records: nothing is sent, and the microphone is off', async () => {

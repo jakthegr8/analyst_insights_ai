@@ -424,17 +424,21 @@ citation numbers, and the source list. It SHALL then call `recordCopy`.
 
 ### Requirement: A question can be spoken, and an answer read aloud
 
-The question box and the topic field SHALL have a microphone control. It listens for one phrase
-and puts the words in the field. It never sends them: the user reads the words first, because a
-recogniser can write a ticker wrongly. Each answered turn and the stored summary of a report
+The question box and the topic field SHALL have a microphone control. It listens only while the
+user holds it, and puts the words in the field when the user lets go. A click never leaves it on:
+a press shorter than 0.3 seconds writes nothing, and the note "Keep it pressed while you speak."
+shows. It never sends the words: the user reads them first, because a recogniser can write a
+ticker wrongly. A tool that cannot hold a button, such as a screen reader, sends a click with no
+pointer: the control then listens for one phrase, and a second click stops it. Each answered turn and the stored summary of a report
 SHALL have a "Read aloud" control, which reads the label and then the released sentences, with
 no citation numbers, and which stops the reading on a second use.
 
 The speech service of the server SHALL do both when it has one (`speech` of the session): one
 voice for every user, `azure_speech_voice`, and a recogniser that is given the names and tickers
-of the company list. The browser records one phrase and sends it (`transcribe`). The recording
-ends by itself 1.5 seconds after the last word, after 8 seconds with no speech, or after 30
-seconds, and with the control "Stop listening", which keeps the words. While the server writes,
+of the company list. The browser records the words and sends them (`transcribe`). The recording
+ends when the user lets go, or after 30 seconds. Silence does not end it. One that a click with no
+pointer started ends 1.5 seconds after the last word, after 8 seconds with no speech, after 30
+seconds, or with the control "Stop listening", which keeps the words. While the server writes,
 the note reads "Writing…". The text of an answer goes to the server and back as sound
 (`readAloud`), in pieces: the first sentence alone, then whole sentences of 300 characters or more,
 so that the voice starts at once. Neither the sound nor the text is stored or logged. Both count for the cost cap of
@@ -443,8 +447,8 @@ file of 16,000 samples a second. When the server does not answer in 15 seconds, 
 browser does that part for one minute, reading or listening, and then the server is asked again. A
 microphone that got no answer does not stop the voice of the server.
 
-`shortcut: a level of sound decides that the speaker has ended. In a loud room the recording ends
-with the control, or after 30 seconds.`
+`shortcut: a level of sound decides that the speaker has ended, where no button is held. In a loud
+room the recording ends with the control, or after 30 seconds.`
 
 With no speech service at the server, the rules of the browser hold. The microphone SHALL then use
 the language pack of the device when the browser has one: the sound
@@ -471,6 +475,14 @@ level from the microphone when a real meter is wanted.`
 
 `shortcut: the language is en-US only. Add a choice of language when a user asks questions in
 another one.`
+
+#### Scenario: The microphone listens while it is held
+
+- **WHEN** the user holds the microphone, says two phrases with a silence between them, and lets go
+- **THEN** it listens until the user lets go, on the control or beside it, and the field gets all
+  the words
+- **AND** a change to another window ends the press too
+- **AND** a next press does not drop words of the last press that are still being written
 
 #### Scenario: The server writes the question down
 
@@ -565,6 +577,41 @@ another one.`
 
 - **WHEN** the device has network voices only
 - **THEN** nothing is read, and the control shows "This device has no voice to read with."
+
+### Requirement: The keys of the voice
+
+The Space key SHALL hold the microphone of the screen, from anywhere on it: the microphone listens
+while the key is down. Enter does the same while the microphone has the focus. The R key SHALL
+press "Read aloud". On a screen with more than one such control, R puts a number on each, from the
+top of the page down, and the screen asks "Read which one? Press 1 to 3." The number then presses
+its control, so the number of a text that is being read stops it. With ten texts or more, a first
+digit waits one second for a second one. Escape takes the question back.
+
+A key SHALL stay with the field that it types in and with the control that it works: Space on
+another button presses that button, and R in a field is a letter. The empty field of the microphone
+is the one exception: no question starts with a space, so Space listens there. The keys do nothing
+with Ctrl, Alt or Command, and under the full window of a report.
+
+Escape in the question box SHALL lead the focus to the main region of the screen, where the keys
+work. A question that was spoken does so by itself when the user sends it. After a typed question
+the focus stays in the box.
+
+#### Scenario: Space in the empty question box
+
+- **WHEN** the focus is in the empty question box, and the user holds Space
+- **THEN** the microphone listens until the key is up, and no space is typed
+- **AND** with text in the box, Space types a space
+
+#### Scenario: R on a screen with one answer
+
+- **WHEN** the screen has one "Read aloud" control, and the user presses R outside a field
+- **THEN** the text is read, and a second R stops it
+
+#### Scenario: R on a screen with more than one answer
+
+- **WHEN** the screen has two answers, and the user presses R and then 2
+- **THEN** the controls read "1 · Read aloud" and "2 · Read aloud", and the second answer is read
+- **AND** a "Read aloud" control in a hidden part of the screen has no number
 
 ### Requirement: Feedback is one click and an optional reason
 
@@ -1655,7 +1702,7 @@ this table know that there are two views. All paths are under `web/src/app/`.
 |---|---|
 | The classic view | `ask/`. In `core/shell/`: the tabs, which are the `nav` with `links` |
 | The chat view | `chat/` and `core/chat-frame/`. In `core/shell/`: the element `aia-chat-frame` around `main`, and `full`. In `shared/answer/`: the content and the class `free` of `aia-turn`. In `core/turn-runner.service.ts`: `running` and `ended` |
-| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/kept.ts`, `core/credit.ts`, `core/credit.component.ts`, the header and the footer of the shell, and every other screen and shared part |
+| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/kept.ts`, `core/credit.ts`, `core/credit.component.ts`, `core/read-keys.component.ts`, the header and the footer of the shell, and every other screen and shared part |
 | Both views exist | `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route), `core/core.module.ts`, `core/shell/` (`frame` and the switch) and `report/report.component.ts` (the ask route of the view) |
 
 To remove the chat view:

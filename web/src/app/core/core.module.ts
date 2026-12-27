@@ -10,6 +10,7 @@ import { ChatFrameComponent } from './chat-frame/chat-frame.component';
 import { CreditComponent } from './credit.component';
 import { DeleteConversationModule } from './delete-conversation.component';
 import { PagerModule } from './pager.component';
+import { ReadKeysComponent } from './read-keys.component';
 import { SessionInterceptor } from './session.interceptor';
 import { ShellComponent } from './shell/shell.component';
 import { ViewSwitchComponent } from './view-switch.component';
@@ -19,7 +20,13 @@ import { ViewSwitchComponent } from './view-switch.component';
  * once (interceptors, loader). The root module imports it; no feature module does.
  */
 @NgModule({
-  declarations: [ShellComponent, ChatFrameComponent, ViewSwitchComponent, CreditComponent],
+  declarations: [
+    ShellComponent,
+    ChatFrameComponent,
+    ViewSwitchComponent,
+    CreditComponent,
+    ReadKeysComponent,
+  ],
   imports: [
     CommonModule,
     RouterModule,

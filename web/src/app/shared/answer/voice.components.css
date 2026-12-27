@@ -23,6 +23,11 @@
   color: var(--aia-paper);
 }
 
+/* The key R asks for a number: each button shows its own (core/read-keys.component.ts). */
+.voice[data-key]::before {
+  content: attr(data-key) ' · ';
+}
+
 .icon {
   width: 48px;
   padding: 0;

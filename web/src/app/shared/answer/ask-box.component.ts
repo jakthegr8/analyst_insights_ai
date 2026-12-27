@@ -56,6 +56,8 @@ export class AskBoxComponent implements OnInit, OnDestroy {
   // microphone stream with an AnalyserNode when a real level is wanted.
   readonly bars = Array.from({ length: 64 });
 
+  /** The microphone wrote a part of the question. */
+  private spoken = false;
   private readonly api = inject(ApiService);
   private readonly word = new Subject<string>();
   private lookup?: Subscription;
@@ -105,8 +107,9 @@ export class AskBoxComponent implements OnInit, OnDestroy {
       this.chosen = (this.chosen + 1) % count;
     } else if (count && event.key === 'ArrowUp') {
       this.chosen = this.chosen <= 0 ? count - 1 : this.chosen - 1;
-    } else if (count && event.key === 'Escape') {
-      this.close();
+    } else if (event.key === 'Escape') {
+      if (count) this.close();
+      else this.leave();
     } else {
       return;
     }
@@ -132,6 +135,7 @@ export class AskBoxComponent implements OnInit, OnDestroy {
   /** Spoken words join what the box holds. The user reads them, then sends them. */
   heard(words: string): void {
     this.text = [this.text.trim(), words].filter(Boolean).join(' ').slice(0, this.max);
+    this.spoken = true;
     this.box.nativeElement.focus();
   }
 
@@ -141,11 +145,19 @@ export class AskBoxComponent implements OnInit, OnDestroy {
     this.text = '';
     this.close();
     this.ask.emit({ text });
+    // A user who speaks goes on with the keys of the voice. One who types stays in the box.
+    if (this.spoken) this.leave();
+    this.spoken = false;
   }
 
   start(starter: Suggestion): void {
     if (this.busy || this.held) return;
     this.ask.emit({ text: starter.text, suggestion_id: starter.suggestion_id });
+  }
+
+  /** The focus goes to the screen: the keys Space and R then do not type (voice.components.ts). */
+  private leave(): void {
+    document.querySelector('main')?.focus({ preventScroll: true });
   }
 
   /** Where the typed words that belong to the company start. `start` is the start of the last one. */

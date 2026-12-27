@@ -41,7 +41,10 @@ export type ListenProblem = 'again' | 'blocked' | 'no_language' | 'no_service' |
 const SERVER_WAIT_MS = 15_000;
 /** After a failure of the server, the browser does that part alone for this long. */
 const SERVER_REST_MS = 60_000;
-/** A recording ends after this much silence behind speech, with no speech at all, or at last. */
+/**
+ * A recording ends after this much silence behind speech, with no speech at all, or at last. One
+ * that a held button records ends with the button, or at last.
+ */
 const QUIET_MS = 1500;
 const NO_SPEECH_MS = 8000;
 const LONGEST_MS = 30_000;
@@ -104,10 +107,13 @@ export function inPieces(text: string): string[] {
 interface Recognition {
   lang: string;
   processLocally: boolean;
+  continuous: boolean;
   onresult: ((event: RecognitionEvent) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start(): void;
+  /** Ends the listening, and gives the words of what was heard. */
+  stop(): void;
   abort(): void;
 }
 
@@ -149,7 +155,7 @@ export class SpeechService {
   private player?: AudioContext;
   private sources: AudioBufferSourceNode[] = [];
   private fetching = Subscription.EMPTY;
-  /** Ends the recording that runs, and has it written down. */
+  /** Ends the listening that runs, and has its words written down. */
   private finishRecording: (() => void) | null = null;
 
   /** A spoken question must not leave the device. */
@@ -198,20 +204,23 @@ export class SpeechService {
   /**
    * Listens for one phrase and gives its words. Completes when the browser stops listening,
    * and fails with a `ListenProblem`. The end of the subscription ends the listening.
-   * `writing` is called when a recording has ended and the server writes it down.
+   * `writing` is called when the listening has ended and its words are being written.
+   * `held`: the user holds a button. Silence does not end the listening: `finish` does.
    */
-  listen(writing: () => void = () => undefined): Observable<string> {
-    return this.serverListens ? this.record(writing) : this.recognise();
+  listen(writing: () => void = () => undefined, held = false): Observable<string> {
+    return this.serverListens ? this.record(writing, held) : this.recognise(writing, held);
   }
 
-  /** Ends the recording and keeps its words. `false`: nothing records, so there is none to keep. */
+  /** Ends the listening and keeps its words. `false`: nothing was heard, so there is none to keep. */
   finish(): boolean {
-    this.finishRecording?.();
-    return !!this.finishRecording;
+    const finish = this.finishRecording;
+    this.finishRecording = null;
+    finish?.();
+    return !!finish;
   }
 
   /** Records one phrase, and has the server write it down. */
-  private record(writing: () => void): Observable<string> {
+  private record(writing: () => void, held: boolean): Observable<string> {
     return new Observable<string>((out) => {
       let left = false;
       let release = (): void => undefined;
@@ -236,16 +245,19 @@ export class SpeechService {
           const now = performance.now();
           loudest = Math.max(loudest, level);
           if (level > Math.max(LOUD, loudest * LOUD_SHARE)) lastLoud = now;
-          if (!lastLoud && now - began > NO_SPEECH_MS) {
+          if (now - began > LONGEST_MS) finish();
+          else if (held) return;
+          else if (!lastLoud && now - began > NO_SPEECH_MS) {
             // Nobody spoke: nothing is sent.
             this.zone.run(() => out.complete());
-          } else if ((lastLoud && now - lastLoud > QUIET_MS) || now - began > LONGEST_MS) finish();
+          } else if (lastLoud && now - lastLoud > QUIET_MS) finish();
         }, 100);
         release = () => {
           clearInterval(watch);
           input.disconnect();
           for (const track of stream.getTracks()) track.stop(); // the browser's red dot goes
-          this.finishRecording = null;
+          // The next recording can run while this one is written down.
+          if (this.finishRecording === finish) this.finishRecording = null;
         };
         recorder.ondataavailable = ({ data }) => parts.push(data);
         recorder.onstop = () => {
@@ -309,11 +321,16 @@ export class SpeechService {
     return this.player;
   }
 
-  private recognise(): Observable<string> {
+  private recognise(writing: () => void, held: boolean): Observable<string> {
     return new Observable<string>((out) => {
       const type = recognitionType();
       let recognition: Recognition | undefined;
       let ended = false;
+      const phrases: string[] = [];
+      const finish = () => {
+        recognition?.stop();
+        writing();
+      };
       const fail = (problem: ListenProblem) => this.zone.run(() => out.error(problem));
       this.onDevice(type).then(
         (onDevice) => {
@@ -323,12 +340,15 @@ export class SpeechService {
           recognition.lang = LANGUAGE;
           // With no pack on the device, the browser uses the service of its maker.
           if (onDevice) recognition.processLocally = true;
+          recognition.continuous = held;
           recognition.onresult = ({ resultIndex, results }) => {
             for (let at = resultIndex; at < results.length; at += 1) {
               // A phrase that the browser may still change is not given.
               if (!results[at].isFinal) continue;
               const words = joinSpelled(results[at][0].transcript.trim());
-              if (words) this.zone.run(() => out.next(words));
+              // A held button gives all its phrases at once, when it ends.
+              if (held && words) phrases.push(words);
+              else if (words) this.zone.run(() => out.next(words));
             }
           };
           recognition.onerror = ({ error }) => {
@@ -338,13 +358,19 @@ export class SpeechService {
             else if (error === 'language-not-supported') fail('no_language');
             else if (error !== 'no-speech' && error !== 'aborted') fail('failed');
           };
-          recognition.onend = () => this.zone.run(() => out.complete());
+          recognition.onend = () =>
+            this.zone.run(() => {
+              if (phrases.length) out.next(phrases.join(' '));
+              out.complete();
+            });
           recognition.start();
+          if (held) this.finishRecording = finish;
         },
         () => fail('failed'),
       );
       return () => {
         ended = true;
+        if (this.finishRecording === finish) this.finishRecording = null;
         recognition?.abort();
       };
     });

@@ -10,13 +10,14 @@ import { MicComponent, ReadAloudComponent } from './voice.components';
 describe('The voice buttons', () => {
   let heard: Subject<string>;
   let writing: () => void;
+  let held: boolean;
   let reader: BehaviorSubject<object | null>;
   let speech: {
     canListen: boolean;
     canRead: boolean;
     hasVoice: boolean;
     reading$: BehaviorSubject<object | null>;
-    listen: (writing: () => void) => Subject<string>;
+    listen: (writing: () => void, held: boolean) => Subject<string>;
     finish: jasmine.Spy;
     read: jasmine.Spy;
     stop: jasmine.Spy;
@@ -33,8 +34,9 @@ describe('The voice buttons', () => {
       canRead: true,
       hasVoice: true,
       reading$: reader,
-      listen: (called) => {
+      listen: (called, byPress) => {
         writing = called;
+        held = byPress;
         return (heard = new Subject<string>());
       },
       finish: jasmine.createSpy('finish').and.returnValue(false),
@@ -78,7 +80,7 @@ describe('The voice buttons', () => {
     return { fixture, root, click };
   }
 
-  it('The microphone: listens for one phrase, and a second click stops it', () => {
+  it('A tool that cannot hold a button: a click listens for one phrase, a second one stops', () => {
     const { fixture, root, words, click } = mic();
     const button = part(root, 'mic')!;
     expect(button.getAttribute('aria-label')).toBe('Speak your question');
@@ -90,6 +92,7 @@ describe('The voice buttons', () => {
     // The name tells the state. A pressed state beside it would read "Stop listening, pressed".
     expect(button.hasAttribute('aria-pressed')).toBeFalse();
     expect(text(root, 'mic-status')).toBe('Listening…');
+    expect(held).toBeFalse();
     heard.next('rating on ZZRL');
     expect(words).toEqual(['rating on ZZRL']);
     // The browser stops after one phrase.
@@ -196,6 +199,125 @@ describe('The voice buttons', () => {
     fixture.detectChanges();
     expect(words).toEqual(['rating on ZZRL']);
     expect(text(root, 'mic-status')).toBe('');
+  });
+
+  describe('The microphone is held', () => {
+    let clock: jasmine.Spy;
+
+    beforeEach(() => {
+      clock = spyOn(performance, 'now').and.returnValue(1000);
+      speech.finish.and.callFake(() => {
+        writing();
+        return true;
+      });
+    });
+
+    const pointer = (at: EventTarget, type: string, button = 0) =>
+      at.dispatchEvent(new PointerEvent(type, { button, bubbles: true }));
+    const key = (type: string, name = ' ', more: KeyboardEventInit = {}, at?: Element | null) => {
+      const event = new KeyboardEvent(type, { key: name, bubbles: true, cancelable: true, ...more });
+      (at ?? document.body).dispatchEvent(event);
+      return event;
+    };
+
+    it('It listens while the pointer is down, and stops when the user lets go', () => {
+      const { fixture, root, words } = mic();
+      const button = part(root, 'mic')!;
+      pointer(button, 'pointerdown', 2);
+      expect(fixture.componentInstance.listening).withContext('the other button').toBeFalse();
+
+      pointer(button, 'pointerdown');
+      expect([fixture.componentInstance.listening, held]).toEqual([true, true]);
+      clock.and.returnValue(3000);
+      // The user lets go beside the button.
+      pointer(document.body, 'pointerup');
+      fixture.detectChanges();
+      expect(speech.finish).toHaveBeenCalledTimes(1);
+      expect(text(root, 'mic-status')).toBe('Writing…');
+      // The click that ends each press of a pointer starts nothing.
+      button.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      expect(fixture.componentInstance.listening).toBeFalse();
+      heard.next('rating on ZZRL');
+      heard.complete();
+      expect(words).toEqual(['rating on ZZRL']);
+    });
+
+    it('A click is too short for a word: nothing is written, and a note says what to do', () => {
+      const { fixture, root } = mic();
+      pointer(part(root, 'mic')!, 'pointerdown');
+      clock.and.returnValue(1299);
+      pointer(window, 'pointerup');
+      fixture.detectChanges();
+      expect(speech.finish).not.toHaveBeenCalled();
+      expect(heard.observed).toBeFalse();
+      expect(text(root, 'mic-status')).toBe('Keep it pressed while you speak.');
+    });
+
+    it('Space holds it from anywhere, and another window ends the press', () => {
+      const { fixture } = mic();
+      const screen = fixture.componentInstance;
+      expect(key('keydown').defaultPrevented).toBeTrue();
+      expect(screen.listening).toBeTrue();
+      const first = heard;
+      // The key repeats: the page does not scroll, and nothing starts again.
+      expect(key('keydown', ' ', { repeat: true }).defaultPrevented).toBeTrue();
+      expect(heard).toBe(first);
+      clock.and.returnValue(2000);
+      expect(key('keyup').defaultPrevented).toBeTrue();
+      expect(screen.listening).toBeFalse();
+
+      key('keydown');
+      clock.and.returnValue(3000);
+      window.dispatchEvent(new Event('blur'));
+      expect(screen.listening).toBeFalse();
+      expect(speech.finish).toHaveBeenCalledTimes(2);
+    });
+
+    it('The next press does not drop the words of the last one', () => {
+      const { fixture, root, words } = mic();
+      key('keydown');
+      clock.and.returnValue(2000);
+      key('keyup');
+      const first = heard;
+      key('keydown');
+      first.next('rating');
+      first.complete();
+      fixture.detectChanges();
+      expect(words).toEqual(['rating']);
+      expect(text(root, 'mic-status')).toBe('Listening…');
+    });
+
+    it('A key that types, or works another control, stays there', () => {
+      const fixture = TestBed.createComponent(AskBoxComponent);
+      fixture.detectChanges();
+      const root: HTMLElement = fixture.nativeElement;
+      const box = part(root, 'question') as HTMLTextAreaElement;
+      const other = document.body.appendChild(document.createElement('div'));
+      other.innerHTML = '<input /><button type="button">Other</button>';
+      const listens = (at: Element | null, more?: KeyboardEventInit) => {
+        const taken = key('keydown', ' ', more, at).defaultPrevented;
+        expect(fixture.componentInstance.listening).toBe(taken);
+        clock.and.returnValue(performance.now() + 1000);
+        key('keyup', ' ', {}, at);
+        heard?.complete();
+        return taken;
+      };
+      expect(listens(other.querySelector('input'))).toBeFalse();
+      expect(listens(other.querySelector('button'))).toBeFalse();
+      expect(listens(null, { shiftKey: true })).toBeFalse();
+      expect(listens(null, { ctrlKey: true })).toBeFalse();
+      // No question starts with a space: the empty box gives the key away.
+      expect(listens(box)).toBeTrue();
+      box.value = 'Rating';
+      expect(listens(box)).toBeFalse();
+      expect(listens(part(root, 'mic'))).toBeTrue();
+      // Enter is the key of a button that has the focus.
+      expect(key('keydown', 'Enter', {}, part(root, 'mic')).defaultPrevented).toBeTrue();
+      expect(fixture.componentInstance.listening).toBeTrue();
+      key('keyup', 'Enter');
+      expect(fixture.componentInstance.listening).toBeFalse();
+      other.remove();
+    });
   });
 
   it('The microphone is blocked: a fixed text', () => {

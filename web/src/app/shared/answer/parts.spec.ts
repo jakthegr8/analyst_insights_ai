@@ -658,6 +658,23 @@ describe('The parts of an answer', () => {
       expect(fixture.componentInstance.text.length).toBe(2000);
     });
 
+    it('The focus leaves the box after a spoken question and on Escape, not after a typed one', () => {
+      const main = document.body.appendChild(document.createElement('main'));
+      main.tabIndex = -1;
+      area.focus();
+      type('What changed?');
+      press('Enter');
+      expect(document.activeElement).toBe(area);
+      fixture.componentInstance.heard('rating on ZZRL');
+      press('Enter');
+      expect(document.activeElement).toBe(main);
+      area.focus();
+      press('Escape');
+      expect(document.activeElement).toBe(main);
+      expect(asked.length).toBe(2);
+      main.remove();
+    });
+
     it('counts the characters and asks on Enter, not on Shift+Enter', () => {
       expect(area.maxLength).toBe(2000);
       type(' What changed? ');

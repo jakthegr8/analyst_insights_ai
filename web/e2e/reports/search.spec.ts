@@ -69,6 +69,8 @@ test('The microphone: the spoken topic fills the field and is not searched', asy
         (window as unknown as { heardLocally: boolean }).heardLocally = this.processLocally;
         const phrase = Object.assign([{ transcript: 'grain volumes of z z r l' }], { isFinal: true });
         this.onresult?.({ resultIndex: 0, results: [phrase] });
+      }
+      stop(): void {
         this.onend?.();
       }
       abort(): void {
@@ -78,7 +80,8 @@ test('The microphone: the spoken topic fills the field and is not searched', asy
     Object.assign(window, { SpeechRecognition: Recognition, webkitSpeechRecognition: undefined });
   });
   await open(page, '/reports');
-  await page.getByRole('button', { name: 'Speak the topic' }).click();
+  // The microphone listens while the button is held.
+  await page.getByRole('button', { name: 'Speak the topic' }).click({ delay: 400 });
   await expect(page.getByTestId('topic')).toHaveValue('grain volumes of ZZRL');
   expect(await page.evaluate(() => (window as unknown as { heardLocally: boolean }).heardLocally)).toBe(
     true,
