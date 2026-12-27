@@ -116,6 +116,23 @@ async def test_the_publishing_record_changes(world: World) -> None:
     assert outcomes["RPT000124"].outcome == "unchanged"
 
 
+async def test_an_industry_is_added_to_a_live_report(world: World) -> None:
+    await world.run()
+    (before,) = await world.catalogue("RPT000124")
+    passages = await world.passages("RPT000124")
+    values = {"industry": "Freight", "report_reason": "Industry update"}
+    await world.set_record("RPT000124", **values)
+    assert (await world.run())["RPT000124"].outcome == "unchanged"
+    # Only the row changes: the same version, passages and hashes.
+    assert await world.catalogue("RPT000124") == [{**before, **values}]
+    assert await world.passages("RPT000124") == passages
+    # Another value beside them still asks for a load, and a tag that goes leaves the row.
+    await world.set_record("RPT000124", sector="Freight", industry=None)
+    assert (await world.run())["RPT000124"].outcome == "new_version"
+    row = (await world.catalogue("RPT000124"))[-1]
+    assert (row["sector"], row["industry"]) == ("Freight", None)
+
+
 async def test_the_web_page_changes(world: World) -> None:
     await world.run()
     page = await world.files.get("raw", "reports/RPT000123.html")

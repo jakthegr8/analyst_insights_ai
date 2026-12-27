@@ -32,7 +32,7 @@ job. It SHALL take the first row of the second table that fits.
 |---|---|
 | `file_hash` | The SHA-256 of the PDF bytes |
 | `text_hash` | The SHA-256 of the parsed text after page headers and footers are removed, white space is collapsed and letters are lowered |
-| `metadata_hash` | The SHA-256 of the row of the publishing record and of the saved web page, in that order; of an empty input when neither exists |
+| `metadata_hash` | The SHA-256 of the row of the publishing record, without `report_reason` and `industry`, and of the saved web page, in that order; of an empty input when neither exists |
 | `loader_version` | The setting of that name, then `+`, then the first 16 hexadecimal characters of the SHA-256 of `facts/companies.jsonl`. The lead raises the setting when a change of the loader must reach every report. A change of the company list reaches every report in the same way, so that a company that enters the list later is found in the reports that were loaded before |
 
 | Case | Test | Decided in | Outcome | Work done |
@@ -592,13 +592,21 @@ and one catalogue row per version. The index can be built again from the passage
 The catalogue row holds two tags that only the publishing record states: `report_reason`, why
 the report was published, and `industry`. Both are null without a publishing record, and
 neither is read from the PDF. No passage holds them, so the index and the retrieval do not
-change, and a report that is loaded already needs no new load.
+change, and a report that is loaded already needs no new load: when only these two change in its
+publishing record, the next load run writes them into the catalogue row, and the outcome is
+`unchanged`.
 
 #### Scenario: A reason and an industry in the publishing record
 
 - **WHEN** the publishing record of a report states a reason and an industry
 - **THEN** the catalogue row holds both, and no passage of the report holds either
 - **AND** the row of a report with no publishing record holds null for both
+
+#### Scenario: An industry is added to a live report
+
+- **WHEN** the publishing record of a live report gets an industry, and nothing else changes
+- **THEN** the outcome of the next load run is `unchanged`, and the catalogue row holds the industry
+- **AND** the version, the passages and the vectors stay as they were
 
 #### Scenario: The index is rebuilt
 

@@ -114,6 +114,19 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+_ROW_TAGS = ("report_reason", "industry")
+
+
+def _loaded_part(line: bytes) -> bytes:
+    """The row of a publishing record without the tags that no passage holds: a change of those
+    asks for no new load. A row without them stays byte for byte, as its stored hash has it."""
+    record = json.loads(line) if line else {}
+    if not record.keys() & {*_ROW_TAGS}:
+        return line
+    kept = {name: value for name, value in record.items() if name not in _ROW_TAGS}
+    return json.dumps(kept).encode()
+
+
 def _passage_path(document_id: str, version: int) -> str:
     return f"{document_id}/v{version}.json"
 
@@ -302,7 +315,7 @@ class Loader:
         self.step = "queue"
         file_hash = _sha256(data)
         page = await ports().files.get("raw", source.page_path) if source.page_path else None
-        metadata_hash = _sha256(source.record_line + (page or b""))
+        metadata_hash = _sha256(_loaded_part(source.record_line) + (page or b""))
         rows = [row for row in self.catalogue if row.document_id == source.document_id]
         rows.sort(key=lambda row: row.version)
         live = next((row for row in rows if row.status == "live"), None)
@@ -337,6 +350,11 @@ class Loader:
             or live.loader_version != self.loader_version
             or live.metadata_hash != metadata_hash
         )
+        if live and not must_load:
+            tags = {name: getattr(source.record, name, None) for name in _ROW_TAGS}
+            if tags != {name: getattr(live, name) for name in _ROW_TAGS}:
+                live = live.model_copy(update=tags)
+                await self._save_row(live)
         if live and not must_load and live.file_hash == file_hash:
             return self._outcome(source, file_hash, "unchanged", version=live.version)
 
