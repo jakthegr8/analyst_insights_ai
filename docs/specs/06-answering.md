@@ -231,8 +231,17 @@ of the restricted list: from `effective_from`, included, to `effective_to`, not 
 
 The router SHALL return a `router_output`. Code SHALL validate it against the schema, keep of
 its companies only those that the matching rule found, and treat an unknown type as
-`report_question`. A turn with a `company_key` in its request SHALL take that company and SHALL
-not ask which company is meant.
+`report_question`. A company key that the model makes up SHALL be dropped and SHALL NOT cost the
+rest of the reply, also when it has not the form of a key. A turn with a `company_key` in its
+request SHALL take that company and SHALL not ask which company is meant.
+
+The user prompt of the router SHALL hold the question, the companies, the earlier turns, the date
+of today, the sectors and industries, and the ratings, in this order. With earlier turns, these
+SHALL stand before the question, and the system prompt SHALL end with the text of
+`router_followup`: "What about Sample Bank?" is then read after the turns that it goes on from,
+and asks the last question again for that company. A first question SHALL NOT get either: measured
+on 212 real questions on 2026-12-27, each other text around a first question made the model sort
+some of them otherwise, also a text that only left out two fields that no code reads.
 
 #### Scenario: A mention matches two companies
 
@@ -269,6 +278,26 @@ not ask which company is meant.
 
 - **WHEN** the router raises `Unavailable`
 - **THEN** the turn runs path A with the question as written, and the record lists `router_unavailable`
+
+#### Scenario: The router makes up a company key
+
+- **WHEN** a user asks "Why?" after a turn on a company, and the router reply holds the name of
+  that company in the place of a key
+- **THEN** the turn drops it, and uses the standalone question and the type of the reply
+- **AND** the turn does not count as degraded
+
+#### Scenario: The router reads the earlier turns before the question
+
+- **WHEN** a user asks a question after an earlier turn
+- **THEN** the user prompt of the router starts with the earlier turns and then the question
+- **AND** the system prompt ends with the text of `router_followup`, and the turn record holds the
+  version of both prompts
+
+#### Scenario: A first question gets the prompt of the router alone
+
+- **WHEN** a user asks a question with no earlier turn and no scope
+- **THEN** the user prompt of the router starts with the question, and the system prompt is the
+  text of `router`
 
 ### Requirement: The screen sets the scope, the router does not
 
@@ -963,10 +992,11 @@ research gets no coverage fact: [13-users-and-entitlements.md](13-users-and-enti
 A list, a count or a ranking SHALL keep the sectors, industries and ratings that the question
 names. The router gives them in `sectors` and `ratings`, from the names that its prompt holds, and
 the sentence names them after the list: "the coverage list (Railways, Hold)". A count gives every
-rating of the group. When a question on a count also asks "which", code lists after the count the companies of the
-ratings that stand after that word. A name that is on neither list ends the turn with `needs_clarification` and
-the names that exist. A filter with no company left ends it with `no_evidence`. With a rating
-filter, the answer names no restricted company: its rating would show.
+rating of the group. When a question on a count also asks "which", or says "show me" or "give me",
+code lists after the count the companies of the ratings that stand after that word. A name that is
+on neither list ends the turn with `needs_clarification` and the names that exist. A filter with no
+company left ends it with `no_evidence`. With a rating filter, the answer names no restricted
+company: its rating would show.
 
 For the lookup `highest_upside`, code SHALL read from the words of the question which rows to
 give, because the router does not say it:
@@ -1030,6 +1060,7 @@ with a word such as "why" or "behind", is not one of these.
 
 - **WHEN** a user asks "how many railways do we rate, and which are Hold?"
 - **THEN** the answer gives the count per rating, and then the companies rated Hold
+- **AND** "show me the railways rated Hold" and "give me all railways rated Hold" name them as well
 
 When the question asks why a company has its rating, the writer SHALL get, with no facts, only the question
 which ratings the reports state and what they say for and against the company: asked for a cause, it links a rating to a

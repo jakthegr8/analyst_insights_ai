@@ -266,8 +266,19 @@ async def test_the_filters_of_a_list_question(desk: Desk) -> None:
     result = await desk.ask(f"How many railways are {rating(1)}, and which are {rating(2)}?")
     assert "Total rated on the coverage list (Railways): 2" in result.text
     assert "ZZRH" in result.text and "ZZRL" not in result.text
-    result = await desk.ask(f"How many railways are {rating(2)}?")
-    assert "Total rated" in result.text and "ZZRH" not in result.text
+    for number_only in ("How many railways are", "Show me how many railways are"):
+        result = await desk.ask(f"{number_only} {rating(2)}?")
+        assert "Total rated" in result.text and "ZZRH" not in result.text
+    desk.route(
+        "coverage_fact",
+        lookup="count_by_rating",
+        sectors=["Railways"],
+        ratings=[rating(2)],
+        **firm,
+    )
+    for names in ("Show me the railways rated", "Give me all railways rated"):
+        result = await desk.ask(f"{names} {rating(2)}")
+        assert "ZZRH" in result.text and "ZZRL" not in result.text
 
     desk.route("coverage_fact", lookup="highest_upside", sectors=["Pipelines"], **firm)
     result = await desk.ask("Which pipeline name has the highest upside?")

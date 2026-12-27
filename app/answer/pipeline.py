@@ -448,14 +448,21 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
     if a.request.scope:  # else "this report" reads as a question about the assistant
         a.outcome.prompts["router_report"], on_report = system_prompt("router_report")
         system = f"{system}\n\n{on_report}"
+    asked = {
+        "question": question,
+        "companies": [
+            {"company_key": key, "name": a.reader.company_name(key), "match": match}
+            for key, match in matches.items()
+        ],
+    }
+    turns = {"history": earlier}
+    if earlier:  # "What about Sample Bank?" is read after the turns that it goes on from
+        a.outcome.prompts["router_followup"], on_followup = system_prompt("router_followup")
+        system = f"{system}\n\n{on_followup}"
+    # A first question stays in front: behind anything else, the model sorts it otherwise.
     user = json.dumps(
         {
-            "question": question,
-            "companies": [
-                {"company_key": key, "name": a.reader.company_name(key), "match": match}
-                for key, match in matches.items()
-            ],
-            "history": earlier,
+            **(turns | asked if earlier else asked | turns),
             "today": clock.now().date().isoformat(),
             "sectors": lookups.coverage_groups(a.reader.snapshot)
             if a.reader.reads_equity()
@@ -466,12 +473,18 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
         },
         ensure_ascii=False,
     )
+    # The model makes up a key for a company that only an earlier turn names, and code drops it
+    # below. So the form of a key is told and not checked: a made-up one would cost the reply.
+    schema = RouterOutput.model_json_schema()
+    key_schema = schema["properties"]["companies"]["items"]
+    form = {"pattern": key_schema.pop("pattern")}
+    key_schema["description"] = f"Limits: {json.dumps(form)}"
     models = ports().models
     results: tuple[ShieldResult | BaseException, StructuredReply | BaseException]
     with a.timed("routing"):
         results = await asyncio.gather(
             models.shield(question),
-            models.structured("router", system, user, RouterOutput.model_json_schema()),
+            models.structured("router", system, user, schema),
             return_exceptions=True,
         )
     shield, reply = results
@@ -487,11 +500,11 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
     if data.get("type") not in _PATHS:
         data["type"] = "report_question"
     try:
+        data["companies"] = [key for key in data["companies"] if key in matches]
         router = RouterOutput.model_validate(data)
         coverage.report_period(router)  # a period that is no date is invalid output as well
-    except (ValidationError, ValueError):
+    except (KeyError, ValidationError, ValueError):
         return None
-    router.companies = [key for key in router.companies if key in matches]
     a.outcome.router = router
     return router
 

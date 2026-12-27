@@ -1,9 +1,11 @@
 """The checks on the question, the companies of the turn, and the router."""
 
+import json
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from app import texts
 from app.prompts import system_prompt
@@ -255,3 +257,52 @@ async def test_the_router_gets_the_earlier_turns(desk: Desk) -> None:
     assert first.text == "Intermodal volumes were flat."
     await desk.ask("and grain?", history=[first.shown])
     assert first.text in desk.called("router")[0]
+
+
+async def test_the_router_reads_the_earlier_turns_before_the_question(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenarios: The router reads the earlier turns before the question; A first question gets
+    the prompt of the router alone."""
+    given: list[tuple[str, list[str]]] = []
+    asked = desk.fakes.structured
+
+    async def structured(role: Any, system: str, user: str, *rest: Any, **more: Any) -> Any:
+        if role == "router":
+            given.append((system, list(json.loads(user))[:3]))
+        return await asked(role, system, user, *rest, **more)
+
+    monkeypatch.setattr(desk.fakes, "structured", structured)
+    first = await desk.ask(VOLUMES)
+    second = await desk.ask("and grain?", history=[first.shown])
+    router, added = system_prompt("router"), system_prompt("router_followup")
+    assert given == [
+        (router[1], ["question", "companies", "history"]),
+        (f"{router[1]}\n\n{added[1]}", ["history", "question", "companies"]),
+    ]
+    assert "router_followup" not in first.outcome.prompts
+    assert second.outcome.prompts["router_followup"] == added[0]
+
+
+async def test_a_company_key_that_the_router_makes_up(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: The router makes up a company key."""
+    allowed: list[bool] = []
+    asked = desk.fakes.structured
+
+    async def structured(role: Any, system: str, user: str, schema: Any, **more: Any) -> Any:
+        reply = await asked(role, system, user, schema, **more)
+        if role == "router":  # the service adapter gives up a reply that its schema refuses
+            allowed.append(Draft202012Validator(schema).is_valid(reply.data))
+        return reply
+
+    first = await desk.ask(VOLUMES)
+    monkeypatch.setattr(desk.fakes, "structured", structured)
+    why = "Why did the volumes of Sample Rail Co. grow?"
+    desk.route("report_question", "Sample Rail Co.", standalone_question=why)
+    second = await desk.ask("Why?", history=[first.shown])
+    assert allowed == [True]
+    router = second.outcome.router
+    assert router and router.companies == [] and router.standalone_question == why
+    assert second.outcome.control.degraded == []

@@ -125,10 +125,10 @@ One file per prompt: `app/prompts/<name>.md`. Its first line is `version: <versi
 text of the system prompt follows a blank line. `app/prompts/__init__.py` (S5) gives
 `versions()` and `system_prompt(name)`, and reads every file of the folder. S5 writes the files
 of the router, the planner and the writer, S3 those of the describer and the summariser, S6
-that of the suggester. `first_pages.md` is a second prompt of the describer. S5 also writes two
-files that are no role of the table: `router_report.md`,
-which follows the router prompt when the question has a scope, and `support.md`, with which the
-Azure adapter makes the support check.
+that of the suggester. `first_pages.md` is a second prompt of the describer. S5 also writes three
+files that are no role of the table: `router_report.md`, which follows the router prompt when the
+question has a scope, `router_followup.md`, which follows it when the question has earlier turns,
+and `support.md`, with which the Azure adapter makes the support check.
 
 A hit of `Search.query` holds the passage without `vector` and `text_exact`.
 

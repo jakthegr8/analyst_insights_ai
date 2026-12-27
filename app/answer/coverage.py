@@ -30,7 +30,9 @@ def analyst(router: RouterOutput) -> tuple[str, str]:
 
 
 _NAMES_ASKED = re.compile(
-    r"\b(?:which|(?:what|who) are|(?:name|list) (?:them|the))\b", re.IGNORECASE
+    r"\b(?:which|(?:what|who) are|(?:name|list) (?:them|the)"
+    r"|(?:show|give) me (?!how many|the (?:number|count)))\b",
+    re.IGNORECASE,
 )
 
 
