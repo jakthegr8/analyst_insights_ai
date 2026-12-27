@@ -712,10 +712,26 @@ def _industry(row: CatalogDocument, industries: dict[str, str]) -> str | None:
     return row.industry or next((industries.get(key) for key in row.company_keys[:1]), None)
 
 
+def report_groups(rows: Iterable[CatalogDocument]) -> dict[str, set[str]]:
+    """For each report the sectors and the industries that its own row and the lists give for it
+    and for its companies, in lower case. An empty set: nothing says what it is on."""
+    industries = _industries()
+    groups = {}
+    for row in rows:
+        names = [row.sector, row.industry]
+        for key in row.company_keys:
+            names.append(industries.get(key))
+            if company := company_of(key):
+                names.append(company.sector)
+        groups[row.document_id] = {name.casefold() for name in names if name}
+    return groups
+
+
 async def report_list(
     snapshot: Snapshot,
     role: Role,
     *,
+    document_ids: Collection[str] | None = None,
     company: str | None = None,
     research_area: ResearchArea | None = None,
     doc_kind: str | None = None,
@@ -742,7 +758,8 @@ async def report_list(
             if (published_from and day < published_from) or (published_to and day > published_to):
                 return False
         return (
-            (company is None or company in row.company_keys)
+            (document_ids is None or row.document_id in document_ids)
+            and (company is None or company in row.company_keys)
             and (research_area is None or research_area == row.research_area)
             and _same(doc_kind, row.doc_kind)
             and (report_reason is None or _same(report_reason, row.report_reason))

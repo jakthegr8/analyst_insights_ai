@@ -29,7 +29,7 @@ every way a turn ends: answered, declined or stopped.
 |---|---|---|---|
 | A | A question about what reports say. Also a definition, a disclosure question and a rating scale question | One hybrid query, the gate | Writer |
 | B | A question that needs more than one search or lookup | A plan of up to 4 steps | Writer |
-| C1 | Find reports by attributes | The catalogue | Code: `report_hit` blocks |
+| C1 | Find reports by attributes | The catalogue. For a sector, also one hybrid query | Code: `report_hit` blocks |
 | C2 | Find reports by topic | One hybrid query on key points, summaries and titles | Code: `report_hit` blocks |
 | D | The stored summary of one report | The summary passage | Code: the stored text |
 | E | A longer summary of one report | The whole report, up to 40,000 tokens | Writer |
@@ -50,7 +50,7 @@ the path.
 | `definition` | G, else A | Path G when the question names a term or an alias of the glossary |
 | `disclosure` | A | The query admits the content type `disclosure` |
 | `multi_step` | B | |
-| `find_by_attributes` | C1 | |
+| `find_by_attributes` | C1 | By company, sector, analyst or date. A sector alone is no topic |
 | `find_by_topic` | C2 | |
 | `summary_stored` | D | Needs one report: see `document_ref` below |
 | `summary_custom` | E | Needs one report: see `document_ref` below |
@@ -1507,6 +1507,23 @@ turn with the action `topic_search` SHALL call no router either.
 - **WHEN** a user asks "which reports did we publish on ZZRL this year?"
 - **THEN** code lists them from the catalogue, newest first, up to 10
 
+When a question on path C1 names no company, and the router gives `sectors`, the list SHALL hold
+the reports on these sectors or industries only, and the source line SHALL name them. The analyst
+and the period of the question hold as well. The query has the names of the sectors as its text, and
+not the words of the question.
+
+| What the report row, the company list and the coverage list give for the report and its companies | On the list |
+|---|---|
+| A sector or an industry that the question names | Yes |
+| Only other sectors or industries of the coverage list | No, when the coverage list has every name of `sectors`. Else as below |
+| None that the coverage list has, such as "Not classified" | When one hybrid query on the key points and summaries finds the report with a score of 2.0 or more. Its hit then has the snippet and the page |
+
+#### Scenario: The reports of a sector
+
+- **WHEN** a user asks "is there a recent report in the energy sector?"
+- **THEN** the list holds no report that the lists give for another sector, also when it is newer
+- **AND** with no such report, the turn declines with `no_evidence` and lists no other report
+
 ### Requirement: A multi-step question follows a typed plan
 
 On path B the planner SHALL return a `plan` of up to 4 steps. Each step is a search or a lookup
@@ -1565,7 +1582,7 @@ For each fault below the turn SHALL behave as the table gives it and SHALL recor
 | Embedding unavailable | Keyword query with the ranker | `embedding_unavailable` |
 | Ranker unavailable | The top 5 hits as `passage` blocks, with the notice `passage_only` | `ranker_unavailable` |
 | Writer or support check unavailable | The passages that passed the gate, as `passage` blocks, with the notice `passage_only` | `writer_unavailable`, `support_unavailable` |
-| Search unavailable | Paths C1, D and F work. Paths E and I work under the cap. Other paths decline with `service_problem` | `search_unavailable` |
+| Search unavailable | Paths C1 with no sector, D and F work. Paths E and I work under the cap. Other paths decline with `service_problem` | `search_unavailable` |
 | Setting `passage_only` is true | Every search answer is passage-only | `passage_only_setting` |
 | A path is in the setting `paths_off` | That path declines with `service_problem` | `path_off` |
 

@@ -53,7 +53,7 @@ from app.ports import ports
 from app.prompts import system_prompt
 from app.settings import settings
 from app.turns.release import Emit, LiveTurn
-from contracts.ports import FileStore, ShieldResult, StructuredReply, Unavailable
+from contracts.ports import FileStore, SearchHit, ShieldResult, StructuredReply, Unavailable
 
 # The router type to the path (docs/specs/06-answering.md, "Paths").
 _PATHS: dict[str, PathName] = {
@@ -742,9 +742,46 @@ async def _plan(a: Answer) -> Plan:
     return plan
 
 
+async def _in_sectors(a: Answer, sectors: Sequence[str]) -> dict[str, SearchHit | None]:
+    """The reports on these sectors or industries, each with the hit that found it.
+
+    What the lists say of a report decides. They say nothing of most reports (257 of 258 had no
+    sector on 2026-12-27), and then its words decide: a hit that passes the gate.
+    """
+    # shortcut: the search reads summaries, and 86 of 293 live reports had none on 2026-12-27; it
+    # also gives 50 places, of which mining filled 44. A report that it misses is not on the list.
+    # The body text is no way out: it lists a restaurant chain under banks. Give the reports their
+    # industry in the publishing records, and the lists decide.
+    # Not the words of the question: "recent report in the energy sector" also finds the letters of
+    # funds that touch on energy (13 of 20 hits on the live store, and 3 of 8 with this text).
+    text = f"Report on a company in the sector {' or '.join(sectors)}"
+    hits, found = await query(a, text, [], content_types=("key_points", "doc_summary"))
+    best: dict[str, SearchHit] = {}
+    for hit in gate(a, hits, found, drop_under=settings.gate_pass):
+        best.setdefault(hit.passage["document_id"], hit)
+    # The router writes the word of the question when the coverage list has no name for it, and
+    # the company list has "Not classified": neither says that a report is on another sector.
+    names = {name.casefold() for name in lookups.coverage_groups(a.reader.snapshot)}
+    asked = {name.strip().casefold() for name in sectors}
+    within: dict[str, SearchHit | None] = {}
+    for document_id, groups in lookups.report_groups(a.reader.live_reports()).items():
+        own = groups & names
+        on_another = own and asked <= names
+        if own & asked or (document_id in best and not on_another):
+            within[document_id] = best.get(document_id)
+    return within
+
+
 async def _path_c1(a: Answer, router: RouterOutput | None) -> None:
     """Find reports by attributes: from the catalogue, newest first."""
     await a.status("lookup")
+    sectors = router.sectors if router and not a.company_keys else []
+    try:
+        within = await _in_sectors(a, sectors) if sectors else None
+    except RankerDown as down:
+        await _source_line(a, down.passages[:5])
+        await a.show_passages(down.passages)
+        return
     found = {}
     total = 0
     analyst = coverage.analyst(router)[0] if router and router.analyst_ref else None
@@ -753,6 +790,7 @@ async def _path_c1(a: Answer, router: RouterOutput | None) -> None:
         listed = await lookups.report_list(
             a.reader.snapshot,
             a.user.role,
+            document_ids=within,
             company=key,
             analyst=analyst,
             page_size=_REPORTS_LISTED,
@@ -763,9 +801,10 @@ async def _path_c1(a: Answer, router: RouterOutput | None) -> None:
         found.update({item.document_id: item for item in listed.items})
     if not found:
         raise declined("no_evidence")
-    await a.source_line(templates.searched(_companies(a), total))
+    await a.source_line(templates.searched(_companies(a) or sectors, total))
     newest = sorted(found.values(), key=lambda item: item.published_at, reverse=True)
     for item in newest[:_REPORTS_LISTED]:
+        hit = within.get(item.document_id) if within else None
         await _release_hit(
             a,
             ReportHit(
@@ -775,9 +814,9 @@ async def _path_c1(a: Answer, router: RouterOutput | None) -> None:
                 published_at=item.published_at,
                 company_names=item.company_names,
                 page_count=item.page_count,
-                page=None,
-                snippet=None,
-                ranker_score=None,
+                page=hit.passage["page_from"] if hit else None,
+                snippet=_snippet(hit.passage["answer_text"], a.question) if hit else None,
+                ranker_score=hit.ranker_score if hit else None,
             ),
         )
     _check_a_hit_was_sent(a)

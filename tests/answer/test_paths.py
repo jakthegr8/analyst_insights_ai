@@ -1234,6 +1234,64 @@ async def test_by_attributes_in_a_question(desk: Desk) -> None:
     assert not desk.called("writer") and not desk.queries
 
 
+@pytest.mark.parametrize(
+    ("sector", "gate_pass", "listed"),
+    [
+        # The company list gives the sector. The search finds the newer reports on the railway
+        # with the same score, and their own sector keeps them out.
+        ("Energy", 2.6, ["RPT000202", "RPT000201"]),
+        # The coverage list gives the industry of the company of a report.
+        ("Railways", 2.6, ["RPT000124", "RPT000123", "RPT000125"]),
+        # No list says what the two notes on rates and on growth are on: the score decides.
+        ("Energy", 2.2, ["RPT000602", "RPT000202", "RPT000201"]),
+        # The coverage list has no such name, so the sector of a report is not another one.
+        ("Grain", 3.2, ["RPT000124", "RPT000123", "RPT000202", "RPT000125"]),
+    ],
+)
+async def test_the_reports_of_a_sector(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, sector: str, gate_pass: float, listed: list[str]
+) -> None:
+    """Scenario: The reports of a sector."""
+    monkeypatch.setattr(settings, "gate_pass", gate_pass)
+    desk.route("find_by_attributes", sectors=[sector])
+    result = await desk.ask("Is there a recent report in this sector?")
+    hits = [block.report_hit for block in result.shown.blocks if block.report_hit]
+    assert [hit.document_id for hit in hits] == listed and len(hits) == len(result.shown.blocks)
+    assert all(hit.snippet and hit.page and hit.ranker_score for hit in hits)
+    assert result.shown.path == "C1" and not desk.called("writer")
+    (query,) = desk.queries
+    assert query.text == f"Report on a company in the sector {sector}"
+    line = f"Searched the published research on {sector}. Found {len(listed)} reports."
+    assert result.shown.source_line == line
+
+
+async def test_the_reports_of_a_sector_in_a_period(desk: Desk) -> None:
+    """The other filters of the question hold, also for a report that the search finds."""
+    period = {"from": "2025-01-01", "to": "2025-09-01", "label": "until August 2025"}
+    desk.route("find_by_attributes", sectors=["Energy"], period=period)
+    result = await desk.ask("Which reports on energy until August 2025?")
+    assert [b.report_hit and b.report_hit.document_id for b in result.shown.blocks] == ["RPT000202"]
+    period |= {"from": "2023-01-01", "to": "2023-12-31"}
+    desk.route("find_by_attributes", sectors=["Energy"], period=period)
+    assert (await desk.ask("Which reports on energy in 2023?")).decline[0] == "no_evidence"
+
+
+async def test_a_company_and_its_sector(desk: Desk) -> None:
+    """The company says it all: no search, and the reports on that company."""
+    desk.route("find_by_attributes", RAIL, sectors=["Energy"])
+    result = await desk.ask("Which reports on ZZRL?")
+    assert len(result.shown.blocks) == 3 and not desk.queries
+
+
+async def test_the_reports_of_a_sector_while_the_ranker_is_unavailable(desk: Desk) -> None:
+    """No score says which report is on the sector, so none is listed as if it were."""
+    desk.search.ranker_fails = True
+    desk.route("find_by_attributes", sectors=["Energy"])
+    result = await desk.ask("Is there a recent energy note?")
+    assert result.notices == ["passage_only"]
+    assert not [block for block in result.shown.blocks if block.report_hit]
+
+
 # --- Plans ------------------------------------------------------------------------------
 
 

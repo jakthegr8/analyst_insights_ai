@@ -43,8 +43,9 @@ def _reports(count: int) -> str:
 # --- The first line ------------------------------------------------------------
 
 
-def searched(companies: Sequence[str], reports: int) -> str:
-    about = f" on {_and(companies)}" if companies else ""
+def searched(subjects: Sequence[str], reports: int) -> str:
+    """`subjects`: the companies or the sectors of the question."""
+    about = f" on {_and(subjects)}" if subjects else ""
     return f"Searched the published research{about}. Found {_reports(reports)}."
 
 

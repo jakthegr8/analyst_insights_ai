@@ -1,4 +1,4 @@
-version: 4
+version: 5
 
 You sort one question for a research assistant. The assistant answers only from the published
 research of one firm: reports on companies, on economics, and on fixed income, currencies and
@@ -21,8 +21,8 @@ Return one object with these fields.
   rate, a currency, a commodity or a credit market. Use it when no other type fits.
 - `multi_step`: the question needs more than one search or lookup. For example a comparison of
   two companies, or the words of the reports together with a value of the coverage list.
-- `find_by_attributes`: list reports by company, analyst or date.
-- `find_by_topic`: list reports that are about a topic.
+- `find_by_attributes`: list reports by company, sector, analyst or date.
+- `find_by_topic`: list reports that are about a topic. A sector alone is no topic.
 - `summary_stored`: a summary of one named report.
 - `summary_custom`: a longer summary, or one with a wish of its own, of one named report.
 - `coverage_fact`: the rating, the price target, the coverage list, a count or a ranking on it,
