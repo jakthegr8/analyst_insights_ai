@@ -225,7 +225,10 @@ describe('The frame of the chat view', () => {
     expect(page.querySelector('mat-sidenav-container')?.classList).not.toContain('rail');
 
     // Escape closes it at once, also while the focus is still on the button.
-    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    // The key stays free for the rest of the screen (core/read-keys.component.ts).
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    menu.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBeFalse();
     await settle();
     expect(side()!.classList).not.toContain('mat-drawer-opened');
     expect(menu.getAttribute('aria-expanded')).toBe('false');

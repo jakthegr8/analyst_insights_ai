@@ -133,6 +133,11 @@ export class ChatFrameComponent implements OnChanges {
     if (changes['on'] && this.on) this.read();
   }
 
+  /** Not `menuOpen = false` in the template: that gives `false`, and Angular then stops the key. */
+  closeMenu(): void {
+    this.menuOpen = false;
+  }
+
   toggle(): void {
     if (this.narrow) this.menuOpen = false;
     else if (this.squeezed) {

@@ -16,7 +16,7 @@
   [class.on]="on"
   [class.rail]="rail"
   [class.narrow]="on && narrow"
-  (keydown.escape)="menuOpen = false"
+  (keydown.escape)="closeMenu()"
 >
   @if (on) {
     <mat-sidenav

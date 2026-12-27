@@ -80,6 +80,9 @@ test('Space held speaks a question, R reads a text, and R with a number reads on
     await page.keyboard.press('r');
     await expect(page.getByTestId('read-which')).toHaveText('Read which one? Press 1 to 2.');
     await expect(read.nth(1)).toHaveAccessibleName('2 · Read aloud');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('read-which')).toBeHidden();
+    await page.keyboard.press('r');
     await page.keyboard.press('2');
     await expect(read).toHaveText(['Read aloud', 'Stop reading']);
     await expect(page.getByTestId('read-which')).toBeHidden();
