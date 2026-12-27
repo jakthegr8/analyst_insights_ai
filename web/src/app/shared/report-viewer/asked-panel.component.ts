@@ -1,5 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, NgModule, Output, ViewChild } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  NgModule,
+  Output,
+  QueryList,
+  ViewChildren,
+} from '@angular/core';
 
 import { Source, Suggestion } from '../../core/api.types';
 import { AnswerModule } from '../answer/answer.module';
@@ -7,7 +15,7 @@ import { AskEvent } from '../answer/ask-box.component';
 import { SourcesComponent } from '../answer/sources.component';
 import { TurnPlace } from './turn-place';
 
-/** The question box of a screen and the answer under it: the report and the coverage screen. */
+/** The question box of a screen and the answers under it: the report and the coverage screen. */
 @Component({
   selector: 'aia-asked-panel',
   standalone: false,
@@ -19,17 +27,24 @@ export class AskedPanelComponent {
   @Input() placeholder = '';
   @Input() starters: Suggestion[] = [];
   @Input() activeSource: number | null = null;
-  /** A line over the question. */
+  /** A line over a question on one report. */
   @Input() note = '';
   @Output() readonly ask = new EventEmitter<AskEvent>();
   @Output() readonly openSource = new EventEmitter<Source>();
   @Output() readonly openReport = new EventEmitter<Source>();
-  @Output() readonly askAllReports = new EventEmitter<void>();
+  /** The question to ask of all reports. */
+  @Output() readonly askAllReports = new EventEmitter<string | null>();
+  /** The user asks for the earlier questions again, after they could not be loaded. */
+  @Output() readonly loadAgain = new EventEmitter<void>();
 
-  @ViewChild(SourcesComponent) private sources?: SourcesComponent;
+  /** The turn of the active source: the sources of each turn count from 1. */
+  activeTurn: string | null = null;
 
+  @ViewChildren(SourcesComponent) private sources?: QueryList<SourcesComponent>;
+
+  /** One list at most has an active source. */
   focusActive(): void {
-    this.sources?.focusActive();
+    this.sources?.forEach((list) => list.focusActive());
   }
 }
 

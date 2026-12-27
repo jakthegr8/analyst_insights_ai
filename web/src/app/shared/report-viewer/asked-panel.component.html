@@ -7,35 +7,52 @@
 @if (asked.refused) {
   <p role="alert" aiaInView="refused" data-testid="ask-refused">{{ asked.refused }}</p>
 }
-@if (asked.turn; as turn) {
-  <div class="band answer" [aiaInView]="turn.turn_id" follow data-testid="asked-answer">
+@if (asked.loading) {
+  <p class="aia-wait" role="status" data-testid="asked-loading">Loading your earlier questions…</p>
+} @else if (asked.loadFailed) {
+  <div role="alert" data-testid="asked-failed">
+    <p>Your earlier questions could not be loaded.</p>
+    <button type="button" class="button" (click)="loadAgain.emit()">Try again</button>
+  </div>
+}
+@for (turn of asked.turns; track turn.turn_id) {
+  <!-- The view goes to a question of now and follows an answer that runs. The earlier ones of a
+       report that opens move nothing. -->
+  <div
+    class="band answer"
+    [aiaInView]="turn.turn_id === asked.askedId ? turn.turn_id : null"
+    [follow]="turn.turn_id === asked.askedId || turn.status === 'running'"
+    data-testid="asked-answer"
+  >
     @if (note) {
-      <p class="note">{{ note }}</p>
+      <p class="note">{{ turn.scope ? note : 'Question. Scope: all reports' }}</p>
     }
     <p class="question" data-testid="asked-question">{{ turn.question }}</p>
     <aia-turn
       [turn]="turn"
-      (openSource)="openSource.emit($event)"
-      (askAllReports)="askAllReports.emit()"
-      (chooseOption)="asked.choose($event)"
-      (feedback)="asked.feedback($event)"
-      (copy)="asked.copied()"
+      (openSource)="activeTurn = turn.turn_id; openSource.emit($event)"
+      (askAllReports)="askAllReports.emit(turn.question)"
+      (chooseOption)="asked.choose($event, turn)"
+      (feedback)="asked.feedback($event, turn)"
+      (copy)="asked.copied(turn)"
     ></aia-turn>
     @if (turn.sources.length) {
       <aia-sources
         [sources]="turn.sources"
-        [active]="activeSource"
-        (openReport)="openReport.emit($event)"
+        [active]="turn.turn_id === activeTurn ? activeSource : null"
+        (openReport)="activeTurn = turn.turn_id; openReport.emit($event)"
       ></aia-sources>
     }
     @if (turn.checks) {
       <aia-checks [checks]="turn.checks"></aia-checks>
     }
-    <aia-suggestions
-      [items]="turn.suggestions"
-      [ended]="turn.status !== 'running'"
-      [turn_id]="turn.status === 'answered' ? turn.turn_id : null"
-      (pick)="ask.emit($event)"
-    ></aia-suggestions>
+    @if ($first) {
+      <aia-suggestions
+        [items]="turn.suggestions"
+        [ended]="turn.status !== 'running'"
+        [turn_id]="turn.status === 'answered' ? turn.turn_id : null"
+        (pick)="ask.emit($event)"
+      ></aia-suggestions>
+    }
   </div>
 }

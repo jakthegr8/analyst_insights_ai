@@ -43,7 +43,7 @@ S7 builds these. S8 uses them and changes none.
 | `aia-report-viewer` (S8) | `document_id`, `page`, `highlight`, `startedFile` (not required: a request for the file that the screen started before the viewer was on the page) | `pageChange` | The PDF of the report, opened at a page. It takes the reply of `startedFile` once, for its first load of that report, and asks `ReportFilesService` itself for every other load and for "Try again" |
 | `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, stop, ask again, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, the wait after too many questions, and the conversation in the address. `#/ask` and `#/chat` use it |
 | `aiaInView` (a directive) | A value: the view goes to the part each time it changes to one that is not empty. `follow`: the view follows the end of the part while it grows | | The rules of "The view goes to what changed". Every screen but sign-in uses it |
-| `ConversationListService` | | The conversations of the user | Reads `listConversations` once for all readers, and forgets the list at sign-out |
+| `ConversationListService` | `document_id` for the conversation of a report | The conversations of the user, and the newest one with a question on a report | Reads `listConversations` once for all readers, and forgets the list at sign-out |
 | `ReportFilesService` | `document_id` | The file of the report | The one caller of `getReportFile`. It asks the server at every use, and keeps the files that it got in the memory of the page: the requirement on the report screen has the rules |
 
 ## Requirements
@@ -777,6 +777,93 @@ user leaves the screen.
 - **WHEN** `newer_report` is set
 - **THEN** the header shows a link to it
 
+### Requirement: The report screen keeps the questions of the user
+
+When a report opens, the "Ask about this report" panel SHALL show the newest conversation of the
+user that has a question on this report: each question with its answer, its sources and its checks,
+the newest question first. The next question SHALL continue that conversation, and SHALL show
+above the others. The follow-up suggestions show under the newest question only. A citation marks
+its source under the same question.
+
+The screen SHALL find the conversation with `listConversations`: the first one of the list that
+has the report in `document_id`. It SHALL read the turns with `getConversation`, so the server
+screens every turn again at each open ([08-turns-and-records.md](08-turns-and-records.md)). It
+asks at the same moment as `getReport`, and it ends the call when another report opens, when
+`getReport` fails and when the screen closes. The browser SHALL keep no question and no answer of
+a report that is closed: this is not the answer cache that NFR-042 forbids.
+
+The list does not hold a conversation whose first answer still runs. For that time only, the page
+keeps the identifier of the conversation in its memory, for each report, until sign-out. The
+server decides at each open whether it still gives that conversation.
+
+A summary that was made in the report is not a question, and the panel does not show it. A user
+can go on with the conversation on the ask screen: the panel then shows a question on all reports
+too, with the line "Question. Scope: all reports" over it.
+
+Until the turns are there, the panel shows "Loading your earlier questions…". A question that the
+user asks in that time waits for them, and goes out in that conversation: it would start a second
+one otherwise. The earlier turns of a report that opens move nothing on the screen.
+
+`shortcut: a report shows its newest conversation only, and the older ones are under "Your
+conversations". After a reload of the page, the first question on a report shows only when its
+answer has ended. Offer the older ones on the report, and list a conversation from its first
+question on, when users miss them there.`
+
+#### Scenario: Two questions on one report
+
+- **WHEN** the user asks a question on a report, and then a second one
+- **THEN** both questions show with their answers, the second one first
+- **AND** the second one is sent with the `conversation_id` of the first
+
+#### Scenario: The questions of a report that is opened again
+
+- **WHEN** the user leaves a report on which they asked questions, and opens it again, also after
+  a reload of the page
+- **THEN** the panel shows all of them, as the server gives them now
+- **AND** the next question is sent with the `conversation_id` of that conversation
+- **AND** the view does not move to them
+
+#### Scenario: A report is opened again while its answer runs
+
+- **WHEN** the user asks a question on a report, the first one or a later one, leaves the report
+  and opens it again before the answer has ended
+- **THEN** the panel shows the running turn, and the answer goes on to its end
+- **AND** the question box is busy until then
+
+#### Scenario: The earlier questions are on their way
+
+- **WHEN** the report is there and its earlier questions are not
+- **THEN** the panel shows "Loading your earlier questions…"
+- **AND** a question that the user asks makes the box busy, and is sent with the `conversation_id`
+  of that conversation when its turns are there and none of them runs
+
+#### Scenario: A report with no question of the user
+
+- **WHEN** no conversation of the user has a question on the report, or all that the user has on
+  it are summaries
+- **THEN** the panel shows the question box and no turn, and `getConversation` is not called
+- **AND** the first question is sent with no `conversation_id`
+
+#### Scenario: An earlier answer on a report that may not be shown now
+
+- **WHEN** an earlier answer used a company or a report that is restricted or withdrawn now
+- **THEN** the panel shows the question with the decline that the server gives, and no sentence
+
+#### Scenario: The deleted conversation of a report
+
+- **WHEN** the user deletes a conversation that has questions on a report
+- **THEN** the report never shows it again
+- **AND** when that report is open, in the frame of the chat view, the panel closes the
+  conversation, and the next question starts a new one
+
+#### Scenario: The earlier questions of a report cannot be loaded
+
+- **WHEN** `listConversations` or `getConversation` fails
+- **THEN** the panel shows "Your earlier questions could not be loaded." with "Try again", and the
+  rest of the screen works
+- **AND** a question that the user asks then starts a new conversation
+- **AND** a reply 404 is no failure: the conversation was deleted in between
+
 ### Requirement: The search screen finds reports in two ways
 
 "By attributes" SHALL call `listReports` with the chosen company, the words of a title or a
@@ -1010,8 +1097,8 @@ scrolling, so sentences that come fast do not outrun it.
   first row. So does the result of a search, when it is out of view.
 - The feedback form of an answer, and the text that a question was refused, go into view.
 
-An earlier conversation that opens shows its newest question, and the first load of a screen moves
-nothing.
+An earlier conversation that opens on an ask screen shows its newest question. The first load of a
+screen moves nothing, and neither do the earlier questions of a report that opens.
 
 #### Scenario: The sentences come faster than the view glides
 

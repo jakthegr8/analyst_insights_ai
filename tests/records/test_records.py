@@ -284,6 +284,25 @@ def test_a_conversation_of_summaries_has_a_title(web: Any, run_as: Any) -> None:
     assert web.get("/api/conversations").json()["items"][0]["title"] == "RPT000123"
 
 
+def test_the_list_names_the_report_of_a_conversation(web: Any, run_as: Any, clock: Any) -> None:
+    """Scenario: The list names the report of a conversation."""
+
+    def ask(question: str | None, report: str | None, **body: Any) -> str:
+        clock.advance(seconds=1)
+        scope = {"document_id": report} if report else None
+        return str(web.ask_and_wait(question, scope=scope, **body).conversation_id)
+
+    run_as(answers())
+    ask("On all reports?", None)
+    ask(None, "RPT000123", action="summary_short")
+    asked = ask("On the report?", "RPT000123")
+    ask("And on all reports?", None, conversation_id=asked)
+    summary = ask(None, "RPT000601", action="summary_long")
+    ask("What does the summary leave out?", "RPT000601", conversation_id=summary)
+    items = web.get("/api/conversations").json()["items"]
+    assert [item["document_id"] for item in items] == ["RPT000601", "RPT000123", None, None]
+
+
 def test_a_follow_up_uses_the_conversation(web: Any, run_as: Any, clock: Any) -> None:
     """Scenario: A follow-up uses the conversation."""
     seen: list[list[Turn]] = []

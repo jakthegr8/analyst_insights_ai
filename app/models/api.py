@@ -97,6 +97,7 @@ class ConversationSummary(Model):
     title: str
     started_at: str
     turn_count: int = Field(ge=1)
+    document_id: str | None  # the report of the latest question that covered one report
 
 
 class ConversationList(Model):

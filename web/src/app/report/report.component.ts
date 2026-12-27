@@ -8,6 +8,7 @@ import { Subscription } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
 import { ApiError, KeyFact, ReportDetail, Source, Suggestion } from '../core/api.types';
+import { ConversationListService } from '../core/conversation-list.service';
 import { ReportFilesService } from '../core/report-files.service';
 import { ViewService } from '../core/view.service';
 import { AskEvent } from '../shared/answer/ask-box.component';
@@ -26,6 +27,7 @@ import { TurnPlace } from '../shared/report-viewer/turn-place';
 export class ReportComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly files = inject(ReportFilesService);
+  private readonly conversations = inject(ConversationListService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
@@ -55,7 +57,8 @@ export class ReportComponent implements OnInit, OnDestroy {
   /** Hidden, the summary gives its room to the report. The choice stays for the next report. */
   summaryShown = true;
   readonly summaries = { short: new TurnPlace(), long: new TurnPlace() };
-  readonly asked = new TurnPlace();
+  /** The user's newest conversation on this report. */
+  readonly asked = new TurnPlace(true);
   activeSource: number | null = null;
 
   @ViewChild(AskedPanelComponent) private panel?: AskedPanelComponent;
@@ -86,13 +89,20 @@ export class ReportComponent implements OnInit, OnDestroy {
     );
     this.routeChanges.add(
       this.route.paramMap.subscribe((path) => {
+        this.leave();
         this.documentId = path.get('document_id') ?? '';
         this.load();
+      }),
+    );
+    this.routeChanges.add(
+      this.conversations.deleted.subscribe((id) => {
+        if (id === this.asked.conversationId) this.asked.clear();
       }),
     );
   }
 
   ngOnDestroy(): void {
+    this.leave();
     this.routeChanges.unsubscribe();
     this.loading.unsubscribe();
     this.startersLoading.unsubscribe();
@@ -109,7 +119,7 @@ export class ReportComponent implements OnInit, OnDestroy {
     this.starters = [];
     this.length = 'short';
     this.activeSource = null;
-    for (const place of [this.summaries.short, this.summaries.long, this.asked]) place.clear();
+    for (const place of [this.summaries.short, this.summaries.long]) place.clear();
 
     // The tab has the word "Report" until the report is here, and when it cannot be shown.
     this.tab.setTitle('Report · Analyst Insights AI');
@@ -119,6 +129,7 @@ export class ReportComponent implements OnInit, OnDestroy {
     this.startedFile = new StartedFile(this.documentId, this.files.get(this.documentId));
     // The starter questions need the number of the report only, so they are asked for now too.
     this.loadStarters();
+    this.loadAsked();
     this.loading = this.api.getReport(this.documentId).subscribe({
       next: (report) => {
         this.report = report;
@@ -128,7 +139,8 @@ export class ReportComponent implements OnInit, OnDestroy {
       error: (error: HttpErrorResponse) => {
         const code = (error.error as ApiError | null)?.error?.code;
         this.problem = code === 'restricted' || code === 'not_found' ? 'not_available' : 'failed';
-        this.dropFile(); // no viewer is shown
+        this.dropFile(); // no viewer is shown, and no panel
+        this.asked.clear();
         this.loader.stop('report');
       },
     });
@@ -169,6 +181,11 @@ export class ReportComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Shows the questions that the user asked on this report before, as the server gives them. */
+  loadAsked(): void {
+    this.asked.open(this.conversations.ofReport(this.documentId));
+  }
+
   ask(event: AskEvent): void {
     this.activeSource = null;
     this.asked.start({
@@ -181,10 +198,8 @@ export class ReportComponent implements OnInit, OnDestroy {
   }
 
   /** The ask screen of the view sends the question again with no scope, and shows the answer. */
-  askAllReports(): void {
-    void this.router.navigate([this.view.askRoute], {
-      state: { question: this.asked.turn?.question },
-    });
+  askAllReports(question: string | null): void {
+    void this.router.navigate([this.view.askRoute], { state: { question } });
   }
 
   /** A citation leads to its page here. A source that is not this report is shown in the list. */
@@ -232,6 +247,11 @@ export class ReportComponent implements OnInit, OnDestroy {
   private dropFile(): void {
     this.startedFile?.cancel();
     this.startedFile = null;
+  }
+
+  private leave(): void {
+    const { conversationId } = this.asked;
+    if (conversationId) this.conversations.leaveReport(this.documentId, conversationId);
   }
 
   private isHere(source: Source): boolean {

@@ -28,12 +28,14 @@ async def list_conversations(user: User = Depends(require_user)) -> Conversation
     for turns in store.conversations_of(user.user_key):
         # A conversation of summaries has no question: the report number stands for it.
         question = next((turn.question for turn in turns if turn.question), None)
+        reports = [turn.document_id for turn in turns if turn.question and turn.document_id]
         items.append(
             ConversationSummary(
                 conversation_id=turns[0].conversation_id,
                 title=(question or turns[0].document_id or "")[:_TITLE_CHARS],
                 started_at=clock.to_text(turns[0].created_at),
                 turn_count=len(turns),
+                document_id=reports[-1] if reports else None,
             )
         )
     return ConversationList(items=items)

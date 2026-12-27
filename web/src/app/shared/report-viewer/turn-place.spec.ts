@@ -49,12 +49,15 @@ describe('TurnPlace', () => {
   });
 
   it('A clarification: sends the same question with the company, in the same conversation', () => {
-    doubles.runner.run.and.returnValue(of(TURN));
-    place.start({ origin: 'coverage', question: 'What is our target on Sample Rail?' });
-    place.choose('ZZRL:XZZA');
+    const question = 'What is our target on Sample Rail?';
+    const turn: ShownTurn = { ...TURN, origin: 'coverage', question, scope: null };
+    doubles.runner.run.and.returnValue(of(turn));
+    place.start({ origin: 'coverage', question });
+    place.choose('ZZRL:XZZA', turn);
     expect(doubles.runner.run.calls.mostRecent().args[0]).toEqual({
       origin: 'coverage',
-      question: 'What is our target on Sample Rail?',
+      question,
+      scope: null,
       company_key: 'ZZRL:XZZA',
       conversation_id: TURN.conversation_id,
     });

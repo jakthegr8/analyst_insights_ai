@@ -236,7 +236,9 @@ feedback passes the personal-data check as a question does, and each finding is 
 
 ### Requirement: A user sees only their own history
 
-`GET /api/conversations` SHALL list the user's conversations, newest first.
+`GET /api/conversations` SHALL list the user's conversations, newest first. Each has a
+`document_id`: the report of its latest question that covered one report. It is null when no
+question did, and a summary of a report is not a question.
 `GET /api/conversations/{conversation_id}` SHALL return its turns as shown, in order, each
 screened again against the restricted list in force now: an earlier answer on a company that is
 restricted now is shown as a decline, and its record file does not change. The same SHALL hold
@@ -270,6 +272,14 @@ nothing: the next turn or start writes it.
 
 - **WHEN** the application restarts
 - **THEN** each user's conversations are listed as before
+
+#### Scenario: The list names the report of a conversation
+
+- **WHEN** a user asked a question on one report, and then one on all reports in the same
+  conversation
+- **THEN** `document_id` of that conversation is the report
+- **AND** it is null for a conversation with no question on one report, and for one that holds
+  only summaries of a report
 
 #### Scenario: A conversation is opened while a turn runs
 

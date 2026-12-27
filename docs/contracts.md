@@ -281,7 +281,7 @@ chat view, and they do not change.
 |---|---|---|---|---|
 | `#/sign-in` | `SignInModule` | 1 Sign in | `getSession` | `signIn`, `changePassword` |
 | `#/ask` | `AskModule` | 2 Ask and answer | `listStarters`, `getBrief`, `searchCompanies`, `listConversations`, `getConversation`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy` |
-| `#/reports/:document_id` | `ReportModule` | 3 Report: summary and questions | `getReport`, `getReportFile`, `listStarters`, `searchCompanies`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy` |
+| `#/reports/:document_id` | `ReportModule` | 3 Report: summary and questions | `getReport`, `getReportFile`, `listStarters`, `listConversations`, `getConversation`, `searchCompanies`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy` |
 | `#/reports` | `SearchModule` | 4 Report search | `getReportFacets`, `listReports`, `searchCompanies`, `getTurn`, `streamTurn` | `createTurn` |
 | `#/coverage` | `CoverageModule` | 5 Coverage and ratings | `getCoverage`, `getMyList`, `listStarters`, `searchCompanies`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy`, `putMyList` |
 | `#/chat` | `ChatModule` | Chat mockup, option A: A1 to A3, A5, A7 to A11 | The same as `#/ask` | The same as `#/ask`, with the `origin` value `ask` |

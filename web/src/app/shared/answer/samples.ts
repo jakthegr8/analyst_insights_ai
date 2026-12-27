@@ -168,6 +168,7 @@ export const conversation: ConversationSummary = {
   title: QUESTION,
   started_at: '2025-09-26T09:14:02Z',
   turn_count: 1,
+  document_id: null,
 };
 
 /** The events of an ended turn, in the order of the API description. */

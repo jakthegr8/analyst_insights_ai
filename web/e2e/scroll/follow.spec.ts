@@ -36,6 +36,8 @@ async function turnsFromHere(page: Page): Promise<(event: string, data: unknown)
       json: { turn_id: id((count += 1)), conversation_id: CONVERSATION },
     }),
   );
+  // The report screen shows the earlier questions of the user: p01 has none here.
+  await page.route('**/api/conversations', (route) => route.fulfill({ json: { items: [] } }));
   await page.route('**/api/turns/*/suggestions', (route) =>
     route.fulfill({
       json: {

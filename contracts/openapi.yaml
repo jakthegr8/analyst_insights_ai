@@ -839,12 +839,17 @@ components:
     ConversationSummary:
       type: object
       additionalProperties: false
-      required: [conversation_id, title, started_at, turn_count]
+      required: [conversation_id, title, started_at, turn_count, document_id]
       properties:
         conversation_id: { type: string }
         title: { type: string, description: "The first question of the conversation, cut to 80 characters." }
         started_at: { type: string }
         turn_count: { type: integer, minimum: 1 }
+        document_id:
+          type: [string, "null"]
+          description: >
+            The report of the latest question that covered one report. Null when no
+            question did. A summary of a report is not a question.
     CompanyOption:
       type: object
       additionalProperties: false

@@ -7,11 +7,20 @@ import { ActivatedRoute, convertToParamMap, Router, RouterModule } from '@angula
 import { NgxExtendedPdfViewerService } from 'ngx-extended-pdf-viewer';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 
-import { ApiErrorCode, ReportDetail, StarterList } from '../core/api.types';
-import { InViewModule } from '../core/in-view.directive';
-import { TurnRunnerService } from '../core/turn-runner.service';
+import {
+  ApiErrorCode,
+  Conversation,
+  ConversationList,
+  ConversationSummary,
+  ReportDetail,
+  StarterList,
+} from '../core/api.types';
+import { ConversationListService } from '../core/conversation-list.service';
+import { InViewDirective, InViewModule } from '../core/in-view.directive';
+import { SessionService } from '../core/session.service';
+import { ShownTurn, TurnRunnerService } from '../core/turn-runner.service';
 import { ReportViewerComponent, StartedFile } from '../shared/report-viewer/report-viewer.component';
-import { PIPELINES, REPORT, SOURCE, TURN } from '../shared/report-viewer/sample-replies';
+import { PIPELINES, REPORT, SESSION, SOURCE, TURN } from '../shared/report-viewer/sample-replies';
 import {
   ANSWER_STUBS,
   page,
@@ -501,6 +510,290 @@ describe('ReportComponent', () => {
       queryParams: { page: 3 },
       state: { highlight: SOURCE.quote },
     });
+  });
+});
+
+describe('The report screen keeps the questions of the user', () => {
+  const CONVERSATION = TURN.conversation_id;
+  const FIRST: ShownTurn = { ...TURN, turn_id: 'first', question: 'First?' };
+  const SECOND: ShownTurn = { ...TURN, turn_id: 'second', question: 'Second?' };
+  const RUNNING: ShownTurn = { ...SECOND, status: 'running', blocks: [], sources: [], checks: null };
+  const LISTED: ConversationSummary = {
+    conversation_id: CONVERSATION,
+    title: 'First?',
+    started_at: TURN.created_at,
+    turn_count: 2,
+    document_id: 'RPT000123',
+  };
+
+  let doubles: ReturnType<typeof serviceDoubles>;
+  let fixture: ComponentFixture<ReportComponent>;
+  let path: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let session: BehaviorSubject<typeof SESSION | null>;
+
+  const parts = <T>(type: Type<T>) =>
+    fixture.debugElement.queryAll(By.directive(type)).map((one) => one.componentInstance as T);
+  const box = () => parts(StubAskBoxComponent)[0];
+  const questions = () => page(fixture).texts('asked-question');
+  const list = (...items: ConversationSummary[]) => of({ items } as ConversationList);
+  const holds = (...turns: ShownTurn[]) =>
+    of({ conversation_id: CONVERSATION, turns } as Conversation);
+  const refuse = (status: number) => throwError(() => new HttpErrorResponse({ status }));
+
+  function open(): void {
+    fixture = TestBed.createComponent(ReportComponent);
+    fixture.detectChanges();
+  }
+
+  function ask(text: string): void {
+    box().ask.emit({ text });
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    doubles = serviceDoubles();
+    doubles.api.getReport.and.returnValue(of(REPORT));
+    doubles.api.listConversations.and.returnValue(list(LISTED));
+    doubles.api.getConversation.and.returnValue(holds(FIRST, SECOND));
+    path = new BehaviorSubject(convertToParamMap({ document_id: 'RPT000123' }));
+    session = new BehaviorSubject<typeof SESSION | null>(SESSION);
+    TestBed.configureTestingModule({
+      declarations: [ReportComponent, StubViewerComponent, ...ANSWER_STUBS],
+      imports: [InViewModule, RouterModule.forRoot([])],
+      providers: [
+        ...doubles.providers,
+        { provide: SessionService, useValue: { state$: session } },
+        {
+          provide: ActivatedRoute,
+          useValue: { paramMap: path, queryParamMap: of(convertToParamMap({})) },
+        },
+      ],
+    });
+  });
+
+  it('Two questions on one report: both show, the second one first, in one conversation', () => {
+    doubles.api.listConversations.and.returnValue(list());
+    doubles.runner.run.and.returnValues(of(FIRST), of(SECOND));
+    open();
+    ask('First?');
+    ask('Second?');
+    expect(questions()).toEqual(['Second?', 'First?']);
+    expect(doubles.runner.run.calls.allArgs().map(([sent]) => sent.conversation_id)).toEqual([
+      null,
+      CONVERSATION,
+    ]);
+    // The suggestions belong to the newest question.
+    expect(page(fixture).all('asked-answer')[0].querySelector('aia-suggestions')).not.toBeNull();
+    expect(page(fixture).all('asked-answer')[1].querySelector('aia-suggestions')).toBeNull();
+  });
+
+  it('The questions of a report that is opened again: they show, and the next one goes on', () => {
+    // What the view goes to, and whether it follows the end: for each question that shows.
+    const moves = () =>
+      fixture.debugElement
+        .queryAll(By.css('[data-testid="asked-answer"]'))
+        .map((answer) => answer.injector.get(InViewDirective))
+        .map(({ aiaInView, follow }) => [aiaInView, follow]);
+    open();
+    expect(doubles.api.getConversation).toHaveBeenCalledOnceWith(CONVERSATION);
+    expect(questions()).toEqual(['Second?', 'First?']);
+    expect(moves()).withContext('the view stays').toEqual([
+      [null, false],
+      [null, false],
+    ]);
+    doubles.runner.run.and.returnValue(of({ ...TURN, turn_id: 'third', question: 'Third?' }));
+    ask('Third?');
+    expect(doubles.runner.run.calls.mostRecent().args[0].conversation_id).toBe(CONVERSATION);
+    expect(questions()).toEqual(['Third?', 'Second?', 'First?']);
+    expect(moves()[0]).toEqual(['third', true]);
+  });
+
+  it('takes the newest conversation on this report, and no summary of it', () => {
+    doubles.api.listConversations.and.returnValue(
+      list(
+        { ...LISTED, conversation_id: 'all', document_id: null },
+        { ...LISTED, conversation_id: 'other', document_id: 'RPT000124' },
+        LISTED,
+        { ...LISTED, conversation_id: 'older' },
+      ),
+    );
+    const summary: ShownTurn = { ...TURN, turn_id: 's', question: null, action: 'summary_long' };
+    const wide: ShownTurn = { ...SECOND, scope: null };
+    doubles.api.getConversation.and.returnValue(holds(summary, FIRST, wide));
+    open();
+    expect(doubles.api.getConversation).toHaveBeenCalledOnceWith(CONVERSATION);
+    expect(questions()).toEqual(['Second?', 'First?']);
+    // The conversation went on over all reports on the ask screen: the line says so.
+    const answers = page(fixture).texts('asked-answer');
+    expect(answers[0]).toContain('Question. Scope: all reports');
+    expect(answers[1]).toContain('Question. Scope: this report');
+  });
+
+  it('A report with no question of the user: no turn shows, and none is asked for', () => {
+    doubles.api.listConversations.and.returnValue(list({ ...LISTED, document_id: null }));
+    open();
+    expect(questions()).toEqual([]);
+    expect(page(fixture).has('asked-loading')).toBeFalse();
+    expect(doubles.api.getConversation).not.toHaveBeenCalled();
+  });
+
+  it('The earlier questions are on their way: a question of that time waits, and joins them', () => {
+    const reply = new Subject<Conversation>();
+    const states = new Subject<ShownTurn>();
+    doubles.api.getConversation.and.returnValue(reply);
+    doubles.runner.follow.and.returnValue(states);
+    doubles.runner.run.and.returnValue(of({ ...TURN, turn_id: 'third', question: 'Third?' }));
+    open();
+    expect(page(fixture).text('asked-loading')).toBe('Loading your earlier questions…');
+    expect(box().busy).toBeFalse();
+    ask('Third?');
+    expect(box().busy).toBeTrue();
+    reply.next({ conversation_id: CONVERSATION, turns: [FIRST, RUNNING] });
+    reply.complete();
+    fixture.detectChanges();
+    expect(page(fixture).has('asked-loading')).toBeFalse();
+    expect(questions()).toEqual(['Second?', 'First?']);
+    expect(doubles.runner.run).not.toHaveBeenCalled();
+    states.next(SECOND);
+    states.complete();
+    fixture.detectChanges();
+    expect(doubles.runner.run.calls.mostRecent().args[0].conversation_id).toBe(CONVERSATION);
+    expect(questions()).toEqual(['Third?', 'Second?', 'First?']);
+    expect(box().busy).toBeFalse();
+  });
+
+  it('drops a question that waits when another report opens', () => {
+    const reply = new Subject<Conversation>();
+    doubles.api.getConversation.and.returnValue(reply);
+    open();
+    ask('Third?');
+    path.next(convertToParamMap({ document_id: 'RPT000124' }));
+    fixture.detectChanges();
+    expect(reply.observed).toBeFalse();
+    expect(box().busy).toBeFalse();
+    expect(doubles.runner.run).not.toHaveBeenCalled();
+  });
+
+  it('A report is opened again while its answer runs: a later one goes on to its end', () => {
+    const states = new Subject<ShownTurn>();
+    doubles.api.getConversation.and.returnValue(holds(FIRST, RUNNING));
+    doubles.runner.follow.and.returnValue(states);
+    open();
+    expect(doubles.runner.follow).toHaveBeenCalledOnceWith(RUNNING);
+    expect(box().busy).toBeTrue();
+    ask('Third?');
+    expect(doubles.runner.run).not.toHaveBeenCalled();
+    states.next(SECOND);
+    states.complete();
+    fixture.detectChanges();
+    expect(box().busy).toBeFalse();
+    expect(parts(StubTurnComponent).map(({ turn }) => turn.status)).toEqual(['answered', 'answered']);
+    expect(questions()).toEqual(['Second?', 'First?']);
+  });
+
+  it('A report is opened again while its answer runs: the first one, which no list holds', () => {
+    doubles.api.listConversations.and.returnValue(list());
+    doubles.runner.run.and.returnValue(new BehaviorSubject(RUNNING));
+    open();
+    ask('Second?');
+    // Another report opens on the same screen, and this one again.
+    path.next(convertToParamMap({ document_id: 'RPT000124' }));
+    fixture.detectChanges();
+    expect(questions()).toEqual([]);
+    expect(doubles.api.getConversation).not.toHaveBeenCalled();
+    doubles.api.getConversation.and.returnValue(holds(RUNNING));
+    path.next(convertToParamMap({ document_id: 'RPT000123' }));
+    fixture.detectChanges();
+    expect(doubles.api.getConversation).toHaveBeenCalledOnceWith(CONVERSATION);
+    expect(questions()).toEqual(['Second?']);
+    // The screen closes. The next user of this page finds nothing.
+    fixture.destroy();
+    session.next(null);
+    session.next(SESSION);
+    doubles.api.getConversation.calls.reset();
+    open();
+    expect(doubles.api.getConversation).not.toHaveBeenCalled();
+  });
+
+  it('An earlier answer on a report that may not be shown now: its question, with the decline', () => {
+    const closed: ShownTurn = {
+      ...FIRST,
+      status: 'declined',
+      blocks: [],
+      sources: [],
+      decline: { reason: 'restricted', text: 'Restricted now.', offer: null },
+    };
+    doubles.api.getConversation.and.returnValue(holds(closed, SECOND));
+    open();
+    expect(questions()).toEqual(['Second?', 'First?']);
+    expect(parts(StubTurnComponent)[1].turn).toEqual(closed);
+    expect(parts(StubSourcesComponent).length).toBe(1);
+  });
+
+  it('The deleted conversation of a report: the open report closes it, and starts a new one', () => {
+    open();
+    const conversations = TestBed.inject(ConversationListService);
+    conversations.deleted.next('another');
+    fixture.detectChanges();
+    expect(questions()).toEqual(['Second?', 'First?']);
+    conversations.deleted.next(CONVERSATION);
+    fixture.detectChanges();
+    expect(questions()).toEqual([]);
+    ask('New?');
+    expect(doubles.runner.run.calls.mostRecent().args[0].conversation_id).toBeNull();
+  });
+
+  it('The earlier questions of a report cannot be loaded: a text, a retry, and the box works', () => {
+    doubles.api.getConversation.and.returnValue(refuse(500));
+    open();
+    expect(page(fixture).text('asked-failed')).toBe(
+      'Your earlier questions could not be loaded.Try again',
+    );
+    expect(page(fixture).has('report-header')).toBeTrue();
+    expect(box().busy).toBeFalse();
+
+    doubles.api.getConversation.and.returnValue(holds(FIRST));
+    page(fixture).all('asked-failed')[0].querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(page(fixture).has('asked-failed')).toBeFalse();
+    expect(questions()).toEqual(['First?']);
+
+    // 404: the user deleted it in another tab.
+    doubles.api.getConversation.and.returnValue(refuse(404));
+    open();
+    expect(page(fixture).has('asked-failed')).toBeFalse();
+    expect(questions()).toEqual([]);
+
+    doubles.api.listConversations.and.returnValue(refuse(500));
+    open();
+    doubles.runner.run.and.returnValue(of(FIRST));
+    ask('First?');
+    expect(doubles.runner.run.calls.mostRecent().args[0].conversation_id).toBeNull();
+    expect(page(fixture).has('asked-failed')).toBeFalse();
+  });
+
+  it('marks a source under its own question, and rates and copies that answer', fakeAsync(() => {
+    open();
+    const older = parts(StubTurnComponent)[1];
+    older.openSource.emit({ ...SOURCE, document_id: 'RPT000124' });
+    fixture.detectChanges();
+    tick();
+    expect(parts(StubSourcesComponent).map(({ active }) => active)).toEqual([null, 1]);
+    older.feedback.emit({ rating: 'up' });
+    older.copy.emit();
+    expect(doubles.api.sendFeedback).toHaveBeenCalledOnceWith('first', { rating: 'up' });
+    expect(doubles.api.recordCopy).toHaveBeenCalledOnceWith('first');
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    older.askAllReports.emit();
+    expect(navigate).toHaveBeenCalledOnceWith(['/ask'], { state: { question: 'First?' } });
+  }));
+
+  it('A restricted report: the read of the earlier questions ends', () => {
+    const reply = new Subject<Conversation>();
+    doubles.api.getConversation.and.returnValue(reply);
+    doubles.api.getReport.and.returnValue(refuse(403));
+    open();
+    expect(reply.observed).toBeFalse();
   });
 });
 

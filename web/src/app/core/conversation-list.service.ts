@@ -33,6 +33,12 @@ export class ConversationListService {
   /** The conversation that the user deleted, after the server took it. */
   readonly deleted = new Subject<string>();
 
+  /**
+   * The conversation that a report showed when the user left it. The list does not hold one whose
+   * first answer still runs.
+   */
+  private readonly left = new Map<string, string>();
+
   private reading?: Observable<ConversationSummary[]>;
 
   /** A read has not ended. */
@@ -42,7 +48,10 @@ export class ConversationListService {
 
   constructor() {
     // The next user of this browser must not see the titles of this one.
-    this.signedOut.subscribe(() => (this.items = null));
+    this.signedOut.subscribe(() => {
+      this.items = null;
+      this.left.clear();
+    });
   }
 
   /** Reads the list from the server. Two readers at the same time share one call. */
@@ -53,6 +62,22 @@ export class ConversationListService {
       finalize(() => (this.reading = undefined)),
       share(),
     ));
+  }
+
+  /** The newest conversation with a question on this report. `null`: there is none. */
+  ofReport(documentId: string): Observable<string | null> {
+    return this.read().pipe(
+      map(
+        (items) =>
+          items.find((item) => item.document_id === documentId)?.conversation_id ??
+          this.left.get(documentId) ??
+          null,
+      ),
+    );
+  }
+
+  leaveReport(documentId: string, conversationId: string): void {
+    this.left.set(documentId, conversationId);
   }
 
   delete(conversationId: string): Observable<void> {

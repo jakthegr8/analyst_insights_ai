@@ -239,7 +239,8 @@ test('From a report to all reports: the ask screen sends the question with no sc
 }) => {
   const sent = sentTurns(page);
   const question = 'How many new locomotives did the company order?';
-  await open(page, '/reports/RPT000124');
+  // Not RPT000124: p01 asks on it in another test, and a report shows the earlier questions.
+  await open(page, '/reports/RPT000125');
   const place = await ask(page, question);
   await place.getByTestId('ask-all-reports').click();
   await expect(page).toHaveURL(/#\/ask/);

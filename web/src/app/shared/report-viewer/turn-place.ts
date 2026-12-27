@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject } from '@angular/core';
-import { of, Subscription, switchMap, tap } from 'rxjs';
+import { EMPTY, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { FeedbackRequest, Turn, TurnRequest } from '../../core/api.types';
@@ -8,37 +8,57 @@ import { ShownTurn, TurnRunnerService } from '../../core/turn-runner.service';
 import { waitText } from '../../core/wait-text';
 
 /**
- * A place of a screen that shows one turn at a time. Make it in a field of a component: it
- * stops when the component is destroyed.
+ * A place of a screen that shows one turn, or with `keeps` the turns of one conversation. Make it
+ * in a field of a component: it stops when the component is destroyed.
  */
 export class TurnPlace {
   private readonly runner = inject(TurnRunnerService);
   private readonly api = inject(ApiService);
 
-  turn: ShownTurn | null = null;
+  /** The turns that are shown, newest first. */
+  turns: ShownTurn[] = [];
   busy = false;
   /** The text for a turn that the server did not take. `aia-turn` shows a turn that failed. */
   refused = '';
   /** The conversation of the last turn, for the questions that follow it. */
   conversationId: string | null = null;
+  /** The last turn that the user asked for in this place: the view goes to it. */
+  askedId: string | null = null;
+  /** The turns of an earlier conversation are on their way. */
+  loading = false;
+  /** They could not be read. */
+  loadFailed = false;
 
-  private request: TurnRequest | null = null;
+  /** A question that came before the earlier turns did. It goes out after them. */
+  private waiting: TurnRequest | null = null;
   private running = Subscription.EMPTY;
 
-  constructor() {
+  /** `keeps`: a new turn shows above those before it, and not in their place. */
+  constructor(private readonly keeps = false) {
     inject(DestroyRef).onDestroy(() => this.running.unsubscribe());
   }
 
+  /** The newest turn. */
+  get turn(): ShownTurn | null {
+    return this.turns[0] ?? null;
+  }
+
   start(request: TurnRequest): void {
+    if (this.keeps && this.busy) return; // the running turn stays, and goes on to its end
+    if (this.loading) {
+      this.waiting = request;
+      this.busy = true;
+      return;
+    }
     this.running.unsubscribe();
-    this.request = request;
-    this.turn = null;
+    if (!this.keeps) this.turns = [];
     this.refused = '';
+    this.loadFailed = false;
     this.busy = true;
     this.running = this.runner.run(request).subscribe({
       next: (turn) => {
-        this.turn = turn;
-        this.conversationId = turn.conversation_id;
+        this.askedId = turn.turn_id;
+        this.put(turn);
       },
       error: (error: HttpErrorResponse) => {
         this.busy = false;
@@ -67,10 +87,7 @@ export class TurnPlace {
         switchMap((turn) => (turn.status === 'running' ? this.runner.follow(turn) : of(turn))),
       )
       .subscribe({
-        next: (turn) => {
-          this.turn = turn;
-          this.conversationId = turn.conversation_id;
-        },
+        next: (turn) => this.put(turn),
         error: (error: HttpErrorResponse) => {
           this.clear();
           // 404: the server no longer gives the turn. After another failure it may still be there.
@@ -80,11 +97,48 @@ export class TurnPlace {
       });
   }
 
-  /** Sends the question again for the company that the user chose. */
-  choose(companyKey: string): void {
-    if (!this.request) return;
+  /**
+   * Shows the questions of a conversation that the user had before, as the server gives them now.
+   * `found` gives the identifier of the conversation, or `null` when there is none.
+   */
+  open(found: Observable<string | null>): void {
+    this.clear();
+    this.loading = true;
+    this.running = found
+      .pipe(
+        switchMap((id) => (id ? this.api.getConversation(id) : EMPTY)),
+        switchMap(({ conversation_id, turns }) => {
+          this.conversationId = conversation_id;
+          this.turns = turns.filter(({ question }) => question).reverse(); // no summary
+          this.loading = false;
+          const running = this.turns.filter(({ status }) => status === 'running');
+          this.busy ||= running.length > 0;
+          return merge(...running.map((turn) => this.runner.follow(turn)));
+        }),
+      )
+      .subscribe({
+        next: (turn) => this.put(turn),
+        error: (error: HttpErrorResponse) => {
+          this.loadFailed = error.status !== 404; // 404: the user deleted it in between
+          this.opened();
+        },
+        complete: () => this.opened(),
+      });
+  }
+
+  private opened(): void {
+    this.loading = this.busy = false;
+    const next = this.waiting;
+    this.waiting = null;
+    if (next) this.start({ ...next, conversation_id: this.conversationId });
+  }
+
+  /** Sends the question of a turn again for the company that the user chose. */
+  choose(companyKey: string, turn: ShownTurn): void {
     this.start({
-      ...this.request,
+      origin: turn.origin,
+      question: turn.question,
+      scope: turn.scope,
       company_key: companyKey,
       conversation_id: this.conversationId,
     });
@@ -92,18 +146,26 @@ export class TurnPlace {
 
   clear(): void {
     this.running.unsubscribe();
-    this.turn = null;
-    this.busy = false;
+    this.turns = [];
+    this.busy = this.loading = this.loadFailed = false;
     this.refused = '';
-    this.conversationId = null;
+    this.conversationId = this.askedId = this.waiting = null;
   }
 
-  feedback(body: FeedbackRequest): void {
+  feedback(body: FeedbackRequest, turn = this.turn): void {
     // A rating that is not stored changes nothing on the screen.
-    if (this.turn) this.api.sendFeedback(this.turn.turn_id, body).subscribe({ error: () => null });
+    if (turn) this.api.sendFeedback(turn.turn_id, body).subscribe({ error: () => null });
   }
 
-  copied(): void {
-    if (this.turn) this.api.recordCopy(this.turn.turn_id).subscribe({ error: () => null });
+  copied(turn = this.turn): void {
+    if (turn) this.api.recordCopy(turn.turn_id).subscribe({ error: () => null });
+  }
+
+  /** A turn that is here already takes its next state. Another one is the newest. */
+  private put(turn: ShownTurn): void {
+    this.conversationId = turn.conversation_id;
+    this.turns = this.turns.some(({ turn_id }) => turn_id === turn.turn_id)
+      ? this.turns.map((old) => (old.turn_id === turn.turn_id ? turn : old))
+      : [turn, ...this.turns];
   }
 }

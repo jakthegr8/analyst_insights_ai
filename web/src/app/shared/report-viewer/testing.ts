@@ -100,6 +100,8 @@ export function serviceDoubles() {
     recordCopy: NEVER,
     createTurn: NEVER,
     getTurn: NEVER,
+    listConversations: NEVER,
+    getConversation: NEVER,
   });
   const runner = jasmine.createSpyObj<TurnRunnerService>('TurnRunnerService', {
     run: NEVER,

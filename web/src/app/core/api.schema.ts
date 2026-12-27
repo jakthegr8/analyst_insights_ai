@@ -433,6 +433,7 @@ export interface components {
             title: string;
             started_at: string;
             turn_count: number;
+            document_id: string | null;
         };
         CompanyOption: {
             company_key: string;
