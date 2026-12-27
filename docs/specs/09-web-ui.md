@@ -279,8 +279,9 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **WHEN** the stream ends with the event `failed`, or cannot be opened after 3 tries
 - **THEN** the screen shows "The assistant cannot answer at the moment." and the ask box is free
   again
-- **AND** the turn has a control "Ask again", which sends the same question with the same scope.
-  A turn whose question the server does not hold (`[removed]`) has no such control
+- **AND** the turn has a control "Ask again", which sends the same question with the same scope, in
+  the same conversation: on the ask, the chat, the report and the coverage screen. A turn whose
+  question the server does not hold (`[removed]`) has no such control
 - **AND** a question that could not be sent for lack of a connection shows "No connection to the
   server. Check the network, then ask again."
 

@@ -53,7 +53,7 @@ describe('TurnPlace', () => {
     const turn: ShownTurn = { ...TURN, origin: 'coverage', question, scope: null };
     doubles.runner.run.and.returnValue(of(turn));
     place.start({ origin: 'coverage', question });
-    place.choose('ZZRL:XZZA', turn);
+    place.askAgain(turn, 'ZZRL:XZZA');
     expect(doubles.runner.run.calls.mostRecent().args[0]).toEqual({
       origin: 'coverage',
       question,

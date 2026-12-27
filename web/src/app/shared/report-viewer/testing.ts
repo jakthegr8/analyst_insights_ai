@@ -26,6 +26,7 @@ export class StubAskBoxComponent {
 export class StubTurnComponent {
   @Input({ required: true }) turn!: Turn;
   @Output() readonly openSource = new EventEmitter<Source>();
+  @Output() readonly again = new EventEmitter<void>();
   @Output() readonly askAllReports = new EventEmitter<void>();
   @Output() readonly chooseOption = new EventEmitter<string>();
   @Output() readonly feedback = new EventEmitter<FeedbackRequest>();

@@ -608,6 +608,24 @@ describe('The report screen keeps the questions of the user', () => {
     expect(moves()[0]).toEqual(['third', true]);
   });
 
+  it('The stream fails: an earlier question is asked again, with its scope', () => {
+    const scope = { document_id: 'RPT000123' };
+    const failed: ShownTurn = { ...FIRST, status: 'failed', blocks: [], origin: 'report', scope };
+    doubles.api.getConversation.and.returnValue(holds(failed, SECOND));
+    doubles.runner.run.and.returnValue(of({ ...FIRST, turn_id: 'third' }));
+    open();
+    parts(StubTurnComponent)[1].again.emit();
+    fixture.detectChanges();
+    expect(doubles.runner.run).toHaveBeenCalledOnceWith({
+      origin: 'report',
+      question: 'First?',
+      scope,
+      company_key: null,
+      conversation_id: CONVERSATION,
+    });
+    expect(questions()).toEqual(['First?', 'Second?', 'First?']);
+  });
+
   it('takes the newest conversation on this report, and no summary of it', () => {
     doubles.api.listConversations.and.returnValue(
       list(

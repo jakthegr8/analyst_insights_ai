@@ -153,18 +153,26 @@ test('An answer comes in one piece: it shows from its first line', async ({ page
   await expect(text(page, 1)).toBeInViewport({ ratio: 1 });
 });
 
-test('A question is asked again from an earlier turn: the view goes to it', async ({ page }) => {
-  const send = await turnsFromHere(page);
-  await openAs(page, 'p01', '/ask');
-  await askHere(page, 1);
-  await send('failed', { error: { code: 'service_problem', message: '' } });
-  for (const no of [2, 3]) {
-    await askHere(page, no);
-    await send('done', longTurn(no));
-  }
-  await page.getByTestId('ask-again').click();
-  await expect(page.getByTestId('status')).toBeInViewport({ ratio: 1 });
-});
+for (const { name, route } of SCREENS) {
+  test(`A question is asked again from an earlier turn: ${name}`, async ({ page }) => {
+    const send = await turnsFromHere(page);
+    await openAs(page, 'p01', route);
+    await askHere(page, 1);
+    await send('failed', { error: { code: 'service_problem', message: '' } });
+    // The coverage screen shows one turn at a time.
+    for (const no of name === 'coverage' ? [] : [2, 3]) {
+      await askHere(page, no);
+      await send('done', longTurn(no));
+    }
+    const sent = page.waitForRequest((request) => request.url().endsWith('/api/turns'));
+    await page.getByTestId('ask-again').click();
+    expect((await sent).postDataJSON()).toMatchObject({
+      question: 'Question 1?',
+      conversation_id: CONVERSATION,
+    });
+    await expect(page.getByTestId('status')).toBeInViewport({ ratio: 1 });
+  });
+}
 
 for (const view of ['classic', 'chat']) {
   test(`A new screen shows from its start: ${view} view`, async ({ page }) => {

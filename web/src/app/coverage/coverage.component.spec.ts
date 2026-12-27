@@ -10,6 +10,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { MyList } from '../core/api.types';
 import { InViewModule } from '../core/in-view.directive';
 import { PagerModule } from '../core/pager.component';
+import { ShownTurn } from '../core/turn-runner.service';
 import {
   COVERAGE,
   MY_LIST,
@@ -161,6 +162,23 @@ describe('CoverageComponent', () => {
     expect(navigate).toHaveBeenCalledOnceWith(['/reports', 'RPT000123'], {
       queryParams: { page: 3 },
       state: { highlight: SOURCE.quote },
+    });
+  }));
+
+  it('The stream fails: the question is asked again', fakeAsync(() => {
+    const failed: ShownTurn = { ...TURN, origin: 'coverage', status: 'failed', scope: null };
+    doubles.runner.run.and.returnValue(of(failed));
+    open();
+    part(StubAskBoxComponent).ask.emit({ text: 'Which targets were raised?' });
+    settle();
+    part(StubTurnComponent).again.emit();
+    expect(doubles.runner.run).toHaveBeenCalledTimes(2);
+    expect(doubles.runner.run.calls.mostRecent().args[0]).toEqual({
+      origin: 'coverage',
+      question: failed.question,
+      scope: null,
+      company_key: null,
+      conversation_id: TURN.conversation_id,
     });
   }));
 

@@ -32,7 +32,8 @@
       [turn]="turn"
       (openSource)="activeTurn = turn.turn_id; openSource.emit($event)"
       (askAllReports)="askAllReports.emit(turn.question)"
-      (chooseOption)="asked.choose($event, turn)"
+      (again)="asked.askAgain(turn)"
+      (chooseOption)="asked.askAgain(turn, $event)"
       (feedback)="asked.feedback($event, turn)"
       (copy)="asked.copied(turn)"
     ></aia-turn>

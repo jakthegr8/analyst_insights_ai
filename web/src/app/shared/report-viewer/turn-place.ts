@@ -133,8 +133,8 @@ export class TurnPlace {
     if (next) this.start({ ...next, conversation_id: this.conversationId });
   }
 
-  /** Sends the question of a turn again for the company that the user chose. */
-  choose(companyKey: string, turn: ShownTurn): void {
+  /** Sends the question of a failed turn again, or of a turn for the company that the user chose. */
+  askAgain(turn: ShownTurn, companyKey: string | null = null): void {
     this.start({
       origin: turn.origin,
       question: turn.question,
