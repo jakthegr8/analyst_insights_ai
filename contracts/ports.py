@@ -346,7 +346,7 @@ class Speech(Protocol):
         ...
 
     async def hear(self, audio: bytes, phrases: Sequence[str] = ()) -> Heard:
-        """Write down a short recording: WebM, MP4 or Ogg, as browsers record it.
+        """Write down a short recording: WAV, or WebM, MP4 or Ogg as browsers record it.
 
         `phrases` are names that the recogniser is to expect.
         """

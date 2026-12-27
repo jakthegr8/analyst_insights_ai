@@ -1,20 +1,25 @@
 """Speech on Azure Speech, a service of the Foundry resource.
 
-Text to speech in real time, and fast transcription. Rules: docs/specs/15-azure-adapters.md.
+Text to speech in real time, fast transcription, and real-time recognition behind it.
+Rules: docs/specs/15-azure-adapters.md.
 """
 
+import asyncio
 import json
 import uuid
 from collections.abc import Sequence
 from xml.sax.saxutils import escape, quoteattr
 
-from app.adapters._azure import AiRest, Reply, fault
-from contracts.ports import Heard
+from app.adapters._azure import AiRest, Reply, fault, unavailable
+from contracts.ports import Heard, Unavailable
 
 LANGUAGE = "en-CA"
 API_VERSION = "2025-10-15"  # of the transcription
 SOUND = "audio-24khz-48kbitrate-mono-mp3"
 WAIT_S = 20  # a user waits for the reply
+# Fast transcription answers in 0.3 to 2 s. After hours with no call it holds each call for 10 s and
+# refuses it with 429, for about a minute (seen on 2026-12-27).
+FAST_S = 3.0
 
 _SERVICE = "Azure Speech"
 
@@ -42,6 +47,40 @@ class AzureSpeech:
         return _good(reply).content
 
     async def hear(self, audio: bytes, phrases: Sequence[str] = ()) -> Heard:
+        if not audio.startswith(b"RIFF"):
+            # Real-time recognition gives an empty text, and no error, for another form than WAV.
+            return await self._transcribe(audio, phrases)
+        try:
+            async with asyncio.timeout(FAST_S):
+                return await self._transcribe(audio, phrases)
+        except TimeoutError as error:
+            unavailable(_SERVICE, error)  # for its log line
+        except Unavailable:
+            pass  # it is in the log
+        return await self._recognise(audio)
+
+    async def _recognise(self, audio: bytes) -> Heard:
+        """Real-time recognition of a WAV file. It takes no names to expect."""
+        reply = await self._rest.call(
+            "POST",
+            "/stt/speech/recognition/conversation/cognitiveservices/v1",
+            params={"language": LANGUAGE},
+            content=audio,
+            content_type="audio/wav",
+            timeout_s=WAIT_S,
+            reads=True,
+        )
+        body = _good(reply).body
+        # "NoMatch" and the like: nobody spoke, or nothing could be understood.
+        if not isinstance(body, dict) or body.get("RecognitionStatus", "Error") == "Error":
+            raise fault(_SERVICE, "Azure Speech did not recognise the recording")
+        # The browser sends 16,000 samples of 2 bytes a second. The reply has no usable length.
+        # shortcut: counted at the price of fast transcription, a third of the price of this route.
+        # Give it its own price when the log shows it often.
+        return Heard(body.get("DisplayText", "").strip(), len(audio) / 32_000)
+
+    async def _transcribe(self, audio: bytes, phrases: Sequence[str]) -> Heard:
+        """Fast transcription, which expects the names."""
         definition = {"locales": [LANGUAGE], "phraseList": {"phrases": list(phrases)}}
         edge = uuid.uuid4().hex
         part = f"--{edge}\r\nContent-Disposition: form-data; name="

@@ -1,10 +1,12 @@
 """The speech adapter on Azure Speech (docs/specs/15-azure-adapters.md). No test calls it."""
 
+import asyncio
 import json
 from typing import Any
 
 import pytest
 
+from app.adapters import azure_speech
 from app.adapters._azure import Reply
 from app.adapters.azure_speech import AzureSpeech
 from contracts.ports import Heard, Unavailable
@@ -49,6 +51,56 @@ async def test_a_recording_is_written_down(monkeypatch: pytest.MonkeyPatch) -> N
 
     silent = Reply(200, {}, {"durationMilliseconds": 900, "combinedPhrases": [{"text": ""}]}, b"")
     assert await serve(monkeypatch, silent)[0].hear(b"x") == Heard("", 0.9)
+
+
+WAV = b"RIFF" + bytes(64_000 - 4)
+SAID = {"RecognitionStatus": "Success", "DisplayText": "Rating on ZZRL?"}
+
+
+@pytest.mark.parametrize("first", ["slow", "refused", "status"])
+async def test_the_first_call_after_hours(monkeypatch: pytest.MonkeyPatch, first: str) -> None:
+    """Scenario: Fast transcription does not answer in time. Its sound goes to real-time
+    recognition, and the user says nothing again."""
+    monkeypatch.setattr(azure_speech, "FAST_S", 0.01)
+    speech = AzureSpeech("https://speech.example", "en-CA-ClaraNeural")
+    calls: list[Any] = []
+    said: dict[str, Any] = SAID
+
+    async def call(method: str, path: str, **options: Any) -> Reply:
+        calls.append((path, options))
+        if path.startswith("/stt/"):
+            return Reply(200, {}, said, b"")
+        if first == "slow":
+            await asyncio.sleep(5)
+        if first == "refused":
+            raise Unavailable
+        return Reply(400, {}, {}, b"")
+
+    monkeypatch.setattr(speech._rest, "call", call)
+    assert await speech.hear(WAV, ["ZZRL"]) == Heard("Rating on ZZRL?", 2.0)
+    (_, (path, options)) = calls
+    assert path == "/stt/speech/recognition/conversation/cognitiveservices/v1"
+    assert (options["content"], options["content_type"]) == (WAV, "audio/wav")
+    assert options["params"] == {"language": "en-CA"}
+
+    said = {"RecognitionStatus": "NoMatch"}
+    assert (await speech.hear(WAV)).text == ""
+    said = {"RecognitionStatus": "Error"}
+    with pytest.raises(Unavailable):
+        await speech.hear(WAV)
+    # Real-time recognition gives an empty text for WebM, which would look like silence.
+    calls.clear()
+    if first != "slow":
+        with pytest.raises(Unavailable):
+            await speech.hear(b"\x1aE\xdf\xa3webm")
+        assert len(calls) == 1
+
+
+async def test_a_quick_reply_needs_one_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    body = {"durationMilliseconds": 2000, "combinedPhrases": [{"text": "Rating on ZZRL?"}]}
+    speech, calls = serve(monkeypatch, Reply(200, {}, body, b""))
+    assert await speech.hear(WAV) == Heard("Rating on ZZRL?", 2.0)
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("reply", [Reply(400, {}, {}, b""), Reply(200, {}, {}, b"")])

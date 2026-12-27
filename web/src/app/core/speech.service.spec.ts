@@ -329,8 +329,19 @@ describe('SpeechService', () => {
     expect(service.finish()).toBeTrue();
     await wait(200);
     const sent = api.transcribe.calls.mostRecent().args[0] as Blob;
-    expect(sent.type).toContain('audio/');
-    expect(sent.size).toBeGreaterThan(0);
+    // A WAV file with 16,000 samples a second, which every recogniser of the server takes.
+    const file = new DataView(await sent.arrayBuffer());
+    expect(sent.type).toBe('audio/wav');
+    expect([0, 8, 36].map((at) => file.getUint32(at))).toEqual([
+      0x52494646, 0x57415645, 0x64617461,
+    ]);
+    expect([file.getUint16(22, true), file.getUint32(24, true)]).toEqual([1, 16_000]);
+    expect(file.getUint32(40, true)).toBe(sent.size - 44);
+    expect(sent.size).toBeGreaterThan(44 + 0.1 * 32_000);
+    const loudest = Math.max(
+      ...Array.from({ length: (sent.size - 44) / 2 }, (_, i) => file.getInt16(44 + i * 2, true)),
+    );
+    expect(loudest).toBeGreaterThan(0.3 * 0x7fff);
     expect([got.words, got.ended]).toEqual([['Rating on ZZRL'], true]);
     expect(stream.getTracks()[0].readyState).toBe('ended');
     expect(FakeRecognition.last).toBeNull();
@@ -360,6 +371,29 @@ describe('SpeechService', () => {
     listen(service);
     await settle();
     expect(FakeRecognition.last!.started).toBeTrue();
+    // The voice of the server is another part: it still reads.
+    api.readAloud.and.returnValue(NEVER);
+    service.read('The target is $36.00.', {});
+    expect(api.readAloud).toHaveBeenCalledTimes(1);
+    expect(said).toEqual([]);
+    service.stop();
+  });
+
+  it('The server is asked again a minute after it did not answer', async () => {
+    session.state.speech = true;
+    const now = spyOn(performance, 'now').and.returnValue(1000);
+    const service = TestBed.inject(SpeechService);
+    api.readAloud.and.returnValue(throwError(() => new Error('503')));
+    service.read('First.', {});
+    await wait(20);
+    now.and.returnValue(60_999);
+    service.read('Second.', {});
+    expect(api.readAloud).toHaveBeenCalledTimes(1);
+    now.and.returnValue(61_000);
+    api.readAloud.and.returnValue(NEVER);
+    service.read('Third.', {});
+    expect(api.readAloud).toHaveBeenCalledTimes(2);
+    service.stop();
   });
 
   it('The microphone is blocked for a recording: the listening fails', async () => {

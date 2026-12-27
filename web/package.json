@@ -10,7 +10,7 @@
     "start": "ng serve",
     "build": "ng build",
     "lint": "eslint . && tsc --noEmit -p e2e/tsconfig.json",
-    "test": "ng test --watch=false --browsers=ChromeHeadless",
+    "test": "ng test --watch=false",
     "e2e": "playwright test",
     "api:types": "node tools/api-types.mjs",
     "api:check": "node tools/api-types.mjs --check"

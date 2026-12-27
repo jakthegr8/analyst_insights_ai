@@ -33,6 +33,11 @@ and give the values of these settings.
 text escaped, and return the MP3. `hear` SHALL send the recording to fast transcription in `en-CA`
 with the phrases, and return the text and the length. The service keeps neither.
 
+After hours with no call, fast transcription holds each call for 10 seconds and refuses it with
+429, for about a minute. So when it gives no words in 3 seconds, or refuses, `hear` SHALL send the
+same recording to real-time recognition, which expects no names. That route takes WAV, and gives an
+empty text and no error for WebM and MP4, so `hear` SHALL send it nothing but WAV.
+
 #### Scenario: A text is read
 
 - **WHEN** the text holds a mark of SSML
@@ -40,8 +45,14 @@ with the phrases, and return the text and the length. The service keeps neither.
 
 #### Scenario: A recording is written down
 
-- **WHEN** a browser sends WebM, MP4 or Ogg
+- **WHEN** a browser sends WAV, WebM, MP4 or Ogg
 - **THEN** `hear` returns its words, or an empty text when nobody spoke
+
+#### Scenario: Fast transcription does not answer in time
+
+- **WHEN** the recording is WAV, and fast transcription gives no words in 3 seconds or refuses
+- **THEN** real-time recognition writes the same recording down, and the user says nothing again
+- **AND** the log has a `service_fault` line of the first route
 
 ### Requirement: An adapter signs in with Microsoft Entra ID and holds no key
 

@@ -438,8 +438,10 @@ seconds, and with the control "Stop listening", which keeps the words. While the
 the note reads "Writing…". The text of an answer goes to the server and back as sound
 (`readAloud`), in pieces: the first sentence alone, then whole sentences of 300 characters or more,
 so that the voice starts at once. Neither the sound nor the text is stored or logged. Both count for the cost cap of
-the day, and as one event of the limit of 30 a minute. When the server does not answer in 15
-seconds, or refuses, the browser reads and listens until the page loads again.
+the day, and as one event of the limit of 30 a minute. The recording goes to the server as a WAV
+file of 16,000 samples a second. When the server does not answer in 15 seconds, or refuses, the
+browser does that part for one minute, reading or listening, and then the server is asked again. A
+microphone that got no answer does not stop the voice of the server.
 
 `shortcut: a level of sound decides that the speaker has ended. In a loud room the recording ends
 with the control, or after 30 seconds.`
@@ -487,6 +489,12 @@ another one.`
 - **THEN** the voice of the device reads what is left
 - **AND** the microphone shows "The speech service did not answer. Press the microphone and say it
   again.", and the browser listens the next time
+
+#### Scenario: The server is asked again
+
+- **WHEN** a minute has passed after a call for speech failed
+- **THEN** the server reads and listens again, with no new load of the page
+- **AND** a failure of the microphone never moves "Read aloud" to the voice of the device
 
 #### Scenario: The limits of speech
 

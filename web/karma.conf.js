@@ -21,7 +21,14 @@ module.exports = function (config) {
       reporters: [{ type: 'html' }, { type: 'text-summary' }],
     },
     reporters: ['progress', 'kjhtml'],
-    browsers: ['ChromeHeadless'],
+    // Sound runs without a click, so that a test can record a tone.
+    customLaunchers: {
+      ChromeWithSound: {
+        base: 'ChromeHeadless',
+        flags: ['--autoplay-policy=no-user-gesture-required'],
+      },
+    },
+    browsers: ['ChromeWithSound'],
     restartOnFileChange: true,
   });
 };

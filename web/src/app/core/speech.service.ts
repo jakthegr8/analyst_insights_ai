@@ -39,6 +39,8 @@ export type ListenProblem = 'again' | 'blocked' | 'no_language' | 'no_service' |
 
 /** The longest wait for the server: then the browser reads or listens. */
 const SERVER_WAIT_MS = 15_000;
+/** After a failure of the server, the browser does that part alone for this long. */
+const SERVER_REST_MS = 60_000;
 /** A recording ends after this much silence behind speech, with no speech at all, or at last. */
 const QUIET_MS = 1500;
 const NO_SPEECH_MS = 8000;
@@ -50,6 +52,36 @@ const LONGEST_MS = 30_000;
  */
 const LOUD = 0.02;
 const LOUD_SHARE = 0.15;
+
+/**
+ * The recording as a WAV file of 16,000 samples a second: the one form that every recogniser of
+ * the server takes.
+ */
+async function asWav(recording: Blob): Promise<Blob> {
+  const rate = 16_000;
+  // The context gives the sound in its own rate.
+  const context = new OfflineAudioContext(1, 1, rate);
+  const samples = (await context.decodeAudioData(await recording.arrayBuffer())).getChannelData(0);
+  const file = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const name = (at: number, letters: string) =>
+    [...letters].forEach((letter, i) => file.setUint8(at + i, letter.charCodeAt(0)));
+  name(0, 'RIFF');
+  file.setUint32(4, 36 + samples.length * 2, true);
+  name(8, 'WAVEfmt ');
+  file.setUint32(16, 16, true);
+  file.setUint16(20, 1, true); // PCM
+  file.setUint16(22, 1, true); // one channel
+  file.setUint32(24, rate, true);
+  file.setUint32(28, rate * 2, true);
+  file.setUint16(32, 2, true);
+  file.setUint16(34, 16, true);
+  name(36, 'data');
+  file.setUint32(40, samples.length * 2, true);
+  samples.forEach((sample, i) =>
+    file.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 0x7fff, true),
+  );
+  return new Blob([file], { type: 'audio/wav' });
+}
 
 /**
  * The first sentence alone, then whole sentences of 300 characters or more together: the voice
@@ -111,8 +143,9 @@ export class SpeechService {
 
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
-  /** The server did not answer: the browser reads and listens until the page loads again. */
-  private serverFailed = false;
+  /** When the server is asked again to read and to listen, by the clock of the page. */
+  private readsAgainAt = 0;
+  private listensAgainAt = 0;
   private player?: AudioContext;
   private sources: AudioBufferSourceNode[] = [];
   private fetching = Subscription.EMPTY;
@@ -131,7 +164,11 @@ export class SpeechService {
   }
 
   private get serverSpeaks(): boolean {
-    return !!this.session.state?.speech && !this.serverFailed && 'AudioContext' in window;
+    return (
+      !!this.session.state?.speech &&
+      performance.now() >= this.readsAgainAt &&
+      'AudioContext' in window
+    );
   }
 
   private get serverListens(): boolean {
@@ -141,7 +178,7 @@ export class SpeechService {
       !!navigator.mediaDevices &&
       'MediaRecorder' in window &&
       // A browser with no recogniser of its own tries the server again.
-      (!this.serverFailed || !recognitionType())
+      (performance.now() >= this.listensAgainAt || !recognitionType())
     );
   }
 
@@ -216,9 +253,12 @@ export class SpeechService {
           release();
           this.zone.run(() => {
             writing();
-            request = this.api
-              .transcribe(new Blob(parts, { type: recorder.mimeType || 'audio/webm' }))
-              .pipe(timeout(SERVER_WAIT_MS))
+            const recording = new Blob(parts, { type: recorder.mimeType || 'audio/webm' });
+            request = from(asWav(recording).catch(() => recording))
+              .pipe(
+                switchMap((sound) => this.api.transcribe(sound)),
+                timeout(SERVER_WAIT_MS),
+              )
               .subscribe({
                 next: ({ text }) => {
                   // The recogniser ends a phrase as a sentence. A topic has no full stop.
@@ -227,7 +267,7 @@ export class SpeechService {
                   out.complete();
                 },
                 error: () => {
-                  this.serverFailed = true;
+                  this.listensAgainAt = performance.now() + SERVER_REST_MS;
                   out.error('again');
                 },
               });
@@ -346,7 +386,7 @@ export class SpeechService {
             this.zone.run(() => this.sources.includes(source) && this.reader.next(null));
         },
         error: () => {
-          this.serverFailed = true;
+          this.readsAgainAt = performance.now() + SERVER_REST_MS;
           // The device reads what is left, after the sound that plays now.
           const rest = pieces.slice(read).join(' ');
           this.fetching = timer(Math.max(0, ends - player.currentTime) * 1000).subscribe(() => {
