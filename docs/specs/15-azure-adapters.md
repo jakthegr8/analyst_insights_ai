@@ -248,6 +248,24 @@ passage without `vector` and `text_exact`.
 - **THEN** the request holds only the other part, and `ranker_score` is `None` when no text was
   sent
 
+### Requirement: The search service is kept awake while people use the application
+
+After a pause the first search is slow: on 2026-12-28 the first one after 12 hours and a restart
+took 4.2 seconds, and a usual one takes about 0.3. So the application SHALL run one small search of
+its own at the start, and one every 3 minutes while a session is open. The start SHALL not wait for
+it. The search SHALL use the words, the vector and no ranker, which costs money for each search. It
+writes no record, and a fault of it changes nothing for a user. On the fakes it does not run.
+
+#### Scenario: Nobody is signed in
+
+- **WHEN** no session is open 3 minutes after the last search
+- **THEN** no search runs until a person signs in, and then one runs within about a second
+
+#### Scenario: The search service does not answer
+
+- **WHEN** a search of this kind fails
+- **THEN** no error shows, and the next one runs at its time
+
 ### Requirement: A write is seen by the next read
 
 `upsert` and `delete` SHALL return only when a `count` or a `query` that follows sees the change.

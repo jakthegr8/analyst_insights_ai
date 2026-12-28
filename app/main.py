@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app import __version__, clock, prompts, texts
+from app import __version__, clock, prompts, texts, warm
 from app.adapters.fake_files import MemoryFileStore
 from app.adapters.fake_models import FakeModels
 from app.adapters.fake_parser import FakeParser
@@ -449,12 +449,15 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         if ports.adapters["search"] == "fake" and ports.adapters["files"] != "fake":
             # The fake index is in the memory of this process: fill it from the passage files.
             await load.run(rebuild_index=True)
+        if ports.adapters["search"] == "azure":
+            warm.startup()
     except BaseException:
         await close_adapters(ports)  # a start that fails leaves no client open
         raise
     try:
         yield
     finally:
+        await warm.shutdown()
         await runner.wait_for_all()  # every turn gets its record
         await guards.shutdown()
         await snapshot.shutdown()

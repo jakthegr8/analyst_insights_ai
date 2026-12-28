@@ -72,6 +72,11 @@ def find(token: str) -> Session | None:
     return _sessions.get(_hash(token))
 
 
+def any_open() -> bool:
+    end_timed_out()
+    return bool(_sessions)
+
+
 def end(session: Session, cause: EndCause) -> None:
     if _sessions.pop(session.token_hash, None):
         log("session_end", user_key=session.user.user_key, cause=cause)
