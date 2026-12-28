@@ -13,7 +13,7 @@ results of the golden questions are older: 24 to 26 December.
 - Business view, 15 minutes: the problem, the app in use, seven workflows, why an answer can
   be trusted, and the status. The app demo in it was recorded on 28 December and runs on public
   research reports. The repository holds invented sample data only.
-- Technical view, 21 minutes: the architecture, the Azure resources, how a report is loaded,
+- Technical view, 20 minutes: the architecture, the Azure resources, how a report is loaded,
   search, the answer checks, the web app, measured performance, code quality, cost, security and
   tests.
 - Code walkthrough, 11 minutes: the code file by file, from a question to a checked answer, how a
