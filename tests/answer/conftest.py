@@ -240,8 +240,12 @@ class Desk:
         outcome = await run_turn(context, emit)
 
         # A key of a claim of the test got the name of its own passage: `p2` is the second one.
+        # A comparison has a prompt for each report, and the names start again in each of them.
         sent = [passage["passage_id"] for passage in outcome.passages]
-        assert all(sent[int(name[1:]) - 1] == key for key, name in self.named.items()), self.named
+        for key, name in self.named.items():
+            of_report = [one for one in sent if one.split("_")[0] == key.split("_")[0]]
+            at = int(name[1:]) - 1
+            assert key in sent[at : at + 1] + of_report[at : at + 1], self.named
 
         # What holds for every turn.
         check("answer", "turn", shown.as_json())

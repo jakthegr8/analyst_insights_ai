@@ -82,6 +82,9 @@ TEXTS: Final[dict[str, str]] = {
     "reply.nothing_in_report": (
         "The report of {day} gave no sentence that can be shown for this question."
     ),
+    "reply.report_stopped": (
+        "The answer on the report of {day} stops here because a part of it did not pass the checks."
+    ),
     "notice.passage_only": (
         "The assistant cannot write an answer at the moment. These passages match the question."
     ),

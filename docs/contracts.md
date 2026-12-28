@@ -249,6 +249,7 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `reply.no_reason` | No report that you can read gives the reason for the current rating of {company}. |
 | `reply.no_report_by` | No report by {publisher} on {company} is in the research that you can read. The values below are those of our own coverage list. |
 | `reply.nothing_in_report` | The report of {day} gave no sentence that can be shown for this question. |
+| `reply.report_stopped` | The answer on the report of {day} stops here because a part of it did not pass the checks. |
 | `notice.passage_only` | The assistant cannot write an answer at the moment. These passages match the question. |
 | `notice.partial_summary` | This report is too long to read whole. The summary covers the main passages of each section. |
 | `follow_up.report_points` | What are the key points of the report "{report}"? |

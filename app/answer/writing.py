@@ -115,13 +115,16 @@ async def write(
     partial: bool = False,
     only: str | None = None,
     said: Sequence[str] | None = None,
+    stopped: str | None = None,
 ) -> bool:
     """Write the answer, sentence by sentence. False when the writer or the support check is not
     there: the caller then shows passages. Raises `Declined` when no sentence was released.
 
     `only`: the part of the question that code has not answered. The writer gets it in the place
     of the question, and no facts: with them it gives the values again and stops there.
-    `said`: the sentences that it must not give again, else all of the answer so far."""
+    `said`: the sentences that it must not give again, else all of the answer so far.
+    `stopped`: for one part of an answer, the notice of a stop for removed sentences. That stop
+    then ends this call and not the turn, and a part with no sentence raises nothing."""
     if said is None:
         said = [block.text for block in a.shown.blocks if block.kind == "sentence"]
     if settings.passage_only:
@@ -145,7 +148,7 @@ async def write(
     labels: Labels = ["partial"] if partial else []
     with a.timed("writing"):
         try:
-            claims = await _release_claims(a, stream, sent, names, labels, said)
+            claims = await _release_claims(a, stream, sent, names, labels, said, stopped)
         except Unavailable:
             return False
         finally:
@@ -156,11 +159,11 @@ async def write(
             close = getattr(stream, "aclose", None)
             if close:
                 await close()
-    if not claims and not a.released:
+    if a.released or stopped:
+        return True
+    if not claims:
         raise no_evidence(a, in_report=in_report)
-    if not a.released:
-        raise Declined("no_evidence", texts.text("decline.nothing_passed"))
-    return True
+    raise Declined("no_evidence", texts.text("decline.nothing_passed"))
 
 
 async def _release_claims(
@@ -170,6 +173,7 @@ async def _release_claims(
     names: Mapping[str, str],
     labels: Labels,
     said: Sequence[str],
+    stopped: str | None,
 ) -> int:
     """The number of claims. Raises `Unavailable` for the writer and for the support check.
 
@@ -202,7 +206,7 @@ async def _release_claims(
 
     reader = asyncio.create_task(read())
     try:
-        return await _in_order(a, ahead, slots, labels, said)
+        return await _in_order(a, ahead, slots, labels, said, stopped)
     finally:
         for task in (reader, *checks):
             task.cancel()
@@ -232,6 +236,7 @@ async def _in_order(
     slots: asyncio.Semaphore,
     labels: Labels,
     said: Sequence[str],
+    stopped: str | None,
 ) -> int:
     """Decide on each claim at its turn, and release it when its checks passed."""
     claims = removed = empty = 0
@@ -300,7 +305,10 @@ async def _in_order(
         elif removed < settings.dropped_sentences_stop:
             await a.notice("sentence_removed")
             continue
+        elif stopped:
+            await a.release("notice", stopped)
+            return claims - empty
         await a.notice("answer_stopped")
         if a.released:
             raise Finished
-        return claims - empty
+        raise Declined("no_evidence", texts.text("decline.nothing_passed"))

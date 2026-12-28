@@ -1464,18 +1464,19 @@ async def _compare(
                 return
         sent += passages
         before = a.released
-        try:
-            if passages and not await write(a, "answer", passages, only=ask, said=said):
-                await a.show_passages(passages)
-                return
-        except Declined as none:
-            if none.decline.text != texts.text("decline.no_evidence"):
-                raise
+        stopped = texts.text("reply.report_stopped", day=values.day(row.report_date))
+        if passages and not await write(
+            a, "answer", passages, only=ask, said=said, stopped=stopped
+        ):
+            await a.show_passages(passages)
+            return
         if a.released == before:
             silent.append(row)
     a.outcome.passages = sent
     if not a.released:
-        raise Declined("no_evidence", texts.text("decline.no_evidence_named"))
+        removed = a.checks and a.checks.sentences.removed
+        reason = "nothing_passed" if removed else "no_evidence_named"
+        raise Declined("no_evidence", texts.text(f"decline.{reason}"))
     for row in silent:
         day = values.day(row.report_date)
         await a.release("notice", texts.text("reply.nothing_in_report", day=day))

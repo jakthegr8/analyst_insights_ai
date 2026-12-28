@@ -1406,7 +1406,11 @@ router output has room for one title and none for "the analysts", so code reads 
   plural, as in "main risks": a report that lists its risks calls none of them so, and the support
   check turns the word down. A report that gives no sentence is named with the text
   `reply.nothing_in_report`: half of a comparison never reads as the whole. When no report gives
-  one, the turn declines with `decline.no_evidence_named`.
+  one, the turn declines with `decline.no_evidence_named`, or with `decline.nothing_passed` when a
+  sentence was removed.
+- The second removed sentence on one report ends the part of that report only. The text
+  `reply.report_stopped` takes the place of `answer_stopped` and gives the date of the report, and
+  the next report is read, with its own count. A stop by check 6 or check 7 still ends the turn.
 - The writer gets the whole reports when they have 20,000 tokens or fewer together. Else it gets
   the first passages of each section, or, on a topic, the passages that a search in the report finds.
 - A company that no list has, in a question that compares the analysts, is no question on the
@@ -1422,6 +1426,18 @@ router output has room for one title and none for "the analysts", so code reads 
 
 - **WHEN** the writer has sentences for one of the two reports only
 - **THEN** the answer ends with a notice that gives the date of the other report
+
+#### Scenario: One of the compared reports is cut short
+
+- **WHEN** two sentences on the first of two compared reports are removed
+- **THEN** a notice with the date of that report says that its part stops there
+- **AND** the writer is asked on the second report, and its sentences follow
+
+#### Scenario: A stop that ends the whole comparison
+
+- **WHEN** a sentence on the first of two compared reports names a restricted company, or gives the
+  assistant's own view
+- **THEN** the turn ends as for any other question, and the second report is not read
 
 #### Scenario: The analysts on one company
 

@@ -27,6 +27,8 @@ from tests.answer.conftest import (
 VOLUMES = "RPT000123_v1_0003"
 RESTRICTED = "restricted.jsonl"
 FUEL = claim("Fuel costs fell 4%.", VOLUMES)
+WRONG = claim("The margin rose to 41%.", VOLUMES)
+GRAIN = claim("Grain carloads rose 13.0%.", "RPT000124_v1_0002")
 
 
 def step(number: int, **values: Any) -> dict[str, Any]:
@@ -1222,6 +1224,67 @@ async def test_one_of_the_compared_reports_gives_nothing(
         "Sample: Rail Volumes: fuel costs",
         "Sample: Fuel: fuel costs",
     ]
+
+
+async def _write_on_each(desk: Desk, first: list[Any], second: list[Any]) -> None:
+    """What the writer gives on each of two reports. The first one is the older one."""
+    await _titles(desk, RPT000123="Sample: Rail Volumes", RPT000124="Sample: Fuel")
+    desk.route("multi_step")
+    desk.fakes.canned["writer"] = [
+        {"match": '"report_date": "2025-09-25', "reply": first},
+        {"match": '"report_date": "2025-09-26', "reply": second},
+    ]
+
+
+@pytest.mark.parametrize("topic", ["", " on costs"])
+@pytest.mark.parametrize("before", [[], [FUEL]])
+async def test_one_of_the_compared_reports_is_cut_short(
+    desk: Desk, topic: str, before: list[Any]
+) -> None:
+    """Two removed sentences end the part of their report, and the next report is still read."""
+    await _write_on_each(desk, [*before, WRONG, WRONG, FUEL], [GRAIN])
+    result = await desk.ask(f"Compare Sample: Fuel and Sample: Rail Volumes{topic}")
+    boxes = 0 if topic else 2  # code gives the box of each report when there is no topic
+    silent = [texts.text("reply.nothing_in_report", day="25 Sep 2025")]
+    assert [block.text for block in result.shown.blocks[boxes:]] == [
+        *(one["text"] for one in before),
+        texts.text("notice.sentence_removed"),
+        texts.text("reply.report_stopped", day="25 Sep 2025"),
+        GRAIN["text"],
+        *([] if before else silent),
+    ]
+    assert result.shown.status == "answered" and len(desk.called("writer")) == 2
+
+
+async def test_no_compared_report_has_a_sentence_that_passes(desk: Desk) -> None:
+    """The reports may hold it, so the decline does not say that they do not."""
+    await _write_on_each(desk, [WRONG], [WRONG, WRONG])
+    result = await desk.ask("Compare Sample: Fuel and Sample: Rail Volumes on costs")
+    assert result.decline == ("no_evidence", texts.text("decline.nothing_passed"))
+    assert len(desk.called("writer")) == 2
+
+
+@pytest.mark.parametrize(
+    ("text", "check", "decline"),
+    [
+        ("Rates matter for Sample Bank Co. too.", "restricted", "restricted_content"),
+        ("We recommend the shares.", "own_view", "nothing_passed"),
+    ],
+)
+async def test_a_stop_that_ends_the_whole_comparison(
+    desk: Desk, text: str, check: str, decline: str
+) -> None:
+    """Checks 6 and 7 end the turn, also when a sentence was released. No other report is read."""
+    await _write_on_each(desk, [claim(text, VOLUMES)], [GRAIN])
+    question = "Compare Sample: Fuel and Sample: Rail Volumes"
+    result = await desk.ask(question)
+    assert check in result.failed() and result.shown.status == "answered"
+    assert result.notices == ["answer_stopped"] and len(result.sentences) == 2  # the two boxes
+    assert len(desk.called("writer")) == 1
+
+    result = await desk.ask(f"{question} on costs")
+    assert result.decline[1] == texts.text(f"decline.{decline}")
+    assert not result.sentences and len(desk.called("writer")) == 1
 
 
 async def test_a_compared_report_is_not_told_what_the_other_one_said(desk: Desk) -> None:
