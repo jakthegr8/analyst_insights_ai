@@ -41,6 +41,7 @@
   --bs-body-font-family: var(--aia-font);
   --bs-body-color: var(--aia-ink);
   --mat-sys-primary: var(--aia-brand);
+  --mat-option-label-text-font: var(--aia-font);
 }
 
 html,

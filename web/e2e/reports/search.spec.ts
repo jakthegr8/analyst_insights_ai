@@ -9,6 +9,8 @@ test('By attributes: a company from the type-ahead and a type filter the list', 
   await page.getByLabel('Company or ticker').focus();
   await page.keyboard.type('ZZRL');
   await expect(page.locator('mat-option')).toHaveText('Sample Rail Co. (ZZRL)');
+  // The list opens in the overlay of the library, whose own font is not on this host.
+  await expect(page.locator('mat-option')).toHaveCSS('font-family', /^"Source Sans 3"/);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Company or ticker')).toHaveValue('Sample Rail Co.');
