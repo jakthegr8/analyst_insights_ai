@@ -852,3 +852,50 @@ async def test_a_personal_data_reply_that_cannot_be_read_is_a_fault(
     _rest(monkeypatch, models, lambda request: body)
     with pytest.raises(Unavailable):
         await models.personal_data("My card is 4111.")
+
+
+# --- A check that hangs --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("check", ["shield", "personal_data"])
+@pytest.mark.parametrize(
+    ("replies", "sent", "good"),
+    [
+        ([(0, 200)], 1, True),  # the usual case: one call
+        ([(0, 403)], 1, False),  # a fast fault is not sent again
+        ([(9, 200), (0, 200)], 2, True),  # the first hangs
+        ([(0.1, 200), (9, 200)], 2, True),  # the first is late, and still the sooner one
+        ([(0.1, 200), (0, 403)], 2, True),  # the fault of one call waits for the other
+        ([(0.1, 403), (0, 403)], 2, False),
+    ],
+)
+async def test_a_check_that_hangs_goes_out_once_more(
+    models: AzureModels,
+    monkeypatch: pytest.MonkeyPatch,
+    check: str,
+    replies: list[tuple[float, int]],
+    sent: int,
+    good: bool,
+) -> None:
+    monkeypatch.setattr(azure_models, "_CHECK_AGAIN_S", 0.02)
+    answer = _shield if check == "shield" else _pii(_cards)
+    begun = ended = 0
+
+    async def call(method: str, path: str, **request: Any) -> Reply:
+        nonlocal begun, ended
+        wait_s, status = replies[begun]
+        begun += 1
+        try:
+            await asyncio.sleep(wait_s)
+        finally:
+            ended += 1
+        return Reply(status, {}, answer(request["json"]), b"")
+
+    monkeypatch.setattr(models._rest, "call", call)
+    async with asyncio.timeout(3):
+        if good:
+            await getattr(models, check)("How far did carloads rise?")
+        else:
+            with pytest.raises(Unavailable):
+                await getattr(models, check)("How far did carloads rise?")
+    assert begun == ended == sent  # no call is left behind

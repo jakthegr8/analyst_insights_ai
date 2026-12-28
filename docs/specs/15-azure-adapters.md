@@ -111,6 +111,12 @@ its connections stay open, and the index definition is read only at a load.
 - **THEN** the adapter sends the request once more, and the call returns the reply
 - **AND** a request that got no reply in time is not sent again
 
+#### Scenario: A check that hangs
+
+- **WHEN** a Prompt Shields call or a personal-data check has no reply after 1 second
+- **THEN** the adapter sends it a second time, takes the first good reply and ends the other call
+- **AND** it raises `Unavailable` only when both calls fail, so no question passes unchecked
+
 ### Requirement: The Azure adapters pass the conformance test set on the live services
 
 `tests/ports/` SHALL run on the Azure adapters when the environment variable `AIA_LIVE_AZURE` is

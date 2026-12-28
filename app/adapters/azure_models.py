@@ -51,6 +51,8 @@ from contracts.ports import (
 _SERVICE = "The model service"
 _DEPLOYMENTS = (*get_args(Role), "support", "embedding")
 _TIMEOUT_S = 30.0  # a question waits for the call
+# The two checks of a question take about 0.1 s. One took 19 s at the service (2026-12-28).
+_CHECK_AGAIN_S = 1.0
 _LOAD_TIMEOUT_S = 120.0  # these two roles run at load, on the text of a whole report
 _LOAD_ROLES = ("describer", "summariser")
 # How long a question waits when a deployment has had its tokens of the minute. The service often
@@ -483,6 +485,27 @@ class AzureModels:
         reply = await self._reply("support", self._support_prompt, user, _SUPPORT)
         return float(reply.data["score"])
 
+    async def _check(self, route: str, version: str, body: Mapping[str, Any]) -> Any:
+        """One check. With no reply after `_CHECK_AGAIN_S` it goes out a second time, and the first
+        good reply counts. A fault of one call waits for the other."""
+        calls = [asyncio.create_task(self._post(route, version, body))]
+        try:
+            await asyncio.wait(calls, timeout=_CHECK_AGAIN_S)
+            if not calls[0].done():
+                calls.append(asyncio.create_task(self._post(route, version, body)))
+            fault: Unavailable | None = None
+            for call in asyncio.as_completed(calls):
+                try:
+                    return await call
+                except Unavailable as down:
+                    fault = down
+            assert fault
+            raise fault
+        finally:
+            for task in calls:
+                task.cancel()
+            await asyncio.gather(*calls, return_exceptions=True)
+
     async def _post(self, route: str, version: str, body: Mapping[str, Any]) -> Any:
         reply = await self._rest.call(
             "POST",
@@ -500,7 +523,7 @@ class AzureModels:
         calls = _shield_calls(documents)
         bodies = await asyncio.gather(
             *(
-                self._post(
+                self._check(
                     _SHIELD_ROUTE,
                     _SHIELD_VERSION,
                     {"userPrompt": question, "documents": [text for _, text in call]},
@@ -523,7 +546,7 @@ class AzureModels:
         }
         bodies = await asyncio.gather(
             *(
-                self._post(
+                self._check(
                     _PII_ROUTE,
                     _PII_VERSION,
                     {
