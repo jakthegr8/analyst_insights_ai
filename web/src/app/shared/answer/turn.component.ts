@@ -1,6 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import {
   Component,
+  ElementRef,
   EventEmitter,
   inject,
   Input,
@@ -86,6 +87,8 @@ export class TurnComponent implements OnChanges, OnDestroy {
     { value: 'not_useful', text: 'Not useful' },
     { value: 'other', text: 'Other' },
   ];
+
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
   copied = false;
   /** A feedback of this turn went out. */
@@ -184,6 +187,14 @@ export class TurnComponent implements OnChanges, OnDestroy {
     if (no === this.active) return this.clearSource.emit();
     const source = this.turn.sources.find((item) => item.no === no);
     if (source) this.openSource.emit(source);
+  }
+
+  /** Scrolls to the first marked sentence, after the user chose its number in the source list. */
+  showCited(): void {
+    // After the change of `active` is on the screen. With no choice, no sentence is marked.
+    setTimeout(() =>
+      this.host.nativeElement.querySelector('.cited')?.scrollIntoView({ block: 'nearest' }),
+    );
   }
 
   hitLink(documentId: string, page: number | null): string {

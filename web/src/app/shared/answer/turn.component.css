@@ -204,6 +204,7 @@ button.tag:hover {
   margin-left: -8px;
   padding: 2px 8px;
   background: var(--aia-brand-tint);
+  scroll-margin: 80px 0 24px; /* free of the bar over the chat */
 }
 
 .citation:hover {

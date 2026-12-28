@@ -29,6 +29,7 @@
     }
     <p class="question" data-testid="asked-question">{{ turn.question }}</p>
     <aia-turn
+      #answer
       [turn]="turn"
       [active]="turn.turn_id === activeTurn ? activeSource : null"
       (openSource)="activeTurn = turn.turn_id; openSource.emit($event)"
@@ -44,7 +45,7 @@
         [sources]="turn.sources"
         [active]="turn.turn_id === activeTurn ? activeSource : null"
         (openReport)="activeTurn = turn.turn_id; openReport.emit($event)"
-        (choose)="mark(turn.turn_id, $event)"
+        (choose)="mark(turn.turn_id, $event); answer.showCited()"
       ></aia-sources>
     }
     @if (turn.checks) {

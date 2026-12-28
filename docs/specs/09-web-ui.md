@@ -188,6 +188,7 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **AND** a second choice of the chosen number takes the mark away
 - **AND** the number in the source list marks and unmarks in the same way, also on the report and the
   coverage screen
+- **AND** a choice in the source list scrolls to the first marked sentence, when it is out of view
 
 #### Scenario: The view of a sentence
 

@@ -6,7 +6,9 @@ import {
   ElementRef,
   inject,
   OnInit,
+  QueryList,
   ViewChild,
+  ViewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
@@ -21,6 +23,7 @@ import { AskBoxComponent } from '../shared/answer/ask-box.component';
 import { checkSummary } from '../shared/answer/checks.component';
 import { Conversation } from '../shared/answer/conversation';
 import { SourcesComponent } from '../shared/answer/sources.component';
+import { TurnComponent } from '../shared/answer/turn.component';
 
 /** The title of a tab with no conversation, as `index.html` has it. */
 const APPLICATION = 'Analyst Insights AI';
@@ -59,6 +62,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
   @ViewChild(AskBoxComponent, { static: true }) box!: AskBoxComponent;
   @ViewChild(SourcesComponent) private sources?: SourcesComponent;
+  @ViewChildren(TurnComponent) private answers?: QueryList<TurnComponent>;
   @ViewChild('scroller') private scroller?: ElementRef<HTMLElement>;
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
@@ -159,6 +163,12 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     this.talk.select(turn, source);
     this.setPanel(true, undefined, false);
     this.sources?.focusActive();
+  }
+
+  /** A number in the source list: its sentences are marked, and the first one shows. */
+  chooseSource(turn: ShownTurn, source: Source | null): void {
+    this.talk.select(turn, source);
+    this.answers?.find((answer) => answer.turn.turn_id === turn.turn_id)?.showCited();
   }
 
   /** Escape on a source: the focus goes back to the first sentence that cites it. */

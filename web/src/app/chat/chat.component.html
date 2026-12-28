@@ -103,7 +103,7 @@
               [sources]="turn.sources"
               [active]="talk.activeSource"
               (openReport)="talk.openReport($event)"
-              (choose)="talk.select(turn, $event)"
+              (choose)="chooseSource(turn, $event)"
               (leave)="backToSentence(turn, $event)"
             ></aia-sources>
             @if (!turn.sources.length && turn.status !== 'running') {

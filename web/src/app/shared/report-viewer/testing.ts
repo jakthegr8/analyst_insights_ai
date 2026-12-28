@@ -34,6 +34,7 @@ export class StubTurnComponent {
   @Output() readonly feedback = new EventEmitter<FeedbackRequest>();
   // eslint-disable-next-line @angular-eslint/no-output-native
   @Output() readonly copy = new EventEmitter<void>();
+  readonly showCited = jasmine.createSpy('showCited');
 }
 
 @Component({

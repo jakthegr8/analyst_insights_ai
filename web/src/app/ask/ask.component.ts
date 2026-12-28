@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, QueryList, ViewChild, ViewChildren } from '@angular/core';
 
 import { Source } from '../core/api.types';
 import { Pages } from '../core/pager.component';
@@ -7,6 +7,7 @@ import { ShownTurn } from '../core/turn-runner.service';
 import { AskBoxComponent } from '../shared/answer/ask-box.component';
 import { Conversation } from '../shared/answer/conversation';
 import { SourcesComponent } from '../shared/answer/sources.component';
+import { TurnComponent } from '../shared/answer/turn.component';
 
 /** The screen "Ask and answer" of the classic view (docs/specs/09-web-ui.md). */
 @Component({
@@ -24,9 +25,16 @@ export class AskComponent implements OnInit {
 
   @ViewChild(AskBoxComponent, { static: true }) box!: AskBoxComponent;
   @ViewChild(SourcesComponent) sourcesPanel?: SourcesComponent;
+  @ViewChildren(TurnComponent) private answers?: QueryList<TurnComponent>;
 
   ngOnInit(): void {
     this.talk.start(this.box);
+  }
+
+  /** A number in the source list: its sentences are marked, and the first one shows. */
+  chooseSource(turn: ShownTurn, source: Source | null): void {
+    this.talk.select(turn, source);
+    this.answers?.find((answer) => answer.turn.turn_id === turn.turn_id)?.showCited();
   }
 
   openSource(turn: ShownTurn, source: Source): void {

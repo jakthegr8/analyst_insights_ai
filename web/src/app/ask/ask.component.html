@@ -92,7 +92,7 @@
         [sources]="talk.selected?.sources ?? []"
         [active]="talk.activeSource"
         (openReport)="talk.openReport($event)"
-        (choose)="talk.selected && talk.select(talk.selected, $event)"
+        (choose)="talk.selected && chooseSource(talk.selected, $event)"
       ></aia-sources>
       <aia-checks [checks]="talk.selected?.checks ?? null"></aia-checks>
 

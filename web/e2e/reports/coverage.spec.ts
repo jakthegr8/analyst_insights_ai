@@ -76,6 +76,12 @@ test('A source of a coverage answer is chosen: its number and its sentence are m
     await expect(inList).toHaveAttribute('aria-pressed', 'false');
     await expect(cited).toHaveCount(0);
   }
+  // The sentence is out of view: a choice in the list scrolls to it.
+  await page.setViewportSize({ width: 1280, height: 320 });
+  await inList.evaluate((number) => number.scrollIntoView({ block: 'start' }));
+  await expect(inAnswer).not.toBeInViewport();
+  await inList.click();
+  await expect(cited.first()).toBeInViewport({ ratio: 1 });
 });
 
 test('A coverage question: the answer shows above the table, and its source opens the report', async ({

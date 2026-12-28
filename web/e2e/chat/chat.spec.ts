@@ -98,6 +98,21 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
     await expect(page.locator('.turn .citation.on').first()).toBeFocused();
   });
 
+  await test.step('A number in the source list scrolls to its sentence', async () => {
+    const name = await panel.locator('.source.active').getByTestId('source-no').textContent();
+    const number = panel.getByTestId('source-no').filter({ hasText: name!.trim() });
+    const sentence = page.locator('.turn .block.cited').first();
+    const size = page.viewportSize()!;
+    await number.click(); // takes the choice of the step before away
+    await expect(sentence).toHaveCount(0);
+    await page.setViewportSize({ width: size.width, height: 420 });
+    await page.getByTestId('suggestions').evaluate((end) => end.scrollIntoView({ block: 'end' }));
+    await expect(page.locator('.turn .citation').first()).not.toBeInViewport();
+    await number.click();
+    await expect(sentence).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize(size);
+  });
+
   await test.step('The user turns the suggestions off', async () => {
     const part = page.getByTestId('suggestions');
     const control = part.getByTestId('suggestions-switch');
