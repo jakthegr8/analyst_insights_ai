@@ -6,8 +6,9 @@ contracts that every part keeps to are in `docs/contracts.md` and `contracts/`.
 
 ## Demo videos
 
-Two narrated videos, with subtitles. Their figures are those of 27 December 2026. The answer
-times and the results of the golden questions are older: 24 to 26 December.
+Two narrated videos, with subtitles. The figures are those of 27 December 2026 in the business
+view and of 28 December in the technical view. Its answer times are from 26 to 28 December. The
+results of the golden questions are older: 24 to 26 December.
 
 - Business view, 13 minutes: the problem, the app in use, seven workflows, why an answer can
   be trusted, and the status. The app demo in it runs on public research reports. The
