@@ -15,7 +15,7 @@ _GREETING = re.compile(
 _YOU_CAN = r"(?:(?:can|could|would|will) you )?(?:please )?"
 _SOME = r"(?:a few|a couple of|few|some|any|\d|two|three|four|five)"
 _REPLIES = {
-    key: re.compile(pattern)
+    key: re.compile(rf"(?:{pattern})\b")
     for key, pattern in {
         "reply.how_are_you": r"how are you(?: doing)?(?: today)?|how(?:s| is) it going|whats up",
         "reply.who_are_you": (
@@ -47,19 +47,27 @@ _REPLIES = {
 
 
 def reply(question: str, name: str) -> str | None:
-    """The fixed reply to a greeting or a basic question. None: the question asks for more.
+    """The fixed reply to greetings and basic questions, in any order. None: it asks for more.
 
-    A greeting is returned with `name`, the display name of the user."""
+    A greeting is returned once, with `name`, the display name of the user."""
     plain = re.sub(r"['\u2019]", "", question.casefold())
     rest = " ".join(re.findall(r"\w+", plain)).removesuffix(" please")
-    said = []
-    if greeting := _GREETING.match(rest):
-        words = (greeting["day"] or "hello").capitalize()
-        said.append(texts.text("reply.greeting", greeting=words, name=name))
-        rest = rest[greeting.end() :].strip()
-        if not rest:
-            return f"{said[0]} {texts.text('reply.small_talk')}"
-    for key, pattern in _REPLIES.items():
-        if pattern.fullmatch(rest):
-            return " ".join([*said, texts.text(key)])
-    return None
+    if not rest:
+        return None
+    greeting, keys = "", []
+    while rest:
+        if part := _GREETING.match(rest):
+            # "Hi, how are you? Good morning": the time of day is the better one to return.
+            greeting = part["day"] or greeting or "hello"
+        else:
+            for key, pattern in _REPLIES.items():
+                if part := pattern.match(rest):
+                    keys.append(key)
+                    break
+            else:
+                return None
+        rest = rest[part.end() :].strip()
+    said = [texts.text(key) for key in dict.fromkeys(keys or ["reply.small_talk"])]
+    if greeting:
+        said.insert(0, texts.text("reply.greeting", greeting=greeting.capitalize(), name=name))
+    return " ".join(said)

@@ -206,6 +206,9 @@ async def test_small_talk_gets_the_fixed_reply(desk: Desk) -> None:
         ("What’s your name?", "", "who_are_you"),
         ("How are you?", "", "how_are_you"),
         ("Good evening, how are you?", "Good evening, p01. ", "how_are_you"),
+        ("Hi, how are you? Good morning", "Good morning, p01. ", "how_are_you"),
+        ("How are you? Hello", "Hello, p01. ", "how_are_you"),
+        ("Hi, good morning", "Good morning, p01. ", "small_talk"),
         ("What can you do?", "", "help"),
         ("suggest me few questions", "", "questions"),
         ("suggeset me a few questions please", "", "questions"),
@@ -233,11 +236,22 @@ async def test_a_basic_question_needs_no_router(
         "Suggest questions on ZZRL",
         "Thanks, and the risks?",
         "What can you do with rates at 5%?",
+        "Hi, how are you? What is the price target of ZZRL?",
+        "How are you rating ZZRL?",
+        "Help me with ZZRL",
+        "?",
     ],
 )
 async def test_a_greeting_before_a_question_is_no_small_talk(desk: Desk, question: str) -> None:
     await desk.ask(question)
     assert desk.called("router")
+
+
+async def test_two_basic_questions_get_both_replies(desk: Desk) -> None:
+    result = await desk.ask("Thanks, bye")
+    both = f"{texts.text('reply.thanks')} {texts.text('reply.goodbye')}"
+    assert [block.text for block in result.shown.blocks] == [both]
+    assert not desk.called("router")
 
 
 async def test_the_router_knows_that_a_report_is_open(
