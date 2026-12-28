@@ -4,7 +4,11 @@ import { Router, RouterModule } from '@angular/router';
 
 import { routes } from './app-routing.module';
 import { AppComponent } from './app.component';
+import { CLASSIC_VIEW } from './core/classic-view';
 import { CoreModule } from './core/core.module';
+
+/** The ask screen of the start route when the browser keeps no view. */
+const ASK = CLASSIC_VIEW ? 'ask' : 'chat';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
@@ -30,7 +34,7 @@ describe('AppComponent', () => {
     const screens = routes.filter((route) => route.loadChildren);
     expect(screens.map((route) => route.path)).toEqual([
       'sign-in',
-      'ask',
+      ...(CLASSIC_VIEW ? ['ask'] : []),
       'reports/:document_id',
       'reports',
       'coverage',
@@ -43,12 +47,12 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const screens = [
       ['/sign-in', 'sign-in'],
-      ['/ask', 'ask'],
+      ['/ask', ASK],
       ['/reports/RPT000123', 'report'],
       ['/reports', 'search'],
       ['/coverage', 'coverage'],
-      ['/', 'ask'],
-      ['/no-such-screen', 'ask'],
+      ['/', ASK],
+      ['/no-such-screen', ASK],
       ['/chat', 'chat'],
     ];
     for (const [url, screen] of screens) {
@@ -57,6 +61,17 @@ describe('AppComponent', () => {
       const shown = (fixture.nativeElement as HTMLElement).querySelector('[data-screen]');
       expect(shown?.getAttribute('data-screen')).withContext(url).toBe(screen);
     }
+  });
+
+  it('The classic view is switched off: its address opens the same conversation in the chat', async () => {
+    if (CLASSIC_VIEW) return pending('The classic view is on.');
+    localStorage.setItem('aia.view', 'classic'); // the choice of an earlier visit
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(AppComponent);
+    await router.navigateByUrl('/ask?conversation=c1');
+    fixture.detectChanges();
+    expect(router.url).toBe('/chat?conversation=c1');
+    expect(fixture.nativeElement.querySelector('[data-screen="chat"]')).not.toBeNull();
   });
 
   it('The browser keeps the view: the start route opens the ask screen of the kept view', async () => {

@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { expect } from '../support/app';
 
 /** Signs in through the development sign-in route and opens a screen. */
-export async function openAs(page: Page, name: string, route = '/ask'): Promise<void> {
+export async function openAs(page: Page, name: string, route = '/chat'): Promise<void> {
   await page.goto(`/dev/login?as=${name}&next=${encodeURIComponent(`/#${route}`)}`);
   await expect(page.getByTestId('user')).not.toBeEmpty();
 }
@@ -15,7 +15,7 @@ export async function openAs(page: Page, name: string, route = '/ask'): Promise<
 export async function ask(page: Page, question: string): Promise<void> {
   await page.getByTestId('question').fill(question);
   await page.getByTestId('question').press('Enter');
-  const turn = page.locator('.turn').first();
+  const turn = page.locator('.turn').last();
   await expect(turn.getByTestId('asked')).toHaveText(question);
   await expect(turn.getByTestId('saved')).toBeVisible();
 }

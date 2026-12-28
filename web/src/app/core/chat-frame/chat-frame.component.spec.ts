@@ -7,6 +7,7 @@ import { Router, RouterModule } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
 import { conversation, CONVERSATION_ID, session } from '../../shared/answer/samples';
+import { CLASSIC_VIEW } from '../classic-view';
 import { CoreModule } from '../core.module';
 import { CREDIT } from '../credit';
 import { sessionGuard } from '../session.guard';
@@ -108,9 +109,8 @@ describe('The frame of the chat view', () => {
     expect(words(page.querySelector('[aria-current="page"]'))).toBe('Reports');
     expect(words(part('user'))).toBe('Analyst A');
     expect(words(part('role'))).toBe('Analyst · Sell side');
-    expect(part('view-switch')?.querySelector('[aria-pressed="true"]')?.textContent).toContain(
-      'Chat',
-    );
+    // The switch shows only while there are two views.
+    expect(part('view-switch') !== null).toBe(CLASSIC_VIEW);
     expect(part('new-conversation')?.getAttribute('href')).toBe('#/chat');
     const item = part('conversations')?.querySelector('a');
     // The time tells two conversations with one first question apart.
@@ -304,7 +304,8 @@ describe('The frame of the chat view', () => {
     );
   });
 
-  it('The switch floats: it shows at the edge of the window, outside the header and the side bar', async () => {
+  // The switch waits while the classic view is switched off.
+  (CLASSIC_VIEW ? it : xit)('The switch floats: it shows at the edge of the window, outside the header and the side bar', async () => {
     await router.navigateByUrl('/sign-in');
     await settle();
     expect(part('view-switch')).withContext('the sign-in screen').toBeNull();

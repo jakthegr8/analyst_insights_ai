@@ -19,6 +19,7 @@ import { ConversationListService } from '../core/conversation-list.service';
 import { InViewDirective, InViewModule } from '../core/in-view.directive';
 import { SessionService } from '../core/session.service';
 import { ShownTurn, TurnRunnerService } from '../core/turn-runner.service';
+import { ViewService } from '../core/view.service';
 import { ReportViewerComponent, StartedFile } from '../shared/report-viewer/report-viewer.component';
 import { PIPELINES, REPORT, SESSION, SOURCE, TURN } from '../shared/report-viewer/sample-replies';
 import {
@@ -508,7 +509,7 @@ describe('ReportComponent', () => {
     part(StubAskBoxComponent).ask.emit({ text: 'What is the target based on?' });
     fixture.detectChanges();
     part(StubTurnComponent).askAllReports.emit();
-    expect(navigate).toHaveBeenCalledOnceWith(['/ask'], {
+    expect(navigate).toHaveBeenCalledOnceWith([TestBed.inject(ViewService).askRoute], {
       state: { question: 'What is the target based on?' },
     });
   });
@@ -828,7 +829,7 @@ describe('The report screen keeps the questions of the user', () => {
     expect(doubles.api.recordCopy).toHaveBeenCalledOnceWith('first');
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     older.askAllReports.emit();
-    expect(navigate).toHaveBeenCalledOnceWith(['/ask'], { state: { question: 'First?' } });
+    expect(navigate).toHaveBeenCalledOnceWith([TestBed.inject(ViewService).askRoute], { state: { question: 'First?' } });
   }));
 
   it('A restricted report: the read of the earlier questions ends', () => {

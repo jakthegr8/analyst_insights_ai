@@ -106,7 +106,6 @@ test('A report is opened again while its answer runs: the first question goes on
 });
 
 test('The deleted conversation of a report: the open report closes it, for good', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('aia.view', 'chat'));
   await openAsNewUser(page, '/reports/RPT000124');
   await ask(page, FIRST);
   await expect(page.getByTestId('conversations').getByTestId('delete')).toHaveCount(1);

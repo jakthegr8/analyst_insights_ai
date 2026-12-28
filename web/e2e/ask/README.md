@@ -1,5 +1,6 @@
 End-to-end tests of session S7: the shell, sign-in, and the ask screen. Import `test` and
-`expect` from `../support/app`.
+`expect` from `../support/app`. The ask screen is `#/chat`: the classic view, with `#/ask`, is
+switched off.
 
 The tests run on the real server and the fakes, signed in through `/dev/login` (`openAs`). The
 server takes 10 questions a minute for each user, so `ask.spec.ts` asks as p03

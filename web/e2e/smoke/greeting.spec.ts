@@ -13,11 +13,9 @@ for (const [timezoneId, greeting] of [
 
     test(`The user is greeted by name: ${greeting}`, async ({ page }) => {
       await page.clock.setFixedTime('2025-09-26T09:00:00Z');
-      await openAs(page, 'p01', '/ask');
+      await openAs(page, 'p01', '/chat');
       const { user } = await (await page.request.get('/api/session')).json();
       expect(user.display_name).not.toBe('');
-      await expect(page.getByTestId('greeting')).toHaveText(`${greeting}, ${user.display_name}`);
-      await openAs(page, 'p01', '/chat');
       await expect(page.getByTestId('greeting')).toHaveText(`${greeting}, ${user.display_name}`);
     });
   });

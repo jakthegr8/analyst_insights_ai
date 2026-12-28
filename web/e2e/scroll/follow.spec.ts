@@ -87,7 +87,6 @@ const text = (page: Page, seq: number): Locator =>
 
 const SCREENS = [
   { name: 'chat', route: '/chat' },
-  { name: 'ask', route: '/ask' },
   { name: 'report', route: '/reports/RPT000124' },
   { name: 'coverage', route: '/coverage' },
 ];
@@ -105,6 +104,9 @@ for (const { name, route } of SCREENS) {
     // The end of the answer shows, with the switch, and the suggestions when they come.
     await send('done', longTurn(1));
     const part = page.getByTestId('suggestions');
+    // The column of the report screen is narrow: the sources and the checks, which come in one
+    // piece, are higher than the view there, and the view stays at their start.
+    if (name === 'report') await part.scrollIntoViewIfNeeded();
     await expect(part.getByTestId('suggestions-switch')).toBeInViewport();
     await part.getByTestId('suggestions-switch').click();
     await expect(part.getByText('Follow-up 3?')).toBeInViewport({ ratio: 1 });
@@ -138,7 +140,7 @@ for (const { name, route } of SCREENS) {
     // Back at the end, the view follows again.
     await page.mouse.wheel(0, 5000);
     await page.waitForTimeout(300);
-    if (name === 'chat' || name === 'ask') {
+    if (name === 'chat') {
       await send('block', sentence(12));
       await expect(text(page, 12)).toBeInViewport({ ratio: 0.9 });
     }
@@ -174,17 +176,14 @@ for (const { name, route } of SCREENS) {
   });
 }
 
-for (const view of ['classic', 'chat']) {
-  test(`A new screen shows from its start: ${view} view`, async ({ page }) => {
-    await page.addInitScript((kept) => localStorage.setItem('aia.view', kept), view);
-    await openAs(page, 'p01', '/coverage');
-    await expect(page.getByTestId('coverage-row').first()).toBeVisible();
-    await page.getByTestId('coverage-footer').scrollIntoViewIfNeeded();
-    await page.locator('main').evaluate((main) => main.scrollIntoView({ block: 'end' }));
-    await page.evaluate(() => (location.hash = '#/reports/RPT000124'));
-    await expect(page.getByTestId('report-title')).toBeInViewport({ ratio: 1 });
-  });
-}
+test('A new screen shows from its start', async ({ page }) => {
+  await openAs(page, 'p01', '/coverage');
+  await expect(page.getByTestId('coverage-row').first()).toBeVisible();
+  await page.getByTestId('coverage-footer').scrollIntoViewIfNeeded();
+  await page.locator('main').evaluate((main) => main.scrollIntoView({ block: 'end' }));
+  await page.evaluate(() => (location.hash = '#/reports/RPT000124'));
+  await expect(page.getByTestId('report-title')).toBeInViewport({ ratio: 1 });
+});
 
 test('Another page of a list: the reports show from the first row', async ({ page }) => {
   const row = (no: number) => ({

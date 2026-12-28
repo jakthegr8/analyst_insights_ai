@@ -286,7 +286,9 @@ compares each built screen with its artboard. Requirements:
 
 The ask screen has a second form, `#/chat`, for the chat view. Its reference is option A of the
 chat mockup. In the chat view, the three screens after it in the table open in the frame of the
-chat view, and they do not change.
+chat view, and they do not change. The classic view is switched off since 28 December 2026: the
+user sees the chat view only, and `#/ask` leads to `#/chat`
+([specs/09-web-ui.md](specs/09-web-ui.md), "The classic view is switched off").
 
 | Route | Module | Artboard | Reads | Sends |
 |---|---|---|---|---|
@@ -320,7 +322,7 @@ Differences from the chat mockup, option A. The contract wins:
 | The side bar ends with the label "Proof of concept · sample data" | The side bar ends with the account. The credit line is a tab that floats in the top right corner of the window |
 | A decline shows its kind as a tag | The decline of the shared turn part: "No answer shown" and the text |
 | A new conversation is in the list while its first answer is written (A11) | The list is read again when the turn ends |
-| No switch between two views | The switch "Classic / Chat" floats as a tab at the right edge of the window |
+| No switch between two views | The same, while the classic view is switched off. With two views, the switch "Classic / Chat" floats as a tab at the right edge of the window |
 
 ## 9. Sessions of work and file ownership
 

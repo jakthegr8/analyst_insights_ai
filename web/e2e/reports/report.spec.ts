@@ -25,7 +25,7 @@ test('The title of the browser tab: each screen names itself', async ({ page }) 
   await expect(page).toHaveTitle('Find reports · Analyst Insights AI');
   await page.goto('/#/coverage');
   await expect(page).toHaveTitle('Coverage and ratings · Analyst Insights AI');
-  await page.goto('/#/ask');
+  await page.goto('/#/chat');
   await expect(page).toHaveTitle('Ask · Analyst Insights AI');
   await page.goto('/#/reports/RPT000124');
   await expect(page).toHaveTitle(
@@ -178,6 +178,8 @@ test('The full window: the report fills the window and comes back at the same pa
 });
 
 test('Hide the summary: the report gets its room, at the same page', async ({ page }) => {
+  // A laptop: in a smaller window the report stands under the summary, with the full width.
+  await page.setViewportSize({ width: 1440, height: 780 });
   await open(page, '/reports/RPT000125?page=3');
   await expect(page.getByTestId('viewer-page')).toHaveText('· page 3 of 4');
   const sheetWidth = async () => (await pdfPage(page, 3).boundingBox())!.width;
@@ -243,7 +245,7 @@ test('From a report to all reports: the ask screen sends the question with no sc
   await open(page, '/reports/RPT000125');
   const place = await ask(page, question);
   await place.getByTestId('ask-all-reports').click();
-  await expect(page).toHaveURL(/#\/ask/);
+  await expect(page).toHaveURL(/#\/chat/);
   await expect(page.getByTestId('decline')).toBeVisible();
   expect(sent.map((turn) => turn['question'])).toEqual([question, question]);
   expect(sent[1]['scope'] ?? null).toBeNull();

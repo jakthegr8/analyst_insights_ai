@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, RouterModule } from '@angular/router';
 
+import { CLASSIC_VIEW } from './classic-view';
 import { ViewService } from './view.service';
 
 @Component({ standalone: false, template: '<p>screen</p>' })
@@ -12,6 +13,9 @@ class ScreenComponent {}
   template: '<button type="button">Chat</button><main tabindex="-1"><router-outlet /></main>',
 })
 class FrameComponent {}
+
+/** A test of the choice between the two views. It waits while the classic view is switched off. */
+const withClassic = CLASSIC_VIEW ? it : xit;
 
 describe('ViewService', () => {
   let router: Router;
@@ -38,7 +42,7 @@ describe('ViewService', () => {
 
   afterEach(() => localStorage.clear());
 
-  it('starts with the classic view', async () => {
+  withClassic('starts with the classic view', async () => {
     const view = start();
     expect(view.view).toBe('classic');
     await router.navigateByUrl('/');
@@ -92,7 +96,16 @@ describe('ViewService', () => {
     expect(document.activeElement).toBe(control);
   });
 
-  it('works when the browser keeps nothing', () => {
+  it('The classic view is switched off: the chat view shows, whatever the browser keeps', async () => {
+    if (CLASSIC_VIEW) return pending('The classic view is on.');
+    localStorage.setItem('aia.view', 'classic');
+    const view = start();
+    expect(view.view).toBe('chat');
+    await router.navigateByUrl('/');
+    expect(router.url).toBe('/chat');
+  });
+
+  withClassic('works when the browser keeps nothing', () => {
     spyOn(Storage.prototype, 'getItem').and.throwError('no storage');
     spyOn(Storage.prototype, 'setItem').and.throwError('no storage');
     const view = start();

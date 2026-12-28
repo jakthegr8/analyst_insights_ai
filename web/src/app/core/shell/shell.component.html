@@ -83,7 +83,7 @@
 }
 <!-- It floats in the top right corner of the window, at one place in both views. -->
 <aia-credit></aia-credit>
-@if (state && !state.must_change_password) {
+@if (twoViews && state && !state.must_change_password) {
   <!-- It floats at the edge of the window, at one place in both views. -->
   <aia-view-switch></aia-view-switch>
 }

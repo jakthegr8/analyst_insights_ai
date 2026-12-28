@@ -66,7 +66,7 @@ test('A report that cannot be opened: a fixed text and no link', async ({ page }
   const source = report.getByTestId('source').first();
   await page.getByTestId('citation').first().click();
   await expect(source).toBeFocused();
-  await expect(page).toHaveURL(/#\/ask\?conversation=/);
+  await expect(page).toHaveURL(/#\/chat\?conversation=/);
   await expect(report.getByTestId('report-closed')).toHaveText(
     'This report cannot be opened. The passages above are the parts that the answer used.',
   );
@@ -96,10 +96,10 @@ test('Back from a report: the conversation shows again and goes on', async ({ pa
     await expect(page.getByTestId('source').first()).toBeVisible();
   }
   await ask(page, 'What are the risks on ZZRL?');
-  await expect(page.getByTestId('asked')).toHaveText(['What are the risks on ZZRL?', question]);
+  await expect(page.getByTestId('asked')).toHaveText([question, 'What are the risks on ZZRL?']);
   // The server has both turns in the one conversation.
   await page.reload();
-  await expect(page.getByTestId('asked')).toHaveText(['What are the risks on ZZRL?', question]);
+  await expect(page.getByTestId('asked')).toHaveText([question, 'What are the risks on ZZRL?']);
 });
 
 test('A sentence with markup: shows as text and runs no script', async ({ page }) => {
@@ -149,8 +149,8 @@ test('From a report to all reports: the question goes out with no scope', async 
   await expect(box.getByTestId('ask-all-reports')).toBeVisible();
 
   // The turn of the report is also a conversation of the ask screen.
-  await page.goto('/#/ask');
-  await page.getByTestId('conversations').locator('li > button', { hasText: question }).first().click();
+  await page.goto('/#/chat');
+  await page.getByTestId('conversations').getByRole('link', { name: question }).first().click();
   await expect(page.getByTestId('scope')).toContainText('All reports · 5');
   const call = page.waitForRequest(
     (request) => request.method() === 'POST' && request.url().endsWith('/api/turns'),
@@ -159,7 +159,7 @@ test('From a report to all reports: the question goes out with no scope', async 
   const body = (await call).postDataJSON() as Record<string, unknown>;
   expect(body).toMatchObject({ question });
   expect(body['scope'] ?? null).toBeNull();
-  await expect(page.getByTestId('decline').first()).toContainText('The published research');
+  await expect(page.getByTestId('decline').last()).toContainText('The published research');
 });
 
 test('The automated check: sign-in and ask have no accessibility finding', async ({ page }) => {

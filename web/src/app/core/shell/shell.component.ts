@@ -12,6 +12,7 @@ import {
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { finalize } from 'rxjs';
 
+import { CLASSIC_VIEW } from '../classic-view';
 import { SessionService } from '../session.service';
 import { ViewService } from '../view.service';
 
@@ -36,6 +37,8 @@ export class ShellComponent {
     { route: '/reports', text: 'Reports' },
     { route: '/coverage', text: 'Coverage and ratings' },
   ];
+  /** The switch shows only while there are two views. */
+  readonly twoViews = CLASSIC_VIEW;
   readonly sides = { buy: 'Buy side', sell: 'Sell side', none: '' };
   signingOut = false;
   signOutFailed = false;

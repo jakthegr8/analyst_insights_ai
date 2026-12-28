@@ -66,7 +66,7 @@ tr[data-is=Failed] th[scope=row]{box-shadow:-12px 0 0 var(--tint)}
 <body>
 <header class="masthead">
 <h1>Analyst Insights AI: manual test cases</h1>
-<p>93 cases in 11 groups, for a tester who has never seen the application. Version of 27 December 2026, for the application of the same day. The <a href="user-guide.html" style="color:#fff">user guide</a> explains each screen.</p>
+<p>93 cases in 11 groups, for a tester who has never seen the application. Version of 28 December 2026, for the application of the same day. The <a href="user-guide.html" style="color:#fff">user guide</a> explains each screen.</p>
 </header>
 <div class="bar" role="status">
 <span><b id="n-Passed">0</b> passed</span><span><b id="n-Failed">0</b> failed</span><span><b id="n-Blocked">0</b> blocked</span><span><b id="n-">93</b> not run</span>
@@ -138,7 +138,7 @@ FRESH=1 ./run_fakes.sh</code></pre>
 <tr id="SIGN-01" data-case="SIGN-01" data-title="The sign-in screen">
 <th scope="row"><span class="id">SIGN-01</span><span class="name">The sign-in screen</span><span class="facts">High · Sample and live<br>User: none</span></th>
 <td><p>Open the application with no session.</p></td>
-<td><ul><li>The form has a user name and a password. Six cards say what the assistant does.</li><li>No navigation and no switch "Classic / Chat" shows.</li></ul></td>
+<td><ul><li>The form has a user name and a password. Six cards say what the assistant does.</li><li>No navigation shows.</li></ul></td>
 <td class="result"><select aria-label="Result of SIGN-01"><option value="">Not run</option><option>Passed</option><option>Failed</option><option>Blocked</option></select><textarea rows="2" aria-label="Notes on SIGN-01" placeholder="Notes"></textarea></td>
 </tr>
 <tr id="SIGN-02" data-case="SIGN-02" data-title="A wrong password">
@@ -194,14 +194,14 @@ FRESH=1 ./run_fakes.sh</code></pre>
 </section>
 <section id="ASK">
 <h2>Ask a question</h2>
-<p>Classic view. Click "New conversation" before each case: the sample application lets an earlier question influence the next answer.</p>
+<p>Click "New conversation" before each case: the sample application lets an earlier question influence the next answer.</p>
 <table class="cases">
 <thead><tr><th scope="col">Case</th><th scope="col">Steps</th><th scope="col">Expected result</th><th scope="col">Result</th></tr></thead>
 <tbody>
 <tr id="ASK-01" data-case="ASK-01" data-title="The start of the ask screen">
 <th scope="row"><span class="id">ASK-01</span><span class="name">The start of the ask screen</span><span class="facts">High · Sample<br>User: p01</span></th>
 <td><p>Open "Ask".</p></td>
-<td><ul><li>A greeting with the name "Analyst A" shows: morning, afternoon or evening by your own clock.</li><li>Three starter questions show. The scope is "All reports · 5".</li><li>"Latest on my names" lists dated news. The last line is "ZZPL: restricted, not shown".</li></ul></td>
+<td><ul><li>A greeting with the name "Analyst A" shows: morning, afternoon or evening by your own clock.</li><li>Three starter questions show. The scope is "Scope: all 5 reports that you can read".</li><li>"Latest on my names" lists dated news. The last line is "ZZPL: restricted, not shown".</li></ul></td>
 <td class="result"><select aria-label="Result of ASK-01"><option value="">Not run</option><option>Passed</option><option>Failed</option><option>Blocked</option></select><textarea rows="2" aria-label="Notes on ASK-01" placeholder="Notes"></textarea></td>
 </tr>
 <tr id="ASK-02" data-case="ASK-02" data-title="An answer with sources">
@@ -377,7 +377,7 @@ FRESH=1 ./run_fakes.sh</code></pre>
 </tr>
 <tr id="AFTER-07" data-case="AFTER-07" data-title="Read aloud with the R key">
 <th scope="row"><span class="id">AFTER-07</span><span class="name">Read aloud with the R key</span><span class="facts">Medium · Sample and live<br>User: any</span></th>
-<td><ol><li>Ask two questions that get an answer, in one conversation in the chat view. Press Esc in the question box, then press R.</li><li>Press 2.</li><li>Click "Stop reading". Press R, then Esc.</li><li>Click into the question box and press R.</li></ol></td>
+<td><ol><li>Ask two questions that get an answer, in one conversation. Press Esc in the question box, then press R.</li><li>Press 2.</li><li>Click "Stop reading". Press R, then Esc.</li><li>Click into the question box and press R.</li></ol></td>
 <td><ol><li>"Read which one? Press 1 to 2." shows, and each button "Read aloud" has a number.</li><li>The second answer is read.</li><li>The text and the numbers go away.</li><li>The letter r is in the box. Nothing is read.</li></ol></td>
 <td class="result"><select aria-label="Result of AFTER-07"><option value="">Not run</option><option>Passed</option><option>Failed</option><option>Blocked</option></select><textarea rows="2" aria-label="Notes on AFTER-07" placeholder="Notes"></textarea></td>
 </tr>
@@ -416,8 +416,8 @@ FRESH=1 ./run_fakes.sh</code></pre>
 </tr>
 <tr id="CONV-05" data-case="CONV-05" data-title="Many conversations">
 <th scope="row"><span class="id">CONV-05</span><span class="name">Many conversations</span><span class="facts">Low · Sample and live<br>User: any</span></th>
-<td><ol><li>Use an account with more than 10 conversations. Look at the list in the classic view.</li><li>Click "Next".</li></ol></td>
-<td><ol><li>10 conversations show, with "Page 1 of …".</li><li>The next ones show.</li></ol></td>
+<td><ol><li>Use an account with more than 20 conversations. Look at the list in the side bar.</li><li>Click "Next".</li></ol></td>
+<td><ol><li>20 conversations show, with "Page 1 of …".</li><li>The next ones show.</li></ol></td>
 <td class="result"><select aria-label="Result of CONV-05"><option value="">Not run</option><option>Passed</option><option>Failed</option><option>Blocked</option></select><textarea rows="2" aria-label="Notes on CONV-05" placeholder="Notes"></textarea></td>
 </tr>
 </tbody>
@@ -596,14 +596,14 @@ FRESH=1 ./run_fakes.sh</code></pre>
 </section>
 <section id="CHAT">
 <h2>Chat view</h2>
-<p>Use the tab "Classic / Chat" at the right edge of the window.</p>
+<p>Open "Ask". The chat view is the only view of the application.</p>
 <table class="cases">
 <thead><tr><th scope="col">Case</th><th scope="col">Steps</th><th scope="col">Expected result</th><th scope="col">Result</th></tr></thead>
 <tbody>
-<tr id="CHAT-01" data-case="CHAT-01" data-title="Change the view">
-<th scope="row"><span class="id">CHAT-01</span><span class="name">Change the view</span><span class="facts">High · Sample and live<br>User: any</span></th>
-<td><ol><li>Ask a question in the classic view. Click "Chat".</li><li>Click "Classic".</li><li>Click "Chat". Close the tab and open the application again.</li></ol></td>
-<td><ol><li>The same conversation shows as a thread, with the question box under it.</li><li>The same conversation shows in the classic view.</li><li>The chat view opens.</li></ol></td>
+<tr id="CHAT-01" data-case="CHAT-01" data-title="The conversation as a thread">
+<th scope="row"><span class="id">CHAT-01</span><span class="name">The conversation as a thread</span><span class="facts">High · Sample and live<br>User: any</span></th>
+<td><ol><li>Ask two questions in one conversation.</li><li>Look at the edges of the window.</li><li>In the address, change <code>#/chat</code> to <code>#/ask</code> and press Enter.</li></ol></td>
+<td><ol><li>Both show as a thread, the newest last, with the question box under them.</li><li>No tab "Classic / Chat" shows.</li><li>The address goes back to <code>#/chat</code>. The same conversation shows.</li></ol></td>
 <td class="result"><select aria-label="Result of CHAT-01"><option value="">Not run</option><option>Passed</option><option>Failed</option><option>Blocked</option></select><textarea rows="2" aria-label="Notes on CHAT-01" placeholder="Notes"></textarea></td>
 </tr>
 <tr id="CHAT-02" data-case="CHAT-02" data-title="The panel &quot;Sources and checks&quot;">
@@ -680,7 +680,7 @@ FRESH=1 ./run_fakes.sh</code></pre>
 </tr>
 <tr id="USE-02" data-case="USE-02" data-title="The skip button">
 <th scope="row"><span class="id">USE-02</span><span class="name">The skip button</span><span class="facts">Low · Sample and live<br>User: any</span></th>
-<td><ol><li>In the chat view, open "Reports", reload the page and press Tab once.</li><li>Press Enter.</li></ol></td>
+<td><ol><li>Open "Reports", reload the page and press Tab once.</li><li>Press Enter.</li></ol></td>
 <td><ol><li>The button "Skip to the screen" shows.</li><li>The focus goes past the side bar, to the screen.</li></ol></td>
 <td class="result"><select aria-label="Result of USE-02"><option value="">Not run</option><option>Passed</option><option>Failed</option><option>Blocked</option></select><textarea rows="2" aria-label="Notes on USE-02" placeholder="Notes"></textarea></td>
 </tr>
@@ -692,7 +692,7 @@ FRESH=1 ./run_fakes.sh</code></pre>
 </tr>
 <tr id="USE-04" data-case="USE-04" data-title="The title of the tab">
 <th scope="row"><span class="id">USE-04</span><span class="name">The title of the tab</span><span class="facts">Low · Sample<br>User: any</span></th>
-<td><p>Open "Reports", "Coverage and ratings", the report <code>RPT000124</code>, and a conversation in the chat view.</p></td>
+<td><p>Open "Reports", "Coverage and ratings", the report <code>RPT000124</code>, and a conversation.</p></td>
 <td><p>The tab names the screen, the report or the first question, then "Analyst Insights AI".</p></td>
 <td class="result"><select aria-label="Result of USE-04"><option value="">Not run</option><option>Passed</option><option>Failed</option><option>Blocked</option></select><textarea rows="2" aria-label="Notes on USE-04" placeholder="Notes"></textarea></td>
 </tr>

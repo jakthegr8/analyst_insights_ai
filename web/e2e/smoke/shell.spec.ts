@@ -71,8 +71,8 @@ test('The loader goes when the data is there: a field under its veil takes a cli
 test('The code of the other screens is fetched ahead: a first click asks for no code', async ({
   page,
 }) => {
-  await page.goto(`/dev/login?as=p01&next=${encodeURIComponent('/#/ask')}`);
-  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'ask');
+  await page.goto(`/dev/login?as=p01&next=${encodeURIComponent('/#/chat')}`);
+  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'chat');
   // The fetch ahead needs no click, and ends by itself.
   await page.waitForLoadState('networkidle');
   const code: string[] = [];
@@ -103,8 +103,8 @@ test('The policy does not break a screen: every screen opens, with a report in t
   await expect(page).toHaveTitle('Sign in · Analyst Insights AI');
   await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'sign-in');
 
-  await page.goto(`/dev/login?as=p01&next=${encodeURIComponent('/#/ask')}`);
-  await expect(page).toHaveURL(/#\/ask$/);
+  await page.goto(`/dev/login?as=p01&next=${encodeURIComponent('/#/chat')}`);
+  await expect(page).toHaveURL(/#\/chat$/);
 
   for (const [route, screen] of SCREENS) {
     if (screen === 'sign-in') continue; // a signed-in user is sent on to the ask screen

@@ -1,6 +1,7 @@
 import { inject, NgModule } from '@angular/core';
 import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
 
+import { CLASSIC_VIEW } from './core/classic-view';
 import { sessionGuard } from './core/session.guard';
 import { ViewService } from './core/view.service';
 
@@ -23,12 +24,16 @@ export const routes: Routes = [
     title: titled('Sign in'),
     loadChildren: () => import('./sign-in/sign-in.module').then((m) => m.SignInModule),
   },
-  {
-    path: 'ask',
-    title: titled('Ask'),
-    canActivate: [sessionGuard],
-    loadChildren: () => import('./ask/ask.module').then((m) => m.AskModule),
-  },
+  CLASSIC_VIEW
+    ? {
+        path: 'ask',
+        title: titled('Ask'),
+        canActivate: [sessionGuard],
+        loadChildren: () => import('./ask/ask.module').then((m) => m.AskModule),
+      }
+    : // An address that somebody kept still works. The redirect is relative: the conversation of
+      // the address stays.
+      { path: 'ask', redirectTo: 'chat' },
   {
     path: 'reports/:document_id',
     canActivate: [sessionGuard],

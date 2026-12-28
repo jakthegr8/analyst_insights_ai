@@ -4,9 +4,10 @@ Five screens in Angular 19.2. API: [openapi.yaml](../../contracts/openapi.yaml).
 artboards: [contracts.md](../contracts.md), section 8. Sessions: S7 and S8. Design:
 [architecture.md](../architecture.md), section 1a.
 
-The screens have two views, the classic view and the chat view. The section
-[The two views](#the-two-views) at the end holds the chat view and the switch. The requirements
-before it describe the classic view, and what both views share.
+The screens have two views, the classic view and the chat view. **The classic view is switched off
+since 28 December 2026: the user sees the chat view only.** The section
+[The two views](#the-two-views) at the end holds the chat view, the switch and what "switched off"
+means. The requirements before it describe the classic view, and what both views share.
 
 The mockup is the visual reference. Where the mockup and this specification differ, this
 specification wins; [contracts.md](../contracts.md), section 8, lists the differences.
@@ -1485,7 +1486,34 @@ remove one of them later. The classic view is the screens above, with the header
 footer. The chat view is option A of the chat mockup: a side bar, a thread and a panel. No view
 changes the API: the chat view sends its turns with the `origin` value `ask`.
 
+### Requirement: The classic view is switched off
+
+The constant `CLASSIC_VIEW` in `core/classic-view.ts` says whether the user can have the classic
+view. It is `false`. While it is `false`:
+
+- The view is `chat`, whatever the browser keeps, and the switch "Classic / Chat" does not show.
+- The start route and an unknown route open `#/chat`. `#/ask` leads to `#/chat`, with the
+  conversation of the address: an address that somebody kept still works.
+- The sign-in screen keeps the header and the footer.
+- The requirement "The user chooses between two views" does not hold. Its tests wait.
+
+The code of the classic view stays, with its unit tests. `true` brings the view back, with the
+switch, and the tests of the switch run again. The end-to-end tests of the ask screen run on
+`#/chat` since then: before the classic view comes back, run them on `#/ask` too.
+
+#### Scenario: No switch shows
+
+- **WHEN** a user whose browser keeps `classic` opens the application
+- **THEN** `#/chat` opens, and no screen shows the header of the classic view or the switch
+
+#### Scenario: An address of the classic view
+
+- **WHEN** the user opens `#/ask?conversation=<id>`
+- **THEN** `#/chat?conversation=<id>` opens and shows the same turns
+
 ### Requirement: The user chooses between two views
+
+This requirement holds only while `CLASSIC_VIEW` is `true`.
 
 The application SHALL have one view setting with the values `classic` and `chat`, and the browser
 SHALL keep it. A switch "Classic / Chat" SHALL float as a tab at the right edge of the window, at
@@ -1743,7 +1771,7 @@ this table know that there are two views. All paths are under `web/src/app/`.
 | The classic view | `ask/`. In `core/shell/`: the tabs, which are the `nav` with `links` |
 | The chat view | `chat/` and `core/chat-frame/`. In `core/shell/`: the element `aia-chat-frame` around `main`, and `full`. In `shared/answer/`: the content and the class `free` of `aia-turn`. In `core/turn-runner.service.ts`: `running` and `ended` |
 | Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/kept.ts`, `core/credit.ts`, `core/credit.component.ts`, `core/read-keys.component.ts`, the header and the footer of the shell, and every other screen and shared part |
-| Both views exist | `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route), `core/core.module.ts`, `core/shell/` (`frame` and the switch) and `report/report.component.ts` (the ask route of the view) |
+| Both views exist | `core/classic-view.ts`, `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route and `#/ask`), `core/core.module.ts`, `core/shell/` (`frame` and the switch) and `report/report.component.ts` (the ask route of the view) |
 
 To remove the chat view:
 
@@ -1759,11 +1787,12 @@ To remove the chat view:
 
 To remove the classic view:
 
-1. Delete `ask/`, the tests of the ask screen in `web/e2e/ask/`, and the route `ask`.
+1. Delete `ask/` and the route `ask`. Keep its redirect to `chat` while people may hold an old
+   address.
 2. In the shell, delete the tabs. The header and the footer stay: the sign-in screen uses them.
 3. Delete the files of the row "Both views exist" and each use of them. The start route is `chat`,
    and `frame` is `chat` on every screen but sign-in.
-4. Open the other end-to-end tests at `#/chat` where they open `#/ask`.
+4. Delete the tests that wait: search for `CLASSIC_VIEW` in the tests.
 5. Move the requirements of the chat view up into the requirements of the ask screen.
 
 #### Scenario: A view does not use the other view

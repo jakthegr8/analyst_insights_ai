@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 
+import { CLASSIC_VIEW } from './classic-view';
 import { keep, kept } from './kept';
 
 /** The two views of the application: the screens with tabs, and the chat frame. */
@@ -13,7 +14,8 @@ const ASK: Record<View, string> = { classic: '/ask', chat: '/chat' };
 /**
  * Which of the two views the user sees (docs/specs/09-web-ui.md, "The user chooses between two
  * views"). The browser keeps the choice. The address picks the view too: `#/chat` sets `chat`,
- * and `#/ask` sets `classic`.
+ * and `#/ask` sets `classic`. While `CLASSIC_VIEW` is false, the view is `chat` and `#/ask` leads
+ * to `#/chat`.
  *
  * This service and `aia-view-switch` exist only while there are two views. The specification
  * lists what to delete when one view goes.
@@ -22,7 +24,7 @@ const ASK: Record<View, string> = { classic: '/ask', chat: '/chat' };
 export class ViewService {
   private readonly router = inject(Router);
 
-  view: View = kept('view') === 'chat' ? 'chat' : 'classic';
+  view: View = CLASSIC_VIEW && kept('view') !== 'chat' ? 'classic' : 'chat';
 
   constructor() {
     this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {

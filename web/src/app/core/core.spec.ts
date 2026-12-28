@@ -11,6 +11,7 @@ import { CoreModule } from './core.module';
 import { sessionGuard } from './session.guard';
 import { SessionService } from './session.service';
 import { ShellComponent } from './shell/shell.component';
+import { ViewService } from './view.service';
 import { waitText } from './wait-text';
 
 @Component({ standalone: false, template: '<p>screen</p>' })
@@ -67,6 +68,8 @@ describe('The shell and the session', () => {
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
     service = TestBed.inject(SessionService);
+    // The header of the shell. `chat-frame.component.spec.ts` has the frame of the chat view.
+    TestBed.inject(ViewService).set('classic');
     fixture = TestBed.createComponent(ShellComponent);
     page = fixture.nativeElement;
     fixture.detectChanges();

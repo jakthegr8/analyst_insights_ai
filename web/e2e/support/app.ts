@@ -33,7 +33,7 @@ export { expect };
 /** The hash route of each screen, and the `data-screen` value that its root element has. */
 export const SCREENS = [
   ['/sign-in', 'sign-in'],
-  ['/ask', 'ask'],
+  ['/chat', 'chat'],
   ['/reports/RPT000124', 'report'], // RPT000123 names a restricted company and does not open
   ['/reports', 'search'],
   ['/coverage', 'coverage'],

@@ -11,7 +11,7 @@ test('The real session routes: development sign-in, sign-out and a refused sign-
   page,
 }) => {
   await openAs(page, 'P01');
-  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'ask');
+  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'chat');
   await page.getByTestId('sign-out').click();
   await expect(page.getByTestId('sign-in-form')).toBeVisible();
   await expect(page.locator('main')).toBeFocused();
@@ -76,23 +76,26 @@ test('A deep link and a temporary password: sign-in, the change form, then the w
   await page.getByTestId('change-password').click();
   await expect(page).toHaveURL(/#\/reports\/RPT000124$/);
   await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'report');
-  await expect(page.getByTestId('user')).toContainText('Sell side');
+  await expect(page.getByTestId('role')).toContainText('Sell side');
 });
 
 test('Keyboard only: sign in, ask, open a source and open the report', async ({ page }) => {
   const account = newAccount();
-  await page.goto('/#/ask');
+  await page.goto('/#/chat');
   await expect(page.getByTestId('sign-in-form')).toBeVisible();
 
-  /** Presses Tab until the part has the focus, and checks that the focus is visible. */
-  const reach = async (id: string, part = page.getByTestId(id).first()) => {
+  /**
+   * Presses Tab until the part has the focus, and checks that the focus is visible.
+   * `ring`: the element that shows the ring, when it is not the part itself.
+   */
+  const reach = async (id: string, part = page.getByTestId(id).first(), ring = part) => {
     await expect(part).toBeVisible();
     for (let presses = 0; presses < 60; presses += 1) {
       if (await part.evaluate((element) => element === document.activeElement)) break;
       await page.keyboard.press('Tab');
     }
     await expect(part).toBeFocused();
-    expect(await part.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
+    expect(await ring.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
   };
 
   await reach('user-name');
@@ -108,7 +111,8 @@ test('Keyboard only: sign in, ask, open a source and open the report', async ({ 
   await page.keyboard.type(CHOSEN);
   await page.keyboard.press('Enter');
 
-  await reach('question');
+  // The ring of the question is the ring of its box.
+  await reach('question', page.getByTestId('question'), page.locator('aia-ask-box form'));
   await page.keyboard.type('What is our target on ZZRL');
   await expect(page.getByTestId('companies')).toContainText('Sample Rail Co.');
   await page.keyboard.press('ArrowDown');

@@ -136,7 +136,9 @@ describe('ReportViewerComponent', () => {
     tick();
     expect(pdf.find).not.toHaveBeenCalled();
     pagesLoaded();
-    tick();
+    tick(100); // the library still goes to the page once more
+    expect(pdf.find).not.toHaveBeenCalled();
+    tick(50);
     expect(pdf.find).toHaveBeenCalledOnceWith(searchFor('the target')!, { highlightAll: true });
 
     fixture.componentRef.setInput('highlight', null);

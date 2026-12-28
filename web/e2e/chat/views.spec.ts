@@ -1,14 +1,42 @@
 import { ask } from '../ask/server';
+import { CLASSIC_VIEW } from '../../src/app/core/classic-view';
 import { expect, test } from '../support/app';
 import { conversationLink, openChat } from './chat';
 
 // The switch between the two views (docs/specs/09-web-ui.md, "The user chooses between two
 // views"). The server takes 10 questions a minute for each user: p02 has 1 here.
 
+/** A test of the choice between the two views. It waits while the classic view is switched off. */
+const withClassic = CLASSIC_VIEW ? test : test.skip;
+
 /** The header of the classic view. The chat view has none. */
 const header = 'aia-shell > header';
 
-test('The switch keeps the conversation: both ask screens show the same thread', async ({ page }) => {
+test('The classic view is switched off: no switch shows, and an old address opens the chat', async ({
+  page,
+}) => {
+  test.skip(CLASSIC_VIEW, 'The classic view is on.');
+  // The browser of this user keeps the choice of an earlier visit.
+  await page.addInitScript(() => localStorage.setItem('aia.view', 'classic'));
+  await openChat(page, 'p02');
+  const question = 'What drives grain carloads at ZZRL?';
+  await ask(page, question);
+  const address = page.url();
+  for (const route of ['/reports', '/coverage', '/']) {
+    await page.goto(`/#${route}`);
+    await expect(page.getByTestId('side-bar')).toBeVisible();
+    await expect(page.locator(header)).toHaveCount(0);
+    await expect(page.getByTestId('view-switch')).toHaveCount(0);
+  }
+  await page.goto(address.replace('#/chat', '#/ask'));
+  await expect(page).toHaveURL(address);
+  await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'chat');
+  await expect(page.getByTestId('asked')).toHaveText([question]);
+});
+
+withClassic('The switch keeps the conversation: both ask screens show the same thread', async ({
+  page,
+}) => {
   const question = 'What is our target on ZZRL and what drives it?';
   await openChat(page, 'p02', '/ask');
   await ask(page, question);
@@ -46,7 +74,7 @@ test('The switch keeps the conversation: both ask screens show the same thread',
   await expect(page).toHaveURL(/#\/ask$/);
 });
 
-test('The switch on another screen: the screen stays, in the frame of the other view', async ({
+withClassic('The switch on another screen: the screen stays, in the frame of the other view', async ({
   page,
 }) => {
   await openChat(page, 'p01', '/reports');
@@ -89,7 +117,7 @@ test('The switch on another screen: the screen stays, in the frame of the other 
   ).toBeFocused();
 });
 
-test('The address sets the view: #/chat opens the chat view, and #/ask the classic view', async ({
+withClassic('The address sets the view: #/chat opens the chat view, and #/ask the classic view', async ({
   page,
 }) => {
   await openChat(page, 'p01', '/ask');

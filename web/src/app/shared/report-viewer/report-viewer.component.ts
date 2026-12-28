@@ -76,6 +76,14 @@ export function searchFor(quote: string): RegExp | null {
   return new RegExp(found.length > 1 ? found.join(`${between}|`) : `\\b${found[0]}\\b`, 'i');
 }
 
+/**
+ * The library goes to the page a second time 100 ms after it opened the file, and takes the page that
+ * it shows by then. A mark at the end of page 1 shows page 2 too: with the mark set before that jump,
+ * the view went to the top of page 2 and the mark was out of sight (19 of 20 opens, 2026-12-28).
+ * shortcut: a fixed wait, because the library reports no event for that jump.
+ */
+const OPEN_JUMP_MS = 150;
+
 /** The PDF of a report, opened at a page, with a cited text marked in it. */
 @Component({
   selector: 'aia-report-viewer',
@@ -144,7 +152,7 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
     this.zone.run(() => {
       this.pageCount = pageCount;
       if (this.page > pageCount) this.show(pageCount);
-      if (this.highlight) this.mark();
+      if (this.highlight) this.mark(OPEN_JUMP_MS);
     });
   }
 
@@ -181,13 +189,13 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
   }
 
   /** Marks the cited text after the viewer has moved to the page: the search starts there. */
-  mark(): void {
+  mark(wait = 0): void {
     clearTimeout(this.marking);
     this.marked = false;
     this.marking = setTimeout(() => {
       if (this.pageCount) {
         this.pdf.find(searchFor(this.highlight ?? '') ?? '', { highlightAll: true });
       }
-    });
+    }, wait);
   }
 }
