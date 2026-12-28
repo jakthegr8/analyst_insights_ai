@@ -122,8 +122,12 @@ def _citation_fault(text: str, unknown: Sequence[str], v: Verdict) -> str | None
     if not v.passages and not v.facts:
         return "no citation"
     for quoted in _QUOTED.finditer(text):
-        if not any(quoted[1] in passage["answer_text"] for passage in v.passages) and not any(
-            quoted[1].strip() == fact.label for fact in v.facts
+        words = quoted[1].strip()
+        # A sentence that names its report may put the title in quotation marks.
+        if (
+            not any(quoted[1] in passage["answer_text"] for passage in v.passages)
+            and not any(words.rstrip(",") == passage["title"].strip() for passage in v.passages)
+            and not any(words == fact.label for fact in v.facts)
         ):
             return "quotation"
     return None

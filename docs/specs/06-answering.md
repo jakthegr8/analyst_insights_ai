@@ -592,7 +592,7 @@ pass.
 
 | # | Check | Rule | On failure |
 |---|---|---|---|
-| 1 | Citation | The claim cites at least one passage or fact that was sent to the writer in this turn. Text inside quotation marks is in a cited passage, character for character, or is the label of a cited fact | Drop |
+| 1 | Citation | The claim cites at least one passage or fact that was sent to the writer in this turn. Text inside quotation marks is in a cited passage, character for character, or is the title of its report or the label of a cited fact | Drop |
 | 2 | Number | Code finds every number in the sentence. Each is the value of a cited fact, or is in the `answer_text` of a cited passage with `number_source` true, with the same value and unit, as the requirement on numbers below gives it. A value that only a table states stands in the column and the row that the sentence names. A currency code in the sentence is the passage's report currency or is in the passage | Drop |
 | 3 | Stale number | A rating or price target from a report differs from the current value of the coverage list | The label `stale_number`; code sets `current` on the source: the value of the coverage list and its date |
 | 4 | Support | `Models.support` gives 0.8 or more for the sentence against its cited passages. Each passage is sent with the title, the date and the currency of its report, and with its company when the catalogue has one company for the report: a table often does not name the company that it is on. The claim's `view` equals the `view` of each cited passage. A passage with the view `mixed` accepts every view, and the block then gets the label `mixed_attribution`. A claim that cites facts only is checked too, against its facts, and has the view null | Drop |
@@ -1376,6 +1376,54 @@ coverage list come first, as for every question on path A.
 
 - **WHEN** a user asks "in the Rail Monitor report, what is the price target on ZZRL?"
 - **THEN** the answer comes from that report, and no value of the coverage list is given for it
+
+### Requirement: Reports that a question compares
+
+A question that holds the whole titles of two or more live reports, or that asks how the analysts
+differ on one company, SHALL be answered from these reports only, the oldest first, on path A. The
+router output has room for one title and none for "the analysts", so code reads both in the question.
+
+- A title counts by its words, in the question as typed or as the router wrote it. A title inside a
+  longer title that is named does not count.
+- Of the editions with one title, the one of a date in the question counts, else the newest. When a
+  title is that of reports on several companies, a company of the question decides. With none, the
+  question runs as one that names no report.
+- A named report on a restricted company declines the turn with `restricted`.
+- A question compares the analysts when it has a word such as "analysts" or "brokers" and a word
+  such as "across", "differ", "compare" or "disagree". The newest report of each author on the
+  company counts, as for an outside publisher. An offering document holds no view and does not count.
+- A question with no topic, or on the view of the analysts, gets first the rating and the target
+  of each report box, from code: no passage may hold the rating in words.
+- The writer is asked once for each report, with the passages of that report only, and gives no
+  comparison of its own. A report that gives no sentence is named with the text
+  `reply.nothing_in_report`: half of a comparison never reads as the whole. When no report gives
+  one, the turn declines with `decline.no_evidence_named`.
+- The writer gets the whole reports when they have 20,000 tokens or fewer together. Else it gets
+  the first passages of each section, or, on a topic, the passages that a search in the report finds.
+- A company that no list has, in a question that compares the analysts, is no question on the
+  coverage list: the reports are searched, and its sector is not counted.
+
+#### Scenario: Two reports named by their titles
+
+- **WHEN** a user asks "compare the reports <title> and <title>", and both are live
+- **THEN** the writer gets the passages of these two reports and of no other, in two calls
+- **AND** no planner and no search runs when they are short enough
+
+#### Scenario: One of the compared reports gives nothing
+
+- **WHEN** the writer has sentences for one of the two reports only
+- **THEN** the answer ends with a notice that gives the date of the other report
+
+#### Scenario: The analysts on one company
+
+- **WHEN** a user asks "how do the ratings on ZZRL differ across the analysts?", and the reports of
+  two authors on it are live
+- **THEN** the writer gets the newest report of each of them
+
+#### Scenario: The analysts on a company that no list has
+
+- **WHEN** the router takes such a question for a count on the coverage list
+- **THEN** the turn runs on path A, and gives no count of a sector
 
 ### Requirement: A value that an outside publisher gives
 

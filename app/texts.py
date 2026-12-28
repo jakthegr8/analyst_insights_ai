@@ -79,6 +79,9 @@ TEXTS: Final[dict[str, str]] = {
         "No report by {publisher} on {company} is in the research that you can read. The values "
         "below are those of our own coverage list."
     ),
+    "reply.nothing_in_report": (
+        "The report of {day} gave no sentence that can be shown for this question."
+    ),
     "notice.passage_only": (
         "The assistant cannot write an answer at the moment. These passages match the question."
     ),

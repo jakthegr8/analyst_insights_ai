@@ -28,7 +28,7 @@ from app.answer.state import Answer, Declined, Finished, declined, is_generated
 from app.answer.words import best_sentence, sentences
 from app.answer.writing import Task, no_evidence, write
 from app.facts import companies as matching
-from app.facts import lookups
+from app.facts import lookups, values
 from app.log import log_fault
 from app.models.answer import (
     Checks,
@@ -76,6 +76,7 @@ _OF_A_COMPANY = ("current_rating", "price_target", "rating_history")
 _IN_REPORTS = (*_OF_A_COMPANY, "estimate")
 # A word with a capital that does not start the question.
 _NAME = re.compile(r"(?<=[\w,;:] )[\"“'(]?[A-Z]")
+_ON_THE_LIST = ("coverage_list", "count_by_rating", "highest_upside")
 _REASON = re.compile(
     r"\b(?:why|reasons?|because|caus\w+|driv\w+|drove|behind|explain\w*|justif\w+|deriv\w+)\b",
     re.IGNORECASE,
@@ -103,6 +104,18 @@ _LAST_TWO = re.compile(rf"{_NEW}\s+(?:two|2){_WORDS_TO}(?:reports|notes)\b", re.
 _INITIATION = re.compile(r"\b(?:re-?)?initiation\b", re.IGNORECASE)
 # A question on more than one edition of a report that it names.
 _EDITIONS = re.compile(r"\b(?:editions|reports|notes|across|since)\b", re.IGNORECASE)
+# "How do the ratings on X differ across the analysts?"
+_AUTHORS = re.compile(r"\b(?:analysts|authors|brokers|publishers)\b", re.IGNORECASE)
+_DIFFER = re.compile(
+    r"\b(?:across|among|between|compar\w+|differ\w*|(?:dis)?agree\w*|versus|vs)\b", re.IGNORECASE
+)
+# The words of a question that asks to compare reports and names no topic.
+_BARE = frozenset(
+    "a across against among analysts and are between can changed compare compared comparison did "
+    "differ difference differences different do does each from give has have how i in is it me "
+    "note notes of on other please report reports show tell that the their these to two versus "
+    "view views vs we what which with you".split()
+)
 _NO_TITLE_WORD = frozenset(
     "a an and at by dated for from in its last latest most new newest note of on our published "
     "recent report research s the this".split()
@@ -309,6 +322,10 @@ async def _correct_lookup(a: Answer, router: RouterOutput) -> None:
     # "Which has the highest upside, X or Y?" is on these two, and not on the list.
     if router.lookup == "highest_upside" and (not ranks or len(a.company_keys) > 1):
         router.lookup = "price_target" if a.company_keys else None
+    # A company that no list has: the router then takes its sector, and a report may cover it.
+    if router.lookup in _ON_THE_LIST and not a.company_keys and _names_unlisted(a):
+        router.lookup = None
+        return
     # "EPS" and "FY2026" of such a question name no company.
     name = NAME if router.lookup == "estimate" else _NAME
     if router.lookup in _IN_REPORTS and not a.company_keys and name.search(a.question):
@@ -319,9 +336,26 @@ async def _correct_lookup(a: Answer, router: RouterOutput) -> None:
             router.lookup = None
 
 
+def _names_unlisted(a: Answer) -> bool:
+    """The question compares the analysts on a name that is no sector and no rating."""
+    if not _compares_authors(a.question):
+        return False
+    names = [*lookups.coverage_groups(a.reader.snapshot)]
+    names += [form for one in policy.current_lists().ratings for form in (one.name, *one.aliases)]
+    known = _words(" ".join(names)) | {"i"}
+    return any(
+        not _words(found[0]) <= known for found in re.finditer(r"(?<=[\w,;:] )[A-Z]\w*", a.question)
+    )
+
+
 async def _answer_on_path(a: Answer, router: RouterOutput | None, terms: Sequence[Fact]) -> None:
     publishers = _publishers_named(a)
     a.asks_outside_view = bool(publishers) and not coverage.OURS.search(a.question)
+    if a.shown.path in ("A", "B", "D", "E", "F") and (compared := _reports_compared(a, router)):
+        a.shown.path = "A"
+        _check_path_is_on(a)
+        await _compare(a, router, *compared)
+        return
     edition = _edition_named(a, router)
     meant = edition or _reports_meant(a, publishers)
     if publishers and a.shown.path in ("A", "F") and _asks_value(a, router):
@@ -962,7 +996,8 @@ def _reports_by(
     period or asks how a value changed: the newest one may not hold it.
 
     shortcut: no limit on the number, set one when a publisher has more than a few on a company."""
-    rows = _on_the_company(a, publishers)
+    # A term sheet of an issuer holds no view on the company.
+    rows = [r for r in _on_the_company(a, publishers) if r.doc_kind != "Offering document"]
     # Not by the lookup alone: it is taken away for a company that is not on the coverage list.
     history = router is not None and router.lookup == "rating_history"
     if history or periods(a.question) or _CHANGED.search(a.question):
@@ -1001,8 +1036,101 @@ def _reports_meant(a: Answer, publishers: Collection[str]) -> list[CatalogDocume
     return list({row.document_id: row for (row,) in wanted}.values())
 
 
+def _reports_compared(
+    a: Answer, router: RouterOutput | None
+) -> tuple[list[CatalogDocument], str, str | None] | None:
+    """The reports that a question compares, the oldest first, what the writer is asked on each of
+    them, and the topic of the question. No topic: it is on the view of each report. None when it
+    names no two titles and does not compare the analysts."""
+    if len(titles := _titles_named(a)) > 1:
+        rows = list(titles.values())
+        if a.reader.any_restricted([key for row in rows for key in row.company_keys]):
+            raise Declined("restricted", texts.text("decline.restricted_report"))
+        topic = _topic(a, list(titles))
+        view = templates.compare_question(one_day=_one_day(rows))
+    elif len(a.company_keys) == 1 and _compares_authors(a.question):
+        authors = {author for row in a.reader.live_reports() for author in row.author_ids}
+        rows = _reports_by(a, router, authors)
+        found = matching.find_companies(a.question)
+        topic = "" if _VIEW.search(a.question) else _topic(a, [_spaced(one.text) for one in found])
+        view = templates.authors_question(_companies(a)[0], one_day=_one_day(rows))
+    else:
+        return None
+    if not rows:
+        return None
+    ask = templates.compare_on_topic(topic, one_day=_one_day(rows)) if topic else view
+    return sorted(rows, key=lambda row: row.published_at), ask, topic or None
+
+
+def _topic(a: Answer, names: Sequence[str]) -> str:
+    """What is left of the question without these titles or companies: "on gold production"."""
+    # The router may have corrected a title: then the question as typed has it.
+    asked = [a.question, a.request.question or ""]
+    text = next((t for t in asked if all(f" {n} " in f" {_spaced(t)} " for n in names)), asked[0])
+    for name in sorted(names, key=len, reverse=True):
+        words = r"\W+".join(map(re.escape, name.split()))
+        text = re.sub(rf"(?<!\w){words}(?!\w)", " ", text, flags=re.IGNORECASE)
+    left = [word.strip("\"'\u201c\u201d\u2018\u2019,;:.?!()") for word in text.split()]
+    known = _BARE | {"authors", "brokers", "publishers"}
+    return " ".join(word for word in left if word and not _words(word) <= known)
+
+
+def _one_day(rows: Sequence[CatalogDocument]) -> bool:
+    return len({row.report_date for row in rows}) < len(rows)
+
+
+def _compares_authors(question: str) -> bool:
+    return bool(_AUTHORS.search(question) and _DIFFER.search(question))
+
+
+def _titles_named(a: Answer) -> dict[str, CatalogDocument]:
+    """The report of each whole title that stands in the question, by the words of the title. The
+    router has room for one title only, and a search ranks by the words of the passages.
+
+    Of the editions with one title, the one of a date in the question counts, else the newest.
+    None at all when a title is that of several companies and the question names none of them:
+    one report less would be another comparison.
+    """
+    # The router may correct a word of a title: the question as typed counts as well.
+    asked = [f" {_spaced(text)} " for text in (a.request.question or "", a.question)]
+    titles: dict[str, list[CatalogDocument]] = {}
+    for row in a.reader.live_reports():
+        title = _spaced(row.title)
+        if " " in title and any(f" {title} " in text for text in asked):
+            titles.setdefault(title, []).append(row)
+    dates = periods(a.question)
+    named = {}
+    for title, rows in titles.items():
+        # "Sample: Rail" inside "Sample: Rail Monitor" is no title of its own.
+        longer = [other for other in titles if other != title and f" {title} " in f" {other} "]
+        alone = asked
+        for other in longer:
+            alone = [text.replace(f" {other} ", " | ") for text in alone]
+        if not any(f" {title} " in text for text in alone):
+            continue
+        if len({tuple(row.company_keys) for row in rows}) > 1:
+            rows = [row for row in rows if set(row.company_keys) & set(a.company_keys)]
+            if len({tuple(row.company_keys) for row in rows}) != 1:
+                return {}
+        named[title] = next((row for row in rows if _is_of(row, dates)), rows[0])
+    return named
+
+
+def _spaced(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def _words(text: str) -> set[str]:
+    return set(_spaced(text).split())
+
+
 def _title_words(text: str) -> set[str]:
-    return set(re.findall(r"\w+", text.casefold())) - _NO_TITLE_WORD
+    return _words(text) - _NO_TITLE_WORD
+
+
+def _is_of(row: CatalogDocument, asked: Sequence[Period]) -> bool:
+    year, month, day = map(int, row.report_date.split("-"))
+    return ("date", year, month, day) in asked or ("month", year, month) in asked
 
 
 def _edition_named(a: Answer, router: RouterOutput | None) -> list[CatalogDocument]:
@@ -1030,16 +1158,12 @@ def _edition_named(a: Answer, router: RouterOutput | None) -> list[CatalogDocume
         )
     ]
 
-    def is_of(row: CatalogDocument, asked: Sequence[Period]) -> bool:
-        year, month, day = map(int, row.report_date.split("-"))
-        return ("date", year, month, day) in asked or ("month", year, month) in asked
-
     if dated := periods(named):
-        rows = [row for row in rows if is_of(row, dated)]
+        rows = [row for row in rows if _is_of(row, dated)]
     if len({(row.title, *row.company_keys) for row in rows}) != 1:
         return []
     # The date of an older edition, which the router may have left out of the title.
-    if any(is_of(row, periods(a.question)) for row in rows[1:]):
+    if any(_is_of(row, periods(a.question)) for row in rows[1:]):
         return []
     return rows[:1]
 
@@ -1207,7 +1331,7 @@ async def _write_summary(a: Answer, row: CatalogDocument, task: Task) -> None:
     entries = _of_the_report(await _load(a, row))
     partial = _size(entries) > settings.whole_report_max_tokens
     if partial:
-        entries = _top_of_each_section(entries)
+        entries = _top_of_each_section(entries, settings.whole_report_max_tokens)
         a.start_with("partial_summary")
     if not entries:
         raise no_evidence(a, in_report=True)
@@ -1218,7 +1342,7 @@ async def _write_summary(a: Answer, row: CatalogDocument, task: Task) -> None:
         raise declined("service_problem")  # no question, so no passage "matches" it
 
 
-def _top_of_each_section(entries: Sequence[PassageEntry]) -> list[PassageEntry]:
+def _top_of_each_section(entries: Sequence[PassageEntry], cap: int) -> list[PassageEntry]:
     """The first passage of every section, then the second, up to the cap, in reading order."""
     sections: dict[tuple[str, ...], int] = {}
     ranked = []
@@ -1229,7 +1353,7 @@ def _top_of_each_section(entries: Sequence[PassageEntry]) -> list[PassageEntry]:
     kept, tokens = [], 0
     for _, _, entry in sorted(ranked, key=lambda item: item[:2]):
         tokens += _size([entry])
-        if tokens > settings.whole_report_max_tokens:
+        if tokens > cap:
             break
         kept.append(entry)
     return sorted(kept, key=lambda entry: entry.seq)
@@ -1300,10 +1424,64 @@ async def _on_reports(
         raise Declined("no_evidence", texts.text("decline.no_evidence_named")) from None
 
 
-async def _search_report(a: Answer, row: CatalogDocument) -> list[Passage]:
+async def _compare(
+    a: Answer,
+    router: RouterOutput | None,
+    rows: Sequence[CatalogDocument],
+    ask: str,
+    topic: str | None,
+) -> None:
+    """A question that compares reports: `ask` goes to the writer once for each report, with the
+    passages of that report. With all of them in one call it may leave a report out, and the half
+    of a comparison reads as the whole. With no `topic`, code first gives the rating and the target
+    of each report box, which no passage may hold in words."""
+    if router:
+        await coverage.lead_with_current(a, router)
+    read = [_of_the_report(await _load(a, row)) for row in rows]
+    whole = sum(map(_size, read)) <= settings.report_question_max_tokens
+    await a.source_line(templates.read_report(*(row.published_at for row in rows)))
+    for row in rows if topic is None else ():
+        await coverage.say_what_report_stated(a, row, only_if_old=False)
+    sent: list[Passage] = []
+    silent = []
+    for row, entries in zip(rows, read, strict=True):
+        if whole or topic is None:  # no search finds "what does it say"
+            if not whole:
+                cap = settings.report_question_max_tokens // len(rows)
+                entries = _top_of_each_section(entries, cap)
+            passages = [_as_found(entry) for entry in entries]
+        else:
+            # The titles of the other reports would count against each passage of this one.
+            try:
+                passages = await _search_report(a, row, f"{row.title}: {topic}")
+            except RankerDown as down:
+                await a.show_passages(down.passages)
+                return
+        sent += passages
+        before = a.released
+        try:
+            if passages and not await write(a, "answer", passages, only=ask):
+                await a.show_passages(passages)
+                return
+        except Declined as none:
+            if none.decline.text != texts.text("decline.no_evidence"):
+                raise
+        if a.released == before:
+            silent.append(row)
+    a.outcome.passages = sent
+    if not a.released:
+        raise Declined("no_evidence", texts.text("decline.no_evidence_named"))
+    for row in silent:
+        day = values.day(row.report_date)
+        await a.release("notice", texts.text("reply.nothing_in_report", day=day))
+
+
+async def _search_report(
+    a: Answer, row: CatalogDocument, question: str | None = None
+) -> list[Passage]:
     return await evidence(
         a,
-        a.question,
+        question or a.question,
         [],
         settings.writer_passages_report_question,
         disclosure=True,

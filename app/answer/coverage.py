@@ -529,12 +529,15 @@ async def say_no_reason(a: Answer, key: str, passages: Sequence[Passage]) -> boo
     return True
 
 
-async def say_what_report_stated(a: Answer, row: CatalogDocument) -> None:
-    """The rating and the target of the box of a report, when they are no longer in force."""
+async def say_what_report_stated(
+    a: Answer, row: CatalogDocument, *, only_if_old: bool = True
+) -> None:
+    """The rating and the target of the box of a report. `only_if_old`: when they are no longer in
+    force."""
     by_type = _by_type(a.card.add_box(row))
     stated = [by_type[name] for name in ("rating", "price_target") if name in by_type]
-    if stated and stated[0].company_key in a.company_keys:
-        await _say_stated(a, row, stated, only_if_old=True)
+    if stated and (not only_if_old or stated[0].company_key in a.company_keys):
+        await _say_stated(a, row, stated, only_if_old=only_if_old)
 
 
 async def _say_stated(

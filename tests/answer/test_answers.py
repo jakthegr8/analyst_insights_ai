@@ -651,6 +651,19 @@ async def test_a_quote(desk: Desk) -> None:
     assert len(result.sentences) == 1 and result.failed(2) == ["citation"]
 
 
+async def test_a_title_in_quotation_marks(desk: Desk) -> None:
+    """The title of the cited report is no false quote, and that of another report is one."""
+    titles = {
+        row["document_id"]: row["title"]
+        for line in (await desk.ports.files.get("facts", "catalog/documents.jsonl")).splitlines()
+        for row in [json.loads(line)]
+    }
+    good = claim(f"“{titles['RPT000123']}” says that fuel costs fell 4%.", VOLUMES)
+    wrong = claim(f"“{titles['RPT000201']}” says that fuel costs fell 4%.", VOLUMES)
+    result = await on_report(desk, good, wrong)
+    assert len(result.sentences) == 1 and "citation" in result.failed(2)
+
+
 async def test_managements_comment(desk: Desk) -> None:
     """Scenario: Management's comment."""
     text = "Management said that the network can carry 10% more carloads with no new track."

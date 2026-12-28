@@ -146,6 +146,48 @@ def views_question(question: str) -> str:
     )
 
 
+def _of_each_report(one_day: bool) -> str:
+    # The writer corrects a wrong letter of a title and puts the title in quotation marks, which is
+    # then a false quote. So it names a report by its date, when the date tells the reports apart.
+    name = (
+        "the title of its report"
+        if one_day
+        else "the words The report of and the date of its report, and never write its title"
+    )
+    return (
+        f"Begin each sentence with {name}. "
+        "Use no quotation marks. "
+        "Write each number, unit, currency sign and month as the passage prints it. Each sentence "
+        "is a plain statement on this report: no comparison, and no cause for a change of the "
+        "target."
+    )
+
+
+def compare_question(*, one_day: bool = False) -> str:
+    """What the writer is asked when a question compares reports and names no topic. `one_day`:
+    two of the reports have one date."""
+    return (
+        "What does the report say? Give first the rating and the price target that it states, and "
+        "cite each passage that gives one of them. Then give its main points, at most four. "
+        f"{_of_each_report(one_day)}"
+    )
+
+
+def compare_on_topic(topic: str, *, one_day: bool = False) -> str:
+    """What the writer is asked on each report when a question compares them on a topic."""
+    return f"What does the report say on this topic: {topic}? {_of_each_report(one_day)}"
+
+
+def authors_question(company: str, *, one_day: bool = False) -> str:
+    """What the writer is asked on how the view differs between the authors of the reports."""
+    return (
+        f"What view on {company} does the report state? Say first, in one sentence, which rating "
+        "and which price target or fair value it states, and cite each passage that gives one of "
+        "them. Then give at most two reasons of the report for its view. "
+        f"{_of_each_report(one_day)}"
+    )
+
+
 def not_rated(per_rating: Sequence[tuple[str, str]]) -> str:
     return f"Not in that total: {', '.join(f'{name} {count}' for name, count in per_rating)}."
 

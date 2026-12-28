@@ -1124,6 +1124,143 @@ async def test_a_value_of_a_named_report_is_not_that_of_the_coverage_list(desk: 
     assert {passage["document_id"] for passage in result.outcome.passages} == {"RPT000124"}
 
 
+# --- Reports that a question compares -------------------------------------------------------
+
+
+async def _titles(desk: Desk, **titles: str) -> None:
+    await desk.change(
+        "catalog/documents.jsonl",
+        lambda rows: [
+            row | {"title": titles.get(row["document_id"], row["title"])} for row in rows
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "written", "sent"),
+    [
+        ('Compare the reports "Sample: Fuel" and "Sample: Rail Volumes".', None, {"123", "124"}),
+        ("How do sample: fuel and Sample: Rail Volumes differ on costs?", None, {"123", "124"}),
+        # The router may correct a title.
+        ("Compare Sample: Fuel with Sample: Rail Volumes", "Compare the two", {"123", "124"}),
+        # "Sample: Rail" stands only inside a longer title.
+        ("What does Sample: Rail Volumes say?", None, None),
+        ("Compare Sample: Rail, Sample: Fuel", None, {"125", "124"}),
+    ],
+)
+async def test_reports_compared_by_their_titles(
+    desk: Desk, question: str, written: str | None, sent: set[str] | None
+) -> None:
+    """Scenario: Two reports named by their titles."""
+    await _titles(
+        desk,
+        RPT000123="Sample: Rail Volumes",
+        RPT000124="Sample: Fuel",
+        RPT000125="Sample: Rail",
+    )
+    desk.route("multi_step", **({"standalone_question": written} if written else {}))
+    desk.reply("planner", {"steps": [step(1, companies=[])]})
+    desk.write()
+    result = await desk.ask(question)
+    if sent is None:
+        assert desk.called("planner")
+        return
+    assert {p["document_id"][-3:] for p in result.outcome.passages} == sent
+    assert result.shown.path == "A" and not desk.called("planner") and not desk.queries
+
+
+async def test_what_the_writer_is_asked_on_compared_reports(desk: Desk) -> None:
+    await _titles(desk, RPT000123="Sample: Rail Volumes", RPT000124="Sample: Fuel")
+    desk.route("multi_step")
+    desk.write()
+    result = await desk.ask("Compare the reports Sample: Fuel and Sample: Rail Volumes")
+    asked = json.loads(desk.called("writer")[0])["question"]
+    assert asked == templates.compare_question()
+    # Code gives the values of each box: no passage may hold the rating in words.
+    assert sum("states the rating" in block.text for block in result.sentences) == 2
+    question = "Compare Sample: Fuel and Sample: Rail Volumes on costs"
+    result = await desk.ask(question)
+    asked = json.loads(desk.called("writer")[0])["question"]
+    assert asked == templates.compare_on_topic("costs") and not result.sentences
+
+
+async def test_one_of_the_compared_reports_gives_nothing(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: One of the compared reports gives nothing. Also when they are too long together."""
+    await _titles(desk, RPT000123="Sample: Rail Volumes", RPT000124="Sample: Fuel")
+    question = "Compare Sample: Fuel and Sample: Rail Volumes"
+    both = {"RPT000123", "RPT000124"}
+    desk.route("multi_step")
+    desk.write()
+    result = await desk.ask(question)
+    assert {p["document_id"] for p in result.outcome.passages} == both
+    # Code has given both boxes, and the writer gave nothing more on either report.
+    silent = [texts.text("reply.nothing_in_report", day=f"{day} Sep 2025") for day in (25, 26)]
+    assert len(result.sentences) == 2 and [b.text for b in result.shown.blocks[2:]] == silent
+
+    monkeypatch.setattr(settings, "report_question_max_tokens", 500)
+    result = await desk.ask(question)
+    assert len(desk.called("writer")) == 2 and not desk.queries
+    assert {p["document_id"] for p in result.outcome.passages} == both
+    await desk.ask(f"{question} on fuel costs")  # a search in each, with its own title only
+    assert [query.text for query in desk.queries] == [
+        "Sample: Rail Volumes: fuel costs",
+        "Sample: Fuel: fuel costs",
+    ]
+
+
+async def test_a_compared_title_of_several_companies(desk: Desk) -> None:
+    """No company of the question decides: one report less would be another comparison."""
+    await _titles(desk, RPT000123="Sample: First", RPT000201="Sample: First", RPT000124="Sample: B")
+    desk.route("report_question")
+    desk.write()
+    await desk.ask("Compare Sample: First and Sample: B")
+    assert desk.queries
+
+
+async def test_a_compared_report_on_a_restricted_company(desk: Desk) -> None:
+    await _titles(desk, RPT000123="Sample: First", RPT000201="Sample: Second")
+    row = {"company_key": PIPELINES, "effective_from": "2025-01-01T00:00:00Z"}
+    await desk.change(RESTRICTED, lambda rows: [*rows, {**rows[0], **row, "effective_to": None}])
+    desk.route("report_question")
+    result = await desk.ask("Compare Sample: First and Sample: Second")
+    assert result.decline == ("restricted", texts.text("decline.restricted_report"))
+    assert not desk.called("writer")
+
+
+@pytest.mark.parametrize("type_", ["coverage_fact", "report_question", "multi_step"])
+async def test_the_analysts_on_one_company(desk: Desk, type_: str) -> None:
+    """Scenario: The analysts on one company. The newest report of each author counts."""
+    await _publisher(desk, "RPT000123")
+    offering = {"doc_kind": "Offering document", "author_ids": ["pub_02"]}
+    await desk.change(
+        "catalog/documents.jsonl",
+        lambda rows: [
+            row | (offering if row["document_id"] == "RPT000125" else {}) for row in rows
+        ],
+    )
+    lookup = "current_rating" if type_ == "coverage_fact" else None
+    desk.route(type_, RAIL, lookup=lookup)
+    desk.write()
+    result = await desk.ask("How do the ratings on ZZRL differ across the analysts?")
+    assert result.shown.path == "A" and not desk.queries
+    sent = {passage["document_id"] for passage in result.outcome.passages}
+    assert sent == {"RPT000123", "RPT000124"}
+
+
+async def test_the_analysts_on_a_company_that_no_list_has(desk: Desk) -> None:
+    """Scenario: The analysts on a company that no list has."""
+    values = {"lookup": "count_by_rating", "list_owner": "firm", "sectors": ["Railways"]}
+    desk.route("coverage_fact", **values)
+    desk.write()
+    result = await desk.ask("How do the ratings on Samplon differ across the analysts?")
+    assert result.shown.path == "A" and not result.shown.facts
+    # With no such name it stays a question on the list.
+    result = await desk.ask("How do the ratings on Railways differ across the analysts?")
+    assert result.shown.path == "F" and result.sentences
+
+
 # --- A publisher that the question names -----------------------------------------------------
 
 
