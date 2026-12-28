@@ -126,8 +126,8 @@ The script:
 
 1. builds the package: the front end, the list of the Python libraries and the code;
 2. shows the changes of the Azure resources and asks. Type `yes` to make them;
-3. sends the package. Azure installs the libraries. The script then stops the application and
-   starts it again;
+3. sends the package. Azure installs the libraries and starts the new package. The earlier one
+   answers until the new one is ready;
 4. waits until the application serves this package and answers, and prints its address.
 
 A first run creates the search service and the model deployments, which are slow: allow 15
@@ -146,8 +146,9 @@ for a start.
 
 Run the same command again to deploy a new version of the code, or after a change of a setting.
 A run that finds nothing to change in Azure only deploys the code. A deployment restarts the
-application, and a restart signs everyone out. The application is stopped for the time of
-one start.
+application, and a restart signs everyone out. The application
+answers all the time. A question that is asked in the last minute before the change is saved, but
+its conversation can be missing in the list until the next start.
 
 ## 4. After the first deployment
 
@@ -241,7 +242,7 @@ az webapp log tail --resource-group rg-aia-poc --name "$(terraform -chdir=infra/
 | The package is refused with `403` | The same: the deployment site has the same rule | The same |
 | A start that fails with a `RuntimeError` on a price | A deployment has no price | Give it in `model_prices_usd_per_token` |
 | `401` or `403` from a data service in the log | A role is new | Wait some minutes, then restart the web application |
-| `403` and "This web app is stopped" | A run of the script ended between its stop and its start | Run the script again |
+| `403` and "This web app is stopped" | Someone stopped the web application | Start it with `az webapp start` |
 | `504 GatewayTimeout` when the package is sent | The build of the libraries takes longer than the connection stays open. The build goes on | Read the state of the build with the command below. At status 4 the build is done: wait until `/healthz` answers. At status 3 it failed: run the script again |
 | `Failed to validate policies for model` | Azure refuses to make or to change a deployment of that model, with quota left. The cause is not known | Do not apply a plan that deletes or replaces a deployment that works. Try the new one first, under another name or in another region |
 | The App Service plan is refused for its quota | The subscription has a limit of 0 for `B1` in the region | Section 2, step 3 |

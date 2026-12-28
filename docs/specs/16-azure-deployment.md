@@ -147,8 +147,8 @@ no option it:
    with a value that no other package holds. A build that fails changes nothing in Azure;
 2. shows the changes of the Azure resources, and makes them after the engineer says yes;
 3. sends the package with the Azure sign-in of the engineer. The platform installs the libraries.
-   The script then stops the web application and starts it again. An earlier package can come
-   up once more all the same, while the platform still installs the libraries of this one;
+   It then starts the new package beside the earlier one, which answers until the new one is
+   ready. The script does not stop the web application: a stop cancels that start;
 4. waits until the web application serves the mark of this package and `/healthz` answers, for
    at most 20 minutes, and ends with an error when it does not. An answer of an earlier package
    does not end the wait. A start reads every list, the index files of the past days and
@@ -160,8 +160,8 @@ An option that it does not know stops it before any call. So does a missing sett
 #### Scenario: A second deployment
 
 - **WHEN** the script has sent the package to a web application that runs an earlier package
-- **THEN** it stops the web application and starts it again before it asks for the mark and
-  for `/healthz`
+- **THEN** it asks for the mark and for `/healthz`, and does not stop the web application
+- **AND** the earlier package answers until the new one is ready
 
 #### Scenario: The earlier package still answers
 
@@ -186,15 +186,17 @@ An option that it does not know stops it before any call. So does a missing sett
   for a model, and Azure then refuses the resource in the middle of a run. The guide says how to
   read the quotas and how to ask for one ([deployment.md](../deployment.md), section 2).
 - At a first run the deployment site can end the connection with `504 GatewayTimeout` while it
-  still builds the libraries. The script then ends with an error, and does not stop and start the
-  web application or ask for the mark. The build goes on: the guide says how to read its state.
+  still builds the libraries. The script then ends with an error, and does not ask for the
+  mark. The build goes on: the guide says how to read its state.
 - A change of `location` replaces every resource, and Terraform refuses it for the storage account
   and the search service. An environment moves by a second one and a copy of its files
   ([deployment.md](../deployment.md), section 9). The repository holds no tool for the copy.
 - One instance and one process. A second instance or a second worker process would each hold its
   own sessions, its own limits and its own "my names" lists: a list that was saved on one would
   stay old on the other ([11-lookups.md](11-lookups.md)). A restart, and so every deployment, signs everyone out.
-  A deployment also stops the application for the time of one start.
+  During a deployment the earlier package and the new one run together for less than a minute. A
+  turn that the earlier one saves after the new one read the records is kept in the storage, and
+  its conversation is listed after the next start.
 - The front end of App Service sends every request from one address. The limit of sign-in tries
   for one address ([03-accounts-and-sessions.md](03-accounts-and-sessions.md)) then counts all
   users together.

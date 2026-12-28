@@ -149,7 +149,9 @@ def _stand_ins(tmp_path: Path, served: str) -> tuple[Path, Path]:
 
 
 def test_a_second_deployment(tmp_path: Path) -> None:
-    """Scenario: A second deployment. Each tool is a stand-in that records its call."""
+    """Scenario: A second deployment. Each tool is a stand-in that records its call.
+
+    A stop would cancel the start of the new package and end the earlier one."""
     tools, calls = _stand_ins(tmp_path, served='cat "$MARK_FILE"')
     done = _deploy(folder=tmp_path, PATH=f"{tools}:/usr/bin:/bin", CALLS=str(calls))
     assert done.returncode == 0, done.stderr
@@ -159,8 +161,6 @@ def test_a_second_deployment(tmp_path: Path) -> None:
     after_the_plan = steps[steps.index("terraform -chdir=" + str(AZURE / "terraform") + " apply") :]
     assert [step for step in after_the_plan if step.startswith(("az", "curl"))] == [
         "az webapp deploy",
-        "az webapp stop",
-        "az webapp start",
         "curl --fail --silent",
         "curl --fail --silent",
     ]

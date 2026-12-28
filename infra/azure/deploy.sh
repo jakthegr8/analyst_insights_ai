@@ -59,11 +59,9 @@ GROUP="$(tf output -raw resource_group)"
 APP="$(tf output -raw app_name)"
 az webapp deploy --resource-group "$GROUP" --name "$APP" \
   --src-path "$WORK/app.zip" --type zip --track-status false --only-show-errors --output none
-# The process of an earlier package can answer while the platform starts the new one. Stop it.
-# The earlier package can come up once more all the same, when the platform still installs the
-# libraries of this one (seen on 2026-12-25, for 2 minutes): the check below asks for the mark.
-az webapp stop --resource-group "$GROUP" --name "$APP" --only-show-errors --output none
-az webapp start --resource-group "$GROUP" --name "$APP" --only-show-errors --output none
+# No stop and start here: the platform starts the new package beside the earlier one, which answers
+# until the new one is ready. A stop cancels that start, and nothing answers for about 2 minutes
+# (seen on 2026-12-28). The check below asks for the mark, so an earlier package does not pass.
 
 # A start reads every list and every record of a turn from the storage: it grows with use.
 URL="$(tf output -raw app_url)"
