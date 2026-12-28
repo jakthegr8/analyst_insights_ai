@@ -6,7 +6,7 @@ contracts that every part keeps to are in `docs/contracts.md` and `contracts/`.
 
 ## Demo videos
 
-Two narrated videos, with subtitles. The figures are those of 27 December 2026 in the business
+Three narrated videos, with subtitles. The figures are those of 27 December 2026 in the business
 view and of 28 December in the technical view. Its answer times are from 26 to 28 December. The
 results of the golden questions are older: 24 to 26 December.
 
@@ -16,10 +16,12 @@ results of the golden questions are older: 24 to 26 December.
 - Technical view, 21 minutes: the architecture, the Azure resources, how a report is loaded,
   search, the answer checks, the web app, measured performance, code quality, cost, security and
   tests.
+- Code walkthrough, 11 minutes: the code file by file, from a question to a checked answer, how a
+  report is loaded, and the tests. The code is that of commit `45533bd`.
 
 [![The first picture of the technical view: Analyst Insights AI](docs/demo-video.jpg)](https://github.com/jakthegr8/analyst_insights_ai/releases/tag/demo-video-1)
 
-Both video files are on the
+The video files are on the
 [release page](https://github.com/jakthegr8/analyst_insights_ai/releases/tag/demo-video-1).
 
 ## Install
