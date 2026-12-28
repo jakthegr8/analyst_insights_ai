@@ -38,7 +38,7 @@ S7 builds these. S8 uses them and changes none.
 | `aia-turn` | `turn` (a turn, running or ended), `active`, `reportCount`, `problem` (a copy or a feedback of this turn that the server did not take). Content of the screen: one control for this turn | `openSource`, `clearSource`, `stop`, `again`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps with the control "Stop", the label, the source line, the view line, blocks with citation numbers, view tags and labels, notices, a decline with its offer and its next steps, the saved time. With the class `free` it has no frame |
 | `aia-sources` | `sources`, `active` | `openReport`, `choose` (the number of a source), `leave` (Escape on a source) | The source list, one box for each report: its title, kind, date and analyst, a row for each passage with number, pages and quote, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
 | `aia-checks` | `checks` | | The five lines of "Checks on this turn", each with one line that says what the check does. `checkSummary` gives the result in one line |
-| `aia-suggestions` | `items`, `ended` (false while the turn runs), `turn_id` (the answered turn, for which the part asks the server when the switch is on and there is no item) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions". The look of the switch is the class `aia-switch` of `styles.css` |
+| `aia-suggestions` | `items`, `ended` (false while the turn runs), `turn_id` (the answered turn, for which the part asks the server when the switch is on and there is no item), `small_talk` (the turn runs path H) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions". The look of the switch is the class `aia-switch` of `styles.css` |
 | `aia-brief` | `brief` (null when it is not there), `failed`, `busy` | `ask` with the text | The panel "Latest on my names" of an ask screen with no turn: each item with its date, its sentence, its question as a chip and a link to its report. The screen loads the brief. Its `data-testid` values are `brief`, `brief-item`, `brief-question`, `brief-report`, `brief-empty`, `brief-restricted` and `brief-failed` |
 | `aia-report-viewer` (S8) | `document_id`, `page`, `highlight`, `startedFile` (not required: a request for the file that the screen started before the viewer was on the page) | `pageChange` | The PDF of the report, opened at a page. It takes the reply of `startedFile` once, for its first load of that report, and asks `ReportFilesService` itself for every other load and for "Try again" |
 | `Conversation` (a class, not a component) | The ask box of the screen | The turns, the chosen turn, the scope, the list, the message | The conversation of an ask screen: load, send, stop, ask again, open a conversation, a new conversation, feedback, copy, choose a company, ask all reports, the scope, the wait after too many questions, and the conversation in the address. `#/ask` and `#/chat` use it |
@@ -163,6 +163,12 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **AND** a screen reader hears it: the answer is a live region
 - **AND** a sentence that is one row of a table, as "Rating | Buy", shows as a name and its
   value: "Rating: Buy"
+
+#### Scenario: A fixed reply has no AI label
+
+- **WHEN** every block of a turn is a notice with no `notice_kind`, as under a greeting
+- **THEN** the text "AI-generated summary, not a research report…" does not show: no model wrote it
+- **AND** it shows when a block of another kind arrives
 
 #### Scenario: A labelled sentence
 
@@ -340,7 +346,8 @@ session ends.
 
 While the switch is off:
 
-- No screen shows follow-up chips, also for a turn that holds suggestions.
+- No screen shows follow-up chips, also for a turn that holds suggestions. One case is different:
+  see the questions under a small-talk reply, below.
 - Every turn that a screen sends holds `suggestions: false`
   ([07-suggestions.md](07-suggestions.md)). The server then makes no call for suggestions, and
   the turn ends sooner.
@@ -354,6 +361,9 @@ no suggestion. The row then stays with the line "Suggestions are on. This answer
 so that the switch and the keyboard focus do not go away. A summary that the summary panel of
 the report screen asks for, and a topic search, hold `suggestions: false` also while the switch
 is on: no chip shows under them, and the turn ends sooner.
+
+Under a small-talk reply (path H) that holds questions, the part SHALL show them with the switch on
+or off, under the heading "Questions to try" and with no switch: they took no model call.
 
 Each follow-up chip, and each starter of a question box, shows sparkles before its text: a
 large and a small four-point star, in the brand colour, 20 pixels wide. The picture is

@@ -192,9 +192,52 @@ async def test_a_request_for_advice(desk: Desk) -> None:
 
 async def test_small_talk_gets_the_fixed_reply(desk: Desk) -> None:
     desk.route("small_talk")
-    result = await desk.ask("hello")
+    result = await desk.ask("Which AI model do you use?")
     assert result.shown.status == "answered"
     assert [block.text for block in result.shown.blocks] == [texts.text("reply.small_talk")]
+
+
+@pytest.mark.parametrize(
+    ("question", "greeting", "key"),
+    [
+        ("Good morning!", "Good morning, p01. ", "small_talk"),
+        ("hello", "Hello, p01. ", "small_talk"),
+        ("Hi there, who are you?", "Hello, p01. ", "who_are_you"),
+        ("What’s your name?", "", "who_are_you"),
+        ("How are you?", "", "how_are_you"),
+        ("Good evening, how are you?", "Good evening, p01. ", "how_are_you"),
+        ("What can you do?", "", "help"),
+        ("suggest me few questions", "", "questions"),
+        ("suggeset me a few questions please", "", "questions"),
+        ("What should I ask?", "", "questions"),
+        ("Thank you so much", "", "thanks"),
+        ("bye", "", "goodbye"),
+    ],
+)
+async def test_a_basic_question_needs_no_router(
+    desk: Desk, question: str, greeting: str, key: str
+) -> None:
+    result = await desk.ask(question)
+    assert result.shown.status == "answered" and result.shown.path == "H"
+    assert [b.text for b in result.shown.blocks] == [greeting + texts.text(f"reply.{key}")]
+    assert [name for name, _ in desk.fakes.calls] == ["personal_data", "shield"]
+    assert not desk.search.calls
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Good morning, what is the price target of ZZRL?",
+        "High yield spreads",
+        "Who are you bullish on?",
+        "Suggest questions on ZZRL",
+        "Thanks, and the risks?",
+        "What can you do with rates at 5%?",
+    ],
+)
+async def test_a_greeting_before_a_question_is_no_small_talk(desk: Desk, question: str) -> None:
+    await desk.ask(question)
+    assert desk.called("router")
 
 
 async def test_the_router_knows_that_a_report_is_open(

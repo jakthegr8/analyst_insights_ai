@@ -136,6 +136,16 @@ describe('aia-suggestions: the switch', () => {
     expect(localStorage.getItem('aia.suggestions')).toBe('on');
   });
 
+  it('Small talk with the suggestions off: its questions show, with no switch', () => {
+    show({ small_talk: true });
+    expect(chips()).toEqual([suggestion.text]);
+    expect(part('suggestions')?.querySelector('h3')?.textContent).toBe('Questions to try');
+    expect(box()).toBeNull();
+    fixture.componentRef.setInput('items', []); // none to show: the row is as under any answer
+    fixture.detectChanges();
+    expect(state()).toBe('Suggestions are off.');
+  });
+
   it('A question with the suggestions off', () => {
     keepOn();
     show();

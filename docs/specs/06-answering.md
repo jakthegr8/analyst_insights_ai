@@ -1670,6 +1670,24 @@ unavailable, code SHALL leave the generated summaries out and show the top 5 of 
 A question of the type `small_talk` SHALL get the text `reply.small_talk`. A question of the type
 `sensitive` SHALL be declined with `out_of_scope`.
 
+Code SHALL answer a greeting and a basic question with no router call: who the assistant is, how it
+is, what it can do, which questions to ask, thanks and a goodbye. Each has its own text `reply.*`,
+and a greeting before it is returned with the display name of the user. The personal-data check and
+the prompt attack check run first. This holds only for a question with nothing else in it. Every
+other question goes to the router.
+
+#### Scenario: A greeting
+
+- **WHEN** a user writes "Good morning"
+- **THEN** the turn runs path H, and its text is "Good morning," with the display name of the
+  user, and `reply.small_talk` after it
+- **AND** the fake models record no router call
+
+#### Scenario: A greeting before a question on research
+
+- **WHEN** a user writes "Good morning, what is the price target of ZZRL?"
+- **THEN** the router is asked, and the turn answers the question
+
 #### Scenario: A request for advice
 
 - **WHEN** a user asks "should I buy ZZRL?"

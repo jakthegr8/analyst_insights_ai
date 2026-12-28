@@ -121,6 +121,12 @@ export class TurnComponent implements OnChanges, OnDestroy {
     return `view-hint-${this.turn.turn_id}-${block.seq}`;
   }
 
+  /** Only fixed texts of the server, as under a greeting: no AI wrote them. The path of a turn
+      comes at its end, so the blocks decide: the label must not show and then go. */
+  get fixedReply(): boolean {
+    return this.turn.blocks.every(({ kind, notice_kind }) => kind === 'notice' && !notice_kind);
+  }
+
   get stepText(): string {
     return this.turn.step ? STEPS[this.turn.step] : 'Sending the question…';
   }

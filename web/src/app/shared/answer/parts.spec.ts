@@ -105,6 +105,16 @@ describe('The parts of an answer', () => {
       expect(text('source-line')).toBe('From 1 report of the firm.');
     });
 
+    it('A fixed reply has no AI label', () => {
+      const hello = block({ kind: 'notice', text: 'Hello.', citations: [], view: null });
+      const fixture = show(TurnComponent, { turn: turn({ blocks: [hello] }) });
+      expect(text('notice')).toBe('Hello.');
+      expect(text('label')).toBeUndefined();
+      fixture.componentRef.setInput('turn', turn({ blocks: [hello, block({ seq: 2 })] }));
+      fixture.detectChanges();
+      expect(text('label')).toBe(turn().label);
+    });
+
     it('A labelled sentence: shows the text of each label', () => {
       const labels: Block['labels'] = [
         'stale_number',

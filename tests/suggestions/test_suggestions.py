@@ -290,6 +290,8 @@ def test_a_small_talk_reply(web: Any, ports: Any, run_as: Any) -> None:
     assert texts_of(turn) == starters(web) != []
     assert {one.kind for one in turn.suggestions} == {"starter"}
     assert not suggester_calls(ports)
+    # They take no model call, so they show with the suggestions off too.
+    assert web.ask_and_wait(suggestions=False).suggestions == turn.suggestions
     for one in turn.suggestions:  # a click on one is recorded as on a starter of the screen
         assert engine.from_click(one.suggestion_id, one.text)
 

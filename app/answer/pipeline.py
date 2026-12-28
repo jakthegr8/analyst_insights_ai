@@ -20,7 +20,7 @@ from weakref import WeakKeyDictionary
 from pydantic import ValidationError
 
 from app import clock, texts
-from app.answer import coverage, templates
+from app.answer import coverage, small_talk, templates
 from app.answer.numbers import Period, periods, with_column_names, without_periods
 from app.answer.reader import Passage
 from app.answer.search import NAME, RankerDown, evidence, gate, query
@@ -246,6 +246,14 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
             # turn is not degraded, and the question is used as written. With a scope the turn
             # is a question on one report: the router types it, as it types any question.
             await _check_prompt_attack(a)
+        elif not request.action and (
+            fixed := small_talk.reply(request.question, a.user.display_name)
+        ):
+            await _check_prompt_attack(a)
+            a.shown.path = "H"
+            _check_path_is_on(a)
+            await a.release("notice", fixed)
+            return
         else:
             _read_ahead(a)
             router = await _ask_router(a, history)

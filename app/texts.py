@@ -54,6 +54,17 @@ TEXTS: Final[dict[str, str]] = {
     "reply.small_talk": (
         "I answer questions about the firm's published research. Ask about a company, a report or a topic."
     ),
+    "reply.greeting": "{greeting}, {name}.",
+    "reply.how_are_you": "I am doing well, thank you for asking. What would you like to know from the research today?",
+    "reply.who_are_you": (
+        "I am an AI assistant for the firm's published research. I find reports, summarise them and answer questions from them, with the source of each answer."
+    ),
+    "reply.help": (
+        "I can find reports, summarise a report, give a rating or a price target, and answer questions on a company or a topic. Each answer shows its sources. I give no personal advice."
+    ),
+    "reply.questions": "Here are some questions to start with. Select one, or type your own.",
+    "reply.thanks": "You are welcome. Ask another question at any time.",
+    "reply.goodbye": "Goodbye. Your conversations stay in the list for your next visit.",
     "notice.sentence_removed": ("One sentence was removed because it did not pass the checks."),
     "notice.answer_stopped": (
         "The answer stops here because a part of it did not pass the checks."

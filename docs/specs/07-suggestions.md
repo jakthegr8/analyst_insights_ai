@@ -60,7 +60,8 @@ inside the wait.
 
 - **WHEN** a turn of path H released a sentence block
 - **THEN** no suggester call is made
-- **AND** the suggestions of the turn are the starter questions of its screen
+- **AND** the suggestions of the turn are the starter questions of its screen, also when the request
+  holds `suggestions: false`: they take no model call
 
 #### Scenario: A list of reports
 

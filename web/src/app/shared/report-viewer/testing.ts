@@ -57,6 +57,7 @@ export class StubSuggestionsComponent {
   @Input() items: Suggestion[] = [];
   @Input() ended = true;
   @Input() turn_id: string | null = null;
+  @Input() small_talk = false;
   @Output() readonly pick = new EventEmitter<Suggestion>();
 }
 

@@ -157,7 +157,7 @@ flowchart TD
 - Templates owned by research management add candidates.
 - Each candidate has three parts: text, a kind, and its supporting passage identifiers or fact types.
 
-Every path ends with suggestions except path H (small talk and sensitive questions). The paths are in [retrieval.md](retrieval.md).
+Every path ends with suggestions except a declined question. A small-talk reply (path H) shows the starter questions of its screen, also while the switch is off. The paths are in [retrieval.md](retrieval.md).
 
 ### Step 2. Filters
 
@@ -359,7 +359,7 @@ The answer cites a report on Company A. Compliance withdraws the report while th
 ### Example 4. Fewer or none
 
 - A glossary answer gives one candidate that passes. The assistant shows one suggestion.
-- A small-talk reply is path H. It has no suggestions.
+- A small-talk reply is path H. It shows the starter questions of its screen.
 - The suggestion call takes more than 3 seconds after the answer's end. The assistant shows none.
 
 ### Example 5. Starters

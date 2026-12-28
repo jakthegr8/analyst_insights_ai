@@ -411,7 +411,7 @@ The ledger table is tamper-evident. It is not write-once storage. The write-once
 ### Notices users see
 
 - A notice at first use that they are using an AI system, as Article 50 of the EU AI Act requires.
-- The label on every answer: "AI-generated summary, not a research report. Verify against the source." The label travels with copy and export.
+- The label on every answer: "AI-generated summary, not a research report. Verify against the source." The label travels with copy and export. A fixed reply to a greeting or a basic question has no label on the screen: no model wrote it, and it states nothing from a report.
 - A decline reason: no evidence, restricted, out of scope, needs clarification, or service problem.
 
 Compliance owns the wording of declines and notices.

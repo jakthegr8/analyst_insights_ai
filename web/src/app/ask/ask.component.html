@@ -69,6 +69,7 @@
               [items]="turn.suggestions"
               [ended]="turn.status !== 'running'"
               [turn_id]="turn.status === 'answered' ? turn.turn_id : null"
+              [small_talk]="turn.path === 'H'"
               (pick)="talk.ask({ text: $event.text, suggestion_id: $event.suggestion_id })"
             ></aia-suggestions>
           }

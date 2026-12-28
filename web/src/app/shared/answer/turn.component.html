@@ -9,7 +9,7 @@
         }
       </div>
     }
-    @if (turn.blocks.length) {
+    @if (!fixedReply && turn.blocks.length) {
       <p class="label" data-testid="label">{{ turn.label }}</p>
     }
     @if (turn.source_line) {

@@ -195,7 +195,8 @@ async def _run(turn: RunningTurn, context: TurnContext, created_at: datetime) ->
         await _add_history(context)
         outcome = await _answer(context)
         began = clock.now()
-        if context.request.suggestions:  # the user can turn them off: then no call is made
+        # The user can turn them off: then no call is made. The starters under small talk need none.
+        if context.request.suggestions or shown.path == "H":
             shown.suggestions = await engine.suggest(context, outcome)
         outcome.timings_ms["suggestions"] = _ms(began)
         if shown.suggestions:

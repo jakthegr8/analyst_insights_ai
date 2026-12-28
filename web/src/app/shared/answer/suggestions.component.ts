@@ -17,6 +17,8 @@ export class SuggestionsComponent implements OnChanges, OnDestroy {
   @Input() ended = true;
   /** The answered turn. With the switch on and no item, the part asks the server for some. */
   @Input() turn_id: string | null = null;
+  /** The turn is a reply to small talk: its questions show also with the switch off. */
+  @Input() small_talk = false;
   @Output() readonly pick = new EventEmitter<Suggestion>();
 
   readonly choice = inject(SuggestionsService);
@@ -34,6 +36,11 @@ export class SuggestionsComponent implements OnChanges, OnDestroy {
 
   get shown(): Suggestion[] {
     return this.items.length ? this.items : this.later;
+  }
+
+  /** The questions to start with, under small talk. They took no wait, so no switch is there. */
+  get starters(): boolean {
+    return this.small_talk && this.items.length > 0;
   }
 
   ngOnChanges(): void {

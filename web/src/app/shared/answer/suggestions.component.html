@@ -1,24 +1,28 @@
-@if (choice.on ? shown.length || finding || (ended && turnedOn) : ended) {
+@if (starters || (choice.on ? shown.length || finding || (ended && turnedOn) : ended)) {
   <section data-testid="suggestions">
     <div class="head">
-      @if (choice.on) {
+      @if (starters) {
+        <h3>Questions to try</h3>
+      } @else if (choice.on) {
         <h3>Suggested follow-ups</h3>
       } @else {
         <p class="state" data-testid="suggestions-state">Suggestions are off.</p>
       }
-      <label class="aia-switch">
-        Suggestions
-        <input
-          #box
-          type="checkbox"
-          role="switch"
-          data-testid="suggestions-switch"
-          [checked]="choice.on"
-          (change)="set(box.checked)"
-        />
-      </label>
+      @if (!starters) {
+        <label class="aia-switch">
+          Suggestions
+          <input
+            #box
+            type="checkbox"
+            role="switch"
+            data-testid="suggestions-switch"
+            [checked]="choice.on"
+            (change)="set(box.checked)"
+          />
+        </label>
+      }
     </div>
-    @if (choice.on && shown.length) {
+    @if ((starters || choice.on) && shown.length) {
       <ul class="chips">
         @for (item of shown; track item.suggestion_id) {
           <li>
