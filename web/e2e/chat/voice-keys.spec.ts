@@ -88,6 +88,22 @@ test('Space held speaks a question, R reads a text, and R with a number reads on
     await expect(page.getByTestId('read-which')).toBeHidden();
   });
 
+  await test.step('A click in the answer, then R: no ring around the thread, until Tab moves there', async () => {
+    const thread = page.getByTestId('thread');
+    const ring = () => thread.evaluate((element) => getComputedStyle(element).outlineStyle);
+    await thread.getByTestId('asked').last().click();
+    await expect(thread).toBeFocused();
+    await page.keyboard.press('r');
+    await page.keyboard.press('1');
+    await expect(read.first()).toHaveText('Stop reading');
+    expect(await thread.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+    expect(await ring()).toBe('none');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(thread).toBeFocused();
+    expect(await ring()).toBe('solid');
+  });
+
   await test.step('In the question box: Space listens when it is empty, and types after that', async () => {
     await box.focus();
     await page.keyboard.down('Space');

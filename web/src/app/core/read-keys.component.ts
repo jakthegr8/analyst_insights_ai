@@ -53,6 +53,17 @@ export class ReadKeysComponent implements OnDestroy {
     this.close();
   }
 
+  /**
+   * A click in a scrolling part of the screen gives that whole part the focus, and the next key
+   * would put a ring around it. The ring of a part is for a user who moves with Tab (styles.css).
+   */
+  @HostListener('document:pointerdown', ['false'])
+  @HostListener('document:keydown.tab', ['true'])
+  @HostListener('document:keydown.shift.tab', ['true'])
+  ring(shows: boolean): void {
+    document.documentElement.toggleAttribute('data-no-ring', !shows);
+  }
+
   @HostListener('document:keydown', ['$event'])
   key(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing || event.repeat) return;
@@ -69,6 +80,8 @@ export class ReadKeysComponent implements OnDestroy {
 
   private read(): void {
     this.close();
+    // The button shows what is read.
+    this.ring(false);
     const all = document.querySelectorAll<HTMLButtonElement>('aia-read-aloud button');
     // A hidden part of a screen has no box.
     const buttons = [...all].filter((button) => button.getClientRects().length);

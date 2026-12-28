@@ -282,7 +282,7 @@ Plain and certain: capitals on a block of colour.
 - **State, told once:** a toggle whose name stays the same has a pressed state (`aria-pressed`). A toggle whose name changes, as "Read aloud" and "Stop reading", has none: the name is the state, and the fill shows it.
 - **Forced palette:** a pressed button and the open screen of the side bar take the colours of the system for a chosen item.
 - **Busy:** a 1em ring turns before the text (0.8s, linear). On the Ask button the ring takes the place of the word, so the button keeps its width.
-- **Focus:** a 2-pixel Claret outline, 2px away from the edge. On the Claret bar the outline is Paper.
+- **Focus:** a 2-pixel Claret outline, 2px away from the edge. On the Claret bar the outline is Paper. A whole part of the screen, as the chat thread, shows it only for a user who moves with Tab, not after a click or the key R.
 
 ### Chips
 A suggested question is a button that looks like a line of text in a box.

@@ -129,6 +129,11 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
+/* No ring around a whole part of the screen after a click or the key R (read-keys.component.ts). */
+html[data-no-ring] :is(main, .thread, .panel, .table-frame):focus-visible {
+  outline: none;
+}
+
 @keyframes aia-rise {
   from {
     opacity: 0;

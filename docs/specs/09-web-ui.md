@@ -607,6 +607,8 @@ the focus stays in the box.
 
 - **WHEN** the screen has one "Read aloud" control, and the user presses R outside a field
 - **THEN** the text is read, and a second R stops it
+- **AND** only the control shows it: no focus mark stands around the answers or the screen, until
+  the user moves the focus with Tab
 
 #### Scenario: R on a screen with more than one answer
 
