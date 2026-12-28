@@ -1242,6 +1242,7 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                with_reports?: boolean;
             };
             header?: never;
             path?: never;

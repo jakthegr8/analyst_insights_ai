@@ -109,7 +109,7 @@ describe('SearchComponent', () => {
     const company = page(fixture).all('filter-company')[0] as HTMLInputElement;
     company.dispatchEvent(new Event('focusin'));
     type(company, 'Sam');
-    expect(doubles.api.searchCompanies).toHaveBeenCalledOnceWith('Sam');
+    expect(doubles.api.searchCompanies).toHaveBeenCalledOnceWith('Sam', true);
     document.querySelector<HTMLElement>('mat-option')!.click();
     settle();
     expect(company.value).toBe('Sample Rail Co.');

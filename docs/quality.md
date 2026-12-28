@@ -427,7 +427,7 @@ A model judge accepted 87 wrong numbers that a rule checker rejected. So code ch
 
 **Shown per cited report:** title, analyst and publication time; rating and price target only as the report states them, with their date; links to the report and its disclosures; the regulatory label; a note when a newer report on the same company exists.
 
-**Shown on every answer:** the label "AI-generated summary, not a research report. Verify against the source." The label travels with copy and export. A notice appears at first use.
+**With every answer:** the label "AI-generated summary, not a research report. Verify against the source." is in the record and travels with copy and export. The screen does not repeat it above each answer. A notice appears at first use.
 
 **Why no own view.** New analysis can itself be a research report under FINRA Rule 2241.
 

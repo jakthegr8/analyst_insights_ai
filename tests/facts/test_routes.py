@@ -1067,6 +1067,26 @@ def test_one_character(site: Site) -> None:
     failed(site.get("/api/companies", q="z"), 422, "invalid_request")
 
 
+def test_only_companies_with_a_report(site: Site) -> None:
+    def offered() -> set[str]:
+        items = site.get("/api/companies", q="sample", with_reports="true").json()["items"]
+        return {item["company_key"] for item in items}
+
+    async def add() -> None:
+        rows = await rows_of(site.files, "companies.jsonl")
+        new = {"company_key": "ZZNW:XZZA", "ticker": "ZZNW", "name": "Sample New Co."}
+        await put_rows(site.files, "companies.jsonl", [*rows, rows[0] | new | {"aliases": []}])
+
+    site.run(add)
+    assert "ZZNW" in typed(site, "sample")
+    assert RAIL in offered()
+    assert BANK not in offered()  # restricted
+    # Each company that is offered gives a report, and each one that is left out gives none.
+    for item in site.get("/api/companies", q="sample").json()["items"]:
+        key = item["company_key"]
+        assert (key in offered()) == bool(site.get("/api/reports", company=key).json()["total"])
+
+
 def test_a_restricted_company(site: Site) -> None:
     reply = site.get("/api/companies", q="sample bank").json()
     assert reply == {"items": [{"company_key": BANK, "name": "Sample Bank Co.", "ticker": "ZZBK"}]}

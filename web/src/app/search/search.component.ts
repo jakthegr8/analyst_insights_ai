@@ -58,7 +58,7 @@ export class SearchComponent implements OnInit, OnDestroy {
 
   readonly typed = new Subject<string>();
   readonly companyName = companyName;
-  readonly companies$ = companyOptions(this.api, this.typed);
+  readonly companies$ = companyOptions(this.api, this.typed, true);
 
   topic = '';
   readonly found = new TurnPlace();

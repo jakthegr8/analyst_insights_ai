@@ -1076,7 +1076,7 @@ Per cited report:
 - a note when a newer report on the same company exists.
 
 Every answer carries the label "AI-generated summary, not a research report. Verify against the
-source." The label travels with copy and export. A notice appears at first use, as Article 50 of
+source." in its record, in a copy and in an export. The screen does not repeat it. A notice appears at first use, as Article 50 of
 the EU AI Act requires.
 
 ### 6.7 Declines and degraded modes

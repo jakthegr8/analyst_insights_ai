@@ -1010,9 +1010,17 @@ def _newer_report(snapshot: Snapshot, role: Role, row: CatalogDocument) -> Newer
 # --- Companies and "my names" ----------------------------------------------------
 
 
-async def company_search(snapshot: Snapshot, role: Role, text: str) -> list[CompanyOption]:
-    """The type-ahead: up to 10 companies. The same for every user."""
+async def company_search(
+    snapshot: Snapshot, role: Role, text: str, *, with_reports: bool = False
+) -> list[CompanyOption]:
+    """The type-ahead: up to 10 companies. The same for every user, but for `with_reports`: only
+    the companies for which `report_list` gives this role a report."""
     wanted = text.casefold()
+    reported = (
+        {key for row in listed_reports(snapshot, role) for key in row.company_keys}
+        if with_reports
+        else None
+    )
 
     def group(company: Company) -> int | None:
         name = company.name.casefold()
@@ -1025,7 +1033,8 @@ async def company_search(snapshot: Snapshot, role: Role, text: str) -> list[Comp
     found = [
         (place, company.ticker, company.company_key)
         for company in current_lists().companies
-        if (place := group(company)) is not None
+        if (reported is None or company.company_key in reported)
+        and (place := group(company)) is not None
     ]
     return company_options(key for _, _, key in sorted(found)[: settings.typeahead_max_results])
 

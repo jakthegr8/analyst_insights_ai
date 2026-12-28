@@ -30,7 +30,7 @@ a restricted company.
 | `getReport`, `getReportFile` | 403 `restricted`, with no title and no byte of the file |
 | `getCoverage` | One row with the name, the ticker, the sector and `restricted` true. Every other field is null |
 | `getBrief` | No item. Its ticker is in `restricted` |
-| `getMyList`, `searchCompanies` | Listed like any other company, with no mark |
+| `getMyList`, `searchCompanies` | Listed like any other company, with no mark. With `with_reports` it is left out, like every company with no report to list |
 | `report_count` of the session | Its reports are not counted |
 
 #### Scenario: A sector note that names a restricted company
@@ -430,6 +430,16 @@ file again after a time limit before a second instance serves requests.`
 groups: first those whose ticker starts with the text, then those whose name or an alias starts
 with it, then those whose name holds it. Letter case does not count. Within a group the order is
 the ticker from A to Z. A restricted company SHALL be listed like any other.
+
+With `with_reports` the reply SHALL hold only the companies for which `listReports` gives this
+user a report. The report search uses it. The other type-aheads do not: a company with no report
+can have a row on the coverage list.
+
+#### Scenario: Only companies with a report
+
+- **WHEN** the request has `with_reports=true`
+- **THEN** a company with no live report that the role may read is not in the reply
+- **AND** a restricted company is not in it, as its reports are not listed
 
 #### Scenario: A ticker prefix
 

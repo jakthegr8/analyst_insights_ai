@@ -39,7 +39,7 @@ test('The turn ends: the answer, its source, the checks, the copy and the feedba
   await page.getByTestId('copy').click();
   expect((await copyCall).status()).toBe(204);
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied.split('\n')[0]).toBe(await page.getByTestId('label').textContent());
+  expect(copied.split('\n')[0]).toMatch(/^AI-generated summary, not a research report\./);
 
   await page.getByTestId('thumbs-down').click();
   await page.getByTestId('reason').selectOption({ label: 'Wrong source' });

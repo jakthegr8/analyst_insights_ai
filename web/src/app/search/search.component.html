@@ -22,7 +22,7 @@
             @for (option of options; track option.company_key) {
               <mat-option [value]="option">{{ option.name }} ({{ option.ticker }})</mat-option>
             } @empty {
-              <mat-option disabled>No company matches</mat-option>
+              <mat-option disabled>No company with a report matches</mat-option>
             }
           }
         </mat-autocomplete>

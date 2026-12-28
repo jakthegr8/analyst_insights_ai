@@ -395,13 +395,14 @@ paths:
       tags: [support]
       operationId: searchCompanies
       summary: >
-        Type-ahead on the company list. The list and the result are the same
-        for every user. A restricted company is in the result like any other.
+        Type-ahead on the company list. Without `with_reports` the result is the
+        same for every user, and a restricted company is in it like any other.
       parameters:
         - name: q
           in: query
           required: true
           schema: { type: string, minLength: 2, maxLength: 60 }
+        - { name: with_reports, in: query, required: false, schema: { type: boolean, default: false }, description: Only the companies for which `listReports` gives the user a report. }
       responses:
         "200":
           description: Up to 10 companies whose name, alias or ticker starts with `q`.

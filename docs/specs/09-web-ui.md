@@ -164,11 +164,14 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **AND** a sentence that is one row of a table, as "Rating | Buy", shows as a name and its
   value: "Rating: Buy"
 
-#### Scenario: A fixed reply has no AI label
+#### Scenario: An answer does not repeat the AI label
 
-- **WHEN** every block of a turn is a notice with no `notice_kind`, as under a greeting
-- **THEN** the text "AI-generated summary, not a research report…" does not show: no model wrote it
-- **AND** it shows when a block of another kind arrives
+- **WHEN** an answer shows on a screen
+- **THEN** the text "AI-generated summary, not a research report…" does not show above it: the same
+  line on every answer is noise
+- **AND** the label stays in the turn and its record, and it is the first line of a copy and of the
+  read-aloud text
+- **AND** the generated summary on the report screen keeps its line
 
 #### Scenario: A labelled sentence
 
@@ -980,6 +983,13 @@ the scroll position, drop such a value and show that text when users report one 
 - **THEN** the screen calls `listReports` with `page_size=20`
 - **AND** the table shows date, report, company, type and pages, newest first, 20 a page
 - **AND** each row opens the report screen
+
+#### Scenario: By attributes: only companies with a report
+
+- **WHEN** the user types in "Company or ticker"
+- **THEN** the screen calls `searchCompanies` with `with_reports=true`, so each company that it
+  offers gives at least one report
+- **AND** for a company with no report it says "No company with a report matches"
 
 #### Scenario: By attributes: a part of the title or of the file name
 

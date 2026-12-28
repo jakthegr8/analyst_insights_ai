@@ -121,8 +121,11 @@ export class ApiService {
     return this.http.get<StarterList>('/api/starters', { params: given(query) });
   }
 
-  searchCompanies(q: string): Observable<CompanyOptionList> {
-    return this.http.get<CompanyOptionList>('/api/companies', { params: { q } });
+  /** `with_reports`: only the companies for which `listReports` gives the user a report. */
+  searchCompanies(q: string, with_reports?: true): Observable<CompanyOptionList> {
+    return this.http.get<CompanyOptionList>('/api/companies', {
+      params: given({ q, with_reports }),
+    });
   }
 
   listReports(query: ReportsQuery = {}): Observable<ReportList> {

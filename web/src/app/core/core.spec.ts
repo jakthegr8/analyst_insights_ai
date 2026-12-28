@@ -219,6 +219,7 @@ describe('The shell and the session', () => {
       [api.transcribe(new Blob(['x'], { type: 'audio/webm' })), 'POST', '/api/speech/transcription'],
       [api.listStarters({ screen: 'ask' }), 'GET', '/api/starters?screen=ask'],
       [api.searchCompanies('a&b'), 'GET', '/api/companies?q=a%26b'],
+      [api.searchCompanies('ab', true), 'GET', '/api/companies?q=ab&with_reports=true'],
       [
         api.listReports({ company: 'ZZRL:XZZA', sector: undefined, page_size: 20 }),
         'GET',
