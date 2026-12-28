@@ -56,6 +56,28 @@ test('A model score beside the rating: two decimal places, a dash, and the foote
   await expect(page.locator('[data-screen]')).not.toContainText(/agree|differ|contradict/i);
 });
 
+test('A source of a coverage answer is chosen: its number and its sentence are marked', async ({
+  page,
+}) => {
+  await open(page, '/coverage');
+  const place = page.getByTestId('coverage-ask');
+  await place.getByRole('textbox').fill('What is the price target of ZZRL?');
+  await place.getByRole('button', { name: 'Ask', exact: true }).click();
+  const inList = place.getByTestId('source-no').first();
+  const inAnswer = place.getByTestId('citation').first();
+  const cited = place.locator('[data-testid="block"].cited');
+  await expect(inAnswer).toHaveAttribute('aria-pressed', 'false');
+  for (const number of [inList, inAnswer]) {
+    await number.click();
+    await expect(inList).toHaveAttribute('aria-pressed', 'true');
+    await expect(inAnswer).toHaveAttribute('aria-pressed', 'true');
+    await expect(cited).not.toHaveCount(0);
+    await number.click(); // a second choice takes the mark away
+    await expect(inList).toHaveAttribute('aria-pressed', 'false');
+    await expect(cited).toHaveCount(0);
+  }
+});
+
 test('A coverage question: the answer shows above the table, and its source opens the report', async ({
   page,
 }) => {

@@ -25,7 +25,9 @@ export class StubAskBoxComponent {
 @Component({ selector: 'aia-turn', standalone: false, template: '' })
 export class StubTurnComponent {
   @Input({ required: true }) turn!: Turn;
+  @Input() active: number | null = null;
   @Output() readonly openSource = new EventEmitter<Source>();
+  @Output() readonly clearSource = new EventEmitter<void>();
   @Output() readonly again = new EventEmitter<void>();
   @Output() readonly askAllReports = new EventEmitter<void>();
   @Output() readonly chooseOption = new EventEmitter<string>();
@@ -44,6 +46,7 @@ export class StubSourcesComponent {
   @Input() sources: Source[] = [];
   @Input() active: number | null = null;
   @Output() readonly openReport = new EventEmitter<Source>();
+  @Output() readonly choose = new EventEmitter<Source | null>();
   readonly focusActive = jasmine.createSpy('focusActive');
 }
 

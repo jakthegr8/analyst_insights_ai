@@ -186,6 +186,8 @@ SHALL show each block when its event arrives, and nothing that the server did no
   leads to the report screen at the cited page
 - **AND** each sentence that cites this source is marked, and its number shows as chosen
 - **AND** a second choice of the chosen number takes the mark away
+- **AND** the number in the source list marks and unmarks in the same way, also on the report and the
+  coverage screen
 
 #### Scenario: The view of a sentence
 

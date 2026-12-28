@@ -30,7 +30,9 @@
     <p class="question" data-testid="asked-question">{{ turn.question }}</p>
     <aia-turn
       [turn]="turn"
+      [active]="turn.turn_id === activeTurn ? activeSource : null"
       (openSource)="activeTurn = turn.turn_id; openSource.emit($event)"
+      (clearSource)="mark(turn.turn_id, null)"
       (askAllReports)="askAllReports.emit(turn.question)"
       (again)="asked.askAgain(turn)"
       (chooseOption)="asked.askAgain(turn, $event)"
@@ -42,6 +44,7 @@
         [sources]="turn.sources"
         [active]="turn.turn_id === activeTurn ? activeSource : null"
         (openReport)="activeTurn = turn.turn_id; openReport.emit($event)"
+        (choose)="mark(turn.turn_id, $event)"
       ></aia-sources>
     }
     @if (turn.checks) {

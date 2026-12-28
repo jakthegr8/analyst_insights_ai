@@ -9,7 +9,7 @@
       placeholder="Ask about a rating, a target, a sector or an analyst"
       [asked]="asked"
       [starters]="starters"
-      [activeSource]="activeSource"
+      [(activeSource)]="activeSource"
       (ask)="ask($event)"
       (openSource)="openCitation($event)"
       (openReport)="openReport($event)"

@@ -27,6 +27,7 @@ export class AskedPanelComponent {
   @Input() placeholder = '';
   @Input() starters: Suggestion[] = [];
   @Input() activeSource: number | null = null;
+  @Output() readonly activeSourceChange = new EventEmitter<number | null>();
   /** A line over a question on one report. */
   @Input() note = '';
   @Output() readonly ask = new EventEmitter<AskEvent>();
@@ -41,6 +42,12 @@ export class AskedPanelComponent {
   activeTurn: string | null = null;
 
   @ViewChildren(SourcesComponent) private sources?: QueryList<SourcesComponent>;
+
+  /** The number of a source in the list was chosen, or the chosen one again: `null`. */
+  mark(turnId: string, source: Source | null): void {
+    this.activeTurn = turnId;
+    this.activeSourceChange.emit(source?.no ?? null);
+  }
 
   /** One list at most has an active source. */
   focusActive(): void {
