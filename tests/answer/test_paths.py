@@ -850,7 +850,9 @@ async def test_the_size_of_a_report_counts_the_column_names(desk: Desk) -> None:
     assert pipeline._size([entry]) > 550
 
 
-async def test_the_wider_headings_in_the_prompt_on_one_report(desk: Desk) -> None:
+async def test_the_wider_headings_in_the_prompt_on_one_report(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The last heading alone does not say which company a part of a sector report is on."""
     file = json.loads(await desk.ports.files.get("passages", "RPT000123/v1.json"))
     for entry in file["passages"]:
@@ -863,6 +865,18 @@ async def test_the_wider_headings_in_the_prompt_on_one_report(desk: Desk) -> Non
     await desk.ask("What are the risks?", report="RPT000123")
     first = json.loads(desk.called("writer")[0])["passages"]
     assert {p["section"] for p in first} == {"Company profiles > Sample Rail > Risks"}
+
+    # Scenario: A part under a wider heading on risks. The support check gets the same headings.
+    judged: list[str] = []
+
+    async def support(sentence: str, passages: list[str]) -> float:
+        judged.extend(passages)
+        return 1.0
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    desk.write(FUEL)
+    await desk.ask("What are the risks?", report="RPT000123")
+    assert 'section "Company profiles > Sample Rail > Risks"]' in judged[0]
 
 
 async def test_a_stored_summary(desk: Desk) -> None:
@@ -1178,7 +1192,7 @@ async def test_what_the_writer_is_asked_on_compared_reports(desk: Desk) -> None:
     assert asked == templates.compare_question()
     # Code gives the values of each box: no passage may hold the rating in words.
     assert sum("states the rating" in block.text for block in result.sentences) == 2
-    question = "Compare Sample: Fuel and Sample: Rail Volumes on costs"
+    question = "Compare Sample: Fuel and Sample: Rail Volumes on the main costs"
     result = await desk.ask(question)
     asked = json.loads(desk.called("writer")[0])["question"]
     assert asked == templates.compare_on_topic("costs") and not result.sentences
@@ -1208,6 +1222,18 @@ async def test_one_of_the_compared_reports_gives_nothing(
         "Sample: Rail Volumes: fuel costs",
         "Sample: Fuel: fuel costs",
     ]
+
+
+async def test_a_compared_report_is_not_told_what_the_other_one_said(desk: Desk) -> None:
+    """Two reports may name one risk, and the writer leaves out what is already said."""
+    await _titles(desk, RPT000123="Sample: Rail Volumes", RPT000124="Sample: Fuel")
+    desk.route("multi_step")
+    desk.write(FUEL)
+    result = await desk.ask("Compare Sample: Fuel and Sample: Rail Volumes")
+    boxes = [block.text for block in result.sentences[:2]]
+    assert [b.text for b in result.sentences[2:]] == [FUEL["text"]]
+    for prompt in desk.called("writer"):
+        assert json.loads(prompt)["already_said"] == boxes
 
 
 async def test_a_compared_title_of_several_companies(desk: Desk) -> None:

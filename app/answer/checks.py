@@ -17,7 +17,7 @@ from app.answer.numbers import (
     with_upsides,
 )
 from app.answer.reader import Passage
-from app.answer.state import Answer, Labels, section
+from app.answer.state import Answer, Labels, headings, section
 from app.answer.words import phrase, plain
 from app.facts import companies as matching
 from app.facts import values
@@ -189,9 +189,10 @@ async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
 def _report_line(a: Answer, passage: Passage) -> str:
     """What is known of the report of a passage, as the first line of the evidence.
 
-    The company stands here because a table often does not name the company that it is on."""
+    The company stands here because a table often does not name the company that it is on. All
+    the headings: under "Risks > Key data" the last one alone does not say that it is on risks."""
     currency = passage["report_currency"]
-    heading = section(passage)
+    heading = headings(passage)
     row = a.reader.live_report(passage["document_id"])
     company = (
         a.reader.company_name(row.company_keys[0]) if row and len(row.company_keys) == 1 else ""

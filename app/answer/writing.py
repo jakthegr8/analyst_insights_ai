@@ -77,6 +77,7 @@ def _prompt(
     passages: Sequence[Passage],
     names: Mapping[str, str],
     only: str | None,
+    said: Sequence[str],
 ) -> str:
     # A report on a sector has one part on risks for each company, and only a wider heading names
     # the company. With passages of one report alone the writer could not tell whose risks they are.
@@ -99,7 +100,7 @@ def _prompt(
             "companies": [
                 {"company_key": key, "name": a.reader.company_name(key)} for key in a.company_keys
             ],
-            "already_said": [b.text for b in a.shown.blocks if b.kind == "sentence"],
+            "already_said": said,
         },
         ensure_ascii=False,
     )
@@ -113,12 +114,16 @@ async def write(
     in_report: bool = False,
     partial: bool = False,
     only: str | None = None,
+    said: Sequence[str] | None = None,
 ) -> bool:
     """Write the answer, sentence by sentence. False when the writer or the support check is not
     there: the caller then shows passages. Raises `Declined` when no sentence was released.
 
     `only`: the part of the question that code has not answered. The writer gets it in the place
-    of the question, and no facts: with them it gives the values again and stops there."""
+    of the question, and no facts: with them it gives the values again and stops there.
+    `said`: the sentences that it must not give again, else all of the answer so far."""
+    if said is None:
+        said = [block.text for block in a.shown.blocks if block.kind == "sentence"]
     if settings.passage_only:
         a.degrade("passage_only_setting")
         return False
@@ -135,12 +140,12 @@ async def write(
     a.outcome.prompts["writer"] = version
     await a.status("writing")
     stream = ports().models.stream_items(
-        "writer", system, _prompt(a, task, passages, names, only), Claim.model_json_schema()
+        "writer", system, _prompt(a, task, passages, names, only, said), Claim.model_json_schema()
     )
     labels: Labels = ["partial"] if partial else []
     with a.timed("writing"):
         try:
-            claims = await _release_claims(a, stream, sent, names, labels)
+            claims = await _release_claims(a, stream, sent, names, labels, said)
         except Unavailable:
             return False
         finally:
@@ -164,6 +169,7 @@ async def _release_claims(
     sent: dict[str, Passage],
     names: Mapping[str, str],
     labels: Labels,
+    said: Sequence[str],
 ) -> int:
     """The number of claims. Raises `Unavailable` for the writer and for the support check.
 
@@ -196,7 +202,7 @@ async def _release_claims(
 
     reader = asyncio.create_task(read())
     try:
-        return await _in_order(a, ahead, slots, labels)
+        return await _in_order(a, ahead, slots, labels, said)
     finally:
         for task in (reader, *checks):
             task.cancel()
@@ -220,10 +226,15 @@ async def _check(
     return claim, await check_claim(a, claim, known)
 
 
-async def _in_order(a: Answer, ahead: _Ahead, slots: asyncio.Semaphore, labels: Labels) -> int:
+async def _in_order(
+    a: Answer,
+    ahead: _Ahead,
+    slots: asyncio.Semaphore,
+    labels: Labels,
+    said: Sequence[str],
+) -> int:
     """Decide on each claim at its turn, and release it when its checks passed."""
     claims = removed = empty = 0
-    said = [block.text for block in a.shown.blocks if block.kind == "sentence"]  # by code
     company = a.reader.company_name(a.company_keys[0]) if len(a.company_keys) == 1 else ""
     while True:
         item = await ahead.get()

@@ -965,13 +965,19 @@ also equals the same number with a minus sign: a table prints a change as `-1,26
 
 For a question that holds the word "risk", the writer SHALL also get up to 3 passages of the best
 report that stand directly under a heading on risks, when the search did not find them. The writer
-and the support check get the heading of every passage. A claim that calls something a risk passes
-the support check only when its passage calls it so or stands under such a heading.
+gets the heading of every passage, and the support check gets all the headings that a cited passage
+stands under, the widest one first. A claim that calls something a risk passes the support check
+only when its passage calls it so or stands under such a heading.
 
 #### Scenario: A short part on risks
 
 - **WHEN** the best report has a part "Risks" that the search did not return
 - **THEN** the writer gets that part as well, with its heading in `section`
+
+#### Scenario: A part under a wider heading on risks
+
+- **WHEN** a cited passage stands under "Risks > Key data"
+- **THEN** the support check gets both headings
 
 ### Requirement: Coverage facts are answered by code
 
@@ -1395,7 +1401,10 @@ router output has room for one title and none for "the analysts", so code reads 
 - A question with no topic, or on the view of the analysts, gets first the rating and the target
   of each report box, from code: no passage may hold the rating in words.
 - The writer is asked once for each report, with the passages of that report only, and gives no
-  comparison of its own. A report that gives no sentence is named with the text
+  comparison of its own. `already_said` holds no sentence of the writer on another report: two
+  reports may name the same risk. The topic goes to the writer without "main" or "key" before a
+  plural, as in "main risks": a report that lists its risks calls none of them so, and the support
+  check turns the word down. A report that gives no sentence is named with the text
   `reply.nothing_in_report`: half of a comparison never reads as the whole. When no report gives
   one, the turn declines with `decline.no_evidence_named`.
 - The writer gets the whole reports when they have 20,000 tokens or fewer together. Else it gets

@@ -76,6 +76,8 @@ _OF_A_COMPANY = ("current_rating", "price_target", "rating_history")
 _IN_REPORTS = (*_OF_A_COMPANY, "estimate")
 # A word with a capital that does not start the question.
 _NAME = re.compile(r"(?<=[\w,;:] )[\"“'(]?[A-Z]")
+# "The main risks": a report lists its risks and calls none of them a main one.
+_RANKED = re.compile(r"\b(?:main|key|major|biggest|principal)\s+(?=\w+s\b)", re.IGNORECASE)
 _ON_THE_LIST = ("coverage_list", "count_by_rating", "highest_upside")
 _REASON = re.compile(
     r"\b(?:why|reasons?|because|caus\w+|driv\w+|drove|behind|explain\w*|justif\w+|deriv\w+)\b",
@@ -1072,7 +1074,7 @@ def _topic(a: Answer, names: Sequence[str]) -> str:
         text = re.sub(rf"(?<!\w){words}(?!\w)", " ", text, flags=re.IGNORECASE)
     left = [word.strip("\"'\u201c\u201d\u2018\u2019,;:.?!()") for word in text.split()]
     known = _BARE | {"authors", "brokers", "publishers"}
-    return " ".join(word for word in left if word and not _words(word) <= known)
+    return _RANKED.sub("", " ".join(word for word in left if word and not _words(word) <= known))
 
 
 def _one_day(rows: Sequence[CatalogDocument]) -> bool:
@@ -1442,6 +1444,9 @@ async def _compare(
     await a.source_line(templates.read_report(*(row.published_at for row in rows)))
     for row in rows if topic is None else ():
         await coverage.say_what_report_stated(a, row, only_if_old=False)
+    # Not the sentences on the other reports: two reports may name the same risk, and the writer
+    # leaves out what is said.
+    said = [block.text for block in a.shown.blocks if block.kind == "sentence"]
     sent: list[Passage] = []
     silent = []
     for row, entries in zip(rows, read, strict=True):
@@ -1460,7 +1465,7 @@ async def _compare(
         sent += passages
         before = a.released
         try:
-            if passages and not await write(a, "answer", passages, only=ask):
+            if passages and not await write(a, "answer", passages, only=ask, said=said):
                 await a.show_passages(passages)
                 return
         except Declined as none:
