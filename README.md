@@ -10,7 +10,7 @@ Three narrated videos, with subtitles. The figures are those of 27 December 2026
 view and of 28 December in the technical view. Its answer times are from 26 to 28 December. The
 results of the golden questions are older: 24 to 26 December.
 
-- Business view, 14 minutes: the problem, the app in use, seven workflows, why an answer can
+- Business view, 15 minutes: the problem, the app in use, seven workflows, why an answer can
   be trusted, and the status. The app demo in it was recorded on 28 December and runs on public
   research reports. The repository holds invented sample data only.
 - Technical view, 21 minutes: the architecture, the Azure resources, how a report is loaded,
