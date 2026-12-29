@@ -6,16 +6,18 @@ contracts that every part keeps to are in `docs/contracts.md` and `contracts/`.
 
 ## Demo videos
 
-Three narrated videos, with subtitles. The figures are those of 27 December 2026 in the business
-view and of 28 December in the technical view. Its answer times are from 26 to 28 December. The
-results of the golden questions are older: 24 to 26 December.
+Three narrated videos, with subtitles. The figures on the loaded reports are those of 27 December
+2026. The figures on the quarterly results and on the code in the technical view are those of 29
+December. Its answer times are from 26 to 28 December. The results of the golden questions are
+older: 24 to 26 December. The questions on ratings ran with a coverage list; they did not run with
+ratings from the reports only.
 
-- Business view, 15 minutes: the problem, the app in use, seven workflows, why an answer can
-  be trusted, and the status. The app demo in it was recorded on 28 December and runs on public
+- Business view, 16 minutes: the problem, the app in use, eight workflows, why an answer can
+  be trusted, and the status. The app demo in it was recorded on 29 December and runs on public
   research reports. The repository holds invented sample data only.
-- Technical view, 20 minutes: the architecture, the Azure resources, how a report is loaded,
-  search, the answer checks, the web app, measured performance, code quality, cost, security and
-  tests.
+- Technical view, 22 minutes: the architecture, the Azure resources, how a report is loaded, how
+  quarterly results are read, search, the answer checks, the web app, the tools for AI agents,
+  measured performance, code quality, cost, security and tests.
 - Code walkthrough, 11 minutes: the code file by file, from a question to a checked answer, how a
   report is loaded, and the tests. The code is that of commit `45533bd`.
 
