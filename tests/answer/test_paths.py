@@ -8,7 +8,7 @@ import pytest
 
 from app import texts
 from app.answer import coverage, pipeline, templates
-from app.facts import brief
+from app.facts import brief, lookups
 from app.models.loading import PassageEntry
 from app.policy.snapshot import current_snapshot
 from app.settings import settings
@@ -338,6 +338,33 @@ async def test_a_company_with_no_coverage_row_is_looked_up_in_the_reports(desk: 
     assert any(PIPELINES in str(query.filter) for query in desk.queries)
     desk.route("coverage_fact", RAIL, lookup="current_rating")
     assert (await desk.ask("What is the rating on ZZRL?")).shown.path == "F"
+
+
+async def test_no_coverage_list_is_loaded(desk: Desk) -> None:
+    """Scenario: No coverage list is loaded."""
+    await desk.change("coverage.jsonl", lambda rows: [])
+    for question in ("What is the rating on ZZRL?", "What is the rating of Analyst A on ZZRL?"):
+        desk.route("coverage_fact", RAIL, lookup="current_rating")
+        result = await desk.ask(question)
+        assert result.shown.path == "F" and "No report by" not in result.text
+        assert f"{rating(1)} and the price target is $38.00, as of 26 Sep 2025" in result.text
+        source = result.shown.sources[0]
+        assert (source.document_id, source.page_from) == ("RPT000124", 1)  # the newest
+        assert "coverage list" not in result.text
+    for lookup in ("coverage_list", "count_by_rating", "highest_upside"):
+        desk.route("coverage_fact", lookup=lookup, list_owner="firm", sectors=["Railways"])
+        result = await desk.ask("Which company has the highest upside in Railways?")
+        assert result.decline == ("no_evidence", templates.NO_COVERAGE_LIST), lookup
+
+
+async def test_with_no_coverage_list_an_outside_target_is_not_ours(desk: Desk) -> None:
+    await desk.change("coverage.jsonl", lambda rows: [])
+    await desk.change(
+        "report_box.jsonl",
+        lambda rows: [row | {"box": row["box"] | {"rating_code": None}} for row in rows],
+    )
+    found = await lookups.current_rating(current_snapshot(), "analyst", RAIL)
+    assert found.facts == []
 
 
 async def test_a_change_of_rating_that_the_router_takes_for_a_report_question(desk: Desk) -> None:

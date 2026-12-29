@@ -882,6 +882,16 @@ def test_a_linked_account_tries_to_change_its_list(site: Site) -> None:
     assert site.run(site.files.list, "facts", "user_lists/") == []
 
 
+def test_no_coverage_list_is_loaded(site: Site) -> None:
+    site.run(put_rows, site.files, "coverage.jsonl", [])
+    reply = coverage(site)
+    assert (reply["as_of"], reply["rows"], reply["restricted_count"]) == ("", [], 0)
+    # The linked account keeps its own list then: it follows nothing.
+    assert site.get("/api/my-list").json() == {"editable": True, "companies": []}
+    assert put(site, [RAIL]).json()["editable"]
+    assert [one["company_key"] for one in site.get("/api/my-list").json()["companies"]] == [RAIL]
+
+
 def test_the_list_that_a_user_keeps(site: Site) -> None:
     site.user = KEEPER
     assert site.get("/api/my-list").json() == {"editable": True, "companies": []}

@@ -117,10 +117,13 @@ def _filters(a: Answer, router: RouterOutput) -> tuple[list[str], list[str]]:
 
 async def _list_facts(a: Answer, lookup: str, router: RouterOutput) -> tuple[list[Fact], Any, str]:
     """The facts of a lookup on a list, what was left out of it, and the name of the list."""
+    if not policy.current_lists().coverage:
+        # Not a search in place of it: the reports found would read as all that there are.
+        raise Declined("no_evidence", templates.NO_COVERAGE_LIST)
     owner = router.list_owner or "firm"
     key, name = analyst(router) if owner == "named_analyst" else (None, "")
     snapshot, user = a.reader.snapshot, a.user
-    if owner == "me" and user.analyst_key is None:
+    if owner == "me" and not lookups.follows_coverage(user):
         if not await lookups.my_company_keys(snapshot, user.role, user):
             raise Declined("needs_clarification", templates.MY_NAMES_EMPTY)
     groups, ratings = _filters(a, router)

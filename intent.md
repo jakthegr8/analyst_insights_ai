@@ -1222,14 +1222,14 @@ earlier question, it says so. The earlier question keeps its number and its answ
 - A. From the PDFs only: the first-page box of the newest report on the company in the corpus.
 - B. From a coverage list loaded as structured data. The first-page boxes give the history and are compared with the list.
 - C. Other: ___
-- Default: B. Answer: ___
+- Default: B. Answer: A (29 December 2026). Ratings, prices and price targets come from the PDFs only. No coverage list is loaded in the live application.
 - Why it matters: about 300 acceptance cases ask for a current rating and price target. With option A a case passes only if the corpus holds a report as new as the date on which the expected answers were captured, for every covered company. With option B the test needs one more input file, and the answers are current. The cases on the sample report are answered from the PDF with both options.
 
 **Q102 · Blocking.** Which price is used for "upside to target"?
 - A. The price printed in the newest report, with its date.
 - B. The price in the coverage list, with its date.
 - C. The assistant gives no upside.
-- Default: B if Q101 has answer B, else A. Answer: ___
+- Default: B if Q101 has answer B, else A. Answer: A, as Q101 has answer A (29 December 2026).
 - Why it matters: the expected answers use the prices of the capture date. No PDF holds them. With option A the upside differs from the expected answer for every company whose newest report is older than that date, so those expected values must be recalculated.
 
 **Q103 · Important.** May an answer name a company as restricted?

@@ -1040,6 +1040,21 @@ notice: nothing is lost. The name of the company is no new word in an answer on 
 did not pass a check and has nothing beyond all of these together. On path B, a lookup of the rating or the target of a company that the coverage list does not have SHALL be a
 search of the reports for them.
 
+When no coverage list is loaded, `current_rating` and `price_target` SHALL give the values of the
+first-page box of the newest report on the company that states a rating of the scale of the firm,
+with the date and the page of that report. A box with no such rating is of an outside publisher and
+is not given as the view of the firm. A lookup on a list SHALL be declined with the text "No list
+of ratings is loaded. Ratings and price targets come from the reports: ask about one company.". The
+reports are not searched for it: those that are found would read as all that there are.
+
+#### Scenario: No coverage list is loaded
+
+- **WHEN** a user asks for the rating of a company, and its newest report with a rating is live
+- **THEN** the answer gives the rating and the target of that report, with its date, and the source
+  is its first page
+- **AND** a question for the highest upside, a count of the ratings or the companies with a rating
+  is declined
+
 #### Scenario: A list by sector and rating
 
 - **WHEN** a user asks "which railways are rated Hold?"
@@ -1465,8 +1480,10 @@ so a question on the rating, the target, the fair value or an estimate of one co
 outside publisher SHALL be answered from the reports of that publisher on that company, on path A.
 The router output has no field for the publisher, so code finds it in the question.
 
-- An outside publisher is a row of `analysts.jsonl` that covers no company of the coverage list. A
-  row whose name holds a period, such as "2025 Q1", names no publisher.
+- An outside publisher is a row of `analysts.jsonl` that covers no company of the coverage list.
+  When no coverage list is loaded, it is one that is no author of a report whose first page gives a
+  rating of the scale of the firm. A row whose name holds a period, such as "2025 Q1", names no
+  publisher.
 - Its name in the name of the company, or beside that name in brackets, means the company.
 - A report is on the company when its `company_keys` hold it, or when it has none and its title names
   the company. When the publisher has no such report, its reports that name the company count, such as

@@ -110,7 +110,7 @@ Show the `label` of the turn, the sources and the dates with each answer.
 | `/api/reports/facets` | `GET` | The values of the filters |
 | `/api/reports/{document_id}` | `GET` | One report with its summary and key facts |
 | `/api/reports/{document_id}/file` | `GET` | The PDF |
-| `/api/coverage` | `GET` | The coverage list with ratings and targets |
+| `/api/coverage` | `GET` | The coverage list with ratings and targets. No row when no list is loaded: ratings then come from the reports, by a question |
 | `/api/brief` | `GET` | What is new on the companies of the person |
 | `/api/my-list` | `GET`, `PUT` | The companies that the person follows |
 | `/api/speech` | `POST` | Read a text aloud |

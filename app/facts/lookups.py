@@ -198,6 +198,17 @@ def boxes_on(
     ]
 
 
+def authors_with_ratings() -> set[str]:
+    """The authors of the reports whose first page gives a rating of the scale of the firm."""
+    boxes = index().boxes
+    return {
+        author
+        for row in index().newest
+        if (box := boxes.get((row.document_id, row.version))) and box.box.rating_code
+        for author in row.author_ids
+    }
+
+
 # --- Coverage facts (path F) ---------------------------------------------------
 
 
@@ -249,12 +260,16 @@ class _Facts(list[Fact]):
         self.append(Fact.model_validate(values))
         return self[-1].fact_id
 
-    def add_row(self, row: CoverageRow) -> None:
-        """What the coverage list states on one company, and the upside that follows from it."""
+    def add_row(self, row: CoverageRow, stated_in: ReportBox | None = None) -> None:
+        """What the coverage list, or the box of a report, states on one company, and the upside
+        that follows from it."""
         company = company_of(row.company_key)
         currency = row.currency or (company.currency if company else None)
         rating = next((one for one in _scale() if one.code == row.rating_code), None)
         on: dict[str, Any] = {"company_key": row.company_key}
+        if stated_in:
+            document_id, page = stated_in.document_id, stated_in.page
+            on["source"] = {"kind": "report_box", "document_id": document_id, "page": page}
         amount = on | {"unit": "per_share", "currency": currency}
         self.add("rating", row.rating_code, rating_name(row.rating_code), row.as_of, **on)
         inputs = []
@@ -272,9 +287,8 @@ class _Facts(list[Fact]):
             upside = _upside(row)
             if upside is not None:
                 source = {"kind": "calculation", "input_fact_ids": inputs}
-                self.add(
-                    "upside", upside, f"{upside:.1f}%", day, unit="percent", source=source, **on
-                )
+                parts = on | {"unit": "percent", "source": source}
+                self.add("upside", upside, f"{upside:.1f}%", day, **parts)
 
     def add_box(self, type_: str, report: CatalogDocument, box: ReportBox) -> None:
         """The rating or the target that a report states, with the date of the report."""
@@ -297,6 +311,33 @@ def _coverage_row(snapshot: Snapshot, role: Role, company_key: str) -> CoverageR
     return _current_rows(current_lists().coverage).get(company_key)
 
 
+def _newest_stated(
+    snapshot: Snapshot, role: Role, company_key: str
+) -> tuple[CoverageRow, ReportBox] | None:
+    """With no coverage list: what the newest report states whose first page gives a rating of the
+    scale of the firm. A box with no such rating is of an outside publisher, and not our view."""
+    if current_lists().coverage or not reads_equity(snapshot, role):
+        return None
+    for report, stated in boxes_on(snapshot, role, company_key):
+        box = stated.box
+        if box.rating_code is None:
+            continue
+        row = CoverageRow(
+            analyst_key=next(iter(report.author_ids), ""),
+            company_key=company_key,
+            rating_code=box.rating_code,
+            price=box.price,
+            price_as_of=box.price_date,
+            price_target=box.price_target,
+            currency=box.currency,
+            horizon=box.horizon,
+            industry=report.industry or "",
+            as_of=report.report_date,
+        )
+        return row, stated
+    return None
+
+
 async def current_rating(snapshot: Snapshot, role: Role, company_key: str) -> FactsAnswer:
     """Rating, price target, horizon, and price and upside when the coverage row holds a price.
 
@@ -316,13 +357,16 @@ def _current(
     company_key: str,
     replaced: Literal["previous_rating", "previous_price_target"],
 ) -> FactsAnswer:
-    row = _coverage_row(snapshot, role, company_key)
+    row, stated_in = _coverage_row(snapshot, role, company_key), None
     if row is None:
-        return FactsAnswer([])
+        newest = _newest_stated(snapshot, role, company_key)
+        if newest is None:
+            return FactsAnswer([])
+        row, stated_in = newest
     if snapshot.is_restricted(company_key):
         return FactsAnswer([], [_ticker(company_key)])
     facts = _Facts()
-    facts.add_row(row)
+    facts.add_row(row, stated_in)
     stated: float | str | None
     now: float | str | None
     for report, box in boxes_on(snapshot, role, company_key):
@@ -492,7 +536,7 @@ async def coverage_rows(
         rating is None
         and not ratings
         and analyst is None
-        and not (mine and user.analyst_key is not None)
+        and not (mine and follows_coverage(user))
     )
     kept = await my_company_keys(snapshot, role, user) if mine else []
     listed = listed_reports(snapshot, role)
@@ -514,7 +558,7 @@ async def coverage_rows(
             continue
         if not _in_groups(row, groups):
             continue
-        if mine and user.analyst_key is not None and row.analyst_key != user.analyst_key:
+        if mine and follows_coverage(user) and row.analyst_key != user.analyst_key:
             continue
         if mine and key not in kept:
             continue
@@ -610,7 +654,7 @@ async def _rows_of(
     if not reads_equity(snapshot, role):
         return []
     rows: Iterable[CoverageRow] = current_lists().coverage
-    if list_owner == "me" and user.analyst_key is None:
+    if list_owner == "me" and not follows_coverage(user):
         keys = await my_company_keys(snapshot, role, user)
         rows = [row for row in rows if row.company_key in keys]
     elif list_owner != "firm":
@@ -1064,9 +1108,17 @@ def keep_my_company_keys(user: User, company_keys: Iterable[str]) -> None:
     kept[user.user_key] = tuple(company_keys)
 
 
+def follows_coverage(user: User) -> bool:
+    """The user is linked to an analyst who has a company on the coverage list. Every other user
+    keeps the list "my names" themself, also a linked one when no coverage list is loaded."""
+    return user.analyst_key is not None and any(
+        row.analyst_key == user.analyst_key for row in current_lists().coverage
+    )
+
+
 async def my_company_keys(snapshot: Snapshot, role: Role, user: User) -> list[str]:
     """The "my names" of the user: the linked analyst's companies, or the list the user keeps."""
-    if user.analyst_key is not None:
+    if follows_coverage(user):
         rows = current_lists().coverage
         return list(
             dict.fromkeys(row.company_key for row in rows if row.analyst_key == user.analyst_key)

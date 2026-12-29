@@ -1120,7 +1120,7 @@ components:
       additionalProperties: false
       required: [as_of, model_scores_as_of, rows, rating_mix, restricted_count, facets]
       properties:
-        as_of: { type: string, description: The newest `as_of` of the coverage list file. }
+        as_of: { type: string, description: The newest `as_of` of the coverage list file. Empty when no coverage list is loaded. }
         model_scores_as_of: { type: [string, "null"], description: The newest `as_of` of the model scores list. Null when no row that is shown has a score. }
         rows:
           type: array
@@ -1160,7 +1160,7 @@ components:
       additionalProperties: false
       required: [editable, companies]
       properties:
-        editable: { type: boolean, description: False for an account linked to an analyst. }
+        editable: { type: boolean, description: False for an account linked to an analyst who has a company on the coverage list. }
         companies:
           type: array
           items: { $ref: "#/components/schemas/CompanyOption" }

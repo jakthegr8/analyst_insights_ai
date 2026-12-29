@@ -248,7 +248,7 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `notice.answer_stopped` | The answer stops here because a part of it did not pass the checks. |
 | `notice.older_evidence` | No report of the last 12 months that you can read covers this. The sources below are older. |
 | `reply.no_reason` | No report that you can read gives the reason for the current rating of {company}. |
-| `reply.no_report_by` | No report by {publisher} on {company} is in the research that you can read. The values below are those of our own coverage list. |
+| `reply.no_report_by` | No report by {publisher} on {company} is in the research that you can read. The values below are our own. |
 | `reply.no_cause` | No stated cause for this was found in the reports that were read. |
 | `reply.no_cause_in_report` | No stated cause for this was found in this report. |
 | `reply.nothing_in_report` | The report of {day} gave no sentence that can be shown for this question. |
@@ -442,8 +442,8 @@ other answer. The questions are in [../intent.md](../intent.md), section 10, gro
 |---|---|---|
 | Q99 Targets for the three benefits with no target | None. The acceptance runner reports the measures | `eval/` |
 | Q100 Does content change after the first load | Coverage list changes load. New reports do not | Data: `facts/coverage.jsonl` |
-| Q101 Source of the current rating and price target | The coverage list. The first-page boxes give the history | `app/facts/lookups.py` |
-| Q102 Price for the upside | The price of the coverage list, with its date | `app/facts/lookups.py` |
+| Q101 Source of the current rating and price target | Answered: the reports only. The application runs with no coverage list, and answers from the newest report with its page and date. The code reads a coverage list when one is loaded, as the sample data does | `app/facts/lookups.py` |
+| Q102 Price for the upside | Answered: the price that the report prints, with its date | `app/facts/lookups.py` |
 | Q103 May an answer name a company as restricted | Yes: the ticker and the word "restricted", in a decline and as "not counted" in a count | `app/texts.py`, lookups |
 | Q104 What arrives besides the PDF | The web page and a publishing record | Loader |
 | Q105 "My names" of a sell-side analyst | The linked analyst's companies in the coverage list | `my_company_keys` |

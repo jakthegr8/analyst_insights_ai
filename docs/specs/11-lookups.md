@@ -292,7 +292,7 @@ gets no row: [13-users-and-entitlements.md](13-users-and-entitlements.md).
 | `last_report_at`, `last_report_id` | The newest report on the company that `listReports` can list |
 | `rating_mix` | The count per rating of the returned rows that are not restricted, in the order of the rating scale |
 | `restricted_count` | The count of the returned rows that are restricted |
-| `as_of` | The newest `as_of` of the coverage list file |
+| `as_of` | The newest `as_of` of the coverage list file. Empty when no coverage list is loaded |
 | `model_score` | The score of the model scores list for the company. Null without a row, and for a restricted row |
 | `model_scores_as_of` | The newest `as_of` of the rows of the model scores list whose score is returned. Null without one |
 | `facets` | The sectors, ratings and analysts of all rows of the list that are not restricted |
@@ -360,8 +360,9 @@ the name of the company ends with one.
 
 ### Requirement: "My names" follow the account
 
-`getMyList` SHALL return, for an account linked to an analyst, the companies of that analyst in
-the coverage list with `editable` false. For every other account it SHALL return the companies
+`getMyList` SHALL return, for an account linked to an analyst who has a company on the coverage
+list, the companies of that analyst with `editable` false. This is a linked account in this
+document. For every other account, also when no coverage list is loaded, it SHALL return the companies
 of `facts/user_lists/<user_key>.json` with `editable` true, and an empty list when the file does
 not exist.
 
@@ -385,6 +386,12 @@ file again after a time limit before a second instance serves requests.`
 
 - **WHEN** an account linked to an analyst calls `putMyList`
 - **THEN** the reply is 403 `list_not_editable`, and nothing is written
+
+#### Scenario: No coverage list is loaded
+
+- **WHEN** the file of the coverage list has no row
+- **THEN** `getCoverage` gives no row and an empty `as_of`
+- **AND** an account linked to an analyst keeps its own list, and `putMyList` stores it
 
 #### Scenario: An unknown company
 

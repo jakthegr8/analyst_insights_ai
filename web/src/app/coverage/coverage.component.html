@@ -1,8 +1,15 @@
 <section data-screen="coverage">
   <h1 class="title">Coverage and ratings</h1>
-  <p class="note">
-    Ratings and price targets of the coverage list. A restricted company shows none.
-  </p>
+  @if (list && !list.as_of) {
+    <p class="note" data-testid="no-coverage-list">
+      Ratings and price targets come from the reports. Ask about a company to see what its newest
+      report states, with the page. A restricted company shows none.
+    </p>
+  } @else {
+    <p class="note">
+      Ratings and price targets of the coverage list. A restricted company shows none.
+    </p>
+  }
 
   <section class="panel" aria-label="Coverage question" data-testid="coverage-ask">
     <aia-asked-panel
@@ -16,7 +23,7 @@
     ></aia-asked-panel>
   </section>
 
-  @if (list) {
+  @if (list && list.as_of) {
     <section class="panel" aria-labelledby="mix-heading" data-testid="rating-mix">
       <h2 id="mix-heading" class="heading">Rating mix</h2>
       <div class="mix" aria-hidden="true">
@@ -40,159 +47,161 @@
     </section>
   }
 
-  <section class="panel" aria-labelledby="list-heading">
-    <div class="fields">
-      <h2 id="list-heading" class="heading list-heading">Coverage list</h2>
-      <div class="field">
-        <label for="coverage-sector">Sector</label>
-        <select
-          id="coverage-sector"
-          data-testid="filter-sector"
-          [(ngModel)]="filters.sector"
-          (ngModelChange)="load()"
-        >
-          <option [ngValue]="undefined">All sectors</option>
-          @for (value of list?.facets?.sectors; track value) {
-            <option [ngValue]="value">{{ value }}</option>
-          }
-        </select>
-      </div>
-      <div class="field">
-        <label for="coverage-rating">Rating</label>
-        <select
-          id="coverage-rating"
-          data-testid="filter-rating"
-          [(ngModel)]="filters.rating"
-          (ngModelChange)="load()"
-        >
-          <option [ngValue]="undefined">All ratings</option>
-          @for (rating of list?.facets?.ratings; track rating.rating_code) {
-            <option [ngValue]="rating.rating_code">{{ rating.rating_name }}</option>
-          }
-        </select>
-      </div>
-      <div class="field">
-        <label for="coverage-analyst">Analyst</label>
-        <select
-          id="coverage-analyst"
-          data-testid="filter-analyst"
-          [(ngModel)]="filters.analyst"
-          (ngModelChange)="load()"
-        >
-          <option [ngValue]="undefined">All analysts</option>
-          @for (analyst of list?.facets?.analysts; track analyst.analyst_key) {
-            <option [ngValue]="analyst.analyst_key">{{ analyst.name }}</option>
-          }
-        </select>
-      </div>
-      <label class="mine">
-        <input
-          type="checkbox"
-          data-testid="filter-mine"
-          [(ngModel)]="filters.mine"
-          (ngModelChange)="load()"
-        />
-        My names only
-      </label>
-    </div>
-
-    @if (failed) {
-      <div role="alert" data-testid="load-failed">
-        <p>This could not be loaded.</p>
-        <button type="button" class="button" (click)="load()">Try again</button>
-      </div>
-    } @else if (!list) {
-      <p class="aia-wait" role="status">Loading…</p>
-    } @else {
-      <p class="note" role="status" [class.aia-wait]="busy">
-        @if (busy) {
-          Loading…
-        } @else if (!list.rows.length) {
-          No company matches.
-        } @else {
-          {{ list.rows.length }} {{ list.rows.length === 1 ? 'row' : 'rows' }}
-        }
-      </p>
-      @if (list.rows.length) {
-        <!-- A narrow window scrolls the table sideways: the keyboard can do it too. -->
-        <div
-          class="table-frame"
-          [aiaInView]="listMoves"
-          role="region"
-          aria-label="Coverage table"
-          tabindex="0"
-        >
-          <table data-testid="coverage">
-            <thead>
-              <tr>
-                <th scope="col">Company</th>
-                <th scope="col">Ticker</th>
-                <th scope="col">Sector</th>
-                <th scope="col">Rating</th>
-                <th scope="col">Target</th>
-                <th scope="col">Previous target</th>
-                <th scope="col">Model score</th>
-                <th scope="col">Last report</th>
-                <th scope="col">Analyst</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of pages.of(list.rows); track $index) {
-                <tr data-testid="coverage-row" [class.restricted]="row.restricted">
-                  <th scope="row">{{ row.company_name }}</th>
-                  <td>{{ row.ticker }}</td>
-                  <td>{{ row.sector }}</td>
-                  @if (row.restricted) {
-                    <td><strong>Restricted</strong></td>
-                    <td>Not shown</td>
-                    <td>Not shown</td>
-                    <td data-testid="model-score">Not shown</td>
-                    <td>Not shown</td>
-                    <td>Not shown</td>
-                  } @else {
-                    <td>
-                      <strong>{{ row.rating_name }}</strong>
-                    </td>
-                    <td>{{ money(row.price_target, row.currency) }}</td>
-                    <td>{{ money(row.previous_price_target, row.currency) }}</td>
-                    <td data-testid="model-score">
-                      {{ row.model_score === null ? '–' : (row.model_score | number: '1.2-2') }}
-                    </td>
-                    <td class="date">
-                      @if (row.last_report_id) {
-                        <a [routerLink]="['/reports', row.last_report_id]">{{
-                          row.last_report_at | aiaUtc
-                        }}</a>
-                      } @else {
-                        None
-                      }
-                    </td>
-                    <td>{{ row.analyst_name }}</td>
-                  }
-                </tr>
-              }
-            </tbody>
-          </table>
+  @if (!list || list.as_of) {
+    <section class="panel" aria-labelledby="list-heading">
+      <div class="fields">
+        <h2 id="list-heading" class="heading list-heading">Coverage list</h2>
+        <div class="field">
+          <label for="coverage-sector">Sector</label>
+          <select
+            id="coverage-sector"
+            data-testid="filter-sector"
+            [(ngModel)]="filters.sector"
+            (ngModelChange)="load()"
+          >
+            <option [ngValue]="undefined">All sectors</option>
+            @for (value of list?.facets?.sectors; track value) {
+              <option [ngValue]="value">{{ value }}</option>
+            }
+          </select>
         </div>
-        <aia-pager
-          label="Pages of the coverage list"
-          [page]="pages.page(list.rows)"
-          [pages]="pages.count(list.rows)"
-          [busy]="busy"
-          (pageChange)="pages.go($event); listMoves = listMoves + 1"
-        ></aia-pager>
-      }
-      <p class="note" data-testid="coverage-footer">
-        Source: the coverage list of {{ list.as_of | aiaUtc }}.
-      </p>
-      @if (list.model_scores_as_of; as scoresAsOf) {
-        <p class="note" data-testid="model-scores-note">
-          Model scores of {{ scoresAsOf | aiaUtc }}. A model score is between -1 and 1. It is a
-          value of the firm's quantitative model and not a rating.
+        <div class="field">
+          <label for="coverage-rating">Rating</label>
+          <select
+            id="coverage-rating"
+            data-testid="filter-rating"
+            [(ngModel)]="filters.rating"
+            (ngModelChange)="load()"
+          >
+            <option [ngValue]="undefined">All ratings</option>
+            @for (rating of list?.facets?.ratings; track rating.rating_code) {
+              <option [ngValue]="rating.rating_code">{{ rating.rating_name }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="coverage-analyst">Analyst</label>
+          <select
+            id="coverage-analyst"
+            data-testid="filter-analyst"
+            [(ngModel)]="filters.analyst"
+            (ngModelChange)="load()"
+          >
+            <option [ngValue]="undefined">All analysts</option>
+            @for (analyst of list?.facets?.analysts; track analyst.analyst_key) {
+              <option [ngValue]="analyst.analyst_key">{{ analyst.name }}</option>
+            }
+          </select>
+        </div>
+        <label class="mine">
+          <input
+            type="checkbox"
+            data-testid="filter-mine"
+            [(ngModel)]="filters.mine"
+            (ngModelChange)="load()"
+          />
+          My names only
+        </label>
+      </div>
+
+      @if (failed) {
+        <div role="alert" data-testid="load-failed">
+          <p>This could not be loaded.</p>
+          <button type="button" class="button" (click)="load()">Try again</button>
+        </div>
+      } @else if (!list) {
+        <p class="aia-wait" role="status">Loading…</p>
+      } @else {
+        <p class="note" role="status" [class.aia-wait]="busy">
+          @if (busy) {
+            Loading…
+          } @else if (!list.rows.length) {
+            No company matches.
+          } @else {
+            {{ list.rows.length }} {{ list.rows.length === 1 ? 'row' : 'rows' }}
+          }
         </p>
+        @if (list.rows.length) {
+          <!-- A narrow window scrolls the table sideways: the keyboard can do it too. -->
+          <div
+            class="table-frame"
+            [aiaInView]="listMoves"
+            role="region"
+            aria-label="Coverage table"
+            tabindex="0"
+          >
+            <table data-testid="coverage">
+              <thead>
+                <tr>
+                  <th scope="col">Company</th>
+                  <th scope="col">Ticker</th>
+                  <th scope="col">Sector</th>
+                  <th scope="col">Rating</th>
+                  <th scope="col">Target</th>
+                  <th scope="col">Previous target</th>
+                  <th scope="col">Model score</th>
+                  <th scope="col">Last report</th>
+                  <th scope="col">Analyst</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of pages.of(list.rows); track $index) {
+                  <tr data-testid="coverage-row" [class.restricted]="row.restricted">
+                    <th scope="row">{{ row.company_name }}</th>
+                    <td>{{ row.ticker }}</td>
+                    <td>{{ row.sector }}</td>
+                    @if (row.restricted) {
+                      <td><strong>Restricted</strong></td>
+                      <td>Not shown</td>
+                      <td>Not shown</td>
+                      <td data-testid="model-score">Not shown</td>
+                      <td>Not shown</td>
+                      <td>Not shown</td>
+                    } @else {
+                      <td>
+                        <strong>{{ row.rating_name }}</strong>
+                      </td>
+                      <td>{{ money(row.price_target, row.currency) }}</td>
+                      <td>{{ money(row.previous_price_target, row.currency) }}</td>
+                      <td data-testid="model-score">
+                        {{ row.model_score === null ? '–' : (row.model_score | number: '1.2-2') }}
+                      </td>
+                      <td class="date">
+                        @if (row.last_report_id) {
+                          <a [routerLink]="['/reports', row.last_report_id]">{{
+                            row.last_report_at | aiaUtc
+                          }}</a>
+                        } @else {
+                          None
+                        }
+                      </td>
+                      <td>{{ row.analyst_name }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <aia-pager
+            label="Pages of the coverage list"
+            [page]="pages.page(list.rows)"
+            [pages]="pages.count(list.rows)"
+            [busy]="busy"
+            (pageChange)="pages.go($event); listMoves = listMoves + 1"
+          ></aia-pager>
+        }
+        <p class="note" data-testid="coverage-footer">
+          Source: the coverage list of {{ list.as_of | aiaUtc }}.
+        </p>
+        @if (list.model_scores_as_of; as scoresAsOf) {
+          <p class="note" data-testid="model-scores-note">
+            Model scores of {{ scoresAsOf | aiaUtc }}. A model score is between -1 and 1. It is a
+            value of the firm's quantitative model and not a rating.
+          </p>
+        }
       }
-    }
-  </section>
+    </section>
+  }
 
   @if (myListFailed) {
     <section class="panel" aria-labelledby="names-heading" data-testid="my-names">

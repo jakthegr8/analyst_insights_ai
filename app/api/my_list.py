@@ -21,13 +21,14 @@ _write_lock = asyncio.Lock()
 @router.get("", operation_id="getMyList", responses={**NOT_SIGNED_IN, **FORBIDDEN})
 async def get_my_list(user: User = Depends(require_user)) -> MyList:
     keys = await lookups.my_company_keys(current_snapshot(), user.role, user)
-    return MyList(editable=user.analyst_key is None, companies=lookups.company_options(keys))
+    editable = not lookups.follows_coverage(user)
+    return MyList(editable=editable, companies=lookups.company_options(keys))
 
 
 @router.put("", operation_id="putMyList", responses={**NOT_SIGNED_IN, **FORBIDDEN, **INVALID})
 async def put_my_list(body: MyListRequest, user: User = Depends(require_user)) -> MyList:
     current_snapshot()  # nothing is read or written on a stale snapshot
-    if user.analyst_key is not None:
+    if lookups.follows_coverage(user):
         raise ApiError(403, "list_not_editable")
     keys = list(dict.fromkeys(body.company_keys))
     companies = lookups.company_options(keys)

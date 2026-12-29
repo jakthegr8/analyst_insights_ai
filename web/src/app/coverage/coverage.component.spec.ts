@@ -245,6 +245,18 @@ describe('CoverageComponent', () => {
     expect(page(fixture).has('my-names')).toBeFalse();
   }));
 
+  it('No coverage list is loaded: says where the values come from, and shows "My names"', fakeAsync(() => {
+    doubles.api.getCoverage.and.returnValue(
+      of({ ...COVERAGE, as_of: '', rows: [], restricted_count: 0 }),
+    );
+    open();
+    const shown = page(fixture);
+    expect(shown.text('no-coverage-list')).toContain('come from the reports');
+    expect(shown.has('my-names')).toBeTrue();
+    for (const part of ['rating-mix', 'filter-rating', 'coverage', 'coverage-footer'])
+      expect(shown.has(part)).withContext(part).toBeFalse();
+  }));
+
   it('The footer: gives the date of the coverage list', fakeAsync(() => {
     open();
     expect(page(fixture).text('coverage-footer')).toContain('25 Sep 2025');

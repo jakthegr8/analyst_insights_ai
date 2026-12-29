@@ -112,8 +112,8 @@ Questions Q97 to Q100 in [../intent.md](../intent.md) cover this release. Questi
 | Q98 | Who are the buy-side analysts? | Answered: staff of the same firm. Open: whether an information barrier applies. The design assumes one |
 | Q99 | What are the targets for the four benefits? | Open. Default: measure in the pilot, then set |
 | Q100 | Does the content change after the first load? | Open. Default: the reports stay fixed at about 5,000. Rating and price target changes keep loading |
-| Q101 | In the acceptance test, where do the current rating and price target come from? | Open. Default: a coverage list loaded as data |
-| Q102 | Which price is used for the upside? | Open. Default: the price in the coverage list |
+| Q101 | In the acceptance test, where do the current rating and price target come from? | Answered on 29 December 2026: the PDFs only |
+| Q102 | Which price is used for the upside? | Answered on 29 December 2026: the price printed in the newest report |
 | Q103 | May an answer name a company as restricted? | Open. Default: yes, the ticker and the status only. Compliance confirms |
 | Q104 | What arrives for each report besides the PDF? | Part answered: an HTML page of the report (product owner, 22 December 2026). Open: the publishing metadata. It must give the research area of each report |
 | Q105 | For a sell-side analyst, what are "my names"? | Open. Default: the analyst's companies in the coverage list |

@@ -948,13 +948,14 @@ def _publishers_named(a: Answer) -> dict[str, str]:
     """The outside publishers that a question on one company names, as key and name.
 
     The list of analysts holds the analysts of the firm and the publishers of outside reports. One
-    that covers a company is of the firm: its view is the coverage list. A name in the name of the
-    company or beside it in brackets, "Sample Bank (SB)", means the company.
+    that covers a company is of the firm: its view is the coverage list. With no such list, the
+    authors of the reports with a rating of the firm's scale are. A name in the name of the company
+    or beside it in brackets, "Sample Bank (SB)", means the company.
     """
     if len(a.company_keys) != 1:
         return {}
     lists = policy.current_lists()
-    of_the_firm = {row.analyst_key for row in lists.coverage}
+    of_the_firm = {row.analyst_key for row in lists.coverage} or lookups.authors_with_ratings()
     companies = [(found.start, found.end) for found in matching.find_companies(a.question)]
     named = {}
     for one in lists.analysts:

@@ -9,6 +9,11 @@ from app.facts.values import day
 
 MY_NAMES_EMPTY = 'Your list "My names" is empty. Add companies to it on the coverage screen.'
 
+NO_COVERAGE_LIST = (
+    "No list of ratings is loaded. Ratings and price targets come from the reports: "
+    "ask about one company."
+)
+
 LISTS = {
     "me": "your list",
     "named_analyst": "the list of {analyst}",
@@ -51,7 +56,7 @@ def searched(subjects: Sequence[str], reports: int) -> str:
 
 def looked_up(companies: Sequence[str]) -> str:
     about = f" for {_and(companies)}" if companies else ""
-    return f"Looked up the coverage list and the report boxes{about}."
+    return f"Looked up the ratings and price targets{about}."
 
 
 def read_report(*published_at: str) -> str:

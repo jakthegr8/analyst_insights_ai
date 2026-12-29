@@ -1118,6 +1118,12 @@ ticker, sector, rating, target, previous target, model score, last report and an
 - **WHEN** the list is shown
 - **THEN** the footer gives the date of the coverage list from `as_of`
 
+#### Scenario: No coverage list is loaded
+
+- **WHEN** `as_of` is empty
+- **THEN** the screen says that ratings and price targets come from the reports
+- **AND** it shows the question box and "My names", and no rating mix, filter, table or footer
+
 #### Scenario: A model score beside the rating
 
 - **WHEN** a row has a `model_score`

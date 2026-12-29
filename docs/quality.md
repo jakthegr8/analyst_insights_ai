@@ -886,7 +886,7 @@ The controls for each risk in the OWASP Top 10 for LLM applications, 2026 editio
 | What a failed sentence does | Open decision NQ9. Default: drop it with a notice; stop after two |
 | Glossary miss | Open decision NQ10. Default: search and cite, else decline and queue the term |
 | Personal-data hit | Open decision NQ12. Default: block the question with a notice |
-| Source of current ratings, price targets and prices in the acceptance test | Open questions Q101 and Q102. Default: a coverage list loaded as data |
+| Source of current ratings, price targets and prices in the acceptance test | Questions Q101 and Q102, answered on 29 December 2026: the PDFs only |
 | Status line for a restricted company in a count | Open question Q103. Compliance confirms |
 | Pass marks of the acceptance set | Starting values. The owner confirms |
 | Layout of other report types | Not proven. One equity sample report was read, and four public economics and FICC reports of other publishers ([retrieval.md](retrieval.md), section 1a.8). The parser has read the four, and 271 other reports, most of them of other publishers. Parser test in phase 0 on reports of the firm |
