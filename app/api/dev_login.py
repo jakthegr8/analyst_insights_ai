@@ -16,6 +16,7 @@ from app.api.errors import NOT_FOUND
 from app.auth import accounts
 from app.auth.guards import start_session
 from app.errors import ApiError
+from app.models.input import Account
 
 router = APIRouter(tags=["support"])
 
@@ -40,6 +41,30 @@ def _is_loopback(address: str) -> bool:
         return False
 
 
+async def sample_account(request: Request, name: str) -> Account | None:
+    """The sample account that may be used with no password: only on this machine, or None."""
+    on_this_machine = (
+        request.client is not None
+        and _is_loopback(request.client.host)
+        and _LOCAL_HOST.fullmatch(request.headers.get("host", "")) is not None
+        and not any(
+            name in PROXY_HEADERS or name.startswith("x-forwarded-") for name in request.headers
+        )
+        and not any(name in os.environ for name in HOSTING_VARIABLES)
+    )
+    if not on_this_machine:
+        return None
+    account = await accounts.by_name(name)
+    if (
+        account is None
+        or account.creator_id != SAMPLE_CREATOR
+        or account.status != "active"
+        or accounts.is_locked(account)
+    ):
+        return None
+    return account
+
+
 @router.get(
     "/dev/login",
     operation_id="devLogin",
@@ -52,25 +77,11 @@ async def dev_login(
     as_: Annotated[str, Query(alias="as", min_length=1, max_length=64)],
     next: Annotated[str, Query()] = "/",
 ) -> RedirectResponse:
-    on_this_machine = (
-        request.client is not None
-        and _is_loopback(request.client.host)
-        and _LOCAL_HOST.fullmatch(request.headers.get("host", "")) is not None
-        and not any(
-            name in PROXY_HEADERS or name.startswith("x-forwarded-") for name in request.headers
-        )
-        and not any(name in os.environ for name in HOSTING_VARIABLES)
-    )
     # The framework has decoded `next` once.
-    if not on_this_machine or not next.startswith("/") or next.startswith(("//", "/\\")):
+    if not next.startswith("/") or next.startswith(("//", "/\\")):
         raise ApiError(404, "not_found")
-    account = await accounts.by_name(as_)
-    if (
-        account is None
-        or account.creator_id != SAMPLE_CREATOR
-        or account.status != "active"
-        or accounts.is_locked(account)
-    ):
+    account = await sample_account(request, as_)
+    if account is None:
         raise ApiError(404, "not_found")
     reply = RedirectResponse(next, status_code=303)
     await start_session(reply, account, must_change_password=False)

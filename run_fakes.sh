@@ -4,6 +4,7 @@
 #   ./run_fakes.sh                 http://127.0.0.1:8000, store in data/store (kept between runs)
 #   PORT=9000 ./run_fakes.sh       another port
 #   FRESH=1 ./run_fakes.sh         starts from a new copy of fixtures/store
+#   MCP=1 ./run_fakes.sh           also serves the tools for AI agents: /mcp?as=p01
 #
 # The front end is served from web/dist when it is built: (cd web && npm run build).
 set -euo pipefail
@@ -23,5 +24,8 @@ if [ ! -d "$AIA_STORE_ROOT" ]; then
   uv run python -m app.cli.load
 fi
 
+module=app.main
+if [ -n "${MCP:-}" ]; then module=app.mcp_server; fi
+
 # No access log: it would print the query strings, and the application logs each request itself.
-exec uv run uvicorn app.main:app --host 127.0.0.1 --port "${PORT:-8000}" --no-access-log
+exec uv run uvicorn "$module:app" --host 127.0.0.1 --port "${PORT:-8000}" --no-access-log

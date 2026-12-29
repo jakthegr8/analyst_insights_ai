@@ -107,17 +107,21 @@ async def _display_name(account: Account) -> str:
     return account.sign_in_name
 
 
-async def start_session(
-    response: Response, account: Account, *, must_change_password: bool
-) -> sessions.Session:
-    """Sign the account in: a new session and its two cookies on the reply."""
-    user = User(
+async def user_of(account: Account) -> User:
+    return User(
         user_key=account.user_key,
         display_name=await _display_name(account),
         role=account.role,
         side=account.side,
         analyst_key=account.analyst_key,
     )
+
+
+async def start_session(
+    response: Response, account: Account, *, must_change_password: bool
+) -> sessions.Session:
+    """Sign the account in: a new session and its two cookies on the reply."""
+    user = await user_of(account)
     token, session = sessions.start(user, account.password_hash, must_change_password)
     response.set_cookie(
         SESSION_COOKIE, token, path="/", secure=True, httponly=True, samesite="strict"

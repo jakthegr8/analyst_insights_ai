@@ -23,6 +23,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2",
+    "mcp>=2.4.1",
     "mypy",
     "pytest",
     "pyyaml",
