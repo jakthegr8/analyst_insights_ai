@@ -228,6 +228,7 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `decline.restricted_report` | This report is not available at the moment. No answer is shown from it. |
 | `decline.withdrawn_content` | This answer is no longer shown: a report that it used was withdrawn. |
 | `decline.nothing_passed` | No part of the answer passed the checks. No answer is shown. |
+| `decline.no_cause_passed` | No stated cause for this passed the checks. No answer is shown. |
 | `decline.no_evidence` | The published research that you can read does not hold an answer to this question. |
 | `decline.no_evidence_report` | This report does not cover that. No answer is shown from outside the report. |
 | `decline.no_evidence_named` | No report that the question names covers that. No answer is shown from other reports. |

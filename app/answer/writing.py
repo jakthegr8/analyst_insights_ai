@@ -169,7 +169,13 @@ async def write(
         return True
     if not claims:
         raise no_evidence(a, in_report=in_report)
-    raise Declined("no_evidence", texts.text("decline.nothing_passed"))
+    raise _nothing_passed(a)
+
+
+def _nothing_passed(a: Answer) -> Declined:
+    # Not "the report gives no cause": the checks may have removed one that it does give.
+    reason = "no_cause_passed" if asks_cause(a.question) else "nothing_passed"
+    return Declined("no_evidence", texts.text(f"decline.{reason}"))
 
 
 async def _release_claims(
@@ -317,4 +323,4 @@ async def _in_order(
         await a.notice("answer_stopped")
         if a.released:
             raise Finished
-        raise Declined("no_evidence", texts.text("decline.nothing_passed"))
+        raise _nothing_passed(a)

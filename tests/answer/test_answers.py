@@ -615,6 +615,24 @@ async def test_a_cause_that_no_sentence_gives(
     assert (result.shown.blocks[-1].text == NO_CAUSE) is said
 
 
+@pytest.mark.parametrize("removed", [1, 2])
+@pytest.mark.parametrize(
+    ("question", "reason"),
+    [
+        ("Why did fuel costs fall?", "no_cause_passed"),
+        ("What are the fuel costs?", "nothing_passed"),
+        ("Why is the rating Neutral?", "nothing_passed"),
+    ],
+)
+async def test_a_cause_when_every_sentence_is_removed(
+    desk: Desk, question: str, reason: str, removed: int
+) -> None:
+    desk.route(standalone_question=question)
+    desk.write(*[MADE_UP] * removed)
+    result = await desk.ask(question, report="RPT000123")
+    assert result.decline == ("no_evidence", texts.text(f"decline.{reason}"))
+
+
 async def test_a_cause_that_no_report_gives(desk: Desk) -> None:
     question = "Why did weekly carloads of Sample Rail Co. (ZZRL) rise?"
     desk.route(companies=[RAIL], standalone_question=question)
