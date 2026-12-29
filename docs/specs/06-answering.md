@@ -662,6 +662,9 @@ block or the hit is not sent, the suggestion is dropped. The record lists the hi
   on one report, else `reply.no_cause`
 - **AND** a question on the reasons for a view, a rating or a target gets no such notice, and a sentence such
   as "Costs fell due to lower fuel prices" gives a cause
+- **AND** when a removed sentence gave a cause, and it failed for anything but a support score of
+  0, the notice is `reply.cause_removed_in_report` or `reply.cause_removed`: a true cause also
+  fails for one detail that the passages do not give, so the report may state it
 - **AND** when the checks removed every sentence, the turn declines with `decline.no_cause_passed`:
   it does not say that the report gives no cause, because a removed sentence may have held one
 

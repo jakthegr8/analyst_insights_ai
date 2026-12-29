@@ -593,7 +593,6 @@ NO_CAUSE = texts.text("reply.no_cause_in_report")
     ("question", "claims", "said"),
     [
         ("Why did fuel costs fall?", [FELL], True),
-        ("Why did fuel costs fall?", [FELL, MADE_UP], True),
         ("What caused the fall of fuel costs?", [FELL], True),
         ("Why did fuel costs fall?", [claim("Fuel costs fell due to demand.", VOLUMES)], False),
         ("What are the fuel costs?", [FELL], False),
@@ -613,6 +612,34 @@ async def test_a_cause_that_no_sentence_gives(
     result = await desk.ask(question, report="RPT000123")
     assert result.sentences
     assert (result.shown.blocks[-1].text == NO_CAUSE) is said
+
+
+@pytest.mark.parametrize(
+    ("score", "text"),
+    [(0.0, "no_cause"), (0.3, "cause_removed"), (0.6, "cause_removed")],
+)
+@pytest.mark.parametrize("in_report", [True, False])
+async def test_a_removed_cause_that_the_report_may_state(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, score: float, text: str, in_report: bool
+) -> None:
+    async def support(sentence: str, passages: list[str]) -> float:
+        return score if "due to" in sentence else 1.0
+
+    monkeypatch.setattr(desk.fakes, "support", support)
+    question = "Why did fuel costs of Sample Rail Co. (ZZRL) fall?"
+    desk.route(companies=[RAIL], standalone_question=question)
+    desk.write(claim("Costs fell due to lower fuel prices.", VOLUMES), FELL)
+    result = await desk.ask(question, report="RPT000123" if in_report else None)
+    assert [block.text for block in result.sentences] == [FELL["text"]]
+    suffix = "_in_report" if in_report else ""
+    assert result.shown.blocks[-1].text == texts.text(f"reply.{text}{suffix}")
+
+
+async def test_a_cause_that_fails_another_check_is_in_doubt(desk: Desk) -> None:
+    desk.route(standalone_question="Why did fuel costs fall?")
+    desk.write(FELL, MADE_UP)
+    result = await desk.ask("Why did fuel costs fall?", report="RPT000123")
+    assert result.shown.blocks[-1].text == texts.text("reply.cause_removed_in_report")
 
 
 @pytest.mark.parametrize("removed", [1, 2])

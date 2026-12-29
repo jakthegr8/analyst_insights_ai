@@ -82,6 +82,14 @@ TEXTS: Final[dict[str, str]] = {
     ),
     "reply.no_cause": "No stated cause for this was found in the reports that were read.",
     "reply.no_cause_in_report": "No stated cause for this was found in this report.",
+    "reply.cause_removed": (
+        "A sentence on the cause did not pass the checks. The reports may state a cause: open them "
+        "to check."
+    ),
+    "reply.cause_removed_in_report": (
+        "A sentence on the cause did not pass the checks. The report may state a cause: open it to "
+        "check."
+    ),
     "reply.nothing_in_report": (
         "The report of {day} gave no sentence that can be shown for this question."
     ),

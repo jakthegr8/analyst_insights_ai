@@ -252,6 +252,8 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `reply.no_report_by` | No report by {publisher} on {company} is in the research that you can read. The values below are our own. |
 | `reply.no_cause` | No stated cause for this was found in the reports that were read. |
 | `reply.no_cause_in_report` | No stated cause for this was found in this report. |
+| `reply.cause_removed` | A sentence on the cause did not pass the checks. The reports may state a cause: open them to check. |
+| `reply.cause_removed_in_report` | A sentence on the cause did not pass the checks. The report may state a cause: open it to check. |
 | `reply.nothing_in_report` | The report of {day} gave no sentence that can be shown for this question. |
 | `reply.report_stopped` | The answer on the report of {day} stops here because a part of it did not pass the checks. |
 | `notice.passage_only` | The assistant cannot write an answer at the moment. These passages match the question. |

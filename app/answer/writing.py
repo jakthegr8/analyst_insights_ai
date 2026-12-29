@@ -164,12 +164,28 @@ async def write(
         # The writer makes up a cause that no passage states, and the checks remove it. Without a
         # word on it, the figure alone reads as the answer.
         if not any(gives_cause(b.text) for b in a.shown.blocks if b.kind == "sentence"):
-            await a.release("notice", texts.text(f"reply.no_cause{'_in_report' * in_report}"))
+            text = "cause_removed" if _cause_in_doubt(a) else "no_cause"
+            await a.release("notice", texts.text(f"reply.{text}{'_in_report' * in_report}"))
     if a.released or stopped:
         return True
     if not claims:
         raise no_evidence(a, in_report=in_report)
     raise _nothing_passed(a)
+
+
+def _cause_in_doubt(a: Answer) -> bool:
+    """Whether a removed sentence gave a cause that the reports may state.
+
+    The support check also fails a true cause, for one detail that the passages do not give. Only
+    its lowest score says that they do not state the cause at all."""
+    for one in a.outcome.claims:
+        claim, failed = one.claim, [check for check in one.checks if check.result == "fail"]
+        if one.released or not failed or not (claim.passage_ids or claim.fact_ids):
+            continue
+        made_up = all(check.check == "support" and check.detail == 0 for check in failed)
+        if gives_cause(claim.text) and not made_up:
+            return True
+    return False
 
 
 def _nothing_passed(a: Answer) -> Declined:
