@@ -3,11 +3,13 @@
 No test here calls the service. The set of tests/ports/test_file_store.py runs on the live one.
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from aiohttp import web
 from azure.core.exceptions import (
     AzureError,
     ClientAuthenticationError,
@@ -18,7 +20,9 @@ from azure.core.exceptions import (
 )
 from azure.storage.blob import BlobProperties
 
+from app.adapters import azure_files
 from app.adapters.azure_files import AzureBlobFileStore
+from app.settings import settings
 from contracts.ports import FileExists, FileInfo, FileMissing, Unavailable
 
 MOMENT = datetime(2026, 3, 4, 5, 6, 7, tzinfo=UTC)
@@ -48,11 +52,13 @@ class Stand:
 
     upload_blob = get_blob_properties = readall = _give
 
-    async def download_blob(self) -> "Stand":
+    async def download_blob(self, **_: Any) -> "Stand":
         await self._give()
         return self
 
-    async def list_blobs(self, name_starts_with: str | None) -> AsyncIterator[BlobProperties]:
+    async def list_blobs(
+        self, name_starts_with: str | None, **_: Any
+    ) -> AsyncIterator[BlobProperties]:
         self.calls.append((self.container, name_starts_with or ""))
         for blob in await self._give():
             yield blob
@@ -171,3 +177,39 @@ async def test_no_sign_in_is_unavailable_and_holds_no_detail(name: str) -> None:
         await CALLS[name](store_on(Stand(error)))
     message = str(raised.value)
     assert "sign-in" in message and "1234" not in message and "abc" not in message
+
+
+@pytest.mark.parametrize("name", ["stat", "get", "list"])
+async def test_a_read_with_no_reply_is_sent_again_soon(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Scenario: The file store does not reply. On a real connection: the library does the wait."""
+    seen: list[str] = []
+    headers = {"ETag": '"0x8DE0001"', "Last-Modified": "Wed, 04 Mar 2026 05:06:07 GMT"}
+
+    async def reply(request: web.Request) -> web.Response:
+        seen.append(request.method)
+        if len(seen) == 1:
+            await asyncio.sleep(5)  # longer than the wait of this test
+        if name == "list":
+            empty = "<EnumerationResults><Blobs/><NextMarker/></EnumerationResults>"
+            return web.Response(text=empty, content_type="application/xml")
+        whole = {"Content-Range": "bytes 0-2/3"} if name == "get" else {}
+        return web.Response(status=206 if whole else 200, body=b"new", headers=headers | whole)
+
+    application = web.Application()
+    application.router.add_route("*", "/{path:.*}", reply)
+    runner = web.AppRunner(application, shutdown_timeout=0.1)
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", 0).start()
+    monkeypatch.setattr(azure_files, "credential", lambda: None)
+    assert azure_files._READ_WAIT["read_timeout"] * 4 < settings.snapshot_stale_after_s - 10
+    monkeypatch.setitem(azure_files._READ_WAIT, "read_timeout", 0.2)
+    store = AzureBlobFileStore(f"http://127.0.0.1:{runner.addresses[0][1]}/account")
+    try:
+        async with asyncio.timeout(4):
+            await CALLS[name](store)
+    finally:
+        await store.aclose()
+        await runner.cleanup()
+    assert len(seen) == 2

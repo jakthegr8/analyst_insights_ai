@@ -138,6 +138,15 @@ places of a finding, the reading of a stream) has tests that always run.
 `passages`, `facts` and `records` in the containers of the same names. A path is the blob name,
 after the prefix. The containers exist before the application starts: the adapter creates none.
 
+A read (`get`, `stat`, `list`) SHALL wait at most 10 seconds for a reply, and 5 for a connection,
+before it is sent again. The library waits 60 seconds, as long as `snapshot_stale_after_s`: one
+lost reply would stop every answer. An upload keeps the wait of the library.
+
+#### Scenario: The file store does not reply
+
+- **WHEN** the service gives no reply to one read of a list file
+- **THEN** the read is sent again after 10 seconds, and the policy snapshot does not become stale
+
 #### Scenario: A record is written twice
 
 - **WHEN** two calls write the same path with `overwrite=False` at the same time

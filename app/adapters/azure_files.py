@@ -9,6 +9,7 @@ blob too: `stat` and `list` would return it. Leave the folders out when such an 
 """
 
 from datetime import datetime
+from typing import Any
 
 from azure.core.exceptions import AzureError, ResourceExistsError, ResourceNotFoundError
 from azure.storage.blob import StorageErrorCode
@@ -20,6 +21,12 @@ from app.adapters._paths import check_path, check_prefix
 from contracts.ports import Area, FileExists, FileInfo, FileMissing
 
 _SERVICE = "The file store"
+
+# The library waits 60 seconds for a reply, as long as the policy snapshot may go without a check:
+# one lost reply stopped every answer (seen on 2026-12-29). The 4 tries of a read that gets no
+# reply end within that limit. An upload keeps the wait of the library: a large report on a slow
+# connection needs it.
+_READ_WAIT: dict[str, Any] = {"connection_timeout": 5, "read_timeout": 10}
 
 
 def _info(area: Area, path: str, size: int, etag: str, modified: datetime) -> FileInfo:
@@ -65,8 +72,9 @@ class AzureBlobFileStore:
     async def get(self, area: Area, path: str) -> bytes:
         check_path(path)
         try:
-            download = await self._blob(area, path).download_blob()
-            return await download.readall()
+            download = await self._blob(area, path).download_blob(**_READ_WAIT)
+            content: bytes = await download.readall()
+            return content
         except AzureError as error:
             if _missing(error):
                 raise FileMissing(f"{area}/{path}") from None
@@ -90,7 +98,7 @@ class AzureBlobFileStore:
     async def stat(self, area: Area, path: str) -> FileInfo | None:
         check_path(path)
         try:
-            found = await self._blob(area, path).get_blob_properties()
+            found = await self._blob(area, path).get_blob_properties(**_READ_WAIT)
         except AzureError as error:
             if _missing(error):
                 return None
@@ -100,7 +108,7 @@ class AzureBlobFileStore:
     async def list(self, area: Area, prefix: str = "") -> list[FileInfo]:
         check_prefix(prefix)
         blobs = self._service.get_container_client(area).list_blobs(
-            name_starts_with=(self._prefix + prefix) or None
+            name_starts_with=(self._prefix + prefix) or None, **_READ_WAIT
         )
         try:
             found = [
