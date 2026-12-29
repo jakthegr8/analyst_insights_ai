@@ -576,6 +576,54 @@ paths:
               schema: { $ref: "#/components/schemas/Brief" }
         "401": { $ref: "#/components/responses/NotSignedIn" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/results:
+    get:
+      tags: [results]
+      operationId: listResults
+      summary: >
+        The quarterly results of every company with a report on the quarter, as
+        the loader stored them. No model runs, and code calculates every
+        difference.
+      parameters:
+        - name: quarter
+          in: query
+          description: Such as `2025-Q3`. Without it, the quarter that most of the newest reports are on.
+          schema: { type: string, pattern: "^[0-9]{4}-Q[1-4]$" }
+        - name: mine
+          in: query
+          description: Only the "my names" of the user, also those with no report.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: The results.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultsSeason" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /api/results/{document_id}:
+    get:
+      tags: [results]
+      operationId: getResults
+      summary: The results that one live report states, with the place of each. No model runs.
+      parameters:
+        - { $ref: "#/components/parameters/DocumentId" }
+      responses:
+        "200":
+          description: The results.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultsDetail" }
+        "401": { $ref: "#/components/responses/NotSignedIn" }
+        "403":
+          description: >
+            Code `restricted`: the report is on a restricted company. Or code
+            `password_change_required`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/my-list:
     get:
       tags: [coverage]
@@ -1116,6 +1164,219 @@ components:
         companies:
           type: array
           items: { $ref: "#/components/schemas/CompanyOption" }
+    ResultsSource:
+      type: object
+      additionalProperties: false
+      required: ["no", document_id, title, published_at, page, quote]
+      description: A numbered place that the screen refers to.
+      properties:
+        "no": { type: integer, minimum: 1 }
+        document_id: { type: string }
+        title: { type: string }
+        published_at: { type: string }
+        page: { type: integer, minimum: 1 }
+        quote: { type: [string, "null"], description: "A passage of the page, word for word. Null for figures of a table." }
+    ResultsQuarter:
+      type: object
+      additionalProperties: false
+      required: [value, label]
+      description: "A quarter, as the company counts its year."
+      properties:
+        value: { type: string }
+        label: { type: string }
+    ResultsComparison:
+      type: object
+      additionalProperties: false
+      required: [text, difference, direction, good]
+      description: "The value that an actual figure is compared with, and the difference that code calculated."
+      properties:
+        text: { type: string }
+        difference: { type: string }
+        direction: { enum: [above, below, level], description: Of the actual figure against this value. }
+        good: { type: [boolean, "null"], description: Whether the difference is good for the company. Null when there is none. }
+    ResultsFigure:
+      type: object
+      additionalProperties: false
+      required: [name, actual, source, estimate, consensus, year_ago]
+      description: One measure of the quarter.
+      properties:
+        name: { type: string }
+        actual: { type: string }
+        source: { type: [integer, "null"], description: Null in the list of companies. }
+        estimate: { oneOf: [{ $ref: "#/components/schemas/ResultsComparison" }, { type: "null" }], description: What the authors of the report had expected. }
+        consensus: { oneOf: [{ $ref: "#/components/schemas/ResultsComparison" }, { type: "null" }] }
+        year_ago: { oneOf: [{ $ref: "#/components/schemas/ResultsComparison" }, { type: "null" }] }
+    ResultsDriver:
+      type: object
+      additionalProperties: false
+      required: [driver, effect, text]
+      description: A cause that the report gives.
+      properties:
+        driver: { type: string, description: "The kind of the cause, one of a closed list." }
+        effect: { enum: [helped, hurt] }
+        text: { type: string }
+    ResultsRow:
+      type: object
+      additionalProperties: false
+      required: [company_key, company_name, ticker, sector, document_id, published_at, eps, eps_gap_percent, revenue, guidance, price_target, previous_price_target, target_change, reasons, disagrees]
+      description: One company in one quarter. Without a report only the company is set.
+      properties:
+        company_key: { type: [string, "null"], description: Null for a company outside the company list. }
+        company_name: { type: string }
+        ticker: { type: [string, "null"] }
+        sector: { type: [string, "null"] }
+        document_id: { type: [string, "null"] }
+        published_at: { type: [string, "null"] }
+        eps: { oneOf: [{ $ref: "#/components/schemas/ResultsFigure" }, { type: "null" }] }
+        eps_gap_percent: { type: [number, "null"], description: "EPS against our estimate, in percent of the estimate." }
+        revenue: { oneOf: [{ $ref: "#/components/schemas/ResultsFigure" }, { type: "null" }] }
+        guidance: { enum: [raised, lowered, mixed, held, given, null], description: "`mixed`: one item raised and one lowered. `given`: with no word on a change." }
+        price_target: { type: [string, "null"] }
+        previous_price_target: { type: [string, "null"] }
+        target_change: { enum: [raised, lowered, held, changed, new, null] }
+        reasons: { type: array, items: { $ref: "#/components/schemas/ResultsDriver" } }
+        disagrees: { type: boolean, description: The text and the figures of the report give two different changes on the year. }
+    ResultsSeason:
+      type: object
+      additionalProperties: false
+      required: [quarters, quarter, rows, not_read, restricted]
+      description: The results of one quarter.
+      properties:
+        quarters: { type: array, items: { $ref: "#/components/schemas/ResultsQuarter" }, description: "Every quarter with a report, the newest first." }
+        quarter: { type: [string, "null"] }
+        rows: { type: array, items: { $ref: "#/components/schemas/ResultsRow" } }
+        not_read: { type: integer, minimum: 0, description: The number of quarterly reports that gave no figures. }
+        restricted: { type: array, items: { type: string }, description: "The tickers of the \"my names\" that are restricted. Nothing else of them is shown." }
+    ResultsReport:
+      type: object
+      additionalProperties: false
+      required: [document_id, label]
+      description: The report on one quarter of the company.
+      properties:
+        document_id: { type: string }
+        label: { type: string }
+    ResultsReason:
+      type: object
+      additionalProperties: false
+      required: [text, effect, management, source]
+      description: One cause of the results.
+      properties:
+        text: { type: string }
+        effect: { enum: [helped, hurt] }
+        management: { type: boolean, description: The report says that it comes from the company. }
+        source: { type: integer }
+    ResultsChange:
+      type: object
+      additionalProperties: false
+      required: [name, before, now, change, sources]
+      description: A value before and now.
+      properties:
+        name: { type: string }
+        before: { type: [string, "null"], description: Null when no report states it. }
+        now: { type: string }
+        change: { enum: [raised, lowered, held, changed, new, null], description: Null when the value before is not known. }
+        sources: { type: array, items: { type: integer } }
+    ResultsOneOff:
+      type: object
+      additionalProperties: false
+      required: [text, without, source]
+      description: An item that the report itself calls one-off.
+      properties:
+        text: { type: string }
+        without: { type: [string, "null"], description: The EPS without it. Null when the report gives no amount. }
+        source: { type: integer }
+    ResultsConflict:
+      type: object
+      additionalProperties: false
+      required: [text, source]
+      description: Two changes on the year in one report that rounding cannot explain.
+      properties:
+        text: { type: string }
+        source: { type: integer }
+    ResultsSegmentRow:
+      type: object
+      additionalProperties: false
+      required: [name, actual, year_ago, share]
+      description: One part of the company.
+      properties:
+        name: { type: string }
+        actual: { type: string }
+        year_ago: { oneOf: [{ $ref: "#/components/schemas/ResultsComparison" }, { type: "null" }] }
+        share: { type: [string, "null"], description: Its part of the growth. Null when the rows are not the whole company or did not grow. }
+    ResultsSegments:
+      type: object
+      additionalProperties: false
+      required: [title, measure, rows, source]
+      description: The parts of the company in the quarter.
+      properties:
+        title: { type: string }
+        measure: { type: string }
+        rows: { type: array, items: { $ref: "#/components/schemas/ResultsSegmentRow" } }
+        source: { type: integer }
+    ResultsWatch:
+      type: object
+      additionalProperties: false
+      required: [text, kind, source]
+      description: Something to watch after the quarter.
+      properties:
+        text: { type: string }
+        kind: { enum: [event, management, risk] }
+        source: { type: integer }
+    ResultsGuidance:
+      type: object
+      additionalProperties: false
+      required: [name, estimate, guidance, position, sources]
+      description: "Our estimate against what the company expects, for one measure and period."
+      properties:
+        name: { type: string }
+        estimate: { type: string }
+        guidance: { type: string }
+        position: { type: string, description: Where our estimate is against the guidance. }
+        sources: { type: array, items: { type: integer } }
+    ResultsPoint:
+      type: object
+      additionalProperties: false
+      required: [quarter, value, text]
+      description: One quarter of a chart.
+      properties:
+        quarter: { type: string }
+        value: { type: number }
+        text: { type: string }
+    ResultsHistory:
+      type: object
+      additionalProperties: false
+      required: [name, points, source]
+      description: "The actual figures of one measure, three to five quarters with no gap."
+      properties:
+        name: { type: string }
+        points: { type: array, items: { $ref: "#/components/schemas/ResultsPoint" } }
+        source: { type: integer }
+    ResultsDetail:
+      type: object
+      additionalProperties: false
+      required: [document_id, title, published_at, company_name, ticker, quarter, quarter_label, reports, summary, figures, reasons, changes, one_offs, conflicts, segments, watch, general_risks, guidance, history, sources]
+      description: The results that one report states.
+      properties:
+        document_id: { type: string }
+        title: { type: string }
+        published_at: { type: string }
+        company_name: { type: string }
+        ticker: { type: [string, "null"] }
+        quarter: { type: string }
+        quarter_label: { type: string }
+        reports: { type: array, items: { $ref: "#/components/schemas/ResultsReport" }, description: "One report for each quarter of the company, the newest quarter first." }
+        summary: { type: string, description: A sentence that code wrote from the figures. Empty when there is nothing to compare with. }
+        figures: { type: array, items: { $ref: "#/components/schemas/ResultsFigure" } }
+        reasons: { type: array, items: { $ref: "#/components/schemas/ResultsReason" } }
+        changes: { type: array, items: { $ref: "#/components/schemas/ResultsChange" } }
+        one_offs: { type: array, items: { $ref: "#/components/schemas/ResultsOneOff" } }
+        conflicts: { type: array, items: { $ref: "#/components/schemas/ResultsConflict" } }
+        segments: { oneOf: [{ $ref: "#/components/schemas/ResultsSegments" }, { type: "null" }] }
+        watch: { type: array, items: { $ref: "#/components/schemas/ResultsWatch" } }
+        general_risks: { type: array, items: { type: string } }
+        guidance: { type: array, items: { $ref: "#/components/schemas/ResultsGuidance" } }
+        history: { type: array, items: { $ref: "#/components/schemas/ResultsHistory" } }
+        sources: { type: array, items: { $ref: "#/components/schemas/ResultsSource" } }
     StreamEvent:
       description: >
         One server-sent event of a turn. `event` is the event name and `data`

@@ -27,7 +27,7 @@ _FILE_TAG = {
 
 
 @contextmanager
-def _as_replies() -> Iterator[None]:
+def as_replies() -> Iterator[None]:
     try:
         yield
     except lookups.ReportNotFound as error:
@@ -90,7 +90,7 @@ async def get_report_facets(user: User = Depends(require_user)) -> ReportFacets:
     responses={**NOT_SIGNED_IN, **RESTRICTED, **NOT_FOUND},
 )
 async def get_report(document_id: DocumentId, user: User = Depends(require_user)) -> ReportDetail:
-    with _as_replies():
+    with as_replies():
         return await lookups.report_detail(current_snapshot(), user.role, document_id)
 
 
@@ -118,7 +118,7 @@ async def get_report_file(
     if_none_match: Annotated[str | None, Header(alias="If-None-Match")] = None,
     user: User = Depends(require_user),
 ) -> Response:
-    with _as_replies():
+    with as_replies():
         report = lookups.readable_report(current_snapshot(), user.role, document_id)
     tag = f'"{report.file_hash}"'
     # A page that names this tag holds the file that was loaded: the store is not read for it.

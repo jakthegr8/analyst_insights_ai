@@ -36,6 +36,7 @@ export class ShellComponent {
     { route: '/ask', text: 'Ask' },
     { route: '/reports', text: 'Reports' },
     { route: '/coverage', text: 'Coverage and ratings' },
+    { route: '/results', text: 'Results' },
   ];
   /** The switch shows only while there are two views. */
   readonly twoViews = CLASSIC_VIEW;

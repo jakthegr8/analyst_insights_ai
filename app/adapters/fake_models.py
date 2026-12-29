@@ -13,11 +13,12 @@ may hold more:
     writer      passages: [{passage_id, answer_text, view}], best first
     suggester   companies: [{name}], passages: [{passage_id}]
     describer   a table: rows, header_rows. A chart: caption. The first pages: sectors, text
-    summariser  text
+    summariser  text. The results of a report: pages
 
 The replies are `router_output`, `plan` and `claim` of contracts/schemas/answer.schema.json,
 `{"candidates": [suggestion_candidate]}` for the suggester, and `{"text": "..."}` for the
-describer and the summariser. For the first pages of a report the describer states nothing.
+describer and the summariser. For the first pages of a report the describer states nothing, and for
+its results the summariser.
 
 For tests: `calls` holds each call as (role or call name, user prompt or text), in order.
 `unavailable` takes the same names. `canned[role]` is the list of the canned rows of a role.
@@ -170,6 +171,8 @@ def _describer(prompt: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _summariser(prompt: Mapping[str, Any]) -> dict[str, Any]:
+    if "pages" in prompt:  # the results of a report: the fake states nothing
+        return {}
     summary = ""
     for sentence in _sentences(prompt["text"]):
         longer = f"{summary} {sentence}".strip()

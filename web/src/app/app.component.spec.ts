@@ -38,6 +38,7 @@ describe('AppComponent', () => {
       'reports/:document_id',
       'reports',
       'coverage',
+      'results',
       'chat',
     ]);
   });
@@ -51,6 +52,8 @@ describe('AppComponent', () => {
       ['/reports/RPT000123', 'report'],
       ['/reports', 'search'],
       ['/coverage', 'coverage'],
+      ['/results', 'results'],
+      ['/results/RPT000123', 'results-detail'],
       ['/', ASK],
       ['/no-such-screen', ASK],
       ['/chat', 'chat'],

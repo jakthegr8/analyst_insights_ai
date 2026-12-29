@@ -18,6 +18,9 @@ import {
   ReportFacets,
   ReportList,
   ReportsQuery,
+  ResultsDetail,
+  ResultsQuery,
+  ResultsSeason,
   SessionState,
   SignInRequest,
   StarterList,
@@ -158,6 +161,14 @@ export class ApiService {
 
   getBrief(): Observable<Brief> {
     return this.http.get<Brief>('/api/brief');
+  }
+
+  listResults(query: ResultsQuery = {}): Observable<ResultsSeason> {
+    return this.http.get<ResultsSeason>('/api/results', { params: given(query) });
+  }
+
+  getResults(documentId: string): Observable<ResultsDetail> {
+    return this.http.get<ResultsDetail>(`/api/results/${encodeURIComponent(documentId)}`);
   }
 
   getMyList(): Observable<MyList> {

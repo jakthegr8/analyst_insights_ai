@@ -7,6 +7,8 @@
     uv run python -m app.cli.load --tag-again             # after a change of the company list
     uv run python -m app.cli.load --add-summaries         # for the live reports that have none
     uv run python -m app.cli.load --read-pages            # their type, analysts, targets, dates
+    uv run python -m app.cli.load --read-results          # of the quarterly reports not read yet
+    uv run python -m app.cli.load --read-results RPT000123  # of this report, also a second time
 
 Rules: docs/specs/04-loading.md. It prints counts, and no title, company or file content. Exit
 code: 0 when no file failed, 1 when one failed or the run could not do its work, 3 when another
@@ -37,6 +39,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     what.add_argument("--tag-again", action="store_true")
     what.add_argument("--add-summaries", action="store_true")
     what.add_argument("--read-pages", action="store_true")
+    what.add_argument("--read-results", nargs="*", metavar="DOCUMENT_ID")
     return parser.parse_args(argv)
 
 
@@ -47,6 +50,7 @@ async def _run(arguments: argparse.Namespace) -> int:
         tag_again=arguments.tag_again,
         add_summaries=arguments.add_summaries,
         read_pages=arguments.read_pages,
+        read_results=arguments.read_results,
     )
     if job.error:
         print(f"{job.load_job_id}: another run is open. Nothing was done.", file=sys.stderr)

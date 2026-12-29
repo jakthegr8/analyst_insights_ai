@@ -28,7 +28,7 @@ from app.models.input import (
     RestrictedRow,
     StarterTemplate,
 )
-from app.models.loading import CatalogDocument, ReportBox
+from app.models.loading import CatalogDocument, ReportBox, ReportResults
 from contracts.ports import Area
 
 
@@ -64,6 +64,7 @@ class Lists:
     publishing: tuple[PublishingRecord, ...] = ()
     catalogue: tuple[CatalogDocument, ...] = ()
     report_boxes: tuple[ReportBox, ...] = ()
+    results: tuple[ReportResults, ...] = ()
 
 
 # By the field of `Lists`. An engineer puts these in place, and a policy event names them.
@@ -95,12 +96,13 @@ LIST_FILES: dict[str, ListFile] = {
         "raw", "metadata/publishing.jsonl", PublishingRecord, dates=("published_at",)
     ),
 }
-# The loader writes these two. They are read in the same way, and no policy event names them.
+# The loader writes these three. They are read in the same way, and no policy event names them.
 LOADER_FILES: dict[str, ListFile] = {
     "catalogue": ListFile(
         "facts", "catalog/documents.jsonl", CatalogDocument, dates=("published_at", "report_date")
     ),
     "report_boxes": ListFile("facts", "report_box.jsonl", ReportBox, dates=("published_at",)),
+    "results": ListFile("facts", "results.jsonl", ReportResults),
 }
 
 

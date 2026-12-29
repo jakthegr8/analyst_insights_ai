@@ -73,3 +73,13 @@ export type CoverageList = Schemas['CoverageList'];
 export type Brief = Schemas['Brief'];
 export type MyList = Schemas['MyList'];
 export type MyListRequest = Body<'putMyList'>;
+
+// Quarterly results
+export type ResultsQuery = Query<'listResults'>;
+export type ResultsSeason = Schemas['ResultsSeason'];
+export type ResultsRow = Schemas['ResultsRow'];
+export type ResultsDetail = Schemas['ResultsDetail'];
+export type ResultsComparison = Schemas['ResultsComparison'];
+export type ResultsChange = Schemas['ResultsChange'];
+export type ResultsSource = Schemas['ResultsSource'];
+export type ResultsHistory = Schemas['ResultsHistory'];

@@ -159,6 +159,7 @@ place; the application never writes it.
 | `facts/user_lists/<user_key>.json` | `{ "company_keys": [ ... ] }` | Application | "My names" of a buy-side analyst |
 | `facts/catalog/documents.jsonl` | [loading](../contracts/schemas/loading.schema.json) `catalog_document` | Loader | Lookups; status check |
 | `facts/report_box.jsonl` | loading `report_box` | Loader | Rating and target history; key facts |
+| `facts/results.jsonl` | loading `report_results` | Loader, `--read-results` | The results screens |
 | `facts/review/<review_id>.json` | loading `review_item` | Loader; answer checks. Once each, with `overwrite=False` | Engineer, with the review tool |
 | `facts/review/closed/<review_id>.json` | loading `review_closure` | Review tool, once | Review tool |
 | `facts/runs/<job_id>.json` | loading `run_start` | Loader and fetch tool: created once, then `seen_at` is written each minute | Loader; fetch tool |
@@ -297,6 +298,7 @@ user sees the chat view only, and `#/ask` leads to `#/chat`
 | `#/reports/:document_id` | `ReportModule` | 3 Report: summary and questions | `getReport`, `getReportFile`, `listStarters`, `listConversations`, `getConversation`, `searchCompanies`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy` |
 | `#/reports` | `SearchModule` | 4 Report search | `getReportFacets`, `listReports`, `searchCompanies`, `getTurn`, `streamTurn` | `createTurn` |
 | `#/coverage` | `CoverageModule` | 5 Coverage and ratings | `getCoverage`, `getMyList`, `listStarters`, `searchCompanies`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy`, `putMyList` |
+| `#/results`, `#/results/<document_id>` | `ResultsModule` | 6 Results ([specs/17-results.md](specs/17-results.md)) | `listResults`, `getResults`, `listStarters`, `streamTurn` | `createTurn`, `suggestLater`, `sendFeedback`, `recordCopy` |
 | `#/chat` | `ChatModule` | Chat mockup, option A: A1 to A3, A5, A7 to A11 | The same as `#/ask` | The same as `#/ask`, with the `origin` value `ask` |
 
 Differences from the mockup. The contract wins:
@@ -335,7 +337,7 @@ and share no file. A session touches only the files it owns.
 | S1 Interfaces | Senior developer A | `app/adapters/`, `tests/adapters/`, `tests/ports/` | The fakes, the local folder file store, and a conformance test set that every later adapter must pass | 02 |
 | S2 Accounts | Senior developer B | `app/auth/`, `app/api/session.py`, `app/api/dev_login.py`, `app/cli/accounts.py`, `tests/auth/` | Sign-in, sessions, request guards, the account tool with its admin events, the development sign-in route | 03, 13 |
 | S3 Loading | Senior developer A | `app/loading/`, `app/cli/load.py`, `app/cli/review.py`, `app/cli/audit.py`, `tests/loading/` | The loader, from a file in `raw` to live passages, with the duplicate rules, the rule of one run at a time and the review tool | 01, 04, 05, 14 |
-| S4 Lists and lookups | Senior developer B | `app/policy/`, `app/facts/`, `app/cli/check_lists.py`, `app/api/reports.py`, `app/api/coverage.py`, `app/api/companies.py`, `app/api/my_list.py`, `app/api/brief.py`, `tests/policy/`, `tests/facts/` | The policy snapshot, company matching, the list check, coverage and catalogue lookups, type-ahead, the brief, their routes | 01, 11, 13, 14, and the matching rule of 06 |
+| S4 Lists and lookups | Senior developer B | `app/policy/`, `app/facts/`, `app/cli/check_lists.py`, `app/api/reports.py`, `app/api/coverage.py`, `app/api/companies.py`, `app/api/my_list.py`, `app/api/brief.py`, `app/api/results.py`, `tests/policy/`, `tests/facts/` | The policy snapshot, company matching, the list check, coverage and catalogue lookups, type-ahead, the brief, their routes | 01, 11, 13, 14, and the matching rule of 06 |
 | S5 Answering | Senior developer C | `app/answer/`, `app/prompts/`, `tests/answer/` | `run_turn`: every path, the gate, the ten checks, the release order | 06, 13, 14 |
 | S6 Turns | Senior developer D | `app/turns/`, `app/records/`, `app/suggestions/`, `app/api/turns.py`, `app/api/starters.py`, `app/api/conversations.py`, `app/cli/records.py`, `tests/turns/`, `tests/records/`, `tests/suggestions/` | Turn routes, the event stream, rate limits, the cost cap, records, the records tool, history, suggestions and starters | 07, 08, 13, 14 |
 | S7 Web: shell and ask | Senior developer C | `web/src/app/core/` but the generated API types, `web/src/app/shared/answer/`, `web/src/app/sign-in/`, `web/src/app/ask/`, `web/src/app/chat/`, their tests, `web/e2e/ask/`, `web/e2e/chat/`, `web/e2e/scroll/` | The shell, the API and event clients, the answer components, two screens, the chat view | 09 |
@@ -396,6 +398,7 @@ calling session builds against the stub.
 | `app/facts/companies.py` `find_companies(text)` | S4 | S3, S5, S6 | The matching rule of [specs/06-answering.md](specs/06-answering.md) (D-17). Returns each mention with its place in the text, every company key it matches, and whether the match is strong or weak |
 | `app/facts/lookups.py` | S4 | S5, routes | `current_rating`, `rating_history`, `price_target`, `coverage_rows`, `count_by_rating`, `highest_upside`, `report_list`, `report_facets`, `report_detail`, `company_search`, `my_company_keys`, `estimate`, `model_score`. Each takes the snapshot and the role of the user, and screens restricted companies and reports that the role may not read itself. `definitions(question)` reads the glossary and takes neither. Rules: [specs/11-lookups.md](specs/11-lookups.md) |
 | `app/facts/brief.py` `brief(snapshot, user)` | S4 | Its route | The items of "Latest on my names", by the rules of [specs/11-lookups.md](specs/11-lookups.md). No model runs |
+| `app/facts/results.py` `season`, `detail` | S4 | Their routes | The results of a quarter and of one report, by the rules of [specs/17-results.md](specs/17-results.md). No model runs |
 | `app/answer/pipeline.py` `run_turn(context, emit)` | S5 | S6 | Runs one turn to its end. Calls `emit` for every event of the stream. Returns the data of the turn record. Never raises: a fault ends the turn with "Service problem" |
 | `app/turns/release.py` `release_block(turn, block)` | S6 | S5 | The only way a block leaves the application (D-07) |
 | `app/records/store.py` `save_turn_record`, `save_event` | S6 | S6 | Write once through `FileStore.put(..., overwrite=False)`. The start of the application calls `app/turns/runner.py` `startup()`. The admin events of S2 and the policy events of S4 are written by their own module, in the same way |

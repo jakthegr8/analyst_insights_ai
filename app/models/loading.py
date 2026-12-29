@@ -168,6 +168,134 @@ class FirstPages(_PageFacts):
     facts_page: int | None = Field(default=None, ge=1, le=3)
 
 
+class QuarterValue(Model):
+    quarter: int = Field(ge=1, le=4)
+    fiscal_year: int = Field(ge=1990, le=2100)
+    value: float
+
+
+ResultUnit = Literal["amount", "per_share", "percent", "number"]
+
+
+class ResultMeasure(Model):
+    """One measure of the quarter, such as revenue, with what the report compares it with."""
+
+    name: str = Field(min_length=1)
+    kind: Literal["revenue", "eps", "other"]
+    unit: ResultUnit
+    unit_label: str | None = None
+    lower_is_better: bool = False
+    page: int = Field(ge=1)
+    actual: float
+    estimate: float | None = None
+    consensus: float | None = None
+    year_ago: float | None = None
+    stated_growth: float | None = None
+    earlier: list[QuarterValue] = []
+    earlier_page: int | None = Field(default=None, ge=1)
+
+
+class ResultReason(Model):
+    text: str = Field(min_length=1)
+    driver: Literal[
+        "demand", "prices", "costs", "currency", "weather", "credit", "deal", "operations", "other"
+    ]
+    effect: Literal["helped", "hurt"]
+    view: Literal["firm", "management"]
+    page: int = Field(ge=1)
+    quote: str = Field(min_length=1)
+
+
+class ResultOneOff(Model):
+    text: str = Field(min_length=1)
+    eps_effect: float | None = None
+    page: int = Field(ge=1)
+    quote: str = Field(min_length=1)
+
+
+class ResultSegment(Model):
+    name: str = Field(min_length=1)
+    actual: float
+    year_ago: float | None = None
+
+
+class ResultSegments(Model):
+    title: str = Field(min_length=1)
+    measure: str = Field(min_length=1)
+    unit: ResultUnit
+    unit_label: str | None = None
+    page: int = Field(ge=1)
+    rows: list[ResultSegment]
+
+
+class ResultGuidance(Model):
+    name: str = Field(min_length=1)
+    period: str = Field(min_length=1)
+    unit: ResultUnit
+    unit_label: str | None = None
+    page: int = Field(ge=1)
+    low: float
+    high: float
+    previous_low: float | None = None
+    previous_high: float | None = None
+    change: Literal["raised", "lowered", "held", "new"] | None = None
+    our_estimate: float | None = None
+    estimate_page: int | None = Field(default=None, ge=1)
+
+
+class ResultEstimateChange(Model):
+    name: str = Field(min_length=1)
+    period: str = Field(min_length=1)
+    unit: ResultUnit
+    unit_label: str | None = None
+    page: int = Field(ge=1)
+    before: float
+    now: float
+
+
+class ResultWatch(Model):
+    text: str = Field(min_length=1)
+    kind: Literal["event", "management", "risk"]
+    page: int = Field(ge=1)
+    quote: str = Field(min_length=1)
+
+
+class ResultRisk(Model):
+    text: str = Field(min_length=1)
+    page: int = Field(ge=1)
+
+
+class _Results(Model):
+    """What a report states on the results of one quarter."""
+
+    # First: a model writes the fields in this order, and the quarter decides the rest.
+    quarter: int | None = Field(default=None, ge=1, le=4)
+    fiscal_year: int | None = Field(default=None, ge=1990, le=2100)
+    currency: str | None = None
+    measures: list[ResultMeasure] = []
+    reasons: list[ResultReason] = []
+    one_offs: list[ResultOneOff] = []
+    segments: ResultSegments | None = None
+    guidance: list[ResultGuidance] = []
+    estimate_changes: list[ResultEstimateChange] = []
+    watch: list[ResultWatch] = []
+    general_risks: list[ResultRisk] = []
+
+
+class StatedResults(_Results):
+    """The reply of the model."""
+
+
+class ReportResults(_Results):
+    """One row of `facts/results.jsonl`: the same after the checks of `app/loading/results.py`.
+
+    Without a quarter or a measure it only tells that the report was read."""
+
+    document_id: str
+    version: int = Field(ge=1)
+    prompt_version: str = Field(min_length=1)
+
+
 class CatalogDocument(Model):
     """One row of `facts/catalog/documents.jsonl`."""
 
@@ -202,6 +330,13 @@ class CatalogDocument(Model):
     has_html: bool
     has_analyst_summary: bool
     summary_passage_id: str | None
+
+    @property
+    def is_quarterly(self) -> bool:
+        """On the results of a quarter: as a model read the first pages, or else as the
+        publishing record names the reason."""
+        said = self.first_pages.report_type if self.first_pages else None
+        return (said or self.report_reason) in ("Quarterly Results", "Earnings update")
 
 
 class ReviewItem(Model):

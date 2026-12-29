@@ -101,7 +101,7 @@ capability cards of the artboard. A failed sign-in shows one text for every caus
 
 ### Requirement: The shell shows who is signed in
 
-Every screen after sign-in SHALL show the navigation (Ask, Reports, Coverage and ratings), the
+Every screen after sign-in SHALL show the navigation (Ask, Reports, Coverage and ratings, Results), the
 user's display name with the side, and a sign-out control. The classic view has them in the header.
 The chat view has them in the side bar.
 
@@ -1581,7 +1581,7 @@ Only "Delete" calls `deleteConversation`. The control is one shared part,
 
 In the chat view the shell SHALL NOT draw the header, the tabs and the footer. It SHALL draw a
 side bar on the left with: the mark and the name of the product, "New conversation", links to the
-three screens, a link to the guides, the conversations of the user with title, date and time,
+four screens, a link to the guides, the conversations of the user with title, date and time,
 newest first, the display name with the role and the side, and sign-out. The line of the open
 conversation is the current one: the address names it.
 The report search, the report screen and the coverage screen open in this frame, and their content

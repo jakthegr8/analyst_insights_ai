@@ -337,6 +337,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/results/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/my-list": {
         parameters: {
             query?: never;
@@ -572,6 +604,143 @@ export interface components {
         MyList: {
             editable: boolean;
             companies: components["schemas"]["CompanyOption"][];
+        };
+        ResultsSource: {
+            no: number;
+            document_id: string;
+            title: string;
+            published_at: string;
+            page: number;
+            quote: string | null;
+        };
+        ResultsQuarter: {
+            value: string;
+            label: string;
+        };
+        ResultsComparison: {
+            text: string;
+            difference: string;
+            direction: "above" | "below" | "level";
+            good: boolean | null;
+        };
+        ResultsFigure: {
+            name: string;
+            actual: string;
+            source: number | null;
+            estimate: components["schemas"]["ResultsComparison"] | null;
+            consensus: components["schemas"]["ResultsComparison"] | null;
+            year_ago: components["schemas"]["ResultsComparison"] | null;
+        };
+        ResultsDriver: {
+            driver: string;
+            effect: "helped" | "hurt";
+            text: string;
+        };
+        ResultsRow: {
+            company_key: string | null;
+            company_name: string;
+            ticker: string | null;
+            sector: string | null;
+            document_id: string | null;
+            published_at: string | null;
+            eps: components["schemas"]["ResultsFigure"] | null;
+            eps_gap_percent: number | null;
+            revenue: components["schemas"]["ResultsFigure"] | null;
+            guidance: "raised" | "lowered" | "mixed" | "held" | "given" | null;
+            price_target: string | null;
+            previous_price_target: string | null;
+            target_change: "raised" | "lowered" | "held" | "changed" | "new" | null;
+            reasons: components["schemas"]["ResultsDriver"][];
+            disagrees: boolean;
+        };
+        ResultsSeason: {
+            quarters: components["schemas"]["ResultsQuarter"][];
+            quarter: string | null;
+            rows: components["schemas"]["ResultsRow"][];
+            not_read: number;
+            restricted: string[];
+        };
+        ResultsReport: {
+            document_id: string;
+            label: string;
+        };
+        ResultsReason: {
+            text: string;
+            effect: "helped" | "hurt";
+            management: boolean;
+            source: number;
+        };
+        ResultsChange: {
+            name: string;
+            before: string | null;
+            now: string;
+            change: "raised" | "lowered" | "held" | "changed" | "new" | null;
+            sources: number[];
+        };
+        ResultsOneOff: {
+            text: string;
+            without: string | null;
+            source: number;
+        };
+        ResultsConflict: {
+            text: string;
+            source: number;
+        };
+        ResultsSegmentRow: {
+            name: string;
+            actual: string;
+            year_ago: components["schemas"]["ResultsComparison"] | null;
+            share: string | null;
+        };
+        ResultsSegments: {
+            title: string;
+            measure: string;
+            rows: components["schemas"]["ResultsSegmentRow"][];
+            source: number;
+        };
+        ResultsWatch: {
+            text: string;
+            kind: "event" | "management" | "risk";
+            source: number;
+        };
+        ResultsGuidance: {
+            name: string;
+            estimate: string;
+            guidance: string;
+            position: string;
+            sources: number[];
+        };
+        ResultsPoint: {
+            quarter: string;
+            value: number;
+            text: string;
+        };
+        ResultsHistory: {
+            name: string;
+            points: components["schemas"]["ResultsPoint"][];
+            source: number;
+        };
+        ResultsDetail: {
+            document_id: string;
+            title: string;
+            published_at: string;
+            company_name: string;
+            ticker: string | null;
+            quarter: string;
+            quarter_label: string;
+            reports: components["schemas"]["ResultsReport"][];
+            summary: string;
+            figures: components["schemas"]["ResultsFigure"][];
+            reasons: components["schemas"]["ResultsReason"][];
+            changes: components["schemas"]["ResultsChange"][];
+            one_offs: components["schemas"]["ResultsOneOff"][];
+            conflicts: components["schemas"]["ResultsConflict"][];
+            segments: components["schemas"]["ResultsSegments"] | null;
+            watch: components["schemas"]["ResultsWatch"][];
+            general_risks: string[];
+            guidance: components["schemas"]["ResultsGuidance"][];
+            history: components["schemas"]["ResultsHistory"][];
+            sources: components["schemas"]["ResultsSource"][];
         };
         StreamEvent: {
             event: "status";
@@ -1443,6 +1612,62 @@ export interface operations {
             };
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listResults: {
+        parameters: {
+            query?: {
+                quarter?: string;
+                mine?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsSeason"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     getMyList: {

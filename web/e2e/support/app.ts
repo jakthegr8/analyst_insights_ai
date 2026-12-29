@@ -37,4 +37,6 @@ export const SCREENS = [
   ['/reports/RPT000124', 'report'], // RPT000123 names a restricted company and does not open
   ['/reports', 'search'],
   ['/coverage', 'coverage'],
+  ['/results', 'results'],
+  ['/results/RPT000124', 'results-detail'],
 ] as const;

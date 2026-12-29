@@ -281,3 +281,166 @@ class Brief(Model):
     has_names: bool
     items: list[BriefItem] = Field(max_length=8)
     restricted: list[str]
+
+
+# Quarterly results. Code calculates every difference and writes every value as text.
+
+ResultChangeKind = Literal["raised", "lowered", "held", "changed", "new"]
+
+
+class ResultsSource(Model):
+    no: int = Field(ge=1)
+    document_id: str
+    title: str
+    published_at: str
+    page: int = Field(ge=1)
+    quote: str | None
+
+
+class ResultsQuarter(Model):
+    value: str
+    label: str
+
+
+class ResultsComparison(Model):
+    text: str
+    difference: str
+    direction: Literal["above", "below", "level"]
+    good: bool | None
+
+
+class ResultsFigure(Model):
+    name: str
+    actual: str
+    source: int | None
+    estimate: ResultsComparison | None
+    consensus: ResultsComparison | None
+    year_ago: ResultsComparison | None
+
+
+class ResultsDriver(Model):
+    driver: str
+    effect: Literal["helped", "hurt"]
+    text: str
+
+
+class ResultsRow(Model):
+    """One company in one quarter. Without a report only the company is set."""
+
+    company_key: str | None
+    company_name: str
+    ticker: str | None
+    sector: str | None
+    document_id: str | None
+    published_at: str | None
+    eps: ResultsFigure | None
+    eps_gap_percent: float | None
+    revenue: ResultsFigure | None
+    guidance: Literal["raised", "lowered", "mixed", "held", "given"] | None
+    price_target: str | None
+    previous_price_target: str | None
+    target_change: ResultChangeKind | None
+    reasons: list[ResultsDriver]
+    disagrees: bool
+
+
+class ResultsSeason(Model):
+    quarters: list[ResultsQuarter]
+    quarter: str | None
+    rows: list[ResultsRow]
+    not_read: int = Field(ge=0)
+    restricted: list[str]
+
+
+class ResultsReport(Model):
+    document_id: str
+    label: str
+
+
+class ResultsReason(Model):
+    text: str
+    effect: Literal["helped", "hurt"]
+    management: bool
+    source: int
+
+
+class ResultsChange(Model):
+    name: str
+    before: str | None
+    now: str
+    change: ResultChangeKind | None
+    sources: list[int]
+
+
+class ResultsOneOff(Model):
+    text: str
+    without: str | None
+    source: int
+
+
+class ResultsConflict(Model):
+    text: str
+    source: int
+
+
+class ResultsSegmentRow(Model):
+    name: str
+    actual: str
+    year_ago: ResultsComparison | None
+    share: str | None
+
+
+class ResultsSegments(Model):
+    title: str
+    measure: str
+    rows: list[ResultsSegmentRow]
+    source: int
+
+
+class ResultsWatch(Model):
+    text: str
+    kind: Literal["event", "management", "risk"]
+    source: int
+
+
+class ResultsGuidance(Model):
+    name: str
+    estimate: str
+    guidance: str
+    position: str
+    sources: list[int]
+
+
+class ResultsPoint(Model):
+    quarter: str
+    value: float
+    text: str
+
+
+class ResultsHistory(Model):
+    name: str
+    points: list[ResultsPoint]
+    source: int
+
+
+class ResultsDetail(Model):
+    document_id: str
+    title: str
+    published_at: str
+    company_name: str
+    ticker: str | None
+    quarter: str
+    quarter_label: str
+    reports: list[ResultsReport]
+    summary: str
+    figures: list[ResultsFigure]
+    reasons: list[ResultsReason]
+    changes: list[ResultsChange]
+    one_offs: list[ResultsOneOff]
+    conflicts: list[ResultsConflict]
+    segments: ResultsSegments | None
+    watch: list[ResultsWatch]
+    general_risks: list[str]
+    guidance: list[ResultsGuidance]
+    history: list[ResultsHistory]
+    sources: list[ResultsSource]

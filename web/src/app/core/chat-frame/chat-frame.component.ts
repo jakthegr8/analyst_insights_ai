@@ -67,6 +67,7 @@ export class ChatFrameComponent implements OnChanges {
     { route: '/chat', text: 'Ask', icon: ICONS.chat },
     { route: '/reports', text: 'Reports', icon: ICONS.search },
     { route: '/coverage', text: 'Coverage and ratings', icon: ICONS.list },
+    { route: '/results', text: 'Results', icon: ICONS.bars },
   ];
 
   /** The window is narrow: the side bar lies over the screen and is closed at the start. */

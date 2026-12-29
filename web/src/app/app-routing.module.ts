@@ -52,6 +52,12 @@ export const routes: Routes = [
     loadChildren: () => import('./coverage/coverage.module').then((m) => m.CoverageModule),
   },
   {
+    path: 'results',
+    title: titled('Results'),
+    canActivate: [sessionGuard],
+    loadChildren: () => import('./results/results.module').then((m) => m.ResultsModule),
+  },
+  {
     path: 'chat',
     canActivate: [sessionGuard],
     loadChildren: () => import('./chat/chat.module').then((m) => m.ChatModule),

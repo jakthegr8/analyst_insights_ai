@@ -24,10 +24,10 @@ from typing import Any, get_args
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from app import clock
+from app import clock, prompts
 from app.facts import companies as matching
 from app.loading import box as boxes
-from app.loading import review
+from app.loading import results, review
 from app.loading.enrich import describe, summarise
 from app.loading.first_pages import prompt_version, read_first_pages
 from app.loading.lists import CannotLoad, Lists, read_lists, read_rows
@@ -47,6 +47,7 @@ from app.models.loading import (
     PassageEntry,
     PassageFile,
     ReportBox,
+    ReportResults,
     RunStart,
 )
 from app.policy import snapshot
@@ -55,6 +56,7 @@ from app.settings import settings
 from contracts.ports import Clause, FileMissing, ParsedDocument, ParsedElement, PortError
 
 CATALOGUE, REPORT_BOXES = "catalog/documents.jsonl", "report_box.jsonl"
+RESULTS = "results.jsonl"
 # In place of the loader version, while the passages of a withdrawn version are deleted: it tells
 # this row from one that a stopped run left and that was never live.
 _WITHDRAWN = "withdrawn"
@@ -1131,6 +1133,41 @@ async def _read_pages(job_id: str, counts: dict[str, int]) -> None:
     await _add_to_live(job_id, counts, Loader.read_again, is_due)
 
 
+async def _read_results(only: Collection[str], counts: dict[str, int]) -> None:
+    """Read the results of each live quarterly report that this version of the prompt did not
+    read, or of the reports `only`, also when they were read. One file holds the rows."""
+    counts.update(read=0, no_results=0, failed=0)
+    now = prompts.system_prompt(results.PROMPT)[0]
+    catalogue = [row for row, _ in await read_rows("facts", CATALOGUE, CatalogDocument)]
+    live = {(row.document_id, row.version): row for row in catalogue if row.status == "live"}
+    if set(only) - {document_id for document_id, _ in live}:
+        raise CannotLoad("A report that --read-results names is not live.")
+    stored = await read_rows("facts", RESULTS, ReportResults, optional=True)
+    held = {(row.document_id, row.version): row for row, _ in stored}
+    held = {key: row for key, row in held.items() if key in live}
+    due = [
+        (key, row)
+        for key, row in live.items()
+        if (key[0] in only if only else row.is_quarterly)
+        and (only or key not in held or held[key].prompt_version != now)
+    ]
+    gate, writes = asyncio.Semaphore(settings.load_concurrency), asyncio.Lock()
+
+    async def one(key: tuple[str, int], row: CatalogDocument) -> None:
+        async with gate:
+            try:
+                found = await results.read_results(row, await read_parsed(row.file_hash))
+            except PortError:  # the other reports go on, and the next run does this one
+                counts["failed"] += 1
+                return
+            async with writes:
+                held[key] = found
+                await _write_rows(RESULTS, [held[one] for one in sorted(held)])
+            counts["read" if found.measures else "no_results"] += 1
+
+    await asyncio.gather(*(one(key, row) for key, row in due))
+
+
 async def _add_to_live(
     job_id: str,
     counts: dict[str, int],
@@ -1185,6 +1222,7 @@ async def run(
     tag_again: bool = False,
     add_summaries: bool = False,
     read_pages: bool = False,
+    read_results: Collection[str] | None = None,
 ) -> LoadJob:
     """One run of the tool, from its claim to its job file."""
     started = await claim_run("load")
@@ -1202,6 +1240,8 @@ async def run(
                 await _add_summaries(started.job_id, counts)
             elif read_pages:
                 await _read_pages(started.job_id, counts)
+            elif read_results is not None:
+                await _read_results(read_results, counts)
             else:
                 await _load_all(started.job_id, force, outcomes)
         except Exception:

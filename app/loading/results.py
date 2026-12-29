@@ -1,0 +1,450 @@
+"""The results of a quarter: a model proposes each value, and code keeps it only when the page
+that it names prints it.
+
+The check proves that a figure is on its page. It does not prove that the figure is what the
+model calls it. Rules: docs/specs/17-results.md.
+"""
+
+import asyncio
+import json
+import re
+from collections.abc import Iterable, Iterator, Sequence
+from datetime import datetime
+from decimal import Decimal
+
+from app import prompts
+from app.models.loading import (
+    CatalogDocument,
+    QuarterValue,
+    ReportResults,
+    ResultGuidance,
+    ResultMeasure,
+    ResultOneOff,
+    ResultReason,
+    ResultSegments,
+    ResultWatch,
+    StatedResults,
+)
+from app.ports import ports
+from app.settings import settings
+from contracts.ports import ParsedDocument
+
+PROMPT = "results"
+_REPLY = StatedResults.model_json_schema()
+_CODES = "USD", "CAD", "EUR", "GBP", "AUD"  # `USD0.64`, with no space
+_GLUED = "|".join(rf"(?<={code})" for code in _CODES)
+_NUMBER = re.compile(rf"(?:(?<![\w.])|(?<=[$€£¥])|{_GLUED})(?:\d[\d,]*(?:\.\d+)?|\.\d+)")
+_SIGN = rf"(?:[A-Z]{{0,3}}\$|[€£¥]|{'|'.join(_CODES)})?"
+_MINUS = re.compile(rf"(?:^|[^\w%)])[-−–]\s?{_SIGN}\s?$")
+_BRACKET = re.compile(rf"\(\s?{_SIGN}\s?$")
+_CLOSED = re.compile(r"\s?[%\w]{0,2}\s?\)")
+_FALL = re.compile(r"(?i)\b(?:loss|negative|deficit|outflow|fell|fall|down|declin|decreas|lower)")
+_GUIDES = re.compile(r"(?i)\bguid|\boutlook|\btarget|\bexpectations?\b|\breaffirm|\breiterat")
+_QUARTER_ROW = re.compile(r"(?i)\s*(?:Q[1-4]|[1-4]Q)\b[^|]*\|")
+_COST = re.compile(
+    r"(?i)\b(?:costs?|aisc|expenses?|expenditure|capex|loss(?:es)?|charges?|provisions?|debt|leverage|"
+    r"churn|(?:efficiency|combined|payout) ratio)\b"
+)
+# The names of years at the head of a table. A row under them, or `FY | 800 850`, is no quarter.
+_YEAR = re.compile(r"(?i)\b(?:FY\s?'?\d\d|(?:FY\s?)?(?:19|20)\d\d)\s?[AEF]?\b")
+_PART_OF_YEAR = re.compile(
+    r"(?i)\b(?:Q[1-4]|[1-4]Q|[1-4]H|H[1-4]|quarter|months|"
+    r"(?:Mar|March|Jun|June|Sep|Sept|September|Dec|December)\b)"
+)
+_FULL_YEAR_ROW = re.compile(r"(?i)\s*(?:FY|full year)\s*\|")
+# `We now expect EPS of $0.64.`: from there to the end of the sentence.
+_FORECAST = re.compile(
+    r"(?i)\bwe (?:are )?(?:now )?(?:expect|forecast|estimat|project)(?:e|ing)?\b.*?(?:\.(?=\s)|$)"
+)
+_LOSS_PER_SHARE = re.compile(r"(?i)(?!.*\b(?:eps|earnings|income|profit)\b).*\bloss\b")
+_UNITS = {"eps": "per_share", "revenue": "amount"}
+_ORDINALS = ("first", "second", "third", "fourth")
+
+
+class Page:
+    """The text of one page, and the numbers that it prints."""
+
+    def __init__(self, lines: Sequence[str]) -> None:
+        self.text = "\n".join(lines)
+        self.words = _words(self.text)
+        self.falls = bool(_FALL.search(self.text))
+        self.signed = set(_values(self.text))
+        # A row such as `1Q - March | 0.01` holds one quarter of several years: no measure.
+        years = list(_of_years(lines))
+        self.years = [line for line, yearly in zip(lines, years, strict=True) if yearly]
+        self.others = [line for line, yearly in zip(lines, years, strict=True) if not yearly]
+        self.lines = [list(_values(line)) for line in self.others if not _QUARTER_ROW.match(line)]
+        self.rows = [line.split("|") for line in lines if "|" in line]
+
+    def prints(self, value: float) -> bool:
+        number = Decimal(str(value))
+        # "A loss of $0.07" and "fell 5%" print a negative value with no sign.
+        return number in self.signed or (number < 0 and self.falls and -number in self.signed)
+
+    def of_quarter(self, name: str, actual: float) -> bool:
+        """False when the figure is that of a full year: only a table of years or a forecast
+        prints it, or only there it stands with a word of the name."""
+        others = [_FORECAST.sub(" ", line) for line in self.others]
+        number = abs(Decimal(str(actual)))
+        words = {word for word in re.findall(r"[a-z]{3,}", name.casefold()) if word != "per"}
+
+        def named(lines: Sequence[str]) -> bool:
+            return any(
+                number in map(abs, _values(line))
+                and any(re.search(rf"(?i)\b{word}", line) for word in words)
+                for line in lines
+            )
+
+        printed = any(number in map(abs, _values(line)) for line in others)
+        return printed and (named(others) or not named(self.years))
+
+    def guides_to(self, values: Sequence[float]) -> bool:
+        """Whether one paragraph prints the values and speaks of guidance. The forecast table of
+        the authors, and `we expect`, do not."""
+        wanted = {abs(Decimal(str(value))) for value in values}
+        texts = (_FORECAST.sub(" ", line) for line in self.text.split("\n"))
+        return any(_GUIDES.search(t) and wanted <= set(map(abs, _values(t))) for t in texts)
+
+    def beside(self, actual: float, value: float) -> bool:
+        """Whether one row of a table, or one paragraph, prints both."""
+        number = abs(Decimal(str(value)))
+        return any(
+            number in map(abs, line) and any(_near(one, actual) for one in line)
+            for line in self.lines
+        )
+
+    def history(
+        self, name: str, actual: float, now: tuple[int, int]
+    ) -> dict[tuple[int, int], Decimal] | None:
+        """The four quarters before `now`, from the columns that name them, of the row that has
+        the actual figure at `now`. None when no table here names its quarters. Empty when no row
+        fits, or when two rows fit as well and differ."""
+        past = [divmod(now[0] * 4 + now[1] - 1 - back, 4) for back in range(1, 5)]
+        keys = [now, *((year, quarter + 1) for year, quarter in past)]
+        words = {word[:3] for word in re.findall(r"[a-z]{3,}", name.casefold())}
+        columns: dict[tuple[int, int], int] = {}
+        seen, best, rows = False, 0, list[dict[tuple[int, int], Decimal]]()
+        for cells in self.rows:
+            named = {
+                key: at
+                for key in keys
+                for at, cell in reversed(list(enumerate(cells)))
+                if _names_quarter(cell, key[1], key[0])
+            }
+            if now in named and len(named) > 1:
+                columns, seen = named, True
+            if not columns or len(cells) <= max(columns.values()):
+                continue
+            values = {key: list(_values(cells[at]))[-1:] for key, at in columns.items()}
+            if not values[now] or not _near(values[now][0], actual):
+                continue
+            label = {word[:3] for word in re.findall(r"[a-z]{3,}", cells[0].casefold())}
+            fit = len(words & label)
+            if fit > best:
+                best, rows = fit, []
+            if fit == best:
+                rows.append({key: v[0] for key, v in values.items() if v and key != now})
+        if not seen:
+            return None
+        return rows[0] if rows and all(row == rows[0] for row in rows) else {}
+
+    def holds_numbers_of(self, text: str) -> bool:
+        printed = {abs(number) for number in self.signed}
+        return all(Decimal(n[0].replace(",", "")) in printed for n in _NUMBER.finditer(text))
+
+
+def _of_years(lines: Sequence[str]) -> Iterator[bool]:
+    """Whether each line is a row of a table of full years."""
+    under = False
+    for line in lines:
+        if "|" not in line or _PART_OF_YEAR.search(line):
+            under = False
+        elif len(_YEAR.findall(line)) > 1:
+            under = True
+        yield under or bool(_FULL_YEAR_ROW.match(line))
+
+
+def _values(text: str) -> Iterator[Decimal]:
+    """The numbers of a text, with their signs."""
+    for found in _NUMBER.finditer(text):
+        value = Decimal(found[0].replace(",", ""))
+        before = text[max(0, found.start() - 8) : found.start()]
+        bracket = _BRACKET.search(before) and _CLOSED.match(text, found.end())
+        yield -value if bracket or _MINUS.search(before) else value
+
+
+def _near(one: Decimal, actual: float) -> bool:
+    """The same figure. A table can have more places than the text: `4.32` and 4.3."""
+    now = Decimal(str(actual))
+    places = min(int(now.normalize().as_tuple().exponent), 0)
+    return abs(abs(one) - abs(now)) <= Decimal(5).scaleb(places - 1)
+
+
+def _words(text: str) -> str:
+    return f" {' '.join(re.findall(r'\w+', text.casefold()))} "
+
+
+def page_texts(parsed: ParsedDocument) -> dict[int, str]:
+    pages: dict[int, list[str]] = {}
+    for element in parsed.elements:
+        # The parser breaks a cell into lines, such as `$` and `0.38`: a row stays one line.
+        rows = [" | ".join(" ".join((c or "").split()) for c in row) for row in element.rows or ()]
+        pages.setdefault(element.page, []).extend(filter(None, (element.text, *rows)))
+    return {number: "\n".join(lines) for number, lines in sorted(pages.items())}
+
+
+async def read_results(row: CatalogDocument, parsed: ParsedDocument) -> ReportResults:
+    """The checked results. `Unavailable` of the model goes to the caller."""
+    sent: dict[int, str] = {}
+    tokens = 0
+    for number, text in page_texts(parsed).items():  # a very long report is read from its start
+        tokens += await ports().models.count_tokens(text)
+        if sent and tokens > settings.whole_report_max_tokens:
+            break
+        sent[number] = text
+    _, system = prompts.system_prompt(PROMPT)
+    stated = row.first_pages
+    data = {
+        "report": row.title,
+        "company": stated.company_name if stated else None,
+        "pages": [{"page": number, "text": text} for number, text in sent.items()],
+    }
+    user = json.dumps(data, ensure_ascii=False)
+    reply = await ports().models.structured("summariser", system, user, _REPLY)
+    return await checked(StatedResults.model_validate(reply.data), row, sent)
+
+
+def _names_quarter(text: str, quarter: int, year: int) -> bool:
+    y = rf"(?:{year}|{year % 100:02d})"
+    q = rf"(?:Q{quarter}|{quarter}Q)"
+    gap = r"[\s/:'’\-]{0,2}"
+    fy = r"(?:FY|F|fiscal(?: year)?)?"
+    ordinal = rf"{_ORDINALS[quarter - 1]}[\s-]quarter(?:\s+of)?(?:\s+(?:fiscal|FY))?(?:\s+year)?"
+    forms = rf"{fy}{q}{gap}{fy}{gap}{y}|{y}{q}|{ordinal}\s+(?:{y})|{fy}\s?{y}{gap}{q}"
+    if re.search(rf"(?i)(?<!\w)(?:{forms})(?:[AEF]|\([AEF]\))?(?!\w)", text):
+        return True
+    # A column `Q3 Sep-25` or `Q3 A Sep-25`, or the year in one place and the quarter in another.
+    return bool(
+        re.search(rf"(?i)(?<!\w){q}\W{{1,3}}(?:[AE]\s)?[A-Z]{{3}}[\s-]{y}(?!\d)", text)
+        or (re.search(rf"(?i)\b{ordinal}", text) and str(year) in text)
+    )
+
+
+async def checked(
+    said: StatedResults, row: CatalogDocument, texts: dict[int, str]
+) -> ReportResults:
+    """What the model said, less every value that its page does not print."""
+    read = ReportResults(
+        document_id=row.document_id,
+        version=row.version,
+        prompt_version=prompts.system_prompt(PROMPT)[0],
+    )
+    quarter, year = said.quarter, said.fiscal_year
+    if not quarter or not year:
+        return read
+    whole = "\n".join(texts.values())
+    if not _names_quarter(whole, quarter, year) and not _just_ended(whole, quarter, year, row):
+        return read
+    pages = {number: Page(text.split("\n")) for number, text in texts.items()}
+    measures = _measures(said.measures, pages, (year, quarter))
+
+    later = [divmod(year * 4 + quarter - 1 + ahead, 4) for ahead in (1, 2)]
+
+    def of_now[Said: (ResultReason, ResultOneOff)](sentences: Sequence[Said]) -> list[Said]:
+        """Without a cause or an item of the next two quarters: `a charge in 3Q25`."""
+        return [
+            one
+            for one in sentences
+            if not any(_names_quarter(f"{one.text} {one.quote}", q + 1, y) for y, q in later)
+        ]
+
+    if not measures:
+        return read
+    currency = (said.currency or "").upper()
+    return read.model_copy(
+        update={
+            "quarter": quarter,
+            "fiscal_year": year,
+            "currency": currency if re.fullmatch(r"[A-Z]{3}", currency) else None,
+            "measures": measures,
+            "reasons": (await _supported(of_now(said.reasons), pages))[:3],
+            "one_offs": [
+                one
+                if one.eps_effect and pages[one.page].prints(abs(one.eps_effect))
+                else one.model_copy(update={"eps_effect": None})
+                for one in (await _supported(of_now(said.one_offs), pages))[:2]
+            ],
+            "segments": _segments(said.segments, pages),
+            "guidance": [kept for one in said.guidance if (kept := _guidance(one, pages))][:4],
+            "estimate_changes": [
+                one
+                for one in said.estimate_changes
+                if one.before != one.now and _printed((one.before, one.now), pages.get(one.page))
+            ][:4],
+            "watch": (await _supported(said.watch, pages))[:3],
+            "general_risks": [
+                one
+                for one in said.general_risks
+                if (page := pages.get(one.page)) and _shares_a_word(one.text, page)
+            ][:4],
+        }
+    )
+
+
+def _just_ended(text: str, quarter: int, year: int, row: CatalogDocument) -> bool:
+    """A table that names its columns only `2QA`: enough for the calendar quarter that ended in
+    the four months before the report."""
+    out = datetime.fromisoformat(row.published_at)
+    months = (out.year - year) * 12 + out.month - quarter * 3
+    named = re.search(rf"(?i)(?<!\w)(?:Q{quarter}|{quarter}Q)A?(?!\w)", text)
+    return 0 < months <= 4 and bool(named) and str(year) in text
+
+
+def _printed(values: Iterable[float], page: Page | None) -> bool:
+    return page is not None and all(page.prints(value) for value in values)
+
+
+def _shares_a_word(text: str, page: Page) -> bool:
+    """A risk of a few words is in other words than the page: one long word of it is there."""
+    return any(f" {word}" in page.words for word in re.findall(r"\w{5,}", text.casefold()))
+
+
+def _signed(one: ResultMeasure) -> ResultMeasure:
+    """A `Loss per share` of 0.40 is an EPS of -0.40."""
+    if one.unit != "per_share" or one.actual <= 0 or not _LOSS_PER_SHARE.match(one.name):
+        return one
+    loss = {
+        key: -value
+        for key in ("actual", "estimate", "consensus", "year_ago")
+        if (value := getattr(one, key)) is not None
+    }
+    past = [was.model_copy(update={"value": -was.value}) for was in one.earlier]
+    return one.model_copy(update={**loss, "earlier": past})
+
+
+def _measures(
+    said: Sequence[ResultMeasure], pages: dict[int, Page], now: tuple[int, int]
+) -> list[ResultMeasure]:
+    kept: list[ResultMeasure] = []
+    taken: set[str] = set()
+    for one in map(_signed, said):
+        page = pages.get(one.page)
+        if page is None or not page.prints(one.actual) or not page.of_quarter(one.name, one.actual):
+            continue
+        if one.name in {k.name for k in kept}:
+            continue
+        table = pages.get(one.earlier_page or 0)
+        places = [place for place in (page, table) if place]
+
+        # Of a table that names its quarters, code reads the columns: the model can be one off.
+        # Of another text, a value counts in one row or paragraph with the actual figure, so that
+        # no GAAP value stands beside an adjusted one.
+        read = [place.history(one.name, one.actual, now) for place in places]
+        free = [place for place, past in zip(places, read, strict=True) if past is None]
+
+        def found(
+            value: float | None, places: Sequence[Page] = places, actual: float = one.actual
+        ) -> float | None:
+            known = value is not None and any(
+                place.prints(value) and place.beside(actual, value) for place in places
+            )
+            return value if known else None
+
+        columns = next((past for past in read if past), None)
+        source = one.page if columns and read[0] == columns else one.earlier_page
+        if columns:
+            earlier = {
+                key: QuarterValue(fiscal_year=key[0], quarter=key[1], value=float(value))
+                for key, value in columns.items()
+            }
+        else:
+            earlier = {
+                (past.fiscal_year, past.quarter): past
+                for past in one.earlier
+                if (past.fiscal_year, past.quarter) < now
+                and table in free
+                and found(past.value, free) is not None
+            }
+        last_year = earlier.get((now[0] - 1, now[1]))
+        year_ago = last_year.value if last_year else found(one.year_ago, free)
+        # The model can give net income as `eps`: then the season screen would show it as EPS.
+        kind = one.kind if one.unit == _UNITS.get(one.kind, one.unit) else "other"
+        kept.append(
+            one.model_copy(
+                update={
+                    "kind": "other" if kind in taken else kind,
+                    # The model says it of income too. A negative net loss is better when higher.
+                    "lower_is_better": one.lower_is_better
+                    and kind == "other"
+                    and one.actual > 0
+                    and bool(_COST.search(one.name)),
+                    "estimate": found(one.estimate),
+                    "consensus": found(one.consensus),
+                    "year_ago": year_ago,
+                    "stated_growth": one.stated_growth
+                    if one.stated_growth is not None
+                    and any(place.prints(one.stated_growth) for place in pages.values())
+                    else None,
+                    "earlier": [earlier[key] for key in sorted(earlier)][-4:],
+                    "earlier_page": source if earlier else None,
+                }
+            )
+        )
+        if kind != "other":
+            taken.add(kind)
+    return kept[:6]
+
+
+def _segments(said: ResultSegments | None, pages: dict[int, Page]) -> ResultSegments | None:
+    page = pages.get(said.page) if said else None
+    if said is None or page is None:
+        return None
+    rows = [
+        one
+        if one.year_ago is None or page.prints(one.year_ago)
+        else one.model_copy(update={"year_ago": None})
+        for one in said.rows
+        if page.prints(one.actual) and _words(one.name) in page.words
+    ]
+    return said.model_copy(update={"rows": rows[:8]}) if len(rows) > 1 else None
+
+
+def _guidance(said: ResultGuidance, pages: dict[int, Page]) -> ResultGuidance | None:
+    page = pages.get(said.page)
+    if page is None or said.low > said.high or not _printed((said.low, said.high), page):
+        return None
+    if not page.guides_to((said.low, said.high)):
+        return None
+    update: dict[str, object] = {}
+    before = (said.previous_low, said.previous_high)
+    if None in before or not any(
+        _printed([one for one in before if one is not None], place) for place in pages.values()
+    ):
+        update |= {"previous_low": None, "previous_high": None}
+    elif said.previous_low == said.previous_high and said.low < said.high:
+        # `5% to 7% (vs. 6% in 2024)`: the actual figure of last year, no range.
+        update |= {"previous_low": None, "previous_high": None, "change": None}
+    estimate = said.our_estimate
+    if estimate is None or not _printed([estimate], pages.get(said.estimate_page or 0)):
+        update |= {"our_estimate": None, "estimate_page": None}
+    return said.model_copy(update=update)
+
+
+async def _supported[Said: (ResultReason, ResultOneOff, ResultWatch)](
+    said: Sequence[Said], pages: dict[int, Page]
+) -> list[Said]:
+    """The sentences whose quote is on the page, whose numbers the page prints, and that the
+    quote supports, by the check that a summary passes too."""
+    quoted = [
+        one
+        for one in said
+        if (page := pages.get(one.page))
+        and _words(one.quote).strip()
+        and _words(one.quote) in page.words
+        and page.holds_numbers_of(one.text)
+    ]
+    support = ports().models.support
+    scores = await asyncio.gather(*(support(one.text, [one.quote]) for one in quoted))
+    return [
+        one for one, score in zip(quoted, scores, strict=True) if score >= settings.support_pass
+    ]

@@ -41,6 +41,7 @@ from app.api import (
     health,
     my_list,
     reports,
+    results,
     session,
     speech,
     starters,
@@ -511,6 +512,7 @@ def create_app() -> FastAPI:
         coverage,
         my_list,
         brief,
+        results,
         speech,
     ):
         app.include_router(module.router)

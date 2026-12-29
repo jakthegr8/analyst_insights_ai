@@ -100,6 +100,8 @@ export function serviceDoubles() {
     listReports: NEVER,
     searchCompanies: NEVER,
     getCoverage: NEVER,
+    listResults: NEVER,
+    getResults: NEVER,
     getMyList: NEVER,
     putMyList: NEVER,
     sendFeedback: NEVER,

@@ -105,6 +105,7 @@ describe('The frame of the chat view', () => {
       'Ask',
       'Reports',
       'Coverage and ratings',
+      'Results',
       'AI agents and API',
     ]);
     expect(words(page.querySelector('[aria-current="page"]'))).toBe('Reports');
@@ -176,12 +177,14 @@ describe('The frame of the chat view', () => {
       'Ask',
       'Reports',
       'Coverage and ratings',
+      'Results',
       'AI agents and API',
     ]);
     expect(links.map((link) => link.getAttribute('title'))).toEqual([
       'Ask',
       'Reports',
       'Coverage and ratings',
+      'Results',
       'AI agents and API',
     ]);
     expect(words(part('new-conversation'))).toBe('New conversation');

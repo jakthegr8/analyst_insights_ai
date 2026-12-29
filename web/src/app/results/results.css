@@ -1,0 +1,288 @@
+/* What the two results screens have in common. */
+
+.field.short {
+  flex: 0 1 220px;
+}
+
+.download {
+  min-height: 40px;
+  margin-left: auto;
+  padding: 0 24px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.head > div:first-child {
+  flex: 1 1 480px;
+}
+
+.head p,
+.back {
+  margin: 0 0 6px;
+}
+
+.line {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: var(--aia-ink-strong);
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+}
+
+.pair > * {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.pair > .wide {
+  flex: 1.35 1 420px;
+}
+
+.lines {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li {
+  padding: 10px 0;
+  border-top: 1px solid var(--aia-card);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.filter {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--aia-line);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-paper);
+  color: var(--aia-ink);
+  font-size: 15px;
+}
+
+.filter:hover {
+  border-color: var(--aia-brand);
+}
+
+.filter[aria-pressed='true'] {
+  border-color: var(--aia-brand);
+  background: var(--aia-brand-tint);
+  color: var(--aia-ink-strong);
+  font-weight: 500;
+}
+
+table.results {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.results th,
+.results td {
+  padding: 9px 8px;
+  vertical-align: middle;
+}
+
+.results thead th {
+  background: var(--aia-band);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: bottom;
+}
+
+.results tbody th {
+  font-weight: 500;
+  color: var(--aia-ink-strong);
+}
+
+.results .number {
+  text-align: right;
+}
+
+.results td.number {
+  white-space: nowrap;
+}
+
+.results .reason {
+  width: 24%;
+}
+
+.under {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--aia-muted);
+}
+
+.date {
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--aia-muted);
+}
+
+.good {
+  color: var(--aia-good);
+  font-weight: 500;
+}
+
+.bad {
+  color: var(--aia-brand);
+  font-weight: 500;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--aia-card);
+  font-size: 12px;
+  line-height: 22px;
+  color: var(--aia-muted);
+  white-space: nowrap;
+}
+
+.citation:hover {
+  border-color: var(--aia-brand);
+}
+
+.citation.on {
+  border-color: var(--aia-brand);
+  background: var(--aia-brand);
+  color: var(--aia-paper);
+}
+
+.band {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+}
+
+.with-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+  align-items: flex-start;
+}
+
+.content {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.source {
+  flex: 1 1 260px;
+  box-sizing: border-box;
+  margin-bottom: 36px;
+  padding: 18px;
+  border: 1px solid var(--aia-line);
+}
+
+.source blockquote {
+  margin: 0 0 14px;
+  padding: 12px;
+  background: var(--aia-brand-tint);
+}
+
+/* Beside the figures, the source stays in view. */
+@media (min-width: 1201px) {
+  .source {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--aia-line);
+}
+
+.chart-name {
+  font-weight: 500;
+  color: var(--aia-ink-strong);
+}
+
+.chart-value {
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 500;
+  color: var(--aia-ink-strong);
+}
+
+.plot {
+  position: relative;
+  margin-top: auto;
+  padding: 8px 0 40px;
+}
+
+.plot svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+
+.plot polyline {
+  fill: none;
+  stroke: var(--aia-brand);
+  stroke-width: 2;
+}
+
+.plot circle {
+  fill: var(--aia-brand);
+  stroke: var(--aia-paper);
+  stroke-width: 1.5;
+}
+
+.quarters {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.quarters button {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  color: var(--aia-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.quarters button.on {
+  background: var(--aia-brand-tint);
+  color: var(--aia-ink-strong);
+  font-weight: 500;
+}

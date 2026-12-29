@@ -17,6 +17,7 @@ const BOTH_EXIST = [
   'core/shell/shell.component.ts',
   'core/shell/shell.component.html',
   'report/report.component.ts',
+  'results/results-detail.component.ts',
 ];
 
 /** The code files of the application, without the tests, as paths under `src/app`. */

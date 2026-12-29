@@ -1,0 +1,370 @@
+<ng-template #cite let-numbers>
+  @for (no of numbers; track no) {
+    <button
+      type="button"
+      class="citation"
+      data-testid="cite"
+      [class.on]="source?.no === no"
+      [attr.aria-label]="'Show source ' + no"
+      [attr.aria-pressed]="source?.no === no"
+      (click)="choose(no)"
+    >
+      {{ no }}
+    </button>
+  }
+</ng-template>
+
+<section data-screen="results-detail">
+  <p class="back">
+    <a
+      routerLink="/results"
+      [queryParams]="results ? { quarter: results.quarter } : {}"
+      data-testid="back"
+      >All companies{{ results ? ', ' + results.quarter_label : '' }}</a
+    >
+  </p>
+  @if (problem === 'not_available') {
+    <h1 class="title">Quarterly results</h1>
+    <p role="alert" data-testid="not-available">These results are not available.</p>
+  } @else if (problem) {
+    <h1 class="title">Quarterly results</h1>
+    <div role="alert" data-testid="load-failed">
+      <p>This could not be loaded.</p>
+      <button type="button" class="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (!results) {
+    <h1 class="title">Quarterly results</h1>
+    <p class="aia-wait" role="status">Loading…</p>
+  } @else {
+    <header class="panel head">
+      <div>
+        <h1 class="title" data-testid="headline">
+          {{ results.company_name }}{{ results.ticker ? ' (' + results.ticker + ')' : '' }},
+          {{ results.quarter_label }} results
+        </h1>
+        @if (results.summary) {
+          <p class="line" data-testid="summary">{{ results.summary }}</p>
+        }
+        <p>
+          From the report
+          <a [routerLink]="['/reports', results.document_id]">{{ results.title }}</a
+          >, {{ results.published_at | aiaUtc }}.
+        </p>
+        <p class="note">AI read these figures from the report. Open the source before you use one.</p>
+      </div>
+      @if (results.reports.length > 1) {
+        <div class="field short">
+          <label for="company-quarter">Quarter</label>
+          <select
+            id="company-quarter"
+            data-testid="company-quarter"
+            [ngModel]="results.document_id"
+            (ngModelChange)="openQuarter($event)"
+          >
+            @for (one of results.reports; track one.document_id) {
+              <option [ngValue]="one.document_id">{{ one.label }}</option>
+            }
+          </select>
+        </div>
+      }
+    </header>
+
+    <div class="with-source">
+      <div class="content">
+        <div class="pair">
+          @if (results.reasons.length) {
+            <section class="panel" aria-labelledby="why-heading" data-testid="why">
+              <h2 id="why-heading" class="heading">Why</h2>
+              <ol class="lines">
+                @for (reason of results.reasons; track $index) {
+                  <li data-testid="reason">
+                    <span
+                      aria-hidden="true"
+                      [class.good]="reason.effect === 'helped'"
+                      [class.bad]="reason.effect === 'hurt'"
+                      >{{ reason.effect === 'helped' ? '▲' : '▼' }}</span
+                    >
+                    <span class="visually-hidden">{{
+                      reason.effect === 'helped' ? 'Helped:' : 'Hurt:'
+                    }}</span>
+                    {{ reason.text }}
+                    <ng-container *ngTemplateOutlet="cite; context: { $implicit: [reason.source] }" />
+                    @if (reason.management) {
+                      <span class="tag">Management view</span>
+                    }
+                  </li>
+                }
+              </ol>
+            </section>
+          }
+          @if (results.changes.length) {
+            <section class="panel wide" aria-labelledby="changed-heading" data-testid="changed">
+              <h2 id="changed-heading" class="heading">What changed</h2>
+              <div class="table-frame" role="region" aria-label="What changed" tabindex="0">
+                <table class="results">
+                  <thead>
+                    <tr>
+                      <th scope="col">Item</th>
+                      <th scope="col" class="number">Before</th>
+                      <th scope="col" class="number">Now</th>
+                      <th scope="col">Change</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of results.changes; track $index) {
+                      <tr data-testid="change">
+                        <th scope="row">{{ row.name }}</th>
+                        <td class="number">{{ row.before ?? 'Not stated' }}</td>
+                        <td class="number">
+                          <strong>{{ row.now }}</strong>
+                        </td>
+                        <td>
+                          @if (row.change) {
+                            {{ row.change === 'raised' ? '▲' : row.change === 'lowered' ? '▼' : '' }}
+                            {{ changes[row.change] }}
+                          }
+                          <ng-container
+                            *ngTemplateOutlet="cite; context: { $implicit: row.sources }"
+                          />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+        </div>
+
+        <section class="panel" aria-labelledby="actual-heading" data-testid="figures">
+          <h2 id="actual-heading" class="heading">Actual against estimate</h2>
+          @if (!hasEstimate(results)) {
+            <p data-testid="no-estimate">
+              This report gives no estimate for the quarter, so no beat or miss is shown.
+            </p>
+          }
+          <div class="table-frame" role="region" aria-label="Actual against estimate" tabindex="0">
+            <table class="results">
+              <thead>
+                <tr>
+                  <th scope="col">Measure</th>
+                  <th scope="col" class="number">Actual</th>
+                  <th scope="col" class="number">Our estimate</th>
+                  <th scope="col" class="number">Consensus</th>
+                  <th scope="col" class="number">Year ago, and change</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of results.figures; track row.name) {
+                  <tr data-testid="figure">
+                    <th scope="row">
+                      {{ row.name }}
+                      <ng-container *ngTemplateOutlet="cite; context: { $implicit: [row.source] }" />
+                    </th>
+                    <td class="number">
+                      <strong>{{ row.actual }}</strong>
+                    </td>
+                    <td class="number"><aia-gap [value]="row.estimate" [base]="true" /></td>
+                    <td class="number"><aia-gap [value]="row.consensus" [base]="true" /></td>
+                    <td class="number">
+                      <aia-gap [value]="row.year_ago" [base]="true" [words]="false" />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="note">The application calculates each difference from the figures of the report.</p>
+          @for (item of results.one_offs; track $index) {
+            <p class="band" data-testid="one-off">
+              <strong>One-off item.</strong> {{ item.text }}
+              <ng-container *ngTemplateOutlet="cite; context: { $implicit: [item.source] }" />
+              {{ item.without ?? 'The report gives no amount per share.' }}
+            </p>
+          }
+          @for (item of results.conflicts; track $index) {
+            <p class="band" data-testid="conflict">
+              <strong>Two figures in one report.</strong> {{ item.text }}
+              <ng-container *ngTemplateOutlet="cite; context: { $implicit: [item.source] }" />
+              The text may use another basis, such as constant currency. Check it before you use one.
+            </p>
+          }
+        </section>
+
+        <div class="pair">
+          @if (results.segments; as parts) {
+            <section class="panel wide" aria-labelledby="segments-heading" data-testid="segments">
+              <h2 id="segments-heading" class="heading">
+                {{ parts.title }}
+                <ng-container *ngTemplateOutlet="cite; context: { $implicit: [parts.source] }" />
+              </h2>
+              <div class="table-frame" role="region" [attr.aria-label]="parts.title" tabindex="0">
+                <table class="results">
+                  <thead>
+                    <tr>
+                      <th scope="col">Part</th>
+                      <th scope="col" class="number">{{ parts.measure }}</th>
+                      <th scope="col" class="number">Year ago, and change</th>
+                      @if (parts.rows[0].share) {
+                        <th scope="col" class="number">Part of the growth</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of parts.rows; track row.name) {
+                      <tr>
+                        <th scope="row">{{ row.name }}</th>
+                        <td class="number">{{ row.actual }}</td>
+                        <td class="number">
+                          <aia-gap [value]="row.year_ago" [base]="true" [words]="false" />
+                        </td>
+                        @if (parts.rows[0].share) {
+                          <td class="number">
+                            <strong>{{ row.share }}</strong>
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+          @if (results.watch.length || results.general_risks.length) {
+            <section class="panel" aria-labelledby="watch-heading" data-testid="watch">
+              <h2 id="watch-heading" class="heading">What to watch next</h2>
+              <ul class="lines">
+                @for (item of results.watch; track $index) {
+                  <li>
+                    {{ item.text }}
+                    <ng-container *ngTemplateOutlet="cite; context: { $implicit: [item.source] }" />
+                    <span class="tag">{{ kinds[item.kind] }}</span>
+                  </li>
+                }
+              </ul>
+              @if (results.general_risks.length) {
+                <p class="note">General risks: {{ results.general_risks.join(', ') }}.</p>
+              }
+            </section>
+          }
+        </div>
+
+        @if (results.guidance.length) {
+          <section class="panel" aria-labelledby="guidance-heading" data-testid="guidance">
+            <h2 id="guidance-heading" class="heading">Our estimate against company guidance</h2>
+            <div class="table-frame" role="region" aria-label="Guidance" tabindex="0">
+              <table class="results">
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col" class="number">Our estimate</th>
+                    <th scope="col" class="number">Guidance</th>
+                    <th scope="col">Our estimate is</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of results.guidance; track $index) {
+                    <tr>
+                      <th scope="row">
+                        {{ row.name }}
+                        <ng-container *ngTemplateOutlet="cite; context: { $implicit: row.sources }" />
+                      </th>
+                      <td class="number">{{ row.estimate }}</td>
+                      <td class="number">{{ row.guidance }}</td>
+                      <td>{{ row.position }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+
+        @if (charts.length) {
+          <section class="panel" aria-labelledby="history-heading" data-testid="history">
+            <h2 id="history-heading" class="heading">The last quarters</h2>
+            <div class="charts">
+              @for (one of charts; track one.history.name) {
+                <div class="chart" data-testid="chart">
+                  <div class="chart-name">
+                    {{ one.history.name }}
+                    <ng-container
+                      *ngTemplateOutlet="cite; context: { $implicit: [one.history.source] }"
+                    />
+                  </div>
+                  <div class="chart-value" data-testid="chart-value">{{ valueAt(one) }}</div>
+                  <div class="note">{{ quarter }}</div>
+                  <div class="plot">
+                    <svg viewBox="0 0 200 80" aria-hidden="true">
+                      <polyline [attr.points]="one.line" />
+                      @for (dot of one.dots; track $index) {
+                        <circle r="4.5" [attr.cx]="dot.x" [attr.cy]="dot.y" />
+                      }
+                    </svg>
+                    <div class="quarters">
+                      @for (point of one.history.points; track point.quarter) {
+                        <button
+                          type="button"
+                          [class.on]="point.quarter === quarter"
+                          [attr.aria-label]="
+                            one.history.name + ', ' + point.quarter + ': ' + point.text
+                          "
+                          (click)="quarter = point.quarter"
+                          (mouseenter)="quarter = point.quarter"
+                          (focus)="quarter = point.quarter"
+                        >
+                          {{ point.quarter.slice(0, 2) }}<br />'{{ point.quarter.slice(-2) }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+            <p class="note">
+              Actual figures only. Point at a quarter to read it in every chart. Each chart has its
+              own scale, which does not start at zero.
+            </p>
+          </section>
+        }
+      </div>
+
+      @if (source; as shown) {
+        <aside class="source" aria-labelledby="source-heading" data-testid="results-source">
+          <h2 id="source-heading" class="heading">Source {{ shown.no }}</h2>
+          <div aria-live="polite">
+            <strong>{{ shown.title }}</strong>
+            <p class="note">Page {{ shown.page }}. {{ shown.published_at | aiaUtc }}</p>
+            @if (shown.quote) {
+              <blockquote data-testid="results-quote">{{ shown.quote }}</blockquote>
+            } @else {
+              <p>The figures are on this page of the report.</p>
+            }
+          </div>
+          <a
+            data-testid="open-source"
+            [routerLink]="['/reports', shown.document_id]"
+            [queryParams]="{ page: shown.page }"
+            [state]="{ highlight: shown.quote }"
+            >Open the report at this page</a
+          >
+        </aside>
+      }
+    </div>
+
+    <section class="panel" aria-labelledby="ask-heading" data-testid="results-ask">
+      <h2 id="ask-heading" class="heading">Ask about these results</h2>
+      <aia-asked-panel
+        placeholder="Ask a question about this report"
+        note="Question. Scope: this report"
+        [asked]="asked"
+        [(activeSource)]="activeSource"
+        (ask)="ask($event)"
+        (openSource)="openReport($event)"
+        (openReport)="openReport($event)"
+        (askAllReports)="askAllReports($event)"
+        (loadAgain)="loadAsked()"
+      ></aia-asked-panel>
+    </section>
+  }
+</section>

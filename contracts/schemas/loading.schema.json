@@ -301,6 +301,195 @@
         }
       ]
     },
+    "report_results": {
+      "description": "One row of facts/results.jsonl: what one report version states on the results of a quarter. A model proposes the values. Code keeps a value only when the page that it names prints it. A row without measures tells that the report was read and gave none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "version", "prompt_version"],
+      "properties": {
+        "document_id": { "type": "string" },
+        "version": { "type": "integer", "minimum": 1 },
+        "prompt_version": { "type": "string", "minLength": 1, "description": "The version of app/prompts/results.md that read the report." },
+        "quarter": { "type": ["integer", "null"], "minimum": 1, "maximum": 4 },
+        "fiscal_year": { "type": ["integer", "null"], "minimum": 1990, "maximum": 2100 },
+        "currency": { "type": ["string", "null"] },
+        "measures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "kind", "unit", "page", "actual"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "kind": { "enum": ["revenue", "eps", "other"] },
+              "unit": { "enum": ["amount", "per_share", "percent", "number"] },
+              "unit_label": { "type": ["string", "null"], "description": "The scale and the unit of an amount or a number, such as `$M`." },
+              "lower_is_better": { "type": "boolean" },
+              "page": { "type": "integer", "minimum": 1 },
+              "actual": { "type": "number" },
+              "estimate": { "type": ["number", "null"], "description": "What the authors of the report had expected for the quarter." },
+              "consensus": { "type": ["number", "null"] },
+              "year_ago": { "type": ["number", "null"] },
+              "stated_growth": { "type": ["number", "null"], "description": "The change on the year in percent, as the text states it." },
+              "earlier": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["quarter", "fiscal_year", "value"],
+                  "properties": {
+                    "quarter": { "type": "integer", "minimum": 1, "maximum": 4 },
+                    "fiscal_year": { "type": "integer", "minimum": 1990, "maximum": 2100 },
+                    "value": { "type": "number" }
+                  }
+                },
+                "description": "Published values of earlier quarters, the oldest first."
+              },
+              "earlier_page": { "type": ["integer", "null"], "minimum": 1 }
+            }
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "driver", "effect", "view", "page", "quote"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1 },
+              "driver": { "enum": ["demand", "prices", "costs", "currency", "weather", "credit", "deal", "operations", "other"] },
+              "effect": { "enum": ["helped", "hurt"] },
+              "view": { "enum": ["firm", "management"] },
+              "page": { "type": "integer", "minimum": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "one_offs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "page", "quote"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1 },
+              "eps_effect": { "type": ["number", "null"] },
+              "page": { "type": "integer", "minimum": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "segments": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["title", "measure", "unit", "page", "rows"],
+              "properties": {
+                "title": { "type": "string", "minLength": 1 },
+                "measure": { "type": "string", "minLength": 1 },
+                "unit": { "enum": ["amount", "per_share", "percent", "number"] },
+                "unit_label": { "type": ["string", "null"] },
+                "page": { "type": "integer", "minimum": 1 },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "actual"],
+                    "properties": { "name": {"type": "string", "minLength": 1}, "actual": {"type": "number"}, "year_ago": {"type": ["number", "null"]} }
+                  }
+                }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "guidance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "period", "unit", "page", "low", "high"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "period": { "type": "string", "minLength": 1 },
+              "unit": { "enum": ["amount", "per_share", "percent", "number"] },
+              "unit_label": { "type": ["string", "null"] },
+              "page": { "type": "integer", "minimum": 1 },
+              "low": { "type": "number" },
+              "high": { "type": "number" },
+              "previous_low": { "type": ["number", "null"] },
+              "previous_high": { "type": ["number", "null"] },
+              "change": { "enum": ["raised", "lowered", "held", "new", null] },
+              "our_estimate": { "type": ["number", "null"] },
+              "estimate_page": { "type": ["integer", "null"], "minimum": 1 }
+            }
+          }
+        },
+        "estimate_changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "period", "unit", "page", "before", "now"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "period": { "type": "string", "minLength": 1 },
+              "unit": { "enum": ["amount", "per_share", "percent", "number"] },
+              "unit_label": { "type": ["string", "null"] },
+              "page": { "type": "integer", "minimum": 1 },
+              "before": { "type": "number" },
+              "now": { "type": "number" }
+            }
+          }
+        },
+        "watch": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "kind", "page", "quote"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1 },
+              "kind": { "enum": ["event", "management", "risk"] },
+              "page": { "type": "integer", "minimum": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "general_risks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "page"],
+            "properties": { "text": {"type": "string", "minLength": 1}, "page": {"type": "integer", "minimum": 1} }
+          }
+        }
+      },
+      "examples": [
+        {
+          "document_id": "RPT000123",
+          "version": 1,
+          "prompt_version": "1",
+          "quarter": 2,
+          "fiscal_year": 2025,
+          "currency": "USD",
+          "measures": [{"name": "EPS", "kind": "eps", "unit": "per_share", "page": 2, "actual": 0.64, "estimate": 0.6, "year_ago": 0.55}],
+          "reasons": [
+            {
+              "text": "More grain traffic lifted revenue.",
+              "driver": "demand",
+              "effect": "helped",
+              "view": "firm",
+              "page": 2,
+              "quote": "Bulk freight led the recovery"
+            }
+          ]
+        }
+      ]
+    },
     "review_item": {
       "description": "One file per item: facts/review/<review_id>.json, written once with `overwrite=False`. Something a person must look at. The loader and the answer checks both write items, so there is no shared file to append to. In the first release an engineer reads the folder; no screen shows it.",
       "type": "object",
