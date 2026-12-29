@@ -18,6 +18,38 @@ _SENTENCE_END = re.compile(
 )
 
 
+_ASKS_CAUSE = re.compile(
+    r"\bwhy\b|\bwhat (?:has |have |had |is |are |was |were )?(?:caus|dr[io]v|led to|behind|explain)"
+    r"|\b(?:cause|reason)s? (?:of|for|behind|why)\b",
+    re.I,
+)
+# The reasons for a view are statements on a company, with no word of a cause.
+_ASKS_VIEW = re.compile(
+    r"\b(?:views?|stance|opinion|thesis|rat(?:e|es|ed|ing|ings)"
+    r"|targets?|recommend\w*|buy|hold|sell|neutral)\b",
+    re.I,
+)
+_GIVES_CAUSE = re.compile(
+    r"\b(?:because|since|due to|owing to|thanks to|amid|given|driv(?:e|es|en|ing|ers?)|drove"
+    r"|caus\w+|result(?:s|ed|ing)? (?:of|from|in)|as a result|lead(?:s|ing)? to|led (?:to|by)"
+    r"|attribut\w+|reflect\w*|reasons?|support\w*|help(?:s|ed)|hurts?|offset\w*|stem\w*"
+    r"|weigh\w*|based on|benefit\w*|boost\w*|pressur\w*|impact\w*|affect\w*|contribut\w*|explain\w*"
+    r"|justif\w*|underpin\w*|lift\w*|partly"
+    r"|(?:by|from|on|with) (?:higher|lower|strong\w*|weak\w*))\b",
+    re.I,
+)
+
+
+def asks_cause(question: str) -> bool:
+    """Whether a question asks why something happened, and not why a view is held."""
+    return bool(_ASKS_CAUSE.search(question)) and not _ASKS_VIEW.search(question)
+
+
+def gives_cause(sentence: str) -> bool:
+    """Whether a sentence has a word of a cause. Wide on purpose: when in doubt, it gives one."""
+    return bool(_GIVES_CAUSE.search(sentence))
+
+
 def plain(text: str) -> str:
     """The text with no markup and no link, on one line."""
     before = None

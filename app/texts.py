@@ -79,6 +79,8 @@ TEXTS: Final[dict[str, str]] = {
         "No report by {publisher} on {company} is in the research that you can read. The values "
         "below are those of our own coverage list."
     ),
+    "reply.no_cause": "No stated cause for this was found in the reports that were read.",
+    "reply.no_cause_in_report": "No stated cause for this was found in this report.",
     "reply.nothing_in_report": (
         "The report of {day} gave no sentence that can be shown for this question."
     ),

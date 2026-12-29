@@ -11,6 +11,7 @@ from app.answer.checks import Verdict, check_again, check_claim
 from app.answer.numbers import SLOT, with_column_names
 from app.answer.reader import Passage
 from app.answer.state import Answer, Declined, Finished, Labels, headings, section
+from app.answer.words import asks_cause, gives_cause
 from app.models.answer import Claim, Offer
 from app.models.records import ClaimResult
 from app.ports import ports
@@ -159,6 +160,11 @@ async def write(
             close = getattr(stream, "aclose", None)
             if close:
                 await close()
+    if a.released and task == "answer" and only is None and asks_cause(a.question):
+        # The writer makes up a cause that no passage states, and the checks remove it. Without a
+        # word on it, the figure alone reads as the answer.
+        if not any(gives_cause(b.text) for b in a.shown.blocks if b.kind == "sentence"):
+            await a.release("notice", texts.text(f"reply.no_cause{'_in_report' * in_report}"))
     if a.released or stopped:
         return True
     if not claims:

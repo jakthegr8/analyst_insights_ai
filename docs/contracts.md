@@ -249,6 +249,8 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `notice.older_evidence` | No report of the last 12 months that you can read covers this. The sources below are older. |
 | `reply.no_reason` | No report that you can read gives the reason for the current rating of {company}. |
 | `reply.no_report_by` | No report by {publisher} on {company} is in the research that you can read. The values below are those of our own coverage list. |
+| `reply.no_cause` | No stated cause for this was found in the reports that were read. |
+| `reply.no_cause_in_report` | No stated cause for this was found in this report. |
 | `reply.nothing_in_report` | The report of {day} gave no sentence that can be shown for this question. |
 | `reply.report_stopped` | The answer on the report of {day} stops here because a part of it did not pass the checks. |
 | `notice.passage_only` | The assistant cannot write an answer at the moment. These passages match the question. |

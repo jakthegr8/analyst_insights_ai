@@ -584,6 +584,45 @@ async def test_a_number_that_is_not_in_the_source(desk: Desk) -> None:
     assert result.shown.checks.sentences.removed == 1
 
 
+FELL = claim("Fuel costs fell 4%.", VOLUMES)
+MADE_UP = claim("The fall is due to 41% lower prices.", VOLUMES)
+NO_CAUSE = texts.text("reply.no_cause_in_report")
+
+
+@pytest.mark.parametrize(
+    ("question", "claims", "said"),
+    [
+        ("Why did fuel costs fall?", [FELL], True),
+        ("Why did fuel costs fall?", [FELL, MADE_UP], True),
+        ("What caused the fall of fuel costs?", [FELL], True),
+        ("Why did fuel costs fall?", [claim("Fuel costs fell due to demand.", VOLUMES)], False),
+        ("What are the fuel costs?", [FELL], False),
+        ("Why is the rating Neutral?", [FELL], False),
+    ],
+)
+async def test_a_cause_that_no_sentence_gives(
+    desk: Desk,
+    monkeypatch: pytest.MonkeyPatch,
+    question: str,
+    claims: list[Any],
+    said: bool,
+) -> None:
+    monkeypatch.setattr(settings, "support_pass", 0.0)  # the number check removes `MADE_UP`
+    desk.route(standalone_question=question)
+    desk.write(*claims)
+    result = await desk.ask(question, report="RPT000123")
+    assert result.sentences
+    assert (result.shown.blocks[-1].text == NO_CAUSE) is said
+
+
+async def test_a_cause_that_no_report_gives(desk: Desk) -> None:
+    question = "Why did weekly carloads of Sample Rail Co. (ZZRL) rise?"
+    desk.route(companies=[RAIL], standalone_question=question)
+    desk.write(FELL)
+    result = await desk.ask(question)
+    assert result.sentences and result.shown.blocks[-1].text == texts.text("reply.no_cause")
+
+
 async def test_a_canned_reply_makes_a_check_fail(desk: Desk) -> None:
     result = await desk.ask(MARGIN)
     assert result.outcome.claims and "number" in result.failed()

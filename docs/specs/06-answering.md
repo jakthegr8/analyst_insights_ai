@@ -655,6 +655,14 @@ block or the hit is not sent, the suggestion is dropped. The record lists the hi
   `passage_only`, as for a claim with a passage
 - **AND** a turn that has no passage declines with `service_problem`
 
+#### Scenario: A question asks for a cause and no sentence gives one
+
+- **WHEN** the question asks why something happened, and no released sentence has a word of a cause
+- **THEN** a notice after the sentences says that no stated cause was found: `reply.no_cause_in_report`
+  on one report, else `reply.no_cause`
+- **AND** a question on the reasons for a view, a rating or a target gets no such notice, and a sentence such
+  as "Costs fell due to lower fuel prices" gives a cause
+
 #### Scenario: Two sentences fail
 
 - **WHEN** a second claim of one turn is dropped
