@@ -151,8 +151,11 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     return documentId;
   }
 
-  /** Why the panel lists no source: a search that found too little, or no search at all. */
+  /** Why the panel lists no source: a list of reports, a search that found too little, or none. */
   noSources(turn: ShownTurn): string {
+    if (turn.blocks.some((block) => block.report_hit)) {
+      return 'The answer lists the reports themselves, so no source is listed.';
+    }
     return turn.checks?.evidence_gate
       ? 'The reports were searched. Too little evidence was found, so no source is listed.'
       : 'No report was read for this question.';

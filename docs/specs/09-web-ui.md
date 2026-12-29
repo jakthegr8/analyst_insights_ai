@@ -1691,6 +1691,11 @@ panel as it can scroll the thread.
   little evidence was found, so no source is listed." after a search, and else "No report was read
   for this question."
 
+#### Scenario: A list of reports in the chat view
+
+- **WHEN** the answer of a turn is a list of reports
+- **THEN** the panel says "The answer lists the reports themselves, so no source is listed."
+
 #### Scenario: A citation in the chat view
 
 - **WHEN** the user chooses a citation number of any turn

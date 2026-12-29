@@ -26,6 +26,7 @@ import {
   turn,
   TURN_ID,
 } from '../shared/answer/samples';
+import { HIT } from '../shared/report-viewer/sample-replies';
 import { ChatComponent } from './chat.component';
 
 const SECOND_ID = '1c7a2d2f-3b1b-4d68-8e69-2a7a4a1d3b22';
@@ -193,6 +194,20 @@ describe('ChatComponent', () => {
       'The reports were searched. Too little evidence was found, so no source is listed.',
     );
     expect(text('checks-summary')).toBe('Checks: evidence gate, not passed.');
+  });
+
+  it('A list of reports in the chat view: the panel does not say that too little was found', async () => {
+    await show([turn()]);
+    // The search for a sector sets the gate, and a list from the catalogue has none.
+    for (const evidence_gate of [checks.evidence_gate, null]) {
+      fixture.componentInstance.talk.turns = [
+        turn({ blocks: [HIT], sources: [], checks: { ...checks, evidence_gate } }),
+      ];
+      await settle();
+      expect(text('no-sources')).toBe(
+        'The answer lists the reports themselves, so no source is listed.',
+      );
+    }
   });
 
   it('A citation in the chat view: the panel opens for its turn, and the source has the focus', async () => {
