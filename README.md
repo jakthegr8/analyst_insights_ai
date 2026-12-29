@@ -19,8 +19,9 @@ ratings from the reports only.
 - Technical view, 23 minutes: the architecture, the Azure resources, how a report is loaded, how
   quarterly results are read, search, the answer checks, the web app, the tools for AI agents,
   measured performance, code quality, cost, security and tests.
-- Code walkthrough, 11 minutes: the code file by file, from a question to a checked answer, how a
-  report is loaded, and the tests. The code is that of commit `45533bd`.
+- Code walkthrough, 13 minutes: the code file by file, from a question to a checked answer, how
+  your own AI connects through MCP, how a report is loaded, and the tests. The code is that of
+  commit `368bbbf`.
 
 [![The first picture of the technical view: Analyst Insights AI](docs/demo-video.jpg)](https://github.com/jakthegr8/analyst_insights_ai/releases/tag/demo-video-1)
 
