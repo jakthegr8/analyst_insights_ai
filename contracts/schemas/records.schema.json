@@ -277,7 +277,7 @@
         "event_id": { "type": "string", "pattern": "^[0-9a-f\\-]{36}$" },
         "at": { "$ref": "input.schema.json#/$defs/date_time" },
         "by": { "description": "The name given with `--by`. Not verified.", "type": "string", "minLength": 1, "maxLength": 100 },
-        "action": { "enum": ["account_create", "account_lock", "account_unlock", "account_remove", "account_reset", "account_set_role", "turn_read"] },
+        "action": { "enum": ["account_create", "account_lock", "account_unlock", "account_remove", "account_reset", "account_set_role", "agent_token_create", "agent_token_revoke", "turn_read"] },
         "user_key": { "description": "The account that was changed, or the user of the turn that was read.", "type": "string" },
         "turn_id": { "description": "Set for turn_read.", "type": ["string", "null"] },
         "detail": { "description": "For account_create and account_set_role: `before` and `after`, each with the role, the side and the analyst key. Otherwise empty.", "type": "object" }

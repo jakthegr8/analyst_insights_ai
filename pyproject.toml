@@ -12,6 +12,7 @@ dependencies = [
     "azure-storage-blob>=12.31.1",
     "fastapi",
     "jsonschema>=4.26.0",
+    "mcp>=2.4.1",
     "openai>=3.76.1",
     "pydantic",
     "pydantic-settings",
@@ -23,7 +24,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2",
-    "mcp>=2.4.1",
     "mypy",
     "pytest",
     "pyyaml",

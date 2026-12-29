@@ -252,6 +252,35 @@ when the clock of the host is known to step.`
 - **THEN** a round of the watcher is 5 seconds
 - **AND** a request 7.5 seconds after the last read reads the accounts file
 
+### Requirement: The agent of a person signs in with a token
+
+`python -m app.cli.accounts agent-token <name> --by <name>` SHALL print a random token of 32 bytes
+once, for an active account. The tool SHALL store only its SHA-256, in
+`facts/identity/agent_tokens.json`. The token ends after 90 days (`agent_token_days`). An account
+has at most one token: a new one ends the earlier one. `agent-token-revoke` ends it, and so do
+`reset`, `lock` and `remove`. Each command writes its admin event first, which holds no token.
+
+The four tools at `/mcp` ([mcp.md](../mcp.md)) SHALL take the person from the header
+`Authorization: Bearer <token>`. The accounts and the tokens are read at each request, so a change
+holds at once. No route under `/api/` takes the token. A lock after failed sign-ins does not stop
+it: a stranger who types wrong passwords would stop the agent of that person.
+
+#### Scenario: A token is used
+
+- **WHEN** an agent calls a tool with the token of an active account
+- **THEN** the tool answers with the role of that account
+
+#### Scenario: A token is not in force
+
+- **WHEN** a request to `/mcp` has no token, or one that is unknown, replaced, revoked or too old
+- **THEN** the reply is 401 `not_signed_in` with the header `WWW-Authenticate: Bearer`
+
+#### Scenario: Another machine asks for a sample account
+
+- **WHEN** a request that does not meet conditions 1 to 4 and 6 of the development sign-in route
+  asks for `/mcp?as=p01`
+- **THEN** the reply is 401 `not_signed_in`
+
 ### Requirement: Every changing request carries the XSRF token
 
 The application SHALL set the cookie `XSRF-TOKEN`, readable by script, on every reply of
@@ -281,7 +310,7 @@ value SHALL also equal the token stored with the session.
 Every route SHALL reply 401 `not_signed_in` without a valid session, except `GET /healthz`
 (status `ok`, or `degraded` while the policy snapshot is stale: [01-input.md](01-input.md)),
 `POST /api/session`, the static files of the web front end, and `GET /dev/login`, which replies
-404 unless its own conditions hold. `GET /api/session` replies 401 without a session and still
+404 unless its own conditions hold. `/mcp` takes the token of an agent in place of a session. `GET /api/session` replies 401 without a session and still
 sets the XSRF cookie. With a session whose password change is due, a route replies 403, as the
 requirement above gives it.
 

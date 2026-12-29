@@ -1,6 +1,7 @@
 """The account tool of an administrator.
 
     uv run python -m app.cli.accounts create --by "Engineer A" p05 --role analyst --side sell
+    uv run python -m app.cli.accounts agent-token --by "Engineer A" p05
     uv run python -m app.cli.accounts list
 
 Rules: docs/specs/03-accounts-and-sessions.md. Every command but `list` needs
@@ -26,7 +27,10 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m app.cli.accounts", description="Accounts.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="show every account")
-    for name in ("create", "lock", "unlock", "remove", "reset", "set-role"):
+    for name in (
+        *("create", "lock", "unlock", "remove", "reset", "set-role"),
+        *("agent-token", "agent-token-revoke"),
+    ):
         command = commands.add_parser(name)
         command.add_argument("sign_in_name")
         command.add_argument("--by", required=True, help="the person who asked for the change")
@@ -49,6 +53,7 @@ async def _run(arguments: argparse.Namespace) -> None:
 
     by, name = arguments.by, arguments.sign_in_name
     password = None
+    token = None
     if command == "create":
         _, password = await accounts.create(
             by, name, arguments.role, arguments.side, arguments.analyst_key
@@ -57,6 +62,10 @@ async def _run(arguments: argparse.Namespace) -> None:
         await accounts.set_role(by, name, arguments.role, arguments.side, arguments.analyst_key)
     elif command == "reset":
         password = await accounts.reset(by, name)
+    elif command == "agent-token":
+        token = await accounts.create_agent_token(by, name)
+    elif command == "agent-token-revoke":
+        await accounts.revoke_agent_token(by, name)
     elif command == "lock":
         await accounts.lock(by, name)
     elif command == "unlock":
@@ -66,6 +75,8 @@ async def _run(arguments: argparse.Namespace) -> None:
     print(f"Done: {command} {name.lower()}")
     if password:
         print(f"Temporary password, shown once: {password}")
+    if token:
+        print(f"Agent token, shown once, ends {token[1]}: {token[0]}")
 
 
 def main(argv: list[str] | None = None) -> int:

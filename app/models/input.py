@@ -4,7 +4,17 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
-from app.models.base import CompanyKey, Date, DateTime, DocumentId, Model, ResearchArea, Role, Side
+from app.models.base import (
+    CompanyKey,
+    Date,
+    DateTime,
+    DocumentId,
+    Model,
+    ResearchArea,
+    Role,
+    Sha256,
+    Side,
+)
 
 
 class Company(Model):
@@ -79,6 +89,18 @@ class AccountsFile(Model):
     """`facts/identity/accounts.json`."""
 
     accounts: list[Account]
+
+
+class AgentToken(Model):
+    user_key: str = Field(pattern=r"^u_[a-z0-9]{8,32}$")
+    token_hash: Sha256
+    expires_at: DateTime
+
+
+class AgentTokensFile(Model):
+    """`facts/identity/agent_tokens.json`."""
+
+    tokens: list[AgentToken]
 
 
 class PublishingRecord(Model):

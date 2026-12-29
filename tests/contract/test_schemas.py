@@ -23,6 +23,7 @@ MODELS: dict[str, dict[str, type[Model] | None]] = {
         "entitlement_row": input.EntitlementRow,
         "rating": input.Rating,
         "account": input.Account,
+        "agent_token": input.AgentToken,
         "publishing_record": input.PublishingRecord,
         "starter_template": input.StarterTemplate,
         "estimate_row": input.EstimateRow,

@@ -187,6 +187,8 @@ class AdminEvent(Model):
         "account_remove",
         "account_reset",
         "account_set_role",
+        "agent_token_create",
+        "agent_token_revoke",
         "turn_read",
     ]
     user_key: str

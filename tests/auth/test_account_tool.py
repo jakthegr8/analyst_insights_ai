@@ -1,5 +1,7 @@
 """The account tool and its admin events (docs/specs/03-accounts-and-sessions.md)."""
 
+import asyncio
+import json
 import re
 from collections.abc import Callable
 from typing import Any
@@ -7,7 +9,9 @@ from typing import Any
 import pytest
 from argon2 import PasswordHasher
 
+from app.auth import accounts
 from app.cli.accounts import main
+from app.settings import settings
 from tests.auth.conftest import Browser, Store
 from tests.conftest import TestClock
 from tests.contract.schemas import check
@@ -226,4 +230,59 @@ def test_list_shows_no_hash_and_writes_nothing(
     assert main(["list"]) == 0
     output = capsys.readouterr().out
     assert "sign_in_name=p01" in output and "argon2" not in output
+    assert p01.files == before
+
+
+# --- The tokens of agents ---------------------------------------------------------------
+
+
+def _agent_token(output: str) -> str:
+    found = re.findall(r"^Agent token, shown once, ends \S+: (\S+)$", output, re.M)
+    assert len(found) == 1
+    return str(found[0])
+
+
+def _person(token: str) -> str | None:
+    account = asyncio.run(accounts.by_agent_token(token))
+    return account.sign_in_name if account else None
+
+
+def test_an_agent_token_is_created(p01: Store, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["agent-token", "P01", *BY]) == 0
+    token = _agent_token(capsys.readouterr().out)
+    assert _person(token) == "p01"
+    (row,) = json.loads(p01.files["facts", accounts.AGENT_TOKENS_PATH])["tokens"]
+    check("input", "agent_token", row)
+    ((_, event),) = p01.events()
+    check("records", "admin_event", event)
+    assert event["action"] == "agent_token_create"
+    assert not any(token.encode() in data for data in p01.files.values())
+
+
+def test_an_agent_token_ends(
+    p01: Store, capsys: pytest.CaptureFixture[str], clock: TestClock
+) -> None:
+    assert main(["agent-token", "p01", *BY]) == 0
+    token = _agent_token(capsys.readouterr().out)
+    clock.advance(days=settings.agent_token_days, seconds=-1)
+    assert _person(token) == "p01"
+    clock.advance(seconds=1)
+    assert _person(token) is None
+
+
+@pytest.mark.parametrize("command", ["agent-token-revoke", "reset", "lock", "remove"])
+def test_a_change_that_ends_an_agent_token(
+    p01: Store, capsys: pytest.CaptureFixture[str], command: str
+) -> None:
+    assert main(["agent-token", "p01", *BY]) == 0
+    token = _agent_token(capsys.readouterr().out)
+    assert main([command, "p01", *BY]) == 0
+    assert _person(token) is None
+
+
+def test_no_agent_token_for_an_account_that_is_not_active(p01: Store) -> None:
+    assert main(["lock", "p01", *BY]) == 0
+    before = dict(p01.files)
+    assert main(["agent-token", "p01", *BY]) == 1
+    assert main(["agent-token", "nobody", *BY]) == 1
     assert p01.files == before

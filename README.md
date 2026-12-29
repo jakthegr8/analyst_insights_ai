@@ -66,20 +66,12 @@ reload, and passes API calls to the application on port 8000.
 Two pages for people, to open in a browser: `docs/user-guide.html` explains each screen, and
 `docs/manual-test-cases.html` holds the test cases to do by hand. It keeps the results of the tester.
 
-## Tools for AI agents (local testing only)
+## Use it from another program
 
-    MCP=1 ./run_fakes.sh
-
-This also serves four read-only tools over MCP at http://127.0.0.1:8000/mcp?as=p01:
-`find_company`, `list_reports`, `get_report_summary` and `ask_research`. `as` names the sample
-account whose role applies. Connect Claude Code to it with:
-
-    claude mcp add --transport http analyst-insights "http://127.0.0.1:8000/mcp?as=p01"
-
-The address answers only on this machine and only for sample accounts. The deployed application
-does not have it. No reply says that a company is restricted. Of the words of a report, only its
-stored summary is given. The code is `app/mcp_server.py`. Before it can serve real data it needs a
-sign-in for each person (OAuth) and the approval of compliance.
+- An AI agent: four read-only tools over MCP at `/mcp`, with a token for each person. Guide, with
+  the set-up of each client: `docs/mcp.md`. On the sample data:
+  `claude mcp add --transport http analyst-insights "http://127.0.0.1:8000/mcp?as=p01"`.
+- A script: the HTTP API of the web application. Guide: `docs/api.md`.
 
 ## Deploy to Azure
 

@@ -1,37 +1,35 @@
-"""The application with four read-only tools for AI agents, over MCP. For local testing only.
-
-Run: `MCP=1 ./run_fakes.sh`, then connect a client to http://127.0.0.1:8000/mcp?as=p01.
-`app/main.py` does not import this module, and the library `mcp` is a development dependency:
-the deployed application has no such address.
+"""Four read-only tools for AI agents, over MCP, at `/mcp`. Guide: docs/mcp.md.
 
 The tools call the same lookups and the same turns as the web application, with the role of the
-signed-in person. Two rules are stricter, because the text leaves the application:
+person whose token the agent sends (`python -m app.cli.accounts agent-token`). On a developer's
+machine `/mcp?as=p01` takes a sample account with no token, by the rules of `dev_login`.
+
+Two rules are stricter than in the web application, because the text leaves it:
 
 - No reply says that a company is restricted. It reads as if nothing was found.
 - No reply holds the passages or the quotes that an answer cites. A report gives its stored summary.
 
-shortcut: the person is a sample account that the address names. Take the person from an OAuth
-token, checked against the identity service of the firm, before this runs on a real store.
+shortcut: a client that signs in only with OAuth cannot connect. Take the person from a token of
+the identity service of the firm when one is there.
 """
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import date
 from typing import Annotated, Literal
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
-from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app import main, texts
+from app import texts
 from app.answer.templates import left_out
 from app.api.dev_login import sample_account
+from app.auth import accounts
 from app.auth.guards import user_of
 from app.facts import lookups
 from app.facts.companies import names_restricted
@@ -42,7 +40,6 @@ from app.policy.snapshot import current_snapshot
 from app.turns import limits, runner
 
 PATH = "/mcp"
-_MAX_BODY_BYTES = 64 * 1024  # as `app/main.py`: the largest valid body is a question
 _READ_ONLY = ToolAnnotations(
     read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
 )
@@ -102,7 +99,11 @@ def _user(ctx: Context) -> User:
 
 
 def _link(ctx: Context, document_id: str) -> str:
-    return f"{_request(ctx).base_url}#/reports/{document_id}"
+    request = _request(ctx)
+    base = request.base_url
+    if request.headers.get("x-forwarded-proto") == "https":  # the platform ends the encryption
+        base = base.replace(scheme="https")
+    return f"{base}#/reports/{document_id}"
 
 
 def _declined(text: str) -> ResearchAnswer:
@@ -224,44 +225,39 @@ async def ask_research(
     return _answer(ctx, runner.shown_now(turn))
 
 
-def create_app() -> Starlette:
-    """The web application, with the tools at `PATH`."""
-    server = MCPServer("Analyst Insights AI", instructions=_INSTRUCTIONS)
-    for tool in (find_company, list_reports, get_report_summary, ask_research):
-        server.tool(annotations=_READ_ONLY)(tool)
-    tools = server.streamable_http_app(
-        streamable_http_path=PATH, stateless_http=True, max_request_body_size=_MAX_BODY_BYTES
-    )
-    site = main.create_app()
+class Tools:
+    """The application at `PATH`: finds the person, then passes the request to the tools.
 
-    @asynccontextmanager
-    async def lifespan(_: Starlette) -> AsyncIterator[None]:
-        async with site.router.lifespan_context(site), server.session_manager.run():
-            yield
+    `server.session_manager.run()` must be entered while requests come (`app/main.py`).
+    """
 
-    app = Starlette(lifespan=lifespan)
-    app.mount("/", _Gate(tools, site))
-    return app
+    path = PATH
 
-
-class _Gate:
-    """Sends `PATH` to the tools for a sample account on this machine, all else to the site."""
-
-    def __init__(self, tools: ASGIApp, site: ASGIApp) -> None:
-        self.tools = tools
-        self.site = site
+    def __init__(self) -> None:
+        self.server = MCPServer("Analyst Insights AI", instructions=_INSTRUCTIONS)
+        for tool in (find_company, list_reports, get_report_summary, ask_research):
+            self.server.tool(annotations=_READ_ONLY)(tool)
+        self.app: ASGIApp = self.server.streamable_http_app(
+            streamable_http_path=PATH,
+            stateless_http=True,
+            # That check refuses every host name but localhost. It guards a server that asks for
+            # no token, and `sample_account` checks the host of the one case with no token.
+            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+        )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["path"] != PATH:
-            await self.site(scope, receive, send)
-            return
+        scope["route"] = self  # the `request` line of the log takes `path` from here
         request = Request(scope)
-        account = await sample_account(request, request.query_params.get("as", ""))
+        kind, _, token = request.headers.get("authorization", "").partition(" ")
+        if kind.lower() == "bearer" and token:
+            account = await accounts.by_agent_token(token.strip())
+        else:
+            account = await sample_account(request, request.query_params.get("as", ""))
         if account is None:
-            await JSONResponse({"error": "not_found"}, status_code=404)(scope, receive, send)
+            error = {"code": "not_signed_in", "message": texts.ERROR_MESSAGES["not_signed_in"]}
+            headers = {"WWW-Authenticate": "Bearer"}
+            await JSONResponse({"error": error}, 401, headers)(scope, receive, send)
             return
         request.state.user = await user_of(account)
-        await self.tools(scope, receive, send)
-
-
-app = create_app()
+        request.state.user_key = account.user_key  # for the `request` line of the log
+        await self.app(scope, receive, send)

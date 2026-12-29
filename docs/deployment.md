@@ -173,6 +173,9 @@ Then:
   uv run python -m app.cli.accounts create --by "Engineer A" p05 --role analyst --side sell
   ```
 
+- **Agents.** The tools for AI agents at `/mcp` answer nobody until an account has a token:
+  [mcp.md](mcp.md), section 1.
+
 - **Reports.** Load the reports ([specs/04-loading.md](specs/04-loading.md)):
 
   ```bash

@@ -186,6 +186,7 @@ class Settings(BaseSettings):
     sign_in_tries_per_minute_per_address: int = 10
     password_checks_at_once: int = 2
     password_min_chars: int = 12
+    agent_token_days: int = 90
 
     # --- Limits, cost and records ------------------------------------------
     turns_per_minute: int = 10

@@ -178,6 +178,24 @@
         }
       ]
     },
+    "agent_token": {
+      "description": "One entry of facts/identity/agent_tokens.json, which is a JSON object with one field `tokens` (an array). The token with which the AI agent of one person calls the tools at /mcp. Only the account command-line tool writes this file. An account has at most one token.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user_key", "token_hash", "expires_at"],
+      "properties": {
+        "user_key": { "type": "string", "pattern": "^u_[a-z0-9]{8,32}$" },
+        "token_hash": { "description": "The SHA-256 of the token. The token itself is stored nowhere.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "expires_at": { "$ref": "#/$defs/date_time" }
+      },
+      "examples": [
+        {
+          "user_key": "u_3f9a2c7d1b",
+          "token_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          "expires_at": "2025-12-01T09:00:00Z"
+        }
+      ]
+    },
     "publishing_record": {
       "description": "One row of raw/metadata/publishing.jsonl: what the publishing system knows about one report. When a row exists, the loader trusts it before the PDF and the web page.",
       "type": "object",

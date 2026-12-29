@@ -74,6 +74,7 @@ dependencies = [
     { name = "azure-storage-blob" },
     { name = "fastapi" },
     { name = "jsonschema" },
+    { name = "mcp" },
     { name = "openai" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -85,7 +86,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "httpx2" },
-    { name = "mcp" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pyyaml" },
@@ -104,6 +104,7 @@ requires-dist = [
     { name = "azure-storage-blob", specifier = ">=12.31.1" },
     { name = "fastapi" },
     { name = "jsonschema", specifier = ">=4.26.0" },
+    { name = "mcp", specifier = ">=2.4.1" },
     { name = "openai", specifier = ">=3.76.1" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -115,7 +116,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx2" },
-    { name = "mcp", specifier = ">=2.4.1" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pyyaml" },

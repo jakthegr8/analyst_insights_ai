@@ -21,9 +21,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app import __version__, clock, prompts, texts, warm
+from app import __version__, clock, mcp_server, prompts, texts, warm
 from app.adapters.fake_files import MemoryFileStore
 from app.adapters.fake_models import FakeModels
 from app.adapters.fake_parser import FakeParser
@@ -455,7 +456,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         await close_adapters(ports)  # a start that fails leaves no client open
         raise
     try:
-        yield
+        async with app.state.tools.server.session_manager.run():
+            yield
     finally:
         await warm.shutdown()
         await runner.wait_for_all()  # every turn gets its record
@@ -512,6 +514,9 @@ def create_app() -> FastAPI:
         speech,
     ):
         app.include_router(module.router)
+    # One for each application: its session manager runs only once.
+    app.state.tools = mcp_server.Tools()
+    app.router.routes.append(Route(mcp_server.PATH, app.state.tools, methods=None))
     # Last: the build of the front end answers every path that no route has.
     if settings.web_dist.is_dir():
         # Python reads the type of a file from the tables of the host, and the host in Azure has

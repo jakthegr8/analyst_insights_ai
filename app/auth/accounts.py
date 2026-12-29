@@ -1,10 +1,11 @@
-"""Accounts and passwords: the only writer of `facts/identity/accounts.json`.
+"""Accounts, passwords and the tokens of agents: the only writer of `facts/identity/`.
 
 Rules: docs/specs/03-accounts-and-sessions.md. The sign-in, the password change
 and the account tool (`app/cli/accounts.py`) all call this module.
 """
 
 import asyncio
+import hashlib
 import json
 import secrets
 import string
@@ -21,7 +22,7 @@ from pydantic import ValidationError
 from app import clock
 from app.log import log
 from app.models.base import Role, Side
-from app.models.input import Account, AccountsFile
+from app.models.input import Account, AccountsFile, AgentToken, AgentTokensFile
 from app.models.records import AdminEvent
 from app.policy.lists import LIST_FILES, read_list
 from app.ports import ports
@@ -29,6 +30,7 @@ from app.settings import settings
 from contracts.ports import FileMissing, PortError
 
 ACCOUNTS_PATH = "identity/accounts.json"  # in the area `facts`
+AGENT_TOKENS_PATH = "identity/agent_tokens.json"  # in the area `facts`
 TEMPORARY_PASSWORD_CHARS = 20
 
 CheckResult = Literal["ok", "sign_in_failed", "locked"]
@@ -39,6 +41,8 @@ AccountAction = Literal[
     "account_remove",
     "account_reset",
     "account_set_role",
+    "agent_token_create",
+    "agent_token_revoke",
 ]
 
 _hasher = PasswordHasher()
@@ -306,6 +310,9 @@ async def reset(by: str, sign_in_name: str) -> str:
         "locked_until": None,
     }
     await _change(by, "account_reset", sign_in_name, values)
+    account = await by_name(sign_in_name)
+    assert account is not None  # it was changed above
+    await _put_agent_token(account.user_key, None)  # whoever held the old password may hold it
     return password
 
 
@@ -321,3 +328,65 @@ async def set_role(
         {"role": role, "side": side, "analyst_key": analyst_key},
         lambda before, after: {"before": _access(before), "after": _access(after)},
     )
+
+
+# --- The tokens of agents --------------------------------------------------------
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+async def _agent_tokens() -> list[AgentToken]:
+    try:
+        content = await ports().files.get("facts", AGENT_TOKENS_PATH)
+    except FileMissing:
+        return []
+    return AgentTokensFile.model_validate_json(content).tokens
+
+
+async def _put_agent_token(user_key: str, new: AgentToken | None) -> None:
+    """Replace the token of the account. None: the account has none afterwards."""
+    async with _write_lock:
+        held = await _agent_tokens()
+        tokens = [token for token in held if token.user_key != user_key]
+        if new is None and len(tokens) == len(held):
+            return
+        content = AgentTokensFile(tokens=tokens + ([new] if new else [])).as_json()
+        data = json.dumps(content, indent=2).encode()
+        await ports().files.put("facts", AGENT_TOKENS_PATH, data, overwrite=True)
+
+
+async def create_agent_token(by: str, sign_in_name: str) -> tuple[str, str]:
+    """A new token for the agent of this person, and when it ends. The earlier one ends now."""
+    account = await by_name(sign_in_name)
+    if account is None or account.status != "active":
+        raise AccountError(f"No active account has the sign-in name {sign_in_name.lower()}.")
+    token = secrets.token_urlsafe(32)
+    ends = clock.to_text(clock.now() + timedelta(days=settings.agent_token_days))
+    new = AgentToken(user_key=account.user_key, token_hash=_token_hash(token), expires_at=ends)
+    await _save_admin_event(by, "agent_token_create", account.user_key, {"expires_at": ends})
+    await _put_agent_token(account.user_key, new)
+    return token, ends
+
+
+async def revoke_agent_token(by: str, sign_in_name: str) -> None:
+    account = await by_name(sign_in_name)
+    if account is None:
+        raise AccountError(f"No account has the sign-in name {sign_in_name.lower()}.")
+    await _save_admin_event(by, "agent_token_revoke", account.user_key, {})
+    await _put_agent_token(account.user_key, None)
+
+
+async def by_agent_token(token: str) -> Account | None:
+    """The active account of this token. Both files are read at each call: a change holds at once.
+
+    A lock after failed sign-ins does not count here: a stranger who types wrong passwords would
+    stop the agent of that person.
+    """
+    given = _token_hash(token)
+    held = next((row for row in await _agent_tokens() if row.token_hash == given), None)
+    if held is None or clock.now() >= clock.from_text(held.expires_at):
+        return None
+    account = await by_key(held.user_key)
+    return account if account and account.status == "active" else None

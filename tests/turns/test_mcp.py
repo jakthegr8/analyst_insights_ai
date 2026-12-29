@@ -8,9 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main
-from app import mcp_server, texts
+from app import texts
 from app.answer.templates import left_out
 from app.api.dev_login import HOSTING_VARIABLES
+from app.auth import accounts
 from app.models.answer import Source, Turn
 from app.ports import Ports, set_ports
 from app.settings import settings
@@ -47,7 +48,7 @@ def agent(loaded: Any, ports: Ports, monkeypatch: pytest.MonkeyPatch) -> Iterato
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(app.main, "build_ports", lambda: ports)
     monkeypatch.setattr(app.main, "configure", lambda *_: None)
-    application = mcp_server.create_app()
+    application = app.main.create_app()
     with Agent(application, "http://127.0.0.1:8000", client=("127.0.0.1", 50000)) as client:
         yield client
     set_ports(ports)
@@ -81,7 +82,7 @@ def test_the_site_still_answers(agent: Agent) -> None:
 
 @pytest.mark.parametrize("person", ["", "nobody"])
 def test_no_sample_account_no_tools(agent: Agent, person: str) -> None:
-    assert agent.rpc("tools/list", person).status_code == 404
+    assert agent.rpc("tools/list", person).status_code == 401
 
 
 def test_a_request_of_another_machine_is_refused(
@@ -89,14 +90,66 @@ def test_a_request_of_another_machine_is_refused(
 ) -> None:
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     for header in ({"X-Forwarded-For": "127.0.0.1"}, {"Host": "app.invalid"}):
-        assert agent.post("/mcp?as=p01", json=body, headers=header).status_code == 404
+        assert agent.post("/mcp?as=p01", json=body, headers=header).status_code == 401
     monkeypatch.setenv(HOSTING_VARIABLES[0], "x")
-    assert agent.rpc("tools/list").status_code == 404
+    reply = agent.rpc("tools/list")
+    assert reply.status_code == 401
+    assert reply.headers["WWW-Authenticate"] == "Bearer"
+    assert reply.json()["error"]["code"] == "not_signed_in"
 
 
-def test_the_deployed_application_has_no_tools(agent: Agent) -> None:
-    routes = {getattr(route, "path", None) for route in app.main.create_app().routes}
-    assert mcp_server.PATH not in routes
+HOSTED = "https://app.invalid"
+
+
+def _hosted(agent: Agent, token: str, tool: str = "list_reports", **arguments: Any) -> Any:
+    """A call as the platform passes it on: another host, and headers of a proxy."""
+    params = {"name": tool, "arguments": arguments}
+    return agent.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params},
+        headers={
+            "Accept": "application/json, text/event-stream",
+            "Authorization": f"Bearer {token}",
+            "Host": "app.invalid",
+            "X-Forwarded-For": "203.0.113.7",
+            "X-Forwarded-Proto": "https",
+        },
+    )
+
+
+def _token(agent: Agent, person: str) -> str:
+    assert agent.portal
+    return agent.portal.call(accounts.create_agent_token, "Engineer A", person)[0]
+
+
+def test_a_token_opens_the_tools_with_the_role_of_its_person(
+    agent: Agent, log_lines: list[dict[str, Any]]
+) -> None:
+    reply = _hosted(agent, _token(agent, "p04"))
+    line = next(line for line in log_lines if line["event"] == "request")
+    assert (line["route"], line["user_key"]) == ("/mcp", "u_sample0p04")
+    assert reply.status_code == 200
+    assert "RPT000123" in reply.text and "RPT000601" not in reply.text  # equity research only
+    report = _hosted(agent, _token(agent, "p04"), "get_report_summary", document_id="RPT000123")
+    assert f"{HOSTED}/#/reports/RPT000123" in report.text
+
+
+def test_a_token_that_is_not_in_force_is_refused(agent: Agent) -> None:
+    first = _token(agent, "p01")
+    second = _token(agent, "p01")
+    assert _hosted(agent, first).status_code == 401  # a new token ends the earlier one
+    assert _hosted(agent, second).status_code == 200
+    for other in ("unknown", ""):
+        assert _hosted(agent, other).status_code == 401
+    assert agent.portal
+    agent.portal.call(accounts.revoke_agent_token, "Engineer A", "p01")
+    assert _hosted(agent, second).status_code == 401
+
+
+def test_a_wrong_token_does_not_fall_back_on_the_sample_account(agent: Agent) -> None:
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    reply = agent.post("/mcp?as=p01", json=body, headers={"Authorization": "Bearer unknown"})
+    assert reply.status_code == 401
 
 
 def test_the_role_decides_what_is_listed(agent: Agent) -> None:
