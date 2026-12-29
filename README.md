@@ -12,10 +12,11 @@ December. Its answer times are from 26 to 28 December. The results of the golden
 older: 24 to 26 December. The questions on ratings ran with a coverage list; they did not run with
 ratings from the reports only.
 
-- Business view, 16 minutes: the problem, the app in use, eight workflows, why an answer can
-  be trusted, and the status. The app demo in it was recorded on 29 December and runs on public
-  research reports. The repository holds invented sample data only.
-- Technical view, 22 minutes: the architecture, the Azure resources, how a report is loaded, how
+- Business view, 17 minutes: the problem, the app in use, eight workflows, how your own AI
+  connects through MCP, why an answer can be trusted, and the status. The app demo in it was
+  recorded on 29 December and runs on public research reports. The repository holds invented sample
+  data only.
+- Technical view, 23 minutes: the architecture, the Azure resources, how a report is loaded, how
   quarterly results are read, search, the answer checks, the web app, the tools for AI agents,
   measured performance, code quality, cost, security and tests.
 - Code walkthrough, 11 minutes: the code file by file, from a question to a checked answer, how a
