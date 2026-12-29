@@ -243,6 +243,11 @@ and asks the last question again for that company. A first question SHALL NOT ge
 on 212 real questions on 2026-12-27, each other text around a first question made the model sort
 some of them otherwise, also a text that only left out two fields that no code reads.
 
+The sectors and industries of the prompt SHALL be those of the coverage list, for a role that reads
+equity, and those that the report row, the company list and the coverage list give for the reports
+that the user can list. So the prompt has them also when no coverage list is loaded. "Not classified"
+is no such name, and a name that only restricted companies have SHALL NOT be in the prompt.
+
 #### Scenario: A mention matches two companies
 
 - **WHEN** a name in the question matches two company keys
@@ -1655,14 +1660,21 @@ not the words of the question.
 | What the report row, the company list and the coverage list give for the report and its companies | On the list |
 |---|---|
 | A sector or an industry that the question names | Yes |
-| Only other sectors or industries of the coverage list | No, when the coverage list has every name of `sectors`. Else as below |
-| None that the coverage list has, such as "Not classified" | When one hybrid query on the key points and summaries finds the report with a score of 2.0 or more. Its hit then has the snippet and the page |
+| Only other sectors or industries | No, when the prompt of the router has every name of `sectors`. Else as below |
+| None, or only "Not classified" | When one hybrid query on the key points and summaries finds the report with a score of 2.0 or more. Its hit then has the snippet and the page |
 
 #### Scenario: The reports of a sector
 
 - **WHEN** a user asks "is there a recent report in the energy sector?"
 - **THEN** the list holds no report that the lists give for another sector, also when it is newer
 - **AND** with no such report, the turn declines with `no_evidence` and lists no other report
+
+#### Scenario: The reports of a sector with no coverage list
+
+- **WHEN** no coverage list is loaded, and a user asks "show me the latest energy reports", as the
+  first question or after other turns
+- **THEN** the router gets the sectors that the reports carry
+- **AND** the list holds the reports of that sector, newest first, and the source line names it
 
 ### Requirement: A multi-step question follows a typed plan
 

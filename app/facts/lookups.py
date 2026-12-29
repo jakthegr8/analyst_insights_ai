@@ -628,12 +628,17 @@ async def coverage_rows(
     )
 
 
+def _groups(names: Iterable[str | None]) -> set[str]:
+    """The names of sectors and industries. The company list has "Not classified" for none."""
+    return {name for name in names if name and name.casefold() != "not classified"}
+
+
 def coverage_groups(snapshot: Snapshot) -> list[str]:
     """The sectors and the industries of the coverage list, without its restricted companies."""
     restricted = snapshot.restricted_keys()
     rows = [row for row in current_lists().coverage if row.company_key not in restricted]
     companies = [company for row in rows if (company := company_of(row.company_key))]
-    return _a_to_z([*(one.sector for one in companies), *(row.industry for row in rows)])
+    return _a_to_z(_groups([*(one.sector for one in companies), *(row.industry for row in rows)]))
 
 
 def _in_groups(row: CoverageRow, groups: Collection[str]) -> bool:
@@ -775,7 +780,7 @@ def _industry(row: CatalogDocument, industries: dict[str, str]) -> str | None:
 
 def report_groups(rows: Iterable[CatalogDocument]) -> dict[str, set[str]]:
     """For each report the sectors and the industries that its own row and the lists give for it
-    and for its companies, in lower case. An empty set: nothing says what it is on."""
+    and for its companies. An empty set: nothing says what it is on."""
     industries = _industries()
     groups = {}
     for row in rows:
@@ -784,8 +789,16 @@ def report_groups(rows: Iterable[CatalogDocument]) -> dict[str, set[str]]:
             names.append(industries.get(key))
             if company := company_of(key):
                 names.append(company.sector)
-        groups[row.document_id] = {name.casefold() for name in names if name}
+        groups[row.document_id] = _groups(names)
     return groups
+
+
+def sector_names(snapshot: Snapshot, role: Role) -> list[str]:
+    """The sectors and the industries that a question on the reports can name: those of the
+    coverage list, for a role that reads equity, and those of the reports that the role can list.
+    So none that only restricted companies have."""
+    names = {*coverage_groups(snapshot)} if reads_equity(snapshot, role) else set()
+    return _a_to_z(names.union(*report_groups(listed_reports(snapshot, role)).values()))
 
 
 async def report_list(

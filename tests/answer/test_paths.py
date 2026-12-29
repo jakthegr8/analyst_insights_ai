@@ -9,6 +9,8 @@ import pytest
 from app import texts
 from app.answer import coverage, pipeline, templates
 from app.facts import brief, lookups
+from app.models.answer import Turn
+from app.models.base import Role
 from app.models.loading import PassageEntry
 from app.policy.snapshot import current_snapshot
 from app.settings import settings
@@ -355,6 +357,10 @@ async def test_no_coverage_list_is_loaded(desk: Desk) -> None:
         desk.route("coverage_fact", lookup=lookup, list_owner="firm", sectors=["Railways"])
         result = await desk.ask("Which company has the highest upside in Railways?")
         assert result.decline == ("no_evidence", templates.NO_COVERAGE_LIST), lookup
+    # "Energy" is a sector of the reports, and not a company that no list has.
+    desk.route("coverage_fact", lookup="count_by_rating", list_owner="firm", sectors=["Energy"])
+    result = await desk.ask("How do the ratings on Energy differ across the analysts?")
+    assert result.decline == ("no_evidence", templates.NO_COVERAGE_LIST)
 
 
 async def test_with_no_coverage_list_an_outside_target_is_not_ours(desk: Desk) -> None:
@@ -1552,6 +1558,61 @@ async def test_a_company_and_its_sector(desk: Desk) -> None:
     desk.route("find_by_attributes", RAIL, sectors=["Energy"])
     result = await desk.ask("Which reports on ZZRL?")
     assert len(result.shown.blocks) == 3 and not desk.queries
+
+
+@pytest.mark.parametrize("follows", [False, True])
+async def test_the_reports_of_a_sector_with_no_coverage_list(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, follows: bool
+) -> None:
+    """Scenario: The reports of a sector with no coverage list."""
+    await desk.change("coverage.jsonl", lambda rows: [])
+    history: list[Turn] = []
+    if follows:
+        desk.route("report_question", RAIL)
+        desk.write(FUEL)
+        for question in ("How did the fuel costs of ZZRL move?", "And in September?"):
+            history.append((await desk.ask(question, history=history)).shown)
+    monkeypatch.setattr(settings, "gate_pass", 2.6)  # as above: keeps out the two notes
+    desk.route("find_by_attributes", sectors=["Energy"])
+    result = await desk.ask("Show me the latest energy reports", history=history)
+    # The names come from the reports. Only reports that name the restricted bank have the other
+    # two of the store: the sector "Banks" and the industry "Freight".
+    assert json.loads(desk.called("router")[0])["sectors"] == [
+        "Energy",
+        "Materials",
+        "Transportation",
+    ]
+    hits = [block.report_hit for block in result.shown.blocks if block.report_hit]
+    assert [hit.document_id for hit in hits] == ["RPT000202", "RPT000201"]
+    line = "Searched the published research on Energy. Found 2 reports."
+    assert (result.shown.path, result.shown.source_line) == ("C1", line)
+
+
+async def test_the_names_of_the_sectors(desk: Desk) -> None:
+    """Those of the lists and of the reports that the role can list, and no "Not classified"."""
+
+    def names(role: Role) -> list[str]:
+        return lookups.sector_names(current_snapshot(), role)
+
+    listed = ["Energy", "Materials", "Metals and mining", "Pipelines", "Railways", "Transportation"]
+    assert names("analyst") == listed
+    await desk.change("coverage.jsonl", lambda rows: [])
+    await desk.change(
+        "companies.jsonl",
+        lambda rows: [
+            row | {"sector": "Not classified"} if row["company_key"] == RAIL else row
+            for row in rows
+        ],
+    )
+    assert names("analyst") == ["Energy", "Materials", "Transportation"]
+    await desk.change(
+        "entitlements.jsonl",
+        lambda rows: [
+            row | {"research_areas": ["economics"]} if row["role"] == "analyst" else row
+            for row in rows
+        ],
+    )
+    assert names("analyst") == []
 
 
 async def test_the_reports_of_a_sector_while_the_ranker_is_unavailable(desk: Desk) -> None:

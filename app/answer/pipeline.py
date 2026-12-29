@@ -342,7 +342,7 @@ def _names_unlisted(a: Answer) -> bool:
     """The question compares the analysts on a name that is no sector and no rating."""
     if not _compares_authors(a.question):
         return False
-    names = [*lookups.coverage_groups(a.reader.snapshot)]
+    names = lookups.sector_names(a.reader.snapshot, a.user.role)
     names += [form for one in policy.current_lists().ratings for form in (one.name, *one.aliases)]
     known = _words(" ".join(names)) | {"i"}
     return any(
@@ -508,9 +508,7 @@ async def _ask_router(a: Answer, history: Sequence[Turn]) -> RouterOutput | None
         {
             **(turns | asked if earlier else asked | turns),
             "today": clock.now().date().isoformat(),
-            "sectors": lookups.coverage_groups(a.reader.snapshot)
-            if a.reader.reads_equity()
-            else [],
+            "sectors": lookups.sector_names(a.reader.snapshot, a.user.role),
             "ratings": [
                 name for one in policy.current_lists().ratings for name in (one.name, *one.aliases)
             ],
@@ -816,13 +814,14 @@ async def _in_sectors(a: Answer, sectors: Sequence[str]) -> dict[str, SearchHit 
     best: dict[str, SearchHit] = {}
     for hit in gate(a, hits, found, drop_under=settings.gate_pass):
         best.setdefault(hit.passage["document_id"], hit)
-    # The router writes the word of the question when the coverage list has no name for it, and
-    # the company list has "Not classified": neither says that a report is on another sector.
-    names = {name.casefold() for name in lookups.coverage_groups(a.reader.snapshot)}
+    # The router writes the word of the question when no list and no report has a name for it: the
+    # sector of a report then does not say that the report is on another one.
+    known = lookups.sector_names(a.reader.snapshot, a.user.role)
+    names = {name.casefold() for name in known}
     asked = {name.strip().casefold() for name in sectors}
     within: dict[str, SearchHit | None] = {}
     for document_id, groups in lookups.report_groups(a.reader.live_reports()).items():
-        own = groups & names
+        own = {name.casefold() for name in groups}
         on_another = own and asked <= names
         if own & asked or (document_id in best and not on_another):
             within[document_id] = best.get(document_id)
