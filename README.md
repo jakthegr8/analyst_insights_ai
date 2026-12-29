@@ -51,6 +51,11 @@ the page is old):
 
     uv run python -m tests.contract.specs_review
 
+The application serves `docs/mcp.md` and `docs/api.md` at `/guides/mcp.html` and
+`/guides/api.html`. To write the two pages again after a change to a guide:
+
+    uv run python -m tests.contract.guides
+
 ## Run on the fakes
 
     (cd web && npm run build)

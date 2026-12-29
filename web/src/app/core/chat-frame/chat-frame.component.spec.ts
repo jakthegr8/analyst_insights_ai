@@ -105,6 +105,7 @@ describe('The frame of the chat view', () => {
       'Ask',
       'Reports',
       'Coverage and ratings',
+      'AI agents and API',
     ]);
     expect(words(page.querySelector('[aria-current="page"]'))).toBe('Reports');
     expect(words(part('user'))).toBe('Analyst A');
@@ -171,11 +172,17 @@ describe('The frame of the chat view', () => {
     expect(toggle.getAttribute('aria-label')).toBe('Show the side bar');
     // An icon keeps the name of its link, for a screen reader and as a tooltip.
     const links = [...page.querySelectorAll('[data-testid="navigation"] a')];
-    expect(links.map(words)).toEqual(['Ask', 'Reports', 'Coverage and ratings']);
+    expect(links.map(words)).toEqual([
+      'Ask',
+      'Reports',
+      'Coverage and ratings',
+      'AI agents and API',
+    ]);
     expect(links.map((link) => link.getAttribute('title'))).toEqual([
       'Ask',
       'Reports',
       'Coverage and ratings',
+      'AI agents and API',
     ]);
     expect(words(part('new-conversation'))).toBe('New conversation');
     expect(part('conversations')).toBeNull();

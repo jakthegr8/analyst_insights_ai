@@ -134,6 +134,12 @@ def read(path: Path) -> Spec:
     if not title:
         raise SystemExit(f"{path.name}: the first line is not `# Specification NN: title`")
     spec = Spec(path.name, title[1][0].upper() + title[1][1:])
+    fill(spec, lines)
+    return spec
+
+
+def fill(spec: Spec, lines: list[str]) -> None:
+    """The blocks of a file, from its second line."""
     number, scenario, at = spec.number, 0, 1
     while at < len(lines):
         line = lines[at]
@@ -200,7 +206,6 @@ def read(path: Path) -> Spec:
                 spec.blocks.append(f'<p class="note"><b>Shortcut</b>{html.escape(note[1])}</p>')
             else:
                 spec.blocks.append(f"<p>{inline(text, number)}</p>")
-    return spec
 
 
 def contents(spec: Spec) -> str:

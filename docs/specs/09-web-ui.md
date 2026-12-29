@@ -1581,9 +1581,9 @@ Only "Delete" calls `deleteConversation`. The control is one shared part,
 
 In the chat view the shell SHALL NOT draw the header, the tabs and the footer. It SHALL draw a
 side bar on the left with: the mark and the name of the product, "New conversation", links to the
-three screens, the conversations of the user with title, date and time, newest first, the
-display name with the role and the side, and sign-out. The line of the open conversation is the
-current one: the address names it.
+three screens, a link to the guides, the conversations of the user with title, date and time,
+newest first, the display name with the role and the side, and sign-out. The line of the open
+conversation is the current one: the address names it.
 The report search, the report screen and the coverage screen open in this frame, and their content
 does not change.
 
@@ -1608,6 +1608,14 @@ The first stop of the Tab key in the frame is a control that shows only while it
 - **WHEN** the user chooses "Reports" in the side bar
 - **THEN** the report search shows beside the side bar, with no header, no tabs and no footer
 - **AND** the side bar marks "Reports" as the current screen
+
+#### Scenario: The guides open from the side bar
+
+- **WHEN** the user chooses "AI agents and API" in the side bar
+- **THEN** a new tab shows the guide to the tools for AI agents, and it links to the guide to the
+  HTTP API
+- **AND** the commands of the guides hold the address of this application
+- **AND** the guides need no sign-in: they are the public files `docs/mcp.md` and `docs/api.md`
 
 #### Scenario: The chat view on a narrow window
 

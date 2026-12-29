@@ -86,6 +86,19 @@
               <span [class.visually-hidden]="rail">{{ link.text }}</span>
             </a>
           }
+          <!-- A page of its own, in a new tab: the conversation stays open. -->
+          <a
+            href="guides/mcp.html"
+            target="_blank"
+            rel="noopener"
+            data-testid="guides"
+            [attr.title]="rail ? 'AI agents and API' : null"
+          >
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+              <path [attr.d]="icons.code" />
+            </svg>
+            <span [class.visually-hidden]="rail">AI agents and API</span>
+          </a>
         </nav>
 
         @if (rail) {
