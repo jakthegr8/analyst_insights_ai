@@ -33,7 +33,7 @@ test('The title of the browser tab: each screen names itself', async ({ page }) 
   );
 });
 
-test('Read aloud: the stored summary is read with its kind first', async ({ page }) => {
+test('Read aloud: the stored summary is read without its kind', async ({ page }) => {
   // A device with one voice of its own. The test keeps what the voice is asked to say.
   await page.addInitScript(() => {
     const said: string[] = [];
@@ -61,7 +61,8 @@ test('Read aloud: the stored summary is read with its kind first', async ({ page
   await expect(button).toHaveText('Stop reading');
   const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
   expect(said).toHaveLength(1);
-  expect(said[0]).toMatch(/^Local: (Analyst summary\.|AI-generated summary, not a research report\.)/);
+  expect(said[0]).toMatch(/^Local: \S/);
+  expect(said[0]).not.toMatch(/Analyst summary|AI-generated/);
   await button.click();
   await expect(button).toHaveText('Read aloud');
 });

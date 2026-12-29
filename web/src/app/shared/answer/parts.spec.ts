@@ -317,13 +317,12 @@ describe('The parts of an answer', () => {
       expect(page.querySelector('mark')?.textContent).toBe('volume');
     });
 
-    it('Read aloud: the label, then the sentences with no citation numbers', () => {
+    it('Read aloud: the sentences alone, with no label and no citation numbers', () => {
       const answer = turn({
         blocks: [block({ citations: [1, 2] }), notice, block({ text: 'Second.' })],
       });
       const fixture = show(TurnComponent, { turn: answer });
       expect(fixture.componentInstance.spoken.split('\n')).toEqual([
-        answer.label,
         block().text,
         'Second.',
       ]);

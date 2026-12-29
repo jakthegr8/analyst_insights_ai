@@ -169,11 +169,9 @@ export class TurnComponent implements OnChanges, OnDestroy {
     return cited?.current ?? null;
   }
 
-  /** What the reader says: the label, then the released sentences with no citation numbers. */
+  /** What the reader says: the released sentences alone. The label stays on the screen. */
   get spoken(): string {
-    return [this.turn.label, ...this.sentences.map((block) => block.text)]
-      .filter(Boolean)
-      .join('\n');
+    return this.sentences.map((block) => block.text).join('\n');
   }
 
   /** A second choice of the chosen number takes the choice away. */

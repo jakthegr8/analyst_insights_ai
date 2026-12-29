@@ -448,8 +448,8 @@ a press shorter than 0.3 seconds writes nothing, and the note "Keep it pressed w
 shows. It never sends the words: the user reads them first, because a recogniser can write a
 ticker wrongly. A tool that cannot hold a button, such as a screen reader, sends a click with no
 pointer: the control then listens for one phrase, and a second click stops it. Each answered turn and the stored summary of a report
-SHALL have a "Read aloud" control, which reads the label and then the released sentences, with
-no citation numbers, and which stops the reading on a second use.
+SHALL have a "Read aloud" control, which reads the released sentences alone, with
+no label and no citation numbers, and which stops the reading on a second use.
 
 The speech service of the server SHALL do both when it has one (`speech` of the session): one
 voice for every user, `azure_speech_voice`, and a recogniser that is given the names and tickers
@@ -580,10 +580,10 @@ another one.`
 - **AND** a browser whose speech service does not answer shows "Speech recognition does not work
   in this browser."
 
-#### Scenario: Read aloud: the label, then the sentences with no citation numbers
+#### Scenario: Read aloud: the sentences alone, with no label and no citation numbers
 
 - **WHEN** the user chooses "Read aloud" on an answer
-- **THEN** the voice says the label first, then each released sentence
+- **THEN** the voice says each released sentence, and the label stays on the screen
 - **AND** a turn with no released sentence has no such control
 
 #### Scenario: Read aloud: one part reads at a time

@@ -134,7 +134,7 @@
                 </p>
               }
               <p class="summary-text" data-testid="summary-text">{{ summary.text }}</p>
-              <aia-read-aloud [text]="spokenSummary"></aia-read-aloud>
+              <aia-read-aloud [text]="summary.text"></aia-read-aloud>
               @if (summary.page_from; as first) {
                 <p>
                   <button

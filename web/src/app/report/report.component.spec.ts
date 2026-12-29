@@ -146,14 +146,12 @@ describe('ReportComponent', () => {
     for (const id of Object.keys(texts)) expect(page(fixture).has(id)).withContext(id).toBeFalse();
   });
 
-  it('Read aloud: the stored summary is read with its kind first', () => {
+  it('Read aloud: the stored summary is read without its kind', () => {
     const spoken = () => part(StubReadAloudComponent).text;
     open();
-    expect(spoken()).toBe(
-      'Analyst summary.\nVolumes at Sample Rail Co. rose more than we forecast.',
-    );
+    expect(spoken()).toBe(REPORT.summary!.text);
     open({ summary: { ...REPORT.summary!, source: 'generated' } });
-    expect(spoken()).toContain('AI-generated summary, not a research report.');
+    expect(spoken()).toBe(REPORT.summary!.text);
   });
 
   it('The summary: the text, the pages and who wrote it, and no turn is sent', () => {
