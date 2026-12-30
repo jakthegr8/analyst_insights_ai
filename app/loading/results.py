@@ -85,6 +85,7 @@ _CHANGES = {
 }
 _NOT_NEW = re.compile(r"(?i)\bnow expect|\bupdat|\brevis|\bprevious|\brais|\blower")
 _BEFORE = re.compile(r"(?i)\bsequential|\b(?:previous|prior|preceding) quarter")
+_CHANGE_COLUMN = re.compile(r"(?i)[∆Δ]|\b(?:change|variance)\b")
 _COLUMN_OF_GUIDANCE = re.compile(r"(?i)\s*(?:current|new|updated|revised|prior|previous)\s*:?\s*$")
 _ORDINALS = ("first", "second", "third", "fourth")
 
@@ -196,6 +197,7 @@ class Page:
         keys = [now, *((year, quarter + 1) for year, quarter in past)]
         words = {word[:3] for word in re.findall(r"[a-z]{3,}", name.casefold())}
         columns: dict[tuple[int, int], int] = {}
+        changes: set[int] = set()
         seen, best, rows = False, 0, list[dict[tuple[int, int], Decimal]]()
         for cells in self.rows:
             named = {
@@ -206,9 +208,16 @@ class Page:
             }
             if now in named and len(named) > 1:
                 columns, seen = named, True
+                changes = {at for at in named.values() if _CHANGE_COLUMN.search(cells[at])}
             if not columns or len(cells) <= max(columns.values()):
                 continue
-            values = {key: list(_values(cells[at]))[-1:] for key, at in columns.items()}
+            values = {
+                # Under `Third quarter 2025 ∆` a cell holds the figure and then the change.
+                key: list(_values(cells[at]))[:1]
+                if at in changes
+                else list(_values(cells[at]))[-1:]
+                for key, at in columns.items()
+            }
             if not values[now] or not _near(values[now][0], actual):
                 continue
             label = {word[:3] for word in re.findall(r"[a-z]{3,}", cells[0].casefold())}

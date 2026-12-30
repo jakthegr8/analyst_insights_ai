@@ -105,6 +105,15 @@ async def test_a_change_of_guidance_that_the_release_does_not_state() -> None:
     assert [one.change for one in row.guidance] == [None, "raised"]
 
 
+async def test_a_column_that_holds_the_change_too() -> None:
+    page = (
+        "millions | Second quarter 2025 | Second quarter 2024 ∆\nCapital spending | 320 | 245 +75"
+    )
+    said = {**EPS, "name": "Capital spending", "kind": "other", "unit": "amount", "page": 3}
+    (one,) = (await kept(page, measures=[{**said, "actual": 320, "year_ago": 75}])).measures
+    assert one.year_ago == 245
+
+
 async def test_guidance_that_is_updated_is_not_new() -> None:
     page = "2025 Outlook\nThe company now expects revenue of $640 million to $680 million"
     said = {**RANGE, "page": 3, "low": 640, "high": 680, "change": "new"}
