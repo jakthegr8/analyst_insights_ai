@@ -102,6 +102,7 @@ p {
 }
 
 .tag {
+  display: inline-block;
   padding: 0 6px;
   border: 1px solid var(--aia-card);
   font-size: 10.5px;
@@ -199,6 +200,7 @@ button.tag:hover {
 
 /* The sentences of the chosen source, and its number. The text keeps its place. */
 .cited {
+  max-width: calc(31em + 16px); /* `.block`, and the padding here: no line breaks anew */
   margin-right: -8px;
   margin-left: -8px;
   padding: 2px 8px;

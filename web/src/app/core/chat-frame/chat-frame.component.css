@@ -186,7 +186,7 @@ mat-sidenav-container:not(.on) > mat-sidenav-content {
 
 /* The open conversation: a rule in the colour of the firm at its left edge. */
 .conversations a.active {
-  padding-left: 6px;
+  padding-left: 9px;
   border-color: var(--aia-line-strong);
   border-left: 3px solid var(--aia-brand);
 }
@@ -233,7 +233,8 @@ ul {
   flex-direction: column;
   gap: 2px;
   min-height: 0;
-  margin: 2px 0 0;
+  /* The rows start in line with the screens above: the margin takes back the side padding. */
+  margin: 2px -4px 0;
   /* Room for the focus ring of a link. */
   padding: 4px;
   overflow-y: auto;
@@ -250,7 +251,8 @@ ul {
   flex: 1 1 0;
   min-width: 0;
   display: block;
-  padding: 7px 8px;
+  /* The text starts in line with the heading of the list. */
+  padding: 7px 8px 7px 11px;
   border: 1px solid transparent;
   color: var(--aia-ink);
   line-height: 1.4;

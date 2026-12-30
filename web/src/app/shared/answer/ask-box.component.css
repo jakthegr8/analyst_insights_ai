@@ -250,10 +250,14 @@ textarea::placeholder {
   left: 0;
 }
 
-/* The button is under the field in this box: the list opens above the field. */
+/* The button is under the field in this box: the list opens above the box, as wide as the box and
+   clear of its focus ring. The field is inside the padding and the border of the box, so the
+   offsets take these back. */
 :host(.composer) .field ul {
   top: auto;
-  bottom: calc(100% + 4px);
+  right: -13px;
+  bottom: calc(100% + 21px);
+  left: -19px;
 }
 
 /* A low window: one line, so that the thread keeps its room. */
@@ -285,6 +289,12 @@ textarea::placeholder {
       'slot slot'
       'count ask';
     padding: 10px 10px 10px 14px;
+  }
+
+  :host(.composer) .field ul {
+    right: -11px;
+    bottom: calc(100% + 19px);
+    left: -15px;
   }
 }
 

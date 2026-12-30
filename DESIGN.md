@@ -303,7 +303,7 @@ A suggested question is a button that looks like a line of text in a box.
 - **Text area and select:** the same border and square corner, padding 8px 12px. The page draws the arrow of a select, 14px from the right edge, and the text leaves 36px for it.
 - **Focus:** the 2-pixel Claret outline. The border does not change colour.
 - **Error:** a message under the form in Claret, medium weight. The field keeps its border.
-- **Open list** (the company type-ahead): a square Paper box with a Strong Rule border, 4px below the field. The row under the pointer and the chosen row are Claret with Paper text.
+- **Open list** (the company type-ahead): a square Paper box with a Strong Rule border, 4px below the field. In the chat view it stands above the question box, as wide as the box and 8px from it. The row under the pointer and the chosen row are Claret with Paper text.
 
 ### Tables and pages
 - **Table:** no frame and no fill. The head is Small in capitals, bold, Muted Ink, over an Ink line; a row is Body with padding 10px 12px over a Card Grey line. The row of a restricted company is Band Grey.

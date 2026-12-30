@@ -39,7 +39,8 @@ mat-sidenav-container {
   align-items: center;
   gap: 16px;
   box-sizing: border-box;
-  min-height: 60px;
+  /* A control of 44px, the padding and the rule: the bars of the thread and the panel end in line. */
+  min-height: 61px;
   padding: 8px 32px;
   border-bottom: 1px solid var(--aia-card);
 }
@@ -341,6 +342,9 @@ aia-suggestions {
 }
 
 .hello li button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 48px;
   padding: 8px 16px;
   border: 1px solid var(--aia-line-strong);
@@ -646,7 +650,6 @@ aia-checks:focus-visible {
 
 /* Sparkles before the text of a starter. They are decoration: they have no name. */
 .spark {
-  margin-right: 6px;
+  flex: none;
   color: var(--aia-brand);
-  vertical-align: -4px;
 }
