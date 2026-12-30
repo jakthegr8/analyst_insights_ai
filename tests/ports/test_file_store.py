@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from contracts.ports import FileExists, FileMissing, FileStore
+from contracts.ports import FileChanged, FileExists, FileMissing, FileStore
 from tests.ports.conftest import FILE_STORES
 
 
@@ -51,6 +51,30 @@ async def test_a_record_is_written_twice(file_store: FileStore) -> None:
         assert len(succeeded) == 1
         assert sum(isinstance(result, FileExists) for result in results) == 3
         assert await file_store.get("records", path) == contents[succeeded[0]]
+
+
+async def test_one_writer_replaces_a_version(file_store: FileStore) -> None:
+    """Scenario: Two writers replace one version of a file."""
+    info = await file_store.put("facts", "a.json", b"first")
+    for turn in range(20):
+        contents = [f"{turn} of call {call}".encode() for call in range(4)]
+        results = await asyncio.gather(
+            *(
+                file_store.put("facts", "a.json", content, overwrite=True, if_match=info.etag)
+                for content in contents
+            ),
+            return_exceptions=True,
+        )
+        succeeded = [n for n, result in enumerate(results) if not isinstance(result, Exception)]
+        assert len(succeeded) == 1
+        assert sum(isinstance(result, FileChanged) for result in results) == 3
+        assert await file_store.get("facts", "a.json") == contents[succeeded[0]]
+        found = await file_store.stat("facts", "a.json")
+        assert found is not None
+        info = found
+    with pytest.raises(FileChanged):
+        await file_store.put("facts", "none.json", b"x", overwrite=True, if_match=info.etag)
+    assert await file_store.stat("facts", "none.json") is None
 
 
 async def test_overwrite_replaces_a_file(file_store: FileStore) -> None:

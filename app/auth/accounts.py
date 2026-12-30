@@ -7,10 +7,11 @@ and the account tool (`app/cli/accounts.py`) all call this module.
 import asyncio
 import hashlib
 import json
+import random
 import secrets
 import string
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any, Literal
@@ -27,7 +28,7 @@ from app.models.records import AdminEvent
 from app.policy.lists import LIST_FILES, read_list
 from app.ports import ports
 from app.settings import settings
-from contracts.ports import FileMissing, PortError
+from contracts.ports import FileChanged, FileExists, FileMissing, PortError, Unavailable
 
 ACCOUNTS_PATH = "identity/accounts.json"  # in the area `facts`
 AGENT_TOKENS_PATH = "identity/agent_tokens.json"  # in the area `facts`
@@ -50,9 +51,9 @@ _hasher = PasswordHasher()
 _pool = ThreadPoolExecutor(settings.password_checks_at_once, thread_name_prefix="password")
 # An unknown name is verified against this hash, so that it costs the same work.
 _DUMMY_HASH = _hasher.hash(secrets.token_urlsafe())
-# shortcut: this lock covers one process, and the write is not conditional: the account tool and
-# the application can lose one change when both write in the same second. Use a conditional
-# write when the accounts move to a database.
+# Between the tasks of this process. `_update` also holds against other processes: the account
+# tool and the application write the same files.
+_WRITE_TRIES = 50
 _write_lock = asyncio.Lock()
 
 
@@ -71,9 +72,47 @@ async def read() -> list[Account]:
     return AccountsFile.model_validate_json(content).accounts
 
 
-async def _write(accounts: list[Account]) -> None:
-    content = json.dumps(AccountsFile(accounts=accounts).as_json(), indent=2)
-    await ports().files.put("facts", ACCOUNTS_PATH, content.encode(), overwrite=True)
+async def _update[Row, Result](
+    path: str,
+    read_rows: Callable[[], Awaitable[list[Row]]],
+    to_file: Callable[[list[Row]], AccountsFile | AgentTokensFile],
+    change: Callable[[list[Row]], Awaitable[tuple[list[Row] | None, Result]]],
+) -> Result:
+    """Read the rows, change them and write them, with no other write in between.
+
+    `change` gives the new rows, or None to write nothing, and the result. It runs again on the
+    new rows when another process wrote the file meanwhile.
+    """
+    files = ports().files
+    async with _write_lock:
+        for _ in range(_WRITE_TRIES):
+            # Before the read: rows that are newer than this tag only cost one more try.
+            info = await files.stat("facts", path)
+            rows, result = await change(await read_rows())
+            if rows is None:
+                return result
+            content = json.dumps(to_file(rows).as_json(), indent=2).encode()
+            try:
+                await files.put(
+                    "facts",
+                    path,
+                    content,
+                    overwrite=info is not None,
+                    if_match=info.etag if info else None,
+                )
+                return result
+            except (FileChanged, FileExists):
+                # A store that lost the reply sends the write again and meets its own file.
+                if await files.get("facts", path) == content:
+                    return result
+            await asyncio.sleep(random.uniform(0, 0.05))
+    raise Unavailable(f"Other writers kept changing facts/{path}")
+
+
+async def _update_accounts[Result](
+    change: Callable[[list[Account]], Awaitable[tuple[list[Account] | None, Result]]],
+) -> Result:
+    return await _update(ACCOUNTS_PATH, read, lambda rows: AccountsFile(accounts=rows), change)
 
 
 async def by_name(sign_in_name: str) -> Account | None:
@@ -119,17 +158,20 @@ async def check_password(
     if account is None:
         return "sign_in_failed", None
 
-    async with _write_lock:
+    user_key = account.user_key
+
+    async def count(
+        accounts: list[Account],
+    ) -> tuple[list[Account] | None, tuple[CheckResult, Account | None]]:
         # Read again: other tries of the same moment may have locked the account meanwhile.
-        accounts = await read()
-        place = next((i for i, a in enumerate(accounts) if a.user_key == account.user_key), None)
+        place = next((i for i, a in enumerate(accounts) if a.user_key == user_key), None)
         if place is None:
-            return "sign_in_failed", None
+            return None, ("sign_in_failed", None)
         account = accounts[place]
         if is_locked(account):
-            return "locked", account
+            return None, ("locked", account)
         if account.status != "active" or account.password_hash != stored:
-            return "sign_in_failed", account
+            return None, ("sign_in_failed", account)
 
         result: CheckResult = "ok"
         change: dict[str, Any] = {"failed_sign_ins": 0, "locked_until": None}
@@ -148,22 +190,24 @@ async def check_password(
                 change["locked_until"] = clock.to_text(until)
                 result = "locked"
         accounts[place] = account.model_copy(update=change)
-        await _write(accounts)
-        return result, accounts[place]
+        return accounts, (result, accounts[place])
+
+    return await _update_accounts(count)
 
 
 async def set_password(user_key: str, old_hash: str, new_hash: str) -> bool:
     """Store the password that a user chose. False when the old one was replaced meanwhile."""
-    async with _write_lock:
-        accounts = await read()
+
+    async def replace(accounts: list[Account]) -> tuple[list[Account] | None, bool]:
         for place, account in enumerate(accounts):
             if account.user_key == user_key and account.password_hash == old_hash:
                 accounts[place] = account.model_copy(
                     update={"password_hash": new_hash, "must_change_password": False}
                 )
-                await _write(accounts)
-                return True
-    return False
+                return accounts, True
+        return None, False
+
+    return await _update_accounts(replace)
 
 
 # --- What the account tool changes --------------------------------------------
@@ -254,13 +298,19 @@ async def create(
         raise AccountError(
             "A sign-in name has 3 to 64 characters: letters, digits, dot, underscore, hyphen."
         ) from error
-    async with _write_lock:
-        accounts = await read()
+    detail = {"before": None, "after": _access(account)}
+    recorded = False
+
+    async def add(accounts: list[Account]) -> tuple[list[Account], None]:
+        nonlocal recorded
         if any(other.sign_in_name == account.sign_in_name for other in accounts):
             raise AccountError(f"The sign-in name {account.sign_in_name} is taken.")
-        detail = {"before": None, "after": _access(account)}
-        await _save_admin_event(by, "account_create", account.user_key, detail)
-        await _write([*accounts, account])
+        if not recorded:  # one event, also when the write is tried again
+            await _save_admin_event(by, "account_create", account.user_key, detail)
+            recorded = True
+        return [*accounts, account], None
+
+    await _update_accounts(add)
     return account, password
 
 
@@ -272,9 +322,11 @@ async def _change(
     detail: Callable[[Account, Account], dict[str, Any]] = lambda before, after: {},
 ) -> None:
     """Write the admin event, then the account with its new values."""
-    async with _write_lock:
-        accounts = await read()
-        name = sign_in_name.lower()
+    name = sign_in_name.lower()
+    recorded: dict[str, Any] | None = None
+
+    async def put_values(accounts: list[Account]) -> tuple[list[Account], None]:
+        nonlocal recorded
         place = next((i for i, a in enumerate(accounts) if a.sign_in_name == name), None)
         if place is None:
             raise AccountError(f"No account has the sign-in name {name}.")
@@ -282,9 +334,14 @@ async def _change(
         if before.status == "removed":
             raise AccountError(f"The account {name} is removed and cannot be changed.")
         after = before.model_copy(update=values)
-        await _save_admin_event(by, action, before.user_key, detail(before, after))
+        # Another event only when the first one no longer tells what the account was before.
+        if (what := detail(before, after)) != recorded:
+            await _save_admin_event(by, action, before.user_key, what)
+            recorded = what
         accounts[place] = after
-        await _write(accounts)
+        return accounts, None
+
+    await _update_accounts(put_values)
 
 
 async def lock(by: str, sign_in_name: str) -> None:
@@ -347,14 +404,16 @@ async def _agent_tokens() -> list[AgentToken]:
 
 async def _put_agent_token(user_key: str, new: AgentToken | None) -> None:
     """Replace the token of the account. None: the account has none afterwards."""
-    async with _write_lock:
-        held = await _agent_tokens()
+
+    async def replace(held: list[AgentToken]) -> tuple[list[AgentToken] | None, None]:
         tokens = [token for token in held if token.user_key != user_key]
         if new is None and len(tokens) == len(held):
-            return
-        content = AgentTokensFile(tokens=tokens + ([new] if new else [])).as_json()
-        data = json.dumps(content, indent=2).encode()
-        await ports().files.put("facts", AGENT_TOKENS_PATH, data, overwrite=True)
+            return None, None
+        return tokens + ([new] if new else []), None
+
+    await _update(
+        AGENT_TOKENS_PATH, _agent_tokens, lambda rows: AgentTokensFile(tokens=rows), replace
+    )
 
 
 async def create_agent_token(by: str, sign_in_name: str) -> tuple[str, str]:

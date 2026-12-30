@@ -18,7 +18,7 @@ from app.auth.guards import XSRF_COOKIE, XSRF_HEADER
 from app.cli import accounts as tool
 from app.models.input import Account
 from app.ports import Ports, set_ports
-from contracts.ports import Area, FileExists, FileInfo, FileMissing, Unavailable
+from contracts.ports import Area, FileChanged, FileExists, FileInfo, FileMissing, Unavailable
 
 Rows = list[dict[str, Any]]
 Events = list[tuple[str, dict[str, Any]]]
@@ -52,11 +52,23 @@ class Store:
             raise FileMissing(path)
         return self.files[area, path]
 
-    async def put(self, area: Area, path: str, data: bytes, *, overwrite: bool = False) -> FileInfo:
+    async def put(
+        self,
+        area: Area,
+        path: str,
+        data: bytes,
+        *,
+        overwrite: bool = False,
+        if_match: str | None = None,
+    ) -> FileInfo:
         if self.fail == area:
             raise Unavailable(path)
         if (area, path) in self.files and not overwrite:
             raise FileExists(path)
+        if if_match is not None and (
+            (area, path) not in self.files or self._info(area, path).etag != if_match
+        ):
+            raise FileChanged(path)
         self.files[area, path] = data
         return self._info(area, path)
 

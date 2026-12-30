@@ -2,8 +2,12 @@
 
 import asyncio
 import json
+import os
 import re
+import subprocess
+import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -43,6 +47,45 @@ def test_an_account_is_created(store: Store, capsys: pytest.CaptureFixture[str])
     assert (event["action"], event["user_key"]) == ("account_create", account["user_key"])
     after = {"role": "analyst", "side": "buy", "analyst_key": "an_01"}
     assert event["detail"] == {"before": None, "after": after}
+
+
+def test_several_people_create_accounts_at_the_same_time(tmp_path: Path) -> None:
+    """Scenario: Two people run the account tool at the same time."""
+    names = [f"p{number}" for number in range(10, 18)]
+    environment = {**os.environ, "AIA_STORE_ROOT": str(tmp_path)}
+    options = ["--by", "Engineer A", "--role", "sales"]
+    tools = [
+        subprocess.Popen(
+            [sys.executable, "-m", "app.cli.accounts", "create", name, *options],
+            env=environment,
+            stdout=subprocess.DEVNULL,
+        )
+        for name in names
+    ]
+    assert [tool.wait(60) for tool in tools] == [0] * len(names)
+    held = json.loads((tmp_path / "facts" / accounts.ACCOUNTS_PATH).read_bytes())["accounts"]
+    assert sorted(account["sign_in_name"] for account in held) == names
+    events = [json.loads(file.read_bytes()) for file in tmp_path.glob("records/admin/**/*.json")]
+    assert sorted(event["user_key"] for event in events) == sorted(a["user_key"] for a in held)
+
+
+def test_a_change_of_another_process_stays(
+    p01: Store, password_hash: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file changes between the read and the write: both changes hold, with one event."""
+    plain_put = p01.put
+    others = ["p08", "p09"]
+
+    async def put(area: Any, path: str, data: bytes, **options: Any) -> Any:
+        if path == accounts.ACCOUNTS_PATH and others:
+            p01.add(others.pop(), password_hash)
+        return await plain_put(area, path, data, **options)
+
+    monkeypatch.setattr(p01, "put", put)
+    assert main(["lock", "p01", *BY]) == 0
+    assert p01.account("p01")["status"] == "locked"
+    assert {row["sign_in_name"] for row in p01.accounts()} == {"p01", "p08", "p09"}
+    assert len(p01.events()) == 1
 
 
 def test_a_sign_in_name_is_taken(p01: Store) -> None:

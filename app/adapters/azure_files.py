@@ -11,14 +11,20 @@ blob too: `stat` and `list` would return it. Leave the folders out when such an 
 from datetime import datetime
 from typing import Any
 
-from azure.core.exceptions import AzureError, ResourceExistsError, ResourceNotFoundError
+from azure.core import MatchConditions
+from azure.core.exceptions import (
+    AzureError,
+    ResourceExistsError,
+    ResourceModifiedError,
+    ResourceNotFoundError,
+)
 from azure.storage.blob import StorageErrorCode
 from azure.storage.blob.aio import BlobClient, BlobServiceClient, LinearRetry
 
 from app import clock
 from app.adapters._azure import credential, unavailable
 from app.adapters._paths import check_path, check_prefix
-from contracts.ports import Area, FileExists, FileInfo, FileMissing
+from contracts.ports import Area, FileChanged, FileExists, FileInfo, FileMissing
 
 _SERVICE = "The file store"
 
@@ -80,18 +86,34 @@ class AzureBlobFileStore:
                 raise FileMissing(f"{area}/{path}") from None
             raise unavailable(_SERVICE, error) from None
 
-    async def put(self, area: Area, path: str, data: bytes, *, overwrite: bool = False) -> FileInfo:
+    async def put(
+        self,
+        area: Area,
+        path: str,
+        data: bytes,
+        *,
+        overwrite: bool = False,
+        if_match: str | None = None,
+    ) -> FileInfo:
         check_path(path)
+        condition: dict[str, Any] = {}
+        if if_match is not None:
+            # The service compares the tag in quotes. `_info` took them off.
+            condition = {"etag": f'"{if_match}"', "match_condition": MatchConditions.IfNotModified}
         try:
             # With `overwrite=False` the library sends `If-None-Match: *`: the service refuses a
             # blob that exists, in one atomic step.
             # shortcut: when the reply to such a write is lost, the library sends it again and
-            # meets its own blob: `FileExists` for a write that arrived. Compare the content
-            # after a second try when a caller cannot take that.
-            stored = await self._blob(area, path).upload_blob(data, overwrite=overwrite)
+            # meets its own blob: `FileExists` or `FileChanged` for a write that arrived.
+            # Compare the content after a second try when a caller cannot take that.
+            stored = await self._blob(area, path).upload_blob(
+                data, overwrite=overwrite, **condition
+            )
         except AzureError as error:
             if isinstance(error, ResourceExistsError) and not overwrite:
                 raise FileExists(f"{area}/{path}") from None
+            if isinstance(error, ResourceModifiedError) and if_match is not None:
+                raise FileChanged(f"{area}/{path}") from None
             raise unavailable(_SERVICE, error) from None
         return _info(area, path, len(data), stored["etag"], stored["last_modified"])
 

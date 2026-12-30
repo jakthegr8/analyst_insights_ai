@@ -10,11 +10,13 @@ from typing import Any
 
 import pytest
 from aiohttp import web
+from azure.core import MatchConditions
 from azure.core.exceptions import (
     AzureError,
     ClientAuthenticationError,
     HttpResponseError,
     ResourceExistsError,
+    ResourceModifiedError,
     ResourceNotFoundError,
     ServiceRequestError,
 )
@@ -23,7 +25,7 @@ from azure.storage.blob import BlobProperties
 from app.adapters import azure_files
 from app.adapters.azure_files import AzureBlobFileStore
 from app.settings import settings
-from contracts.ports import FileExists, FileInfo, FileMissing, Unavailable
+from contracts.ports import FileChanged, FileExists, FileInfo, FileMissing, Unavailable
 
 MOMENT = datetime(2026, 3, 4, 5, 6, 7, tzinfo=UTC)
 
@@ -144,6 +146,18 @@ async def test_the_service_refuses_a_blob_that_exists() -> None:
     with pytest.raises(Unavailable):
         await store.put("records", "turns/a.json", b"second", overwrite=True)
     assert stand.options == {"overwrite": True}
+
+
+async def test_the_service_refuses_to_replace_another_version() -> None:
+    """Scenario: Two writers replace one version of a file. The tag goes out in quotes."""
+    stand = Stand(ResourceModifiedError("ConditionNotMet"))
+    with pytest.raises(FileChanged):
+        await store_on(stand).put("facts", "a.json", b"new", overwrite=True, if_match="0x8DE0001")
+    assert stand.options == {
+        "overwrite": True,
+        "etag": '"0x8DE0001"',
+        "match_condition": MatchConditions.IfNotModified,
+    }
 
 
 async def test_a_blob_that_does_not_exist_is_a_missing_file() -> None:

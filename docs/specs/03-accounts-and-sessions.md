@@ -82,9 +82,15 @@ access to the store. It ends with the admin application.`
 
 Only `app/auth/accounts.py` SHALL write `facts/identity/accounts.json`. The tool and the
 application both call it. It reads the file again before each write and writes the whole file.
+The write is conditional: it SHALL fail when the file changed after the read, and the module then
+reads again and applies the change to the new content. The same holds for
+`facts/identity/agent_tokens.json`.
 
-`shortcut: no conditional write, so two writers in the same second can lose one change; one
-instance and one administrator. Use a conditional write when the accounts move to a database.`
+#### Scenario: Two people run the account tool at the same time
+
+- **WHEN** several `create` commands run at the same time in separate processes
+- **THEN** the accounts file holds every account that a command reported
+- **AND** each account has one admin event
 
 #### Scenario: A password hash never leaves the module
 

@@ -41,6 +41,14 @@ same set.
 `FileStore.put` with `overwrite=False` SHALL fail with `FileExists` when the path exists. The
 check and the write are one atomic step.
 
+`FileStore.put` with `overwrite=True` and `if_match` SHALL fail with `FileChanged` when the path
+does not exist or its `etag` is another one. This is also one atomic step, between processes too.
+
+#### Scenario: Two writers replace one version of a file
+
+- **WHEN** several calls replace the same file at the same time with the same `if_match`
+- **THEN** exactly one call succeeds and the others raise `FileChanged`
+
 #### Scenario: A record is written twice
 
 - **WHEN** two calls write the same path in `records` at the same time with `overwrite=False`

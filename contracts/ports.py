@@ -46,6 +46,10 @@ class FileExists(PortError):
     """`FileStore.put` was called with `overwrite=False` for a path that exists."""
 
 
+class FileChanged(PortError):
+    """`FileStore.put` was called with an `if_match` that the file no longer has."""
+
+
 # --------------------------------------------------------------------------
 # 1. Files
 # --------------------------------------------------------------------------
@@ -77,12 +81,24 @@ class FileStore(Protocol):
         """Return the content. Raise `FileMissing` if the path does not exist."""
         ...
 
-    async def put(self, area: Area, path: str, data: bytes, *, overwrite: bool = False) -> FileInfo:
+    async def put(
+        self,
+        area: Area,
+        path: str,
+        data: bytes,
+        *,
+        overwrite: bool = False,
+        if_match: str | None = None,
+    ) -> FileInfo:
         """Store the content.
 
         With `overwrite=False` the call must fail with `FileExists` when the
         path exists, and the check and the write must be one atomic step.
         Every write to the area `records` uses `overwrite=False`.
+
+        With `overwrite=True` and `if_match`, the call must fail with `FileChanged` when
+        the path does not exist or has another `etag`. This too is one atomic step, also
+        between two processes.
         """
         ...
 
