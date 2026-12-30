@@ -1,7 +1,7 @@
 /* What the two results screens have in common. */
 
 .field.short {
-  flex: 0 1 220px;
+  flex: 0 1 190px;
 }
 
 .download {
@@ -25,6 +25,13 @@
 .head p,
 .back {
   margin: 0 0 6px;
+}
+
+.lead {
+  margin: 0 0 4px;
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--aia-ink-strong);
 }
 
 .line {
@@ -62,8 +69,8 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
+  flex: 1 1 420px;
   gap: 8px;
-  margin-bottom: 12px;
 }
 
 .filter {
@@ -99,10 +106,6 @@ table.results {
 }
 
 .results thead th {
-  background: var(--aia-band);
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
   vertical-align: bottom;
 }
 
@@ -123,6 +126,34 @@ table.results {
   width: 24%;
 }
 
+/* The head of a column that sorts: the capitals of a table head, in the colour of a control. */
+.sort {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--aia-brand);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: right;
+  text-transform: inherit;
+}
+
+.sort:hover {
+  color: var(--aia-brand-dark);
+  text-decoration: underline;
+}
+
+.sort svg {
+  width: 10px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
 .under {
   display: block;
   font-size: 13px;
@@ -138,23 +169,42 @@ table.results {
   color: var(--aia-muted);
 }
 
+.good,
+.bad {
+  font-weight: 500;
+}
+
 .good {
   color: var(--aia-good);
-  font-weight: 500;
 }
 
-.bad {
-  color: var(--aia-brand);
-  font-weight: 500;
+/* A number stays on the line of its word. */
+.cite {
+  white-space: nowrap;
 }
 
+.heading-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.heading-line > .heading {
+  margin: 0;
+}
+
+/* The tag of an answer (shared/answer/turn.component.css). */
 .tag {
   display: inline-block;
   margin-left: 4px;
   padding: 0 6px;
   border: 1px solid var(--aia-card);
-  font-size: 12px;
+  font-size: 10.5px;
   line-height: 22px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  vertical-align: 2px;
   color: var(--aia-muted);
   white-space: nowrap;
 }
@@ -177,17 +227,25 @@ table.results {
 .with-source {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 32px;
+  gap: 0 24px;
   align-items: flex-start;
 }
 
+/* 500, 24 and 260 pixels fit beside the open side bar in a window of 1180. With less room the
+   source goes under the figures, and a press on a number leads there. */
 .content {
-  flex: 999 1 560px;
+  flex: 999 1 500px;
   min-width: 0;
 }
 
 .source {
+  position: sticky;
+  top: 16px;
   flex: 1 1 260px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  /* Under the bar of a narrow window. */
+  scroll-margin-top: 72px;
   box-sizing: border-box;
   margin-bottom: 36px;
   padding: 18px;
@@ -196,16 +254,18 @@ table.results {
 
 .source blockquote {
   margin: 0 0 14px;
-  padding: 12px;
-  background: var(--aia-brand-tint);
+  padding-left: 16px;
+  border-left: 3px solid var(--aia-line);
 }
 
-/* Beside the figures, the source stays in view. */
-@media (min-width: 1201px) {
-  .source {
-    position: sticky;
-    top: 16px;
-  }
+.source:focus-visible {
+  outline: 2px solid var(--aia-brand);
+  outline-offset: 2px;
+}
+
+.to-figures {
+  display: block;
+  margin-top: 14px;
 }
 
 .charts {

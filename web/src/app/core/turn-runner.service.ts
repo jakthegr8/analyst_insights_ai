@@ -1,16 +1,25 @@
 import { inject, Injectable } from '@angular/core';
-import { catchError, concat, finalize, Observable, of, scan, Subject, switchMap } from 'rxjs';
+import { catchError, concat, finalize, map, Observable, of, scan, Subject, switchMap } from 'rxjs';
 
 import { ApiService } from './api.service';
-import { StreamEvent, Turn, TurnRequest } from './api.types';
+import { Conversation, FeedbackRequest, StreamEvent, Turn, TurnRequest } from './api.types';
 import { SuggestionsService } from './suggestions.service';
 import { TurnStreamService } from './turn-stream.service';
 
 export type TurnStep = Extract<StreamEvent, { event: 'status' }>['data']['step'];
 
 /** A turn as a screen shows it. While it runs, `step` is the step of the latest `status` event. */
-/** `stopped`: the user stopped the turn on this screen. Its last blocks are not shown. */
-export type ShownTurn = Turn & { step?: TurnStep; stopped?: boolean };
+export type ShownTurn = Turn & {
+  step?: TurnStep;
+  /** The user stopped the turn on this screen. Its last blocks are not shown. */
+  stopped?: boolean;
+  /** The stream was lost, so the turn failed on this screen. The server can still end it. */
+  lost?: boolean;
+  /** The rating that the server holds. */
+  rating?: 'up' | 'down' | null;
+  /** What became of the last feedback. */
+  feedback?: 'sent' | 'failed';
+};
 
 /**
  * Sends a turn and folds the events of its stream into the turn. Every screen with a question
@@ -55,6 +64,7 @@ export class TurnRunnerService {
           checks: null,
           suggestions: [],
           record_saved_at: null,
+          company_key: request.company_key ?? null,
         };
         return this.follow(started);
       }),
@@ -68,19 +78,36 @@ export class TurnRunnerService {
    */
   follow(turn: Turn): Observable<ShownTurn> {
     const started: ShownTurn = { ...turn, blocks: [], sources: [] };
-    const failed: StreamEvent = {
-      event: 'failed',
-      data: { error: { code: 'service_problem', message: '' } },
-    };
-    const events = this.stream.open(turn.turn_id).pipe(catchError(() => of(failed)));
+    const events = this.stream.open(turn.turn_id).pipe(catchError(() => of('lost' as const)));
+    const apply = (shown: ShownTurn, event: StreamEvent | 'lost'): ShownTurn =>
+      event === 'lost' ? { ...shown, status: 'failed', lost: true } : applyEvent(shown, event);
     this.running += 1;
-    return concat(of(started), events.pipe(scan(applyEvent, started))).pipe(
+    return concat(of(started), events.pipe(scan(apply, started))).pipe(
       finalize(() => {
         this.running -= 1;
         this.ended.next();
       }),
     );
   }
+
+  /** Sends a feedback, and gives what the turn then shows of it. It does not error. */
+  rate(turnId: string, body: FeedbackRequest): Observable<Pick<ShownTurn, 'rating' | 'feedback'>> {
+    return this.api.sendFeedback(turnId, body).pipe(
+      map(() => ({
+        rating: body.rating === 'none' ? null : body.rating,
+        feedback: 'sent' as const,
+      })),
+      catchError(() => of({ feedback: 'failed' as const })),
+    );
+  }
+}
+
+/** The turns of a conversation, each with the rating that the server holds of it. */
+export function rated({ turns, ratings }: Pick<Conversation, 'turns' | 'ratings'>): ShownTurn[] {
+  return turns.map((turn) => {
+    const rating = ratings?.[turn.turn_id];
+    return rating ? { ...turn, rating } : turn;
+  });
 }
 
 /** The turn after one event of its stream. */

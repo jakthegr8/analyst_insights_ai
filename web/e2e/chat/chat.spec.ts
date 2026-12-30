@@ -44,9 +44,10 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
   await expect(conversationLink(page, page.url())).toHaveAttribute('aria-current', 'true');
   // The panel shows the turn that the user asked last.
   const panel = page.getByTestId('panel');
-  await expect(panel.getByTestId('panel-for')).toContainText(ANSWERED);
+  // One turn: the panel can be for no other, so no line names it.
+  await expect(panel.getByTestId('panel-for')).toHaveCount(0);
   await expect(panel.getByTestId('source').first()).toBeVisible();
-  await expect(panel.getByTestId('checks')).toContainText('Evidence gate');
+  await expect(panel.getByTestId('checks')).toContainText('Enough evidence');
   // The sources of one report stand in one box, and one line gives the result of the checks.
   await expect(panel.getByTestId('source-report').first().locator('.title')).toBeVisible();
   await expect(panel.getByTestId('checks-summary')).toContainText('sentences passed');
@@ -120,7 +121,6 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
     await expect(control).toBeChecked();
     await control.click();
     await expect(part.locator('.chips button')).toHaveCount(0);
-    await expect(part.getByTestId('suggestions-state')).toHaveText('Suggestions are off.');
     await expect(control).toBeFocused();
     expect(await page.evaluate(() => localStorage.getItem('aia.suggestions'))).toBe('off');
   });
@@ -139,7 +139,6 @@ test('A first visit has the suggestions off: the request says so, and the switch
   const control = part.getByTestId('suggestions-switch');
   await expect(control).toHaveAccessibleName('Suggestions');
   await expect(control).not.toBeChecked();
-  await expect(part.getByTestId('suggestions-state')).toHaveText('Suggestions are off.');
   await expect(part.locator('.chips button')).toHaveCount(0);
 
   // The answer was asked without suggestions: the server makes some now, and they stay when the
@@ -211,7 +210,7 @@ test('An earlier conversation in the chat view: the side bar opens it, and no mo
   await expect(page).toHaveURL(earlier);
   await expect(page.getByTestId('asked')).toHaveText([first]);
   await expect(page.locator('.turn').getByTestId('saved')).toBeVisible();
-  await expect(page.getByTestId('panel').getByTestId('panel-for')).toContainText(first);
+  await expect(page.getByTestId('panel').getByTestId('source').first()).toBeVisible();
   await expect(conversationLink(page, earlier)).toHaveAttribute('aria-current', 'true');
   await expect(conversationLink(page, latest)).not.toHaveAttribute('aria-current');
   expect(sent.length, 'opening a conversation asks nothing').toBe(2);

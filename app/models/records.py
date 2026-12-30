@@ -137,6 +137,7 @@ class IndexedTurn(Model):
     created_at: DateTime
     question: str | None
     document_id: str | None
+    searched: bool = False  # a topic search. An index file from before this field has none marked.
 
 
 class TurnIndex(Model):
@@ -156,7 +157,7 @@ class HiddenConversation(Model):
 
 
 class Feedback(Model):
-    rating: Literal["up", "down"]
+    rating: Literal["up", "down", "none"]
     reason: Literal["wrong_fact", "wrong_source", "missing", "not_useful", "other"] | None
     comment: str | None = Field(max_length=1000)
 

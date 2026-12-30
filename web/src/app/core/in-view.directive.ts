@@ -16,6 +16,8 @@ import {
 const ROOM = 16;
 /** The end of a part counts as in view up to this distance under the lower edge. */
 const NEAR = 60;
+/** The room above a question at the upper end of the view: that of the thread of the chat view. */
+const TOP_ROOM = 28;
 
 /**
  * Keeps what changes on the screen in view (docs/specs/09-web-ui.md, "The view goes to what
@@ -24,8 +26,9 @@ const NEAR = 60;
  * `aiaInView`: the view goes to the part each time this value changes to one that is not empty.
  * It moves only as far as it must: a part that is in view already moves nothing.
  *
- * `follow`: when the part grows and its end was in view, the end stays in view. A user who
- * scrolled up reads on in peace, and the view follows again when they are back at the end.
+ * `follow`: when the part grows and its end was in view, the view goes with it until the start of
+ * the part is at the upper edge. There it stays, so the user reads from the first line. It follows
+ * the end only for a user who scrolled past the start to that end.
  */
 @Directive({ selector: '[aiaInView]', standalone: false })
 export class InViewDirective implements OnInit, OnChanges, OnDestroy {
@@ -87,8 +90,10 @@ export class InViewDirective implements OnInit, OnChanges, OnDestroy {
     if (grew <= 0 || before === top) return;
     const view = this.view();
     if (before < view.top || before > view.bottom + NEAR) return;
-    // Much text at once: its first line stays in view, and the user reads from there.
-    const way = Math.min(end - view.bottom + ROOM, before - view.top - ROOM);
+    // The start of the part stays in view. For a user who scrolled past it, the first line of
+    // the new text does.
+    const most = top >= view.top ? top - view.top - TOP_ROOM : before - view.top - ROOM;
+    const way = Math.min(end - view.bottom + ROOM, most);
     if (way > 0) view.move(way);
   }
 

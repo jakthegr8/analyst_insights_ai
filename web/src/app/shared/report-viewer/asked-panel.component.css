@@ -4,9 +4,38 @@
 
 .answer {
   margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--aia-card);
+}
+
+.asked {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.asked .page-button {
+  flex: none;
 }
 
 .question {
+  margin: 0;
   font-size: 20px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.evidence {
+  margin-top: 24px;
+}
+
+.evidence-toggle {
+  padding: 0 20px;
+}
+
+/* The sources show. The fill is for the next step, and this one is done. */
+.evidence-toggle[aria-expanded='true'] {
+  background: var(--aia-band);
 }

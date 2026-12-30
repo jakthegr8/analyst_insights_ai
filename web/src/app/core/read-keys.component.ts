@@ -1,4 +1,6 @@
-import { Component, HostListener, OnDestroy } from '@angular/core';
+import { Component, HostListener, inject, OnDestroy } from '@angular/core';
+
+import { SingleKeysService } from './single-keys.service';
 
 /** How long a first digit waits for a second one, on a screen with ten texts or more. */
 const SECOND_DIGIT_MS = 1000;
@@ -41,6 +43,7 @@ const SECOND_DIGIT_MS = 1000;
 export class ReadKeysComponent implements OnDestroy {
   /** The buttons that have a number now. */
   buttons: HTMLButtonElement[] = [];
+  private readonly keys = inject(SingleKeysService);
   private typed = '';
   private wait?: ReturnType<typeof setTimeout>;
 
@@ -74,7 +77,7 @@ export class ReadKeysComponent implements OnDestroy {
       'input, textarea, select, [contenteditable]',
     );
     if (field || event.key === 'Escape') this.close();
-    else if (event.key.toLowerCase() === 'r') this.read();
+    else if (event.key.toLowerCase() === 'r' && this.keys.on) this.read();
     else if (this.asking && /^\d$/.test(event.key)) this.choose(event.key);
   }
 

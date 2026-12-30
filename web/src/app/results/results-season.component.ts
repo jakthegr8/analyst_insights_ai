@@ -13,9 +13,14 @@ import {
   FirstItem,
   GUIDANCE,
   headline,
+  named,
   readFirst,
   SharedReason,
   sharedReasons,
+  Sort,
+  SortColumn,
+  sorted,
+  SORTS,
 } from './season-lists';
 
 /** The results screen: every company of a quarter (docs/specs/17-results.md). */
@@ -28,23 +33,30 @@ import {
 export class ResultsSeasonComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  readonly router = inject(Router);
   private readonly loader = inject(NgxUiLoaderService);
 
   readonly guidance = GUIDANCE;
+  readonly sortable: { column: SortColumn; label: string }[] = [
+    { column: 'revenue', label: 'Revenue against ours' },
+    { column: 'eps', label: 'EPS against ours' },
+  ];
   season: ResultsSeason | null = null;
   busy = false;
   failed = false;
-  /** Of the address, so that "back" from a report gives the same list. */
+  /** Of the address, from here to `find`, so that "back" from a report gives the same list. */
   quarter: string | null = null;
   mine = false;
   sector: string | null = null;
   filter: Filter = FILTERS[0];
+  sort: Sort | null = null;
+  /** The words of the company that the user looks for. */
+  find = '';
 
   sectors: string[] = [];
   /** The rows of the sector: the counts and the lists are on them. */
   rows: ResultsRow[] = [];
-  /** The rows of the table: of the sector and of the filter. */
+  /** The rows of the table: of the sector, the filter and the words, in the chosen order. */
   shown: ResultsRow[] = [];
   counts: { filter: Filter; count: number }[] = [];
   headline = '';
@@ -52,6 +64,8 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
   first: FirstItem[] = [];
   shared: SharedReason[] = [];
 
+  /** The quarter and the list of companies that were asked of the server last. */
+  private asked = '';
   private readonly address = new Subscription();
   private loading = Subscription.EMPTY;
 
@@ -61,7 +75,12 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
         this.quarter = query.get('quarter');
         this.mine = query.get('mine') === 'true';
         this.sector = query.get('sector');
-        this.load();
+        this.filter = FILTERS.find(({ key }) => key === query.get('filter')) ?? FILTERS[0];
+        this.sort = SORTS.find((one) => one === query.get('sort')) ?? null;
+        this.find = query.get('find') ?? '';
+        // Only the quarter and "My names" need the server. A list on its way shows itself.
+        if (this.asked !== `${this.quarter} ${this.mine}`) this.load();
+        else if (!this.busy && !this.failed) this.show();
       }),
     );
   }
@@ -76,6 +95,7 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
     this.loading.unsubscribe();
     this.busy = true;
     this.failed = false;
+    this.asked = `${this.quarter} ${this.mine}`;
     if (!this.season) this.loader.start('results');
     this.loading = this.api
       .listResults({ quarter: this.quarter ?? undefined, mine: this.mine || undefined })
@@ -83,6 +103,7 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
         next: (season) => {
           this.season = season;
           this.quarter = season.quarter;
+          this.asked = `${this.quarter} ${this.mine}`;
           this.show();
           this.finish();
         },
@@ -93,25 +114,47 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** A choice goes into the address, and the address loads the list. */
+  /** A choice goes into the address, and the address shows the list. */
   choose(): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { quarter: this.quarter, mine: this.mine || null, sector: this.sector },
+      queryParams: {
+        quarter: this.quarter,
+        mine: this.mine || null,
+        sector: this.sector,
+        filter: this.filter === FILTERS[0] ? null : this.filter.key,
+        sort: this.sort,
+        find: this.find || null,
+      },
       replaceUrl: true,
     });
   }
 
   pick(filter: Filter): void {
     this.filter = filter;
-    this.shown = this.rows.filter(filter.test);
+    this.choose();
   }
 
+  /** The largest first, then the smallest first, then the order of the names again. */
+  sortBy(column: SortColumn): void {
+    const way = this.wayOf(column);
+    this.sort =
+      way === 'ascending' ? null : `${column}-${way === 'descending' ? 'ascending' : 'descending'}`;
+    this.choose();
+  }
+
+  wayOf(column: SortColumn): 'ascending' | 'descending' | null {
+    if (!this.sort?.startsWith(column)) return null;
+    return this.sort.endsWith('ascending') ? 'ascending' : 'descending';
+  }
+
+  /** Of the list that is loaded: after a failed load the field names another quarter. */
   download(): void {
-    const url = URL.createObjectURL(new Blob([asCsv(this.shown)], { type: 'text/csv' }));
+    const quarter = this.season?.quarters.find(({ value }) => value === this.season?.quarter);
+    const url = URL.createObjectURL(new Blob([asCsv(this.shown, quarter?.label ?? '')], { type: 'text/csv' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `results-${this.quarter}.csv`;
+    link.download = `results-${this.season?.quarter}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -126,7 +169,9 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
       count: this.rows.filter(filter.test).length,
     })).filter(({ filter, count }) => count || filter === FILTERS[0]);
     const still = this.counts.some(({ filter }) => filter === this.filter);
-    this.pick(still ? this.filter : FILTERS[0]);
+    if (!still) this.filter = FILTERS[0];
+    const shown = this.rows.filter((row) => this.filter.test(row) && named(row, this.find));
+    this.shown = sorted(shown, this.sort);
     this.headline = this.season ? headline(this.season, this.rows, this.mine) : '';
     this.line = epsLine(this.rows);
     this.first = readFirst(this.rows);

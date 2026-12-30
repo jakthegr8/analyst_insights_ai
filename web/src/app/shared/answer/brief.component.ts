@@ -36,6 +36,11 @@ export class BriefComponent {
     if (!this.busy) this.ask.emit({ text: question });
   }
 
+  /** A date in the text stays on one line: "26 Sep 2025". */
+  whole(text: string): string {
+    return text.replace(/\b(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})\b/g, '$1\u00a0$2\u00a0$3');
+  }
+
   reportLink(documentId: string): string {
     return `#/reports/${encodeURIComponent(documentId)}`;
   }

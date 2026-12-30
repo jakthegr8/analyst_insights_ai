@@ -35,8 +35,8 @@ S7 builds these. S8 uses them and changes none.
 | `ApiService` | | | One method per operation of the API description, named as its `operationId` |
 | `TurnStreamService` | `turn_id` | An observable of stream events | Opens an `EventSource`, parses each event, completes on the event `done` or `failed`. The `error` of the event source itself means a lost connection: the browser reconnects with the last event identifier. After a reply that is not 200 the browser gives up: the service opens a new event source, which cannot send that identifier, so the stream starts from 1 again. The service drops an event whose identifier is not above the last one, but never `done` or `failed`: a stream that is opened late or again can be a lone `done` with the identifier 1 |
 | `SessionService` | | The session state | Loads the session at start; signs in and out; holds `report_count` and gives the greeting |
-| `aia-ask-box` | `placeholder`, `starters`, `busy`, `held` (the server asked to wait) | `ask` with the text and an optional `suggestion_id` | A text area of up to 2,000 characters that grows with the text up to 8 lines, with a counter, the company type-ahead and the starter chips |
-| `aia-turn` | `turn` (a turn, running or ended), `active`, `reportCount`, `problem` (a copy or a feedback of this turn that the server did not take). Content of the screen: one control for this turn | `openSource`, `clearSource`, `stop`, `again`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps with the control "Stop", the label, the source line, the view line, blocks with citation numbers, view tags and labels, notices, a decline with its offer and its next steps, the saved time. With the class `free` it has no frame |
+| `aia-ask-box` | `placeholder`, `starters`, `busy`, `held` (the server asked to wait), `returned` (a question that the server refused: it goes back into the box) | `ask` with the text and an optional `suggestion_id` | A text area of up to 2,000 characters that grows with the text up to 8 lines, with a counter that shows from 1,600 characters, a line that says when a text was cut or why Enter asks nothing, the company type-ahead and the starter chips |
+| `aia-turn` | `turn` (a turn, running or ended), `active`, `reportCount`, `problem` (a copy of this turn that the server did not take), `chosen` (the option of a clarification that the user took), `viewLine` (the line on the firm view may show). Content of the screen: one control for this turn | `openSource`, `clearSource`, `stop`, `again`, `edit`, `askAllReports`, `chooseOption` with the `company_key` of the option, `feedback`, `copy` | Status steps with the control "Stop", the label, the source line, the view line, blocks with citation numbers, view tags and labels, notices, a decline with its offer and its next steps, the saved time. With the class `free` it has no frame |
 | `aia-sources` | `sources`, `active` | `openReport`, `choose` (the number of a source), `leave` (Escape on a source) | The source list, one box for each report: its title, kind, date and analyst, a row for each passage with number, pages and quote, the stated rating and target, the current rating and target when the source has `current`, and the newer-report note |
 | `aia-checks` | `checks` | | The five lines of "Checks on this turn", each with one line that says what the check does. `checkSummary` gives the result in one line |
 | `aia-suggestions` | `items`, `ended` (false while the turn runs), `turn_id` (the answered turn, for which the part asks the server when the switch is on and there is no item), `small_talk` (the turn runs path H) | `pick` | Up to 3 follow-up chips, the best first, under a heading row with the switch "Suggestions". The look of the switch is the class `aia-switch` of `styles.css` |
@@ -82,7 +82,15 @@ to `#/sign-in` and keeps the wanted route. An API reply of 401 on any call SHALL
 ### Requirement: The sign-in screen signs in and changes a temporary password
 
 The screen SHALL have a user name field, a password field and a sign-in button, and the six
-capability cards of the artboard. A failed sign-in shows one text for every cause.
+capability cards of the artboard. A failed sign-in shows one text for every cause. When the screen
+opens, the focus is on the user name. The whole form, with its button, SHALL fit in the first
+screen of a window of 1180 by 720 pixels.
+
+#### Scenario: An empty field at sign-in
+
+- **WHEN** the user presses "Sign in" with an empty field
+- **THEN** the field says "Enter your user name." or "Enter your password.", and nothing is sent
+- **AND** the focus is on the first empty field, and its text goes when the user types
 
 #### Scenario: A failed sign-in
 
@@ -153,7 +161,13 @@ SHALL show each block when its event arrives, and nothing that the server did no
 
 - **WHEN** the user chooses "Stop" beside the status step
 - **THEN** the screen reads the stream no more, and the ask box is free again
-- **AND** the blocks that came stay, with the line "Stopped. This answer is not complete."
+- **AND** the blocks that came stay, with the line "Stopped. This answer is not complete.", or
+  "Stopped before an answer was written." when none came. The line goes on: "The assistant may still
+  finish it. The whole answer then shows when you open this conversation again."
+- **AND** the panel under a question box of the report, the coverage and the result screen has the
+  same control
+- **AND** the focus is in the question box, and the turn has "Ask again" and "Edit the question",
+  which puts its text in the box
 - **AND** the server ends the turn and saves its record as for every turn
 
 #### Scenario: Blocks arrive
@@ -197,7 +211,7 @@ SHALL show each block when its event arrives, and nothing that the server did no
 #### Scenario: The view of a sentence
 
 - **WHEN** an answer has a sentence with the firm view
-- **THEN** one line above the sentences says "Each sentence gives the firm view, as the cited
+- **THEN** one line above the sentences of the first such answer that shows in full says "Each sentence gives the firm view, as the cited
   report states it. A tag marks another view.", and no sentence of the firm view has a tag
 - **AND** a sentence with another view shows its view tag as text, with no control: the citation
   number leads to the source
@@ -271,15 +285,18 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **THEN** the screen shows "No answer shown", the reason text, and the offer when there is one
 - **AND** a decline for lack of evidence after a search says where the search looked: "Searched:
   the 208 reports that you can read. Too little evidence for an answer."
-- **AND** such a decline, and one for a question that is out of scope, has two links when there
-  is no offer: "Find a report" and "Coverage and ratings"
+- **AND** such a decline, one for a question that is out of scope and one for a restricted company
+  have two links when there is no offer: "Find a report" and "Coverage and ratings"
 
 #### Scenario: A clarification
 
 - **WHEN** a decline has the offer `clarify` with two options
-- **THEN** each option is a button with the label of the option
+- **THEN** the heading is "Choose a company", and each option is a button with the label of the
+  option
 - **AND** a click sends the same question again with the `company_key` of that option, in the
   same conversation
+- **AND** in the chat view the chosen option then ends with "· chosen", and the new turn has the
+  line "On " with the company. "Ask again" keeps the company
 
 #### Scenario: The turn ends
 
@@ -292,6 +309,8 @@ SHALL show each block when its event arrives, and nothing that the server did no
 - **WHEN** the stream ends with the event `failed`, or cannot be opened after 3 tries
 - **THEN** the screen shows "The assistant cannot answer at the moment." and the ask box is free
   again
+- **AND** a stream that was lost says "The connection was lost before an answer came.", or "The
+  connection was lost. This answer is not complete." under the blocks that came: they stay
 - **AND** the turn has a control "Ask again", which sends the same question with the same scope, in
   the same conversation: on the ask, the chat, the report and the coverage screen. A turn whose
   question the server does not hold (`[removed]`) has no such control
@@ -358,9 +377,9 @@ While the switch is off:
 - Every turn that a screen sends holds `suggestions: false`
   ([07-suggestions.md](07-suggestions.md)). The server then makes no call for suggestions, and
   the turn ends sooner.
-- Under a turn that has ended, the part shows one row: the line "Suggestions are off." in the
-  place of the heading, and the switch, so that the user can turn them on again. It shows nothing
-  while the turn runs.
+- Under an answered turn the part shows one row with the switch, so that the user can turn them on
+  again. The switch alone says that they are off. The part shows nothing while the turn runs, and
+  nothing under a turn with no answer.
 
 While the switch is on, the part shows the chips of a turn that has some, and nothing for a
 turn that gets none. One case is different: the user turns the switch on under a turn that gets
@@ -385,8 +404,7 @@ decoration: it has no name, and a screen reader says the text alone.
 #### Scenario: A first visit has the suggestions off
 
 - **WHEN** the browser keeps no choice and a turn ends
-- **THEN** the switch is off, no chip shows, and the line "Suggestions are off." stands under the
-  turn
+- **THEN** the switch under the answer is off, and no chip shows
 - **AND** a question holds `suggestions: false`
 
 #### Scenario: The user turns the suggestions on and sees a note on speed
@@ -398,7 +416,7 @@ decoration: it has no name, and a screen reader says the text alone.
 #### Scenario: The user turns the suggestions off
 
 - **WHEN** the user turns the switch off under an answer with follow-up chips
-- **THEN** the chips go, and the line "Suggestions are off." shows
+- **THEN** the chips go, and the switch stays
 - **AND** the browser keeps the choice
 
 #### Scenario: A question with the suggestions off
@@ -608,7 +626,11 @@ digit waits one second for a second one. Escape takes the question back.
 A key SHALL stay with the field that it types in and with the control that it works: Space on
 another button presses that button, and R in a field is a letter. The empty field of the microphone
 is the one exception: no question starts with a space, so Space listens there. The keys do nothing
-with Ctrl, Alt or Command, and under the full window of a report.
+with Ctrl, Alt or Command, and under the full window of a report. Space also stays with a part that
+scrolls and that the user reached with the Tab key.
+
+The help of the chat view SHALL hold the switch "Keys Space and R". While it is off, the two keys do
+nothing outside the microphone. The browser keeps the choice, and the start value is on.
 
 Escape in the question box SHALL lead the focus to the main region of the screen, where the keys
 work. A question that was spoken does so by itself when the user sends it. After a typed question
@@ -636,14 +658,25 @@ the focus stays in the box.
 ### Requirement: Feedback is one click and an optional reason
 
 Each ended turn SHALL have a thumbs-up and a thumbs-down control. Thumbs-down opens a reason
-list and a comment field of up to 1,000 characters, with the buttons "Send" and "Cancel". After a
-feedback the turn shows "Feedback sent". A feedback or a copy that the server did not take shows
-its text in the foot of that turn.
+list and a comment field of up to 1,000 characters, with the buttons "Send" and "Cancel". When the
+server took the feedback, and not before, the control is pressed and the turn shows "Feedback sent".
+A feedback or a copy that the server did not take shows its text in the foot of that turn, and the
+form opens again with what the user wrote. An answer that the browser did not copy shows "The answer
+was not copied. Select the text and copy it."
+
+A press on the pressed control SHALL take the rating back: `sendFeedback` with `none`. A conversation
+that opens again shows the ratings that `getConversation` gives.
 
 #### Scenario: Thumbs-down
 
 - **WHEN** the user chooses thumbs-down, the reason "Wrong source" and sends
 - **THEN** `sendFeedback` is called with `down` and `wrong_source`
+
+#### Scenario: The rating is taken back
+
+- **WHEN** the user presses the pressed thumbs-down
+- **THEN** `sendFeedback` is called with `none`, no control is pressed, and the turn shows "Feedback
+  taken back"
 
 ### Requirement: The scope control sets what a question covers
 
@@ -825,6 +858,17 @@ user leaves the screen.
   spaces, signs, bullets and column orders in the file do not hide the mark. A part that is not in
   the file stays without a mark, as does a page that is a picture
 - **AND** a second choice of the same number shows the mark again
+- **AND** beside the text, the viewer stays in view while the text scrolls
+- **AND** under the text, in a narrower window, "Back to the answer", or "Back to the page link",
+  stands in the head of the viewer and has the focus. It and the Escape key lead back to the pressed control,
+  and the next press on the same number opens its page again
+
+#### Scenario: The way back from a report
+
+- **WHEN** a report opens from the coverage screen, a result or a conversation
+- **THEN** the link over the header leads back there, with its address as it was, and names it:
+  "Back to coverage", "Back to results" or "Back to the conversation"
+- **AND** from any other place it is "Back to reports"
 
 #### Scenario: A source that is the summary of the whole report
 
@@ -857,8 +901,11 @@ user leaves the screen.
 When a report opens, the "Ask about this report" panel SHALL show the newest conversation of the
 user that has a question on this report: each question with its answer, its sources and its checks,
 the newest question first. The next question SHALL continue that conversation, and SHALL show
-above the others. The follow-up suggestions show under the newest question only. A citation marks
-its source under the same question.
+above the others. The follow-up suggestions show under the newest question only. The newest answer
+shows. Of an earlier one only the question shows, with "Show the answer", unless the answer still runs
+or failed. The sources and the checks of an answer are closed: the control "Sources and checks", or
+"Checks on this turn", opens them, and so does a citation of a source that is not this report. The
+coverage screen and the result screen use the same panel.
 
 The screen SHALL find the conversation with `listConversations`: the first one of the list that
 has the report in `document_id`. It SHALL read the turns with `getConversation`, so the server
@@ -941,9 +988,16 @@ question on, when users miss them there.`
 
 ### Requirement: The search screen finds reports in two ways
 
-"By attributes" SHALL call `listReports` with the chosen company, the words of a title or a
+"By topic" and its results SHALL stand first on the screen, and "By attributes" with its table
+after them. "By attributes" SHALL call `listReports` with the chosen company, the words of a title or a
 file name, type, reason, research area, sector, industry, region, analyst and dates. "By topic"
 SHALL send a turn with the action `topic_search`.
+
+A search by attributes SHALL NOT drop a filter in silence. A text in "Company or ticker" that is
+the exact ticker of one company with a report is that company. With any other text, or with a start
+date after the end date, the screen searches nothing, keeps the fields, says why at the field and
+puts the focus there. "Clear filters" empties the fields and shows every report; without a filter
+it is not active.
 
 A topic search whose reply holds `passage` blocks lists no report: the ranker gave no score
 ([06-answering.md](06-answering.md)). The screen draws no passage, so it SHALL then show "The
@@ -972,8 +1026,8 @@ it. A topic search that could not be read (the session ended, the server or the 
 leaves the topic part empty, and the screen asks for it again at the next return. The same user
 who signs in again on the same page finds the place.
 
-`shortcut: the screen does not keep a topic that was typed and not searched or a company text
-with no company chosen, and it does not set the scroll position on the way back. A kept filter
+`shortcut: the screen does not keep a topic that was typed and not searched, and it does not set
+the scroll position on the way back. A kept filter
 value that the lists no longer offer stays in force. A topic search that lost a report to a
 withdrawal shows "No report matches." and not the text of the server. Keep the typed text, set
 the scroll position, drop such a value and show that text when users report one of these.`
@@ -991,6 +1045,19 @@ the scroll position, drop such a value and show that text when users report one 
 - **THEN** the screen calls `searchCompanies` with `with_reports=true`, so each company that it
   offers gives at least one report
 - **AND** for a company with no report it says "No company with a report matches"
+
+#### Scenario: By attributes: a company that is typed and not chosen
+
+- **WHEN** the user types `zzrl`, which is one ticker, and searches
+- **THEN** the field shows that company, and the list has its reports only
+- **WHEN** the user types a part of a name and searches
+- **THEN** the field keeps the text and says "Choose a company from the list."
+- **AND** the list does not change
+
+#### Scenario: By attributes: dates in the wrong order
+
+- **WHEN** "Published from" is after "Published to" and the user searches
+- **THEN** the screen says "The start date is after the end date." and does not call `listReports`
 
 #### Scenario: By attributes: a part of the title or of the file name
 
@@ -1026,8 +1093,11 @@ the scroll position, drop such a value and show that text when users report one 
 
 #### Scenario: No result
 
-- **WHEN** a search returns nothing
-- **THEN** the screen shows "No report matches." and keeps the filters
+- **WHEN** a search by attributes returns nothing
+- **THEN** the screen shows "No report matches.", names the filters in use, offers "Clear filters"
+  and keeps the filters
+- **WHEN** a search by topic returns nothing
+- **THEN** it shows "No report matches. Try other words, or a wider topic."
 
 #### Scenario: The reports of a topic cannot be ranked
 
@@ -1093,7 +1163,20 @@ those calls a page of the server when a list passes some hundreds of rows.`
 ### Requirement: The coverage screen shows the list and never a restricted value
 
 The screen SHALL load `getCoverage` and show the rating mix, the filters and the table: company,
-ticker, sector, rating, target, previous target, model score, last report and analyst.
+ticker, sector, rating, target, previous target, model score, last report and analyst. An amount
+has the code of its currency, as in the answers: "USD 38.00".
+
+The first filter is a company or a ticker. `getCoverage` has no such parameter, so the screen
+filters the rows that it has, by a part of the name or the start of the ticker. The count line then
+says "1 of 5 rows", and the rating mix is of the rows that show. With no row there is no rating mix.
+
+The filters SHALL stand in the address of the screen, so that the way back from a report gives the
+same list. A link to a report gives that address as `back` in the state of the navigation.
+
+#### Scenario: Back from a report to the coverage list
+
+- **WHEN** the user filters the list, opens a report and comes back
+- **THEN** the filters and the rows are as they were
 
 #### Scenario: A restricted row
 
@@ -1106,12 +1189,27 @@ ticker, sector, rating, target, previous target, model score, last report and an
 
 - **WHEN** the user asks a question in the coverage box
 - **THEN** a turn is sent with the origin `coverage`, and the answer shows above the table
+- **AND** the answer to a later question shows above the earlier ones, which stay
 
 #### Scenario: A user with no linked analyst
 
 - **WHEN** `getMyList` returns `editable` true
 - **THEN** the "My names" panel lets the user add a company with the type-ahead and remove one
 - **AND** each change calls `putMyList`
+- **AND** a company that is on the list already is not saved again: the panel says so
+- **AND** after "Remove" the focus goes to the next name, and "Undo" puts the company back at its
+  place
+
+#### Scenario: A user with a linked analyst
+
+- **WHEN** `getMyList` returns `editable` false
+- **THEN** the "My names" panel shows the companies with no control, and says that the list follows
+  the coverage list
+
+#### Scenario: "My names only" with an empty list
+
+- **WHEN** the user turns "My names only" on and the list has no company
+- **THEN** the screen says "Your list is empty. Add a company below."
 
 #### Scenario: The footer
 
@@ -1155,8 +1253,8 @@ user who has names, but no item and no restricted name, sees no panel.
 #### Scenario: The list of the user is empty
 
 - **WHEN** `has_names` is false
-- **THEN** the panel shows the line 'Your list "My names" is empty.' with a link to the coverage
-  screen, and no item
+- **THEN** the panel shows the line 'Your list "My names" is empty.' with the link "Add companies on
+  Coverage and ratings" to the coverage screen, and no item
 
 #### Scenario: A restricted name in the brief
 
@@ -1182,10 +1280,11 @@ scrolling, so sentences that come fast do not outrun it.
 
 - A new question goes into view on every screen with a question box, also when the user asked it
   from another place: "Ask again", a company of a clarification, a follow-up.
-- While an answer grows, the view follows its end, on `#/chat`, `#/ask`, the report screen and the
-  coverage screen, and in a summary. The suggestions that come after the answer count as its end.
-- The view follows only a user whose view is at the end of the answer. A user who scrolled up
-  keeps the place, and the view follows again when the user is back at the end.
+- While an answer grows, the view goes with it until the start of the turn is at the upper edge, on
+  `#/chat`, `#/ask`, the report screen and the coverage screen, and in a summary. There it stays: the
+  question and the first line do not leave the view while the user reads.
+- A user who scrolled past the start to the end of the answer gets the end: the view follows it.
+  A user who scrolls up again keeps the place.
 - Text that comes in one piece and is higher than the view shows from its first line.
 - Another page of the report list, of the topic results or of the coverage list shows from its
   first row. So does the result of a search, when it is out of view.
@@ -1194,21 +1293,16 @@ scrolling, so sentences that come fast do not outrun it.
 An earlier conversation that opens on an ask screen shows its newest question. The first load of a
 screen moves nothing, and neither do the earlier questions of a report that opens.
 
-#### Scenario: The sentences come faster than the view glides
-
-- **WHEN** twelve sentences come one after the other with no pause, on each screen with an answer
-- **THEN** the last sentence is in view
-
 #### Scenario: An answer grows past the lower end of the window
 
-- **WHEN** the answer of a running turn grows past the lower end of the view
-- **THEN** each new sentence is in view, and at the end the suggestions are
+- **WHEN** an answer of twelve sentences comes, on each screen with an answer
+- **THEN** its first sentence stays in view, and the last one is under the lower end
 
-#### Scenario: The user scrolled up while an answer grows
+#### Scenario: The user went to the end while an answer grows
 
-- **WHEN** the user scrolls up in an answer that still grows
-- **THEN** the text that the user reads stays where it is
-- **AND** the view follows the answer again when the user scrolls back to its end
+- **WHEN** the user scrolls to the end of an answer that still grows
+- **THEN** each new sentence is in view
+- **AND** when the user scrolls up, the text that they read stays where it is
 
 #### Scenario: An answer comes in one piece
 
@@ -1466,7 +1560,7 @@ last page of a list, SHALL keep the focus: it is marked as not active, and its p
   keyboard only
 - **THEN** each step works, and the focus is always visible
 - **AND** after each change of screen the focus is on the main region of the new screen, not on
-  the page body
+  the page body. On the sign-in screen it is on the user name
 
 #### Scenario: The automated check
 
@@ -1589,7 +1683,9 @@ In the chat view the shell SHALL NOT draw the header, the tabs and the footer. I
 side bar on the left with: the mark and the name of the product, "New conversation", links to the
 four screens, a link to the guides, the conversations of the user with title, date and time,
 newest first, the display name with the role and the side, and sign-out. The line of the open
-conversation is the current one: the address names it.
+conversation is the current one: the address names it. A title takes up to two lines. With more than
+20 conversations a field "Find a conversation" stands above the list. It keeps the titles that hold
+the typed words, or says "No conversation has these words."
 The report search, the report screen and the coverage screen open in this frame, and their content
 does not change.
 
@@ -1622,6 +1718,10 @@ The first stop of the Tab key in the frame is a control that shows only while it
   HTTP API
 - **AND** the commands of the guides hold the address of this application
 - **AND** the guides need no sign-in: they are the public files `docs/mcp.md` and `docs/api.md`
+- **AND** a guide has the mark and the look of the application, a link back to it, and a list of
+  its sections. It names no file that the reader cannot open
+- **AND** each block of code has a button "Copy", which says "Copied" or that it failed. With no
+  script there is no button
 
 #### Scenario: The chat view on a narrow window
 
@@ -1658,7 +1758,14 @@ It SHALL use the
 shared parts and the conversation logic of `#/ask`, and keep the conversation in the address as
 `#/ask` does. Each ended turn SHALL have a control that opens the panel for this turn: "Sources and
 checks", or "Checks on this turn" when the turn has no source. The empty screen shows the large
-mark, the title and the starter questions, each with the look of a follow-up chip.
+mark, the title and the starter questions, each with the look of a follow-up chip, and the control
+"What can I ask?", which opens the text of the help there.
+
+A question that was typed and not sent SHALL stay in the box when the user opens another screen and
+comes back, and when the session ends by itself and the same user signs in again. It is in the memory
+of the page only, and a sign-out drops it.
+
+In a window of 760 pixels or less in height, the box has one line with the Ask button beside it.
 
 The first question names the conversation: the title above the thread, in the column of the
 thread, and the title of the browser tab. A question on one report has the title of the report
@@ -1667,7 +1774,8 @@ before it.
 The head of the panel stays in view while the panel scrolls. It holds the control "Help", which
 shows a short text on what to ask, the citation numbers, the views and the checks. The help shows
 the white number of a passage or a list and the grey number of a whole-report summary as they look in an
-answer, each with what it means. Under the head, one line gives the result of the checks, as "Checks: 10 of 10 sentences passed and are
+answer, each with what it means. With more than one turn, the panel names the question that it
+belongs to. Under the head, one line gives the result of the checks, as "Checks: 10 of 10 sentences passed and are
 shown.", and leads to the checks, which stand under the sources. The keyboard can scroll the
 panel as it can scroll the thread.
 
@@ -1675,8 +1783,8 @@ panel as it can scroll the thread.
 
 - **WHEN** the user asks a question on `#/chat`
 - **THEN** the question shows at the end of the thread, and the answer under it, block by block
-- **AND** the question stands at the upper end of the thread, and the view follows the answer when
-  it grows past the lower end
+- **AND** the question stands at the upper end of the thread and stays there while the answer grows
+- **AND** the panel comes with the first question at once, with no slide
 - **AND** the same holds when an earlier conversation opens: its newest question stands at the
   upper end
 - **AND** the panel shows the sources and the checks of this turn
@@ -1686,7 +1794,8 @@ panel as it can scroll the thread.
 
 - **WHEN** a turn is declined
 - **THEN** the thread shows the decline, and the turn has the control "Checks on this turn"
-- **AND** the panel says "For the question" and not "For the answer to"
+- **AND** in a conversation with more than one turn the panel says "For the question" and not "For
+  the answer to"
 - **AND** the panel shows the checks, and why it lists no source: "The reports were searched. Too
   little evidence was found, so no source is listed." after a search, and else "No report was read
   for this question."

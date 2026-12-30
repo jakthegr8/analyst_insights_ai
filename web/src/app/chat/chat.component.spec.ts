@@ -193,7 +193,7 @@ describe('ChatComponent', () => {
     expect(text('no-sources')).toBe(
       'The reports were searched. Too little evidence was found, so no source is listed.',
     );
-    expect(text('checks-summary')).toBe('Checks: evidence gate, not passed.');
+    expect(text('checks-summary')).toBe('Checks: enough evidence, not passed.');
   });
 
   it('A list of reports in the chat view: the panel does not say that too little was found', async () => {
@@ -285,6 +285,19 @@ describe('ChatComponent', () => {
     expect(whole.textContent).toContain('Grey: the summary of the whole report');
     const grey = (row: Element) => row.querySelector('.citation')!.classList.contains('whole');
     expect([grey(passage), grey(whole)]).toEqual([false, true]);
+  });
+
+  it('The empty screen: "What can I ask?" shows the help, and its switch turns the keys off', async () => {
+    await show();
+    const open = parts('first-help')[0];
+    expect(parts('help')[0].hidden).toBeTrue();
+    open.click();
+    await settle();
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    expect(parts('help')[0].hidden).toBeFalse();
+    expect(text('help')).toContain('What to ask.');
+    parts('single-keys')[0].click();
+    expect(localStorage.getItem('aia.keys')).toBe('off');
   });
 
   it('The panel closes and opens: the toggle keeps its names, and the browser keeps the state', async () => {
@@ -391,7 +404,7 @@ describe('ChatComponent', () => {
     await show();
     expect(text('brief')).toContain('Latest on my names');
     expect(parts('brief-item').map((item) => item.querySelector('p')?.textContent)).toEqual(
-      brief.items.map((item) => item.text),
+      brief.items.map((item) => item.text.replace(/(\d+) (\w{3}) (\d{4})/, '$1\u00a0$2\u00a0$3')),
     );
     expect(parts('starters')[0].compareDocumentPosition(parts('brief')[0])).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -463,7 +476,7 @@ describe('ChatComponent', () => {
     parts('stop')[0].click();
     http.expectOne('/api/conversations').flush({ items: [conversation] });
     await settle();
-    expect(text('stopped')).toBe('Stopped. This answer is not complete.');
+    expect(text('stopped')).toContain('Stopped before an answer was written.');
     expect(page.querySelector('.avatar svg')!.classList).not.toContain('mark-work');
     expect(parts('ask')[0].getAttribute('aria-busy')).toBe('false');
     expect(stream.observed).withContext('the stream is read no more').toBeFalse();

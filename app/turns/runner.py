@@ -174,6 +174,7 @@ def start(user: User, request: TurnRequest) -> RunningTurn:
         checks=None,
         suggestions=[],
         record_saved_at=None,
+        company_key=request.company_key,
     )
     turn = RunningTurn(user.user_key, shown.conversation_id, shown)
     _turns[shown.turn_id] = turn

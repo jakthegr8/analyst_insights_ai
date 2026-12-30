@@ -9,26 +9,29 @@
 <script src="guides.js" defer></script>
 </head>
 <body>
-<header><a class="name" href="../">Analyst Insights <span>AI</span></a>
-<nav aria-label="Guides"><a href="mcp.html" aria-current="page">AI agents (MCP)</a><a href="api.html">HTTP API</a></nav></header>
+<header><img src="../favicon.svg" width="26" height="26" alt="">
+<div class="name">Analyst Insights <span>AI</span></div>
+<nav aria-label="Guides"><a href="mcp.html" aria-current="page">AI agents (MCP)</a><a href="api.html">HTTP API</a></nav>
+<a class="back" href="../">Back to the application</a></header>
 <main>
 <h1>The tools for AI agents (MCP)</h1>
 <p>An AI agent can find the published reports and ask questions on them through four read-only tools. The tools speak MCP (Model Context Protocol) over Streamable HTTP, at one address:</p>
-<pre tabindex="0"><code>https://&lt;your application&gt;/mcp</code></pre>
-<p>An application of a person, or a script, can also use the HTTP API: <a href="api.html">api.md</a>. For an agent, take these tools: they are smaller, and they give less out (section 4).</p>
+<pre><code>https://&lt;your application&gt;/mcp</code></pre>
+<p>An application of a person, or a script, can also use <a href="api.html">the HTTP API</a>. For an agent, take these tools: they are smaller, and they give less out (section 4).</p>
+<nav class="contents" aria-label="Contents"><ul><li><a href="#smc-1-get-a-token">1. Get a token</a></li><li><a href="#smc-2-connect-a-client">2. Connect a client</a></li><li><a href="#smc-3-the-tools">3. The tools</a></li><li><a href="#smc-4-what-the-tools-never-give">4. What the tools never give</a></li><li><a href="#smc-5-limits-and-errors">5. Limits and errors</a></li><li><a href="#smc-6-try-it-on-the-sample-data">6. Try it on the sample data</a></li></ul></nav>
 <h2 id="smc-1-get-a-token">1. Get a token</h2>
-<p>Each agent works for one person and reads what that person may read. An administrator makes the token with the account tool, with the settings of the live environment (deployment.md, section 4):</p>
-<pre tabindex="0"><code>uv run python -m app.cli.accounts agent-token --by &quot;Engineer A&quot; p05</code></pre>
+<p>Each agent works for one person and reads what that person may read. An administrator makes the token with the account tool, with the settings of the live environment:</p>
+<pre><code>uv run python -m app.cli.accounts agent-token --by &quot;Engineer A&quot; p05</code></pre>
 <p>It prints the token once and stores only its hash. The token:</p>
 <ul><li>ends after 90 days (<code>AIA_AGENT_TOKEN_DAYS</code>);</li><li>ends when a new one is made, and when the account is reset, locked or removed;</li><li>ends at once with <code>agent-token-revoke --by &quot;Engineer A&quot; p05</code>.</li></ul>
 <p>Treat the token as a password: whoever holds it reads the research as that person. Keep it in the secret store of the agent, never in a file of a repository. The tools take it from the header <code>Authorization: Bearer &lt;token&gt;</code> only, never from the address.</p>
 <h2 id="smc-2-connect-a-client">2. Connect a client</h2>
 <p>Put the token in the variable <code>AIA_TOKEN</code> first. This reads it without showing it:</p>
-<pre tabindex="0"><code>read -rs AIA_TOKEN &amp;&amp; export AIA_TOKEN</code></pre>
+<pre><code>read -rs AIA_TOKEN &amp;&amp; export AIA_TOKEN</code></pre>
 <p><b>Claude Code</b></p>
-<pre tabindex="0"><code>claude mcp add --transport http analyst-insights &quot;https://&lt;your application&gt;/mcp&quot; --header &quot;Authorization: Bearer $AIA_TOKEN&quot;</code></pre>
+<pre><code>claude mcp add --transport http analyst-insights &quot;https://&lt;your application&gt;/mcp&quot; --header &quot;Authorization: Bearer $AIA_TOKEN&quot;</code></pre>
 <p><b>Claude API</b> (the MCP connector, in beta)</p>
-<pre tabindex="0"><code>import os
+<pre><code>import os
 
 import anthropic
 
@@ -48,7 +51,7 @@ reply = anthropic.Anthropic().beta.messages.create(
     betas=[&quot;mcp-client-2025-11-20&quot;],
 )</code></pre>
 <p><b>OpenAI API</b> (Responses)</p>
-<pre tabindex="0"><code>import os
+<pre><code>import os
 
 import openai
 
@@ -67,7 +70,7 @@ reply = openai.OpenAI().responses.create(
 )</code></pre>
 <p><b>Any other client</b> needs Streamable HTTP and a fixed <code>Authorization</code> header. A client that signs in only with OAuth cannot connect yet: the application has no OAuth sign-in. Check this first for the chat applications of a provider and for the agent platform of a firm.</p>
 <p><b>With curl</b>, to test a token:</p>
-<pre tabindex="0"><code>curl -s &quot;https://&lt;your application&gt;/mcp&quot; \
+<pre><code>curl -s &quot;https://&lt;your application&gt;/mcp&quot; \
   -H &quot;Authorization: Bearer $AIA_TOKEN&quot; \
   -H &quot;Content-Type: application/json&quot; \
   -H &quot;Accept: application/json, text/event-stream&quot; \
@@ -77,7 +80,7 @@ reply = openai.OpenAI().responses.create(
 <div class="tw" tabindex="0"><table><thead><tr><th>Tool</th><th>Arguments</th><th>Gives</th></tr></thead><tbody><tr><td><code>find_company</code></td><td><code>text</code>: a name or a ticker, 2 to 60 characters</td><td>Up to 10 companies that have a report: <code>company_key</code>, <code>name</code>, <code>ticker</code></td></tr><tr><td><code>list_reports</code></td><td>All optional: <code>company_key</code>, <code>title</code> (words of it), <code>published_from</code>, <code>published_to</code> (<code>2025-09-01</code>), <code>page</code></td><td><code>total</code> and 25 reports a page, newest first</td></tr><tr><td><code>get_report_summary</code></td><td><code>document_id</code>, from <code>list_reports</code></td><td>The stored summary, the rating and the target that the report states with their pages, the analysts, a newer report if there is one, and <code>link</code></td></tr><tr><td><code>ask_research</code></td><td><code>question</code>: one complete question in English, up to 2,000 characters</td><td>An answer from the reports, or a decline</td></tr></tbody></table></div>
 <p>The first three are lookups and run no model. <code>ask_research</code> runs the same steps and checks as a question in the web application and takes some seconds: give the client a time limit of a minute or more. Each call is a new conversation, so a follow-up must name its subject again.</p>
 <p>An answer of <code>ask_research</code>:</p>
-<pre tabindex="0"><code>{
+<pre><code>{
   &quot;status&quot;: &quot;answered&quot;,
   &quot;label&quot;: &quot;AI-generated summary, not a research report. Verify against the source.&quot;,
   &quot;parts&quot;: [
@@ -108,10 +111,9 @@ reply = openai.OpenAI().responses.create(
 <p>A tool error has HTTP status 200 and <code>isError: true</code> in the result.</p>
 <p>Each question leaves the same record as one of the web application, under the account of the person. The record does not say that an agent asked. The <code>request</code> line of the log has the route <code>/mcp</code> and the <code>user_key</code>.</p>
 <h2 id="smc-6-try-it-on-the-sample-data">6. Try it on the sample data</h2>
-<pre tabindex="0"><code>./run_fakes.sh</code></pre>
+<pre><code>./run_fakes.sh</code></pre>
 <p>On the machine itself, <code>http://127.0.0.1:8000/mcp?as=p01</code> takes a sample account in place of a token. This works for the invented sample data only, and never on a deployed application:</p>
-<pre tabindex="0"><code>claude mcp add --transport http analyst-insights-sample &quot;http://127.0.0.1:8000/mcp?as=p01&quot;</code></pre>
-<p>The code is <code>app/mcp_server.py</code>. The rules of the token: specs/03-accounts-and-sessions.md.</p>
+<pre><code>claude mcp add --transport http analyst-insights-sample &quot;http://127.0.0.1:8000/mcp?as=p01&quot;</code></pre>
 </main>
 </body>
 </html>

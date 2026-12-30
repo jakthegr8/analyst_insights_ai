@@ -11,7 +11,9 @@ from app import clock
 from app.api.errors import FORBIDDEN, NOT_FOUND, NOT_SIGNED_IN
 from app.auth.guards import require_user
 from app.errors import ApiError
+from app.facts import lookups
 from app.models.api import Conversation, ConversationList, ConversationSummary, User
+from app.policy.snapshot import SnapshotStale, current_snapshot
 from app.records import history, store
 from app.turns import runner
 
@@ -22,17 +24,31 @@ ConversationId = Annotated[str, Path(pattern=r"^[0-9a-f\-]{36}$")]
 _TITLE_CHARS = 80
 
 
+def _report_titles(user: User) -> dict[str, str]:
+    """The titles of the reports that the user may see now: a title can name a closed company."""
+    try:
+        snapshot = current_snapshot()
+    except SnapshotStale:
+        return {}  # the numbers of the reports stand for them
+    return {row.document_id: row.title for row in lookups.listed_reports(snapshot, user.role)}
+
+
 @router.get("", operation_id="listConversations", responses={**NOT_SIGNED_IN, **FORBIDDEN})
 async def list_conversations(user: User = Depends(require_user)) -> ConversationList:
     items = []
+    reports_by_id = _report_titles(user)
     for turns in store.conversations_of(user.user_key):
-        # A conversation of summaries has no question: the report number stands for it.
-        question = next((turn.question for turn in turns if turn.question), None)
+        first = next((turn for turn in turns if turn.question), None)
+        if first:
+            title = f"Search: {first.question}" if first.searched else first.question or ""
+        else:  # only summaries: the report stands for them
+            number = turns[0].document_id or ""
+            title = f"Summary: {reports_by_id.get(number, number)}"
         reports = [turn.document_id for turn in turns if turn.question and turn.document_id]
         items.append(
             ConversationSummary(
                 conversation_id=turns[0].conversation_id,
-                title=(question or turns[0].document_id or "")[:_TITLE_CHARS],
+                title=title[:_TITLE_CHARS],
                 started_at=clock.to_text(turns[0].created_at),
                 turn_count=len(turns),
                 document_id=reports[-1] if reports else None,
@@ -62,7 +78,11 @@ async def get_conversation(
             turn.source_line = turn.checks = None
     turns = await history.read_turns(recorded) + unrecorded
     turns.sort(key=lambda turn: clock.from_text(turn.created_at))
-    return Conversation(conversation_id=conversation_id, turns=turns)
+    return Conversation(
+        conversation_id=conversation_id,
+        turns=turns,
+        ratings=store.ratings_of(turn.turn_id for turn in turns),
+    )
 
 
 @router.delete(

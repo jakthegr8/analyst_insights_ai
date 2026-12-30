@@ -26,7 +26,7 @@
       [disableClose]="!narrow"
       (closedStart)="menuOpen = false"
     >
-      <div class="side" data-testid="side-bar">
+      <aside class="side" aria-label="Side bar" data-testid="side-bar">
         <div class="head">
           @if (!rail) {
             <svg
@@ -120,9 +120,24 @@
         } @else {
           <nav class="conversations" aria-labelledby="aia-side-conversations">
             <h2 id="aia-side-conversations" tabindex="-1">Your conversations</h2>
-            @if (list.items?.length) {
+            @if (words || conversationPages.count(list.items) > 1) {
+              <input
+                type="search"
+                name="words"
+                class="find"
+                data-testid="find-conversation"
+                aria-label="Find a conversation"
+                placeholder="Find a conversation"
+                autocomplete="off"
+                [(ngModel)]="words"
+                (ngModelChange)="conversationPages.go(1)"
+              />
+            }
+            @if (words && !found?.length) {
+              <p role="status" data-testid="none-found">No conversation has these words.</p>
+            } @else if (list.items?.length) {
               <ul data-testid="conversations">
-                @for (item of conversationPages.of(list.items); track item.conversation_id) {
+                @for (item of conversationPages.of(found); track item.conversation_id) {
                   <li>
                     <!-- The address names the open conversation. The time tells two
                          conversations with one first question apart. -->
@@ -146,8 +161,8 @@
               <aia-pager
                 class="small"
                 label="Pages of your conversations"
-                [page]="conversationPages.page(list.items)"
-                [pages]="conversationPages.count(list.items)"
+                [page]="conversationPages.page(found)"
+                [pages]="conversationPages.count(found)"
                 (pageChange)="conversationPages.go($event)"
               ></aia-pager>
             } @else if (list.items) {
@@ -202,13 +217,13 @@
         @if (signOutFailed) {
           <p class="failed" role="alert">You are still signed in. Try to sign out again.</p>
         }
-      </div>
+      </aside>
     </mat-sidenav>
   }
 
   <mat-sidenav-content #screen tabindex="-1">
     @if (on && narrow) {
-      <div class="top">
+      <header class="top">
         <button
           type="button"
           class="icon"
@@ -245,7 +260,7 @@
             <path [attr.d]="icons.plus" />
           </svg>
         </a>
-      </div>
+      </header>
     }
     <ng-content></ng-content>
   </mat-sidenav-content>

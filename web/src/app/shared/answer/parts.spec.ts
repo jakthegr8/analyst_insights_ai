@@ -6,6 +6,7 @@ import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testin
 import { By } from '@angular/platform-browser';
 
 import { Block, FeedbackRequest, Source } from '../../core/api.types';
+import { ShownTurn } from '../../core/turn-runner.service';
 import { AnswerModule } from './answer.module';
 import { AskBoxComponent, AskEvent } from './ask-box.component';
 import { ChecksComponent, checkSummary } from './checks.component';
@@ -82,7 +83,11 @@ describe('The parts of an answer', () => {
       fixture.componentRef.setInput('turn', { ...running, stopped: true });
       fixture.detectChanges();
       expect(parts('status')).toEqual([]);
-      expect(text('stopped')).toBe('Stopped. This answer is not complete.');
+      expect(text('stopped')).toBe(
+        'Stopped. This answer is not complete. The assistant may still finish it. The whole answer then shows when you open this conversation again.',
+      );
+      expect(text('ask-again')).toBe('Ask again');
+      expect(parts('edit')).withContext('no screen listens').toEqual([]);
       expect(parts('block').length).withContext('what came stays').toBe(1);
     });
 
@@ -274,11 +279,29 @@ describe('The parts of an answer', () => {
       ]);
       parts('option')[1].click();
       expect(keys).toEqual(['ZZRL:XZZB']);
+      expect(text('decline')).toContain('Choose a company');
+      expect(text('decline')).not.toContain('No answer shown');
+      fixture.componentRef.setInput('chosen', 'ZZRL:XZZB');
+      fixture.detectChanges();
+      expect(parts('option')[1].textContent).toContain('(ZZRL, XZZB) · chosen');
     });
 
     it('The stream fails: shows the fixed text', () => {
-      show(TurnComponent, { turn: turn({ status: 'failed', record_saved_at: null }) });
+      const failed = turn({ status: 'failed', record_saved_at: null });
+      const fixture = show(TurnComponent, { turn: { ...failed, blocks: [] } });
+      const says = (given: Partial<ShownTurn>) => {
+        fixture.componentRef.setInput('turn', { ...failed, ...given });
+        fixture.detectChanges();
+        return text('failed');
+      };
       expect(text('failed')).toBe('The assistant cannot answer at the moment.');
+      expect(says({})).toBe(
+        'The assistant cannot answer at the moment. This answer is not complete.',
+      );
+      expect(says({ lost: true })).toBe('The connection was lost. This answer is not complete.');
+      expect(says({ lost: true, blocks: [] })).toBe(
+        'The connection was lost before an answer came.',
+      );
       expect(parts('thumbs-up')).toEqual([]);
     });
 
@@ -371,6 +394,8 @@ describe('The parts of an answer', () => {
       fixture.componentInstance.copy.subscribe(copy);
       parts('copy')[0].click();
       expect(copy).not.toHaveBeenCalled();
+      fixture.detectChanges();
+      expect(text('turn-problem')).toBe('The answer was not copied. Select the text and copy it.');
     });
 
     it('Thumbs-down: opens the reasons and gives the chosen one', async () => {
@@ -387,6 +412,7 @@ describe('The parts of an answer', () => {
       parts('cancel-feedback')[0].click();
       fixture.detectChanges();
       expect(parts('feedback-form')).toEqual([]);
+      expect(document.activeElement).toBe(parts('thumbs-down')[0]);
       expect(sent).toEqual([]);
       parts('thumbs-down')[0].click();
       fixture.detectChanges();
@@ -400,14 +426,30 @@ describe('The parts of an answer', () => {
       fixture.detectChanges();
       expect(sent).toEqual([{ rating: 'down', reason: 'wrong_source', comment: null }]);
       expect(parts('feedback-form')).toEqual([]);
-      expect(text('turn-status')).toBe('Feedback sent');
-      // The server did not take it: the text of the screen shows in the foot of the turn.
-      fixture.componentRef.setInput('problem', 'The feedback was not saved. Try again.');
-      fixture.detectChanges();
+      expect(document.activeElement).toBe(parts('thumbs-down')[0]);
+      expect(text('turn-status')).withContext('the server did not reply').toBe('');
+      const reply = (given: Partial<ShownTurn>) => {
+        fixture.componentRef.setInput('turn', { ...turn(), ...given });
+        fixture.detectChanges();
+      };
+      // The server did not take it: nothing is pressed, and the form is back with its text.
+      reply({ feedback: 'failed' });
       expect(text('turn-problem')).toBe('The feedback was not saved. Try again.');
       expect(parts('turn-problem')[0].getAttribute('role')).toBe('alert');
-      parts('thumbs-up')[0].click();
-      expect(sent[1]).toEqual({ rating: 'up' });
+      expect(text('turn-status')).toBe('');
+      await fixture.whenStable();
+      expect((parts('reason')[0] as HTMLSelectElement).selectedIndex).toBe(at);
+      parts('send-feedback')[0].click();
+      reply({ feedback: 'sent', rating: 'down' });
+      expect(text('turn-status')).toBe('Feedback sent');
+      expect(text('turn-problem')).toBe('');
+      expect(parts('thumbs-down')[0].getAttribute('aria-pressed')).toBe('true');
+      // A second press takes the rating back.
+      parts('thumbs-down')[0].click();
+      reply({ feedback: 'sent', rating: null });
+      expect(text('turn-status')).toBe('Feedback taken back');
+      expect(parts('thumbs-down')[0].getAttribute('aria-pressed')).toBe('false');
+      expect(sent.slice(1)).toEqual([sent[0], { rating: 'none' }]);
     });
 
     it('The time of a record: is in UTC', () => {
@@ -471,6 +513,7 @@ describe('The parts of an answer', () => {
       expect(first.querySelectorAll('[data-testid="source"]').length).toBe(2);
       expect(first.querySelector('[data-testid="open-report"]')).toBeNull();
       const newer = first.querySelector('[data-testid="newer-report"] a');
+      expect(newer?.getAttribute('aria-label')).toMatch(/^Open the newer report than “.+”$/);
       expect(newer?.textContent).toBe('Open the newer report');
       expect(newer?.getAttribute('href')).toBe('#/reports/RPT000124');
       expect(second.querySelectorAll('[data-testid="open-report"]').length).toBe(2);
@@ -570,10 +613,10 @@ describe('The parts of an answer', () => {
     const lines = () =>
       rows().map((row) => [...row.querySelectorAll('dt, dd:not(.about)')].map((part) => part.textContent));
     expect(lines()).toEqual([
-      ['Prompt attack check', 'Passed'],
+      ['Attempt to change the rules', 'None found'],
       ['Personal-data check', 'Passed'],
       ['Restricted list', 'Clear'],
-      ['Evidence gate', 'Passed'],
+      ['Enough evidence', 'Passed'],
       ['Sentence and support checks', '4 of 5'],
     ]);
     expect(rows().map((row) => !!row.querySelector('dd.about')?.textContent)).toEqual(
@@ -593,15 +636,18 @@ describe('The parts of an answer', () => {
     fixture.detectChanges();
     expect(lines().slice(2)).toEqual([
       ['Restricted list', 'Stopped'],
-      ['Evidence gate', 'Not run'],
-      ['Sentence and support checks', 'Not run'],
+      ['Enough evidence', 'Not needed'],
+      ['Sentence and support checks', 'Not needed'],
     ]);
-    // A check that stopped something is strong, and one that did not run is quiet.
+    expect(rows()[3].querySelector('.about')?.textContent).toBe(
+      'No passage was looked for, so there was nothing to check.',
+    );
+    // A check that stopped something is strong, and one that was not needed is quiet.
     expect(rows().map((row) => row.className)).toEqual(['', '', 'bad', 'idle', 'idle']);
     expect(checkSummary(stopped)).toBe('Checks: restricted list, stopped.');
     const gate = { passed: false, top_score: 1, kept: 0, dropped: 9 };
     expect(checkSummary({ ...stopped, restricted_list: 'clear', evidence_gate: gate })).toBe(
-      'Checks: evidence gate, not passed.',
+      'Checks: enough evidence, not passed.',
     );
     expect(checkSummary({ ...stopped, restricted_list: 'clear' })).toBe(
       'Checks: nothing was stopped.',
@@ -691,6 +737,29 @@ describe('The parts of an answer', () => {
       expect(asked.length).toBe(1);
     });
 
+    it('says why a text was cut and why Enter asks nothing', () => {
+      const paste = (length: number) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData('text', 'x'.repeat(length));
+        area.dispatchEvent(new ClipboardEvent('paste', { clipboardData }));
+        fixture.detectChanges();
+        return text('box-note');
+      };
+      expect(paste(2000)).toBe('');
+      expect(paste(2001)).toBe('The text was cut at 2,000 characters.');
+      type('What changed?');
+      expect(text('box-note')).toBe('');
+      fixture.componentRef.setInput('busy', true);
+      fixture.detectChanges();
+      press('Enter');
+      fixture.detectChanges();
+      expect(text('box-note')).toBe('Wait until this answer ends, then ask.');
+      expect(area.value).toBe('What changed?');
+      fixture.componentRef.setInput('busy', false);
+      fixture.detectChanges();
+      expect(text('box-note')).toBe('');
+    });
+
     it('gives the starter with its identifier', () => {
       parts('starters')[0].querySelector('button')?.click();
       expect(asked).toEqual([{ text: starter.text, suggestion_id: 'st_01' }]);
@@ -724,6 +793,17 @@ describe('The parts of an answer', () => {
       expect(area.value).toBe('What changed?');
       expect(parts('ask')[0].getAttribute('aria-disabled')).toBe('true');
       expect(parts('ask')[0].getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('A question that the server refused goes back into the box, and not over a new one', () => {
+      fixture.componentRef.setInput('returned', 'What changed?');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.text).toBe('What changed?');
+      fixture.componentRef.setInput('returned', '');
+      fixture.componentInstance.text = 'A new one';
+      fixture.componentRef.setInput('returned', 'What changed?');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.text).toBe('A new one');
     });
 
     // Scenario: A company is chosen from the type-ahead (docs/specs/09-web-ui.md).

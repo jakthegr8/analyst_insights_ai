@@ -1,5 +1,5 @@
 <section data-screen="chat">
-  <mat-sidenav-container>
+  <mat-sidenav-container [class.still]="still">
     <!-- The library closes the panel on Escape and on a click beside it: `setPanel` hears of it. -->
     <mat-sidenav
       id="aia-panel"
@@ -11,7 +11,7 @@
       (closedStart)="setPanel(false)"
     >
       <!-- The scroll box of the panel. The keyboard can scroll it, as it can scroll the thread. -->
-      <section class="panel" aria-label="Sources and checks" tabindex="0" data-testid="panel">
+      <section #scrollBox class="panel" aria-label="Sources and checks" tabindex="0" data-testid="panel">
         <div class="bar">
           <h2>Sources and checks</h2>
           <button
@@ -20,7 +20,7 @@
             data-testid="help-toggle"
             aria-controls="aia-help"
             [attr.aria-expanded]="help"
-            (click)="help = !help"
+            (click)="help = !help; scrollBox.scrollTop = 0"
           >
             Help
           </button>
@@ -44,50 +44,13 @@
         @if (talk.selected; as turn) {
           <div class="details">
             <div id="aia-help" class="help" data-testid="help" [hidden]="!help">
-              <p>
-                <strong>What to ask.</strong> A company, a report, a rating, a price target or a
-                topic of the research. The assistant answers only from published reports that you
-                can read.
-              </p>
-              <p>
-                <strong>The number after a sentence</strong> is its source. Choose it to see the
-                passage of the report. Escape leads back to the sentence.
-              </p>
-              <!-- The numbers as they look in an answer. The words name the colour. -->
-              <ul class="numbers" data-testid="help-numbers">
-                <li>
-                  <span class="citation" aria-hidden="true">1</span>
-                  <span
-                    ><strong>White:</strong> a passage of a report, or a list such as the
-                    coverage list. A report opens at the page, with the text marked where the PDF
-                    holds it as text.</span
-                  >
-                </li>
-                <li>
-                  <span class="citation whole" aria-hidden="true">1</span>
-                  <span
-                    ><strong>Grey:</strong> the summary of the whole report, written by the
-                    assistant. No text is marked in the PDF.</span
-                  >
-                </li>
-              </ul>
-              <p>
-                <strong>The view.</strong> A sentence gives the firm view, unless a tag says
-                “Management view” (what the company said) or “Third-party view” (what another
-                party said).
-              </p>
-              <p>
-                <strong>The keys.</strong> Hold Space to speak, and let go to stop. R reads an
-                answer aloud. In the question box, press Escape first: there the keys type.
-              </p>
-              <p>
-                <strong>The checks</strong> run on every question before an answer shows. A
-                sentence with no support in its source is removed.
-              </p>
+              <ng-container *ngTemplateOutlet="helpText" />
             </div>
-            <p class="for" data-testid="panel-for">
-              For the {{ turn.decline ? 'question' : 'answer to' }} “{{ asked(turn) }}”
-            </p>
+            @if (talk.turns.length > 1) {
+              <p class="for" data-testid="panel-for">
+                For the {{ turn.decline ? 'question' : 'answer to' }} “{{ asked(turn) }}”
+              </p>
+            }
             @if (turn.checks; as checks) {
               <!-- The checks stand under the sources: this line says their result at once. -->
               <button
@@ -142,7 +105,8 @@
         }
 
         @if (talk.turns.length) {
-          <!-- A new question stands at the upper end. The answer grows under it, and the view follows. -->
+          <!-- A new question stands at the upper end. The answer grows under it, and the question
+               stays. -->
           <div
             #scroller
             class="thread"
@@ -153,13 +117,22 @@
           >
             <div class="column">
               @for (turn of thread; track turn.turn_id) {
-                <article class="turn" aiaInView follow [attr.data-turn]="turn.turn_id">
+                <article
+                  class="turn"
+                  aiaInView
+                  follow
+                  [attr.data-turn]="turn.turn_id"
+                  [attr.aria-labelledby]="'asked-' + turn.turn_id"
+                >
                   @if (turn.scope; as scope) {
                     <p class="about" [attr.title]="scope.document_id">
                       On the report {{ reportName(scope.document_id) }}
                     </p>
                   }
-                  <h2 data-testid="asked">{{ asked(turn) }}</h2>
+                  @if (talk.companyOf(turn); as company) {
+                    <p class="about" data-testid="company">On {{ company }}</p>
+                  }
+                  <h2 data-testid="asked" [id]="'asked-' + turn.turn_id">{{ asked(turn) }}</h2>
                   <div class="reply">
                     <div class="avatar" aria-hidden="true">
                       <svg
@@ -175,10 +148,13 @@
                       [active]="talk.selectedId === turn.turn_id ? talk.activeSource : null"
                       [reportCount]="session.reportCount"
                       [problem]="talk.problemOf(turn)"
+                      [viewLine]="turn.turn_id === firmTurn"
+                      [chosen]="talk.chosenOf(turn)"
                       (openSource)="openSource(turn, $event)"
                       (clearSource)="talk.select(turn)"
                       (stop)="talk.stopRun()"
                       (again)="talk.askAgain(turn)"
+                      (edit)="talk.edit(turn)"
                       (askAllReports)="talk.askAll(turn)"
                       (chooseOption)="talk.chooseCompany(turn, $event)"
                       (feedback)="talk.sendFeedback(turn, $event)"
@@ -233,9 +209,22 @@
               <p class="greeting" data-testid="greeting">{{ session.greeting }}</p>
               <h1>Ask the research</h1>
               <p>Answers come only from published reports. Every fact carries its source.</p>
+              <button
+                type="button"
+                class="text"
+                data-testid="first-help"
+                aria-controls="aia-help"
+                [attr.aria-expanded]="firstHelp"
+                (click)="firstHelp = !firstHelp"
+              >
+                What can I ask?
+              </button>
+              <div id="aia-help" class="help" data-testid="help" [hidden]="!firstHelp">
+                <ng-container *ngTemplateOutlet="helpText" />
+              </div>
               @if (talk.starters.length) {
                 <h2>Starter questions</h2>
-                <ul data-testid="starters">
+                <ul class="starters" data-testid="starters">
                   @for (starter of talk.starters; track starter.suggestion_id) {
                     <li>
                       <button
@@ -341,3 +330,51 @@
     </mat-sidenav-content>
   </mat-sidenav-container>
 </section>
+
+<!-- The help, in the panel and on the empty screen. -->
+<ng-template #helpText>
+  <p>
+    <strong>What to ask.</strong> A company, a report, a rating, a price target or a
+    topic of the research. The assistant answers only from published reports that you
+    can read.
+  </p>
+  <p>
+    <strong>The number after a sentence</strong> is its source. Choose it to see the
+    passage of the report. Escape leads back to the sentence.
+  </p>
+  <!-- The numbers as they look in an answer. The words name the colour. -->
+  <ul class="numbers" data-testid="help-numbers">
+    <li>
+      <span class="citation" aria-hidden="true">1</span>
+      <span
+        ><strong>White:</strong> a passage of a report, or a list such as the
+        coverage list. A report opens at the page, with the text marked where the PDF
+        holds it as text.</span
+      >
+    </li>
+    <li>
+      <span class="citation whole" aria-hidden="true">1</span>
+      <span
+        ><strong>Grey:</strong> the summary of the whole report, written by the
+        assistant. No text is marked in the PDF.</span
+      >
+    </li>
+  </ul>
+  <p>
+    <strong>The view.</strong> A sentence gives the firm view, unless a tag says
+    “Management view” (what the company said) or “Third-party view” (what another
+    party said).
+  </p>
+  <p>
+    <strong>The keys.</strong> Hold Space to speak, and let go to stop. R reads an
+    answer aloud. In the question box, press Escape first: there the keys type.
+  </p>
+  <label class="aia-switch">
+    Keys Space and R
+    <input type="checkbox" role="switch" data-testid="single-keys" [(ngModel)]="keys.on" />
+  </label>
+  <p>
+    <strong>The checks</strong> come before an answer shows. A sentence with no support in its
+    source is removed. A check with nothing to look at says “Not needed”.
+  </p>
+</ng-template>

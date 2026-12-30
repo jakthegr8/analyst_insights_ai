@@ -2,6 +2,7 @@
   [placeholder]="placeholder"
   [starters]="starters"
   [busy]="asked.busy"
+  [returned]="asked.returned"
   (ask)="ask.emit($event)"
 ></aia-ask-box>
 @if (asked.refused) {
@@ -16,10 +17,11 @@
   </div>
 }
 @for (turn of asked.turns; track turn.turn_id) {
+  @let open = isOpen(turn, $first);
   <!-- The view goes to a question of now and follows an answer that runs. The earlier ones of a
        report that opens move nothing. -->
   <div
-    class="band answer"
+    class="answer"
     [aiaInView]="turn.turn_id === asked.askedId ? turn.turn_id : null"
     [follow]="turn.turn_id === asked.askedId || turn.status === 'running'"
     data-testid="asked-answer"
@@ -27,38 +29,77 @@
     @if (note) {
       <p class="note">{{ turn.scope ? note : 'Question. Scope: all reports' }}</p>
     }
-    <p class="question" data-testid="asked-question">{{ turn.question }}</p>
-    <aia-turn
-      #answer
-      [turn]="turn"
-      [active]="turn.turn_id === activeTurn ? activeSource : null"
-      (openSource)="activeTurn = turn.turn_id; openSource.emit($event)"
-      (clearSource)="mark(turn.turn_id, null)"
-      (askAllReports)="askAllReports.emit(turn.question)"
-      (again)="asked.askAgain(turn)"
-      (chooseOption)="asked.askAgain(turn, $event)"
-      (feedback)="asked.feedback($event, turn)"
-      (copy)="asked.copied(turn)"
-    ></aia-turn>
-    @if (turn.sources.length) {
-      <aia-sources
-        [sources]="turn.sources"
+    <div class="asked">
+      <p class="question" data-testid="asked-question">{{ turn.question }}</p>
+      @if (!$first && !staysOpen(turn)) {
+        <button
+          type="button"
+          class="page-button"
+          data-testid="asked-toggle"
+          [attr.aria-expanded]="open"
+          [attr.aria-label]="(open ? 'Hide the answer to: ' : 'Show the answer to: ') + turn.question"
+          (click)="toggle(opened, turn.turn_id)"
+        >
+          {{ open ? 'Hide the answer' : 'Show the answer' }}
+        </button>
+      }
+    </div>
+    @if (open) {
+      <aia-turn
+        #answer
+        class="free"
+        [turn]="turn"
+        [viewLine]="$first"
         [active]="turn.turn_id === activeTurn ? activeSource : null"
-        (openReport)="activeTurn = turn.turn_id; openReport.emit($event)"
-        (choose)="mark(turn.turn_id, $event); answer.showCited()"
-      ></aia-sources>
-    }
-    @if (turn.checks) {
-      <aia-checks [checks]="turn.checks"></aia-checks>
-    }
-    @if ($first) {
-      <aia-suggestions
-        [items]="turn.suggestions"
-        [ended]="turn.status !== 'running'"
-        [turn_id]="turn.status === 'answered' ? turn.turn_id : null"
-        [small_talk]="turn.path === 'H'"
-        (pick)="ask.emit($event)"
-      ></aia-suggestions>
+        (openSource)="cite(turn, $event)"
+        (clearSource)="mark(turn.turn_id, null)"
+        (stop)="stop()"
+        (askAllReports)="askAllReports.emit(turn.question)"
+        (again)="asked.askAgain(turn)"
+        (chooseOption)="asked.askAgain(turn, $event)"
+        (feedback)="asked.feedback($event, turn)"
+        (copy)="asked.copied(turn)"
+      >
+        @if (turn.sources.length || turn.checks) {
+          <button
+            type="button"
+            class="button evidence-toggle"
+            data-testid="asked-evidence"
+            [attr.aria-controls]="'evidence-' + turn.turn_id"
+            [attr.aria-expanded]="evidence.has(turn.turn_id)"
+            (click)="toggle(evidence, turn.turn_id)"
+          >
+            {{ turn.sources.length ? 'Sources and checks' : 'Checks on this turn' }}
+          </button>
+        }
+      </aia-turn>
+      <div
+        class="evidence"
+        [id]="'evidence-' + turn.turn_id"
+        [hidden]="!evidence.has(turn.turn_id)"
+      >
+        @if (turn.sources.length) {
+          <aia-sources
+            [sources]="turn.sources"
+            [active]="turn.turn_id === activeTurn ? activeSource : null"
+            (openReport)="activeTurn = turn.turn_id; openReport.emit($event)"
+            (choose)="mark(turn.turn_id, $event); answer.showCited()"
+            (leave)="answer.focusCitation($event.no)"
+          ></aia-sources>
+        }
+        @if (turn.checks) {
+          <aia-checks [checks]="turn.checks"></aia-checks>
+        }
+      </div>
+      @if ($first) {
+        <aia-suggestions
+          [items]="turn.suggestions"
+          [ended]="turn.status !== 'running'"
+          [turn_id]="turn.status === 'answered' ? turn.turn_id : null"
+          [small_talk]="turn.path === 'H'"
+          (pick)="ask.emit($event)"
+        ></aia-suggestions>
+      }
     }
   </div>
 }

@@ -17,15 +17,19 @@
         >
       }
     </h2>
-    <button
-      #sizeButton
-      type="button"
-      class="page-button"
-      data-testid="viewer-full"
-      (click)="full ? leaveFull() : openFull()"
-    >
-      {{ full ? 'Close full window' : 'Full window' }}
-    </button>
+    <div class="controls">
+      <!-- A control of the screen. It leads out of the viewer, so the full window has none. -->
+      <span [hidden]="full"><ng-content></ng-content></span>
+      <button
+        #sizeButton
+        type="button"
+        class="page-button"
+        data-testid="viewer-full"
+        (click)="full ? leaveFull() : openFull()"
+      >
+        {{ full ? 'Close full window' : 'Full window' }}
+      </button>
+    </div>
   </div>
   @if (failed) {
     <div role="alert" data-testid="viewer-failed">
@@ -53,7 +57,7 @@
         (pagesLoaded)="loaded($event.pagesCount)"
         (pdfLoadingFailed)="failed = true"
         (updateFindMatchesCount)="found($event.total)"
-        [height]="full ? 'calc(100vh - 134px)' : '640px'"
+        [height]="full ? 'calc(100vh - 134px)' : 'min(640px, calc(100vh - 166px))'"
         [zoom]="full ? 'auto' : 'page-width'"
         theme="light"
         language="en-US"

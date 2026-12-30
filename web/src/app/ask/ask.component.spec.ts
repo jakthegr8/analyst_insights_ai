@@ -184,7 +184,7 @@ describe('AskComponent', () => {
     parts('open-report')[0].click();
     expect(went).toHaveBeenCalledWith(['/reports', 'RPT000123'], {
       queryParams: { page: 3 },
-      state: { highlight: source().quote },
+      state: { highlight: source().quote, back: '/' },
     });
   });
 
@@ -210,7 +210,7 @@ describe('AskComponent', () => {
     stream.error(new Error('closed'));
     http.expectOne('/api/conversations').flush({ items: [] });
     await settle();
-    expect(text('failed')).toBe('The assistant cannot answer at the moment.');
+    expect(text('failed')).toBe('The connection was lost before an answer came.');
     await ask('A second question');
     await accept(SECOND_ID);
   });
@@ -403,12 +403,9 @@ describe('AskComponent', () => {
     await ask();
     await accept();
     await end();
-    fixture.componentInstance.talk.sendFeedback(turn(), {
-      rating: 'down',
-      reason: 'wrong_source',
-    });
+    parts('thumbs-up')[0].click();
     const call = http.expectOne(`/api/turns/${TURN_ID}/feedback`);
-    expect(call.request.body).toEqual({ rating: 'down', reason: 'wrong_source' });
+    expect(call.request.body).toEqual({ rating: 'up' });
     call.flush(null, { status: 500, statusText: 'Error' });
     await settle();
     // In the foot of its turn, and not far from it.
@@ -460,6 +457,10 @@ describe('AskComponent', () => {
     http
       .expectOne('/api/starters?screen=ask')
       .flush(failed, { status: 500, statusText: 'Internal Server Error' });
+    http
+      .expectOne('/api/conversations')
+      .flush(failed, { status: 500, statusText: 'Internal Server Error' });
+    http.expectOne('/api/brief').flush(brief);
     await settle();
     expect(text('load-failed')).toBe(
       'The starter questions and your conversations could not be loaded.Try again',
@@ -484,7 +485,7 @@ describe('AskComponent', () => {
     await show();
     expect(text('brief')).toContain('Latest on my names');
     expect(parts('brief-item').map((item) => item.querySelector('p')?.textContent)).toEqual(
-      brief.items.map((item) => item.text),
+      brief.items.map((item) => item.text.replace(/(\d+) (\w{3}) (\d{4})/, '$1\u00a0$2\u00a0$3')),
     );
     expect(parts('starters')[0].compareDocumentPosition(parts('brief')[0])).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,

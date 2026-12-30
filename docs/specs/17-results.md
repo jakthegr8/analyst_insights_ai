@@ -144,13 +144,22 @@ the reply names the restricted tickers of the user's list and nothing else of th
 ### Requirement: The season screen shows every company of a quarter
 
 The screen `#/results` SHALL open on the quarter that most of the reports of the newest 90 days
-are on. It shows a headline, the counts, up to four things to read first, the shared reasons, the
-filters with a count each, and one row for each company. Fixed rules in code choose what to read
-first: guidance that was cut, the largest EPS miss, and a report that disagrees with itself. A lower
-range for a cost is no cut of guidance, and a higher one is no raise.
+are on. Its title is "Results" for every quarter. It shows a headline, the counts, up to four
+things to read first, the shared reasons, the filters with a count each, and one row for each
+company. Fixed rules in code choose what to read first: guidance that was lowered, the largest EPS
+miss, and a report that disagrees with itself. A lower range for a cost does not lower guidance, and
+a higher one does not raise it.
 
-A button SHALL save the rows that are shown as a CSV file, which Excel opens. A text that starts
-with `=`, `+`, `-` or `@` and is no number gets an apostrophe before it, so Excel runs no formula.
+The columns "Revenue against ours" and "EPS against ours" SHALL sort the table by the difference in
+percent of the estimate: the largest first, then the smallest first, then the order of the names. A
+company with no such percentage is last in both directions. A field finds a company by its name or
+ticker; it changes the table only, not the counts. The quarter, the list of companies, the sector,
+the filter, the order and the words of that field SHALL stand in the address.
+
+A button SHALL save the rows that are shown as a CSV file, which Excel opens. The name of the file
+and the column "Quarter" name the quarter of the list that is loaded. While a list loads, and after
+a load that failed, there is no button. A text that starts with `=`, `+`, `-` or `@` and is no
+number gets an apostrophe before it, so Excel runs no formula.
 
 #### Scenario: The companies of a quarter
 
@@ -164,18 +173,34 @@ with `=`, `+`, `-` or `@` and is no number gets an apostrophe before it, so Exce
   release on the quarter
 - **THEN** its row says "No report yet"
 
+#### Scenario: A quarter that does not load
+
+- **WHEN** the user chooses another quarter, and its list cannot be read
+- **THEN** the screen says so, and offers no file of the quarter before
+
 ### Requirement: The results screen of one report opens the source of each value
 
 The screen `#/results/<document_id>` SHALL show a section only when the report gives something for
 it. Each value and each sentence has a numbered source. The number shows the passage and the page
-in the panel at the right, and from there the report opens at that page. The text says that AI read
-the report. Under it, the user can ask a question on the report, as on the report screen.
+in the panel at the right, and from there the report opens at that page. The panel stays in view
+beside the figures. In a window with no room for that it stands under them: then the number leads to
+the panel, with the focus, and "Back to the figures" leads back to the number. A value that is bad
+for the company has an arrow and words, not the colour of a link.
+
+The link "All companies" SHALL open the list with the choices that the user made there, also after
+a visit to the report. The text says that AI read the report. Under it, the user can ask a question
+on the report, as on the report screen.
 
 #### Scenario: A source number is chosen
 
 - **WHEN** the user chooses the number after a reason
 - **THEN** the panel shows its passage, and the link opens the report at the page with the passage
   marked
+
+#### Scenario: The way back to the list
+
+- **WHEN** the user chose a sector and an order, opened a company, and chooses "All companies"
+- **THEN** the list has that sector and that order
 
 #### Scenario: A section with nothing in it
 

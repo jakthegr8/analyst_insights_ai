@@ -1,9 +1,10 @@
 # Guide: the HTTP API
 
-The API that the web application uses. A script can use it as well, signed in as a person. The full
-contract, with every field: [openapi.yaml](../contracts/openapi.yaml). The live application serves
-no description of the API. To connect an AI agent, use the tools of [mcp.md](mcp.md): they need no
-session, and they give no text of a report beyond its summary.
+The API that the web application uses. A script can use it as well, signed in as a person
+([openapi.yaml](../contracts/openapi.yaml) has the full contract, with every field). The live
+application serves no description of the API. To connect an AI agent, use
+[the tools for AI agents (MCP)](mcp.md): they need no session, and they give no text of a report
+beyond its summary.
 
 The contract can still change with the web application: there is no version in the paths.
 
@@ -111,6 +112,8 @@ Show the `label` of the turn, the sources and the dates with each answer.
 | `/api/reports/{document_id}` | `GET` | One report with its summary and key facts |
 | `/api/reports/{document_id}/file` | `GET` | The PDF |
 | `/api/coverage` | `GET` | The coverage list with ratings and targets. No row when no list is loaded: ratings then come from the reports, by a question |
+| `/api/results` | `GET` | The quarterly results of each company with a report on the quarter. `quarter`: such as `2025-Q3`; left out, the quarter that most of the newest reports are on. `mine=true`: only the companies that the person follows, also those with no report |
+| `/api/results/{document_id}` | `GET` | The results that one report states, each with its place in the report |
 | `/api/brief` | `GET` | What is new on the companies of the person |
 | `/api/my-list` | `GET`, `PUT` | The companies that the person follows |
 | `/api/speech` | `POST` | Read a text aloud |
@@ -134,4 +137,4 @@ Every error has one form. `code` is for the program, `message` for the person:
 | 500, 503 | `service_problem` | Try again in a few minutes |
 
 Each reply has the header `X-Request-Id`. Give it with a report of a fault: the log has the same
-identifier. The rules behind the paths are in [specs](specs/).
+identifier ([specs](specs/) has the rules behind the paths).

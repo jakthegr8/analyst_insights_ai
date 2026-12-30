@@ -76,8 +76,8 @@ export class SessionService {
 
   /** A call replied 401: forget the session, and sign in again before the same screen opens. */
   end(): void {
+    this.ended = true; // first: who hears of the change can ask why
     this.current.next(null);
-    this.ended = true;
     if (!this.router.url.startsWith('/sign-in')) {
       void this.router.navigate(['/sign-in'], { queryParams: { next: this.router.url } });
     }

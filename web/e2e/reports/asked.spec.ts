@@ -60,12 +60,14 @@ test('Two questions on one report, and the questions of a report that is opened 
   ]) {
     await again();
     await expect(questions(page)).toHaveText([SECOND, FIRST]);
-    await expect(page.getByTestId('asked-answer').getByTestId('saved')).toHaveCount(2);
+    // The newest answer shows. The older one shows its question, until the user opens it.
+    await expect(page.getByTestId('asked-answer').getByTestId('saved')).toHaveCount(1);
     await expect(page.getByTestId('report-title')).toBeInViewport(); // the view stays
   }
 
   // A citation of the older answer marks the source under that answer, and opens its page.
   const older = page.getByTestId('asked-answer').last();
+  await older.getByTestId('asked-toggle').click();
   await older.getByTestId('citation').last().click();
   await expect(older.locator('[data-testid="source"].active')).toHaveCount(1);
   await expect(page.locator('[data-testid="source"].active')).toHaveCount(1);

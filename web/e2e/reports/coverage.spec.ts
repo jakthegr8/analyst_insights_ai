@@ -16,7 +16,7 @@ test('A restricted row: no value of the company is on the screen', async ({ page
     'Not shown',
   ]);
   const open_ = page.getByTestId('coverage-row').filter({ hasText: 'Sample Rail Co.' });
-  await expect(open_).toContainText('$38.00');
+  await expect(open_).toContainText('USD 38.00');
   await expect(open_).toContainText('26 Sep 2025');
   await expect(page.getByTestId('restricted-count')).toHaveText('Restricted, not counted: 2');
   await expect(page.getByTestId('coverage-footer')).toContainText('26 Sep 2025');
@@ -63,6 +63,7 @@ test('A source of a coverage answer is chosen: its number and its sentence are m
   const place = page.getByTestId('coverage-ask');
   await place.getByRole('textbox').fill('What is the price target of ZZRL?');
   await place.getByRole('button', { name: 'Ask', exact: true }).click();
+  await place.getByTestId('asked-evidence').click();
   const inList = place.getByTestId('source-no').first();
   const inAnswer = place.getByTestId('citation').first();
   const cited = place.locator('[data-testid="block"].cited');
@@ -129,10 +130,35 @@ test('A user with no linked analyst: keeps a list with the keyboard only', async
 
   await page.getByRole('button', { name: 'Remove Sample Rail Co.' }).press('Enter');
   await expect(names).toHaveCount(0);
+  await expect(page.getByLabel('Add a company')).toBeFocused();
+  await expect(page.locator('[data-screen]')).toContainText(
+    'Your list is empty. Add a company below.',
+  );
+  await expect(page.getByTestId('rating-mix')).toHaveCount(0);
+
+  await page.getByTestId('undo').press('Enter');
+  await expect(names).toHaveText([/Sample Rail Co\./]);
+  await expect(page.getByRole('button', { name: 'Remove Sample Rail Co.' })).toBeFocused();
 });
 
-test('A linked analyst has no list to keep', async ({ page }) => {
+test('A linked analyst sees the list and cannot change it', async ({ page }) => {
   await open(page, '/coverage');
-  await expect(page.getByTestId('coverage-row')).toHaveCount(5);
-  await expect(page.getByTestId('my-names')).toHaveCount(0);
+  await expect(page.getByTestId('my-name')).toHaveText([/ZZRL/, /ZZRH/, /ZZPL/]);
+  await expect(page.getByTestId('my-names').getByRole('button')).toHaveCount(0);
+  await expect(page.getByLabel('Add a company')).toHaveCount(0);
+});
+
+test('Back from a report: the filters of the coverage list are as they were', async ({ page }) => {
+  await open(page, '/coverage');
+  await page.getByTestId('filter-rating').selectOption('Buy');
+  await page.getByLabel('Company or ticker').fill('ZZRL');
+  await page.locator('mat-option').click();
+  await expect(page.getByTestId('coverage-row')).toHaveCount(1);
+  await expect(page).toHaveURL(/#\/coverage\?company=Sample%20Rail%20Co\.&rating=/);
+  await page.getByTestId('coverage-row').getByRole('link').click();
+  await expect(page).toHaveURL(/#\/reports\/RPT000124$/);
+  await page.goBack();
+  await expect(page.getByTestId('filter-rating').locator('option:checked')).toHaveText('Buy');
+  await expect(page.getByLabel('Company or ticker')).toHaveValue('Sample Rail Co.');
+  await expect(page.getByTestId('coverage-row')).toHaveCount(1);
 });

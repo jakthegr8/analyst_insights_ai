@@ -1,4 +1,5 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { forkJoin, of, Subject, Subscription } from 'rxjs';
 
@@ -7,12 +8,33 @@ import { Block, CompanyOption, ReportFacets, ReportList, ResearchArea } from '..
 import { keep, kept } from '../core/kept';
 import { Pages } from '../core/pager.component';
 import { SessionService } from '../core/session.service';
+import { UtcPipe } from '../shared/answer/utc.pipe';
 import { companyName, companyOptions } from '../shared/report-viewer/company-options';
 import { TurnPlace } from '../shared/report-viewer/turn-place';
 import { Applied, Filters, SearchPlaceService } from './search-place.service';
 
 /** The number of topics that the browser keeps for a user. */
 const RECENT = 8;
+
+const CHOOSE_COMPANY = 'Choose a company from the list.';
+
+/** What the text of an empty list calls each filter. */
+const FILTER_NAMES: Record<keyof Applied, string> = {
+  company: 'company',
+  name: 'title or file name',
+  doc_kind: 'report type',
+  report_reason: 'report reason',
+  research_area: 'research area',
+  sector: 'sector',
+  industry: 'industry',
+  subject: 'subject',
+  frequency: 'frequency',
+  series: 'series',
+  region: 'region',
+  analyst: 'analyst',
+  published_from: 'published from',
+  published_to: 'published to',
+};
 
 /** The number of the last page of a list. */
 const lastPage = (list: ReportList) => Math.max(1, Math.ceil(list.total / list.page_size));
@@ -48,7 +70,12 @@ export class SearchComponent implements OnInit, OnDestroy {
 
   /** What the filter fields hold. */
   filters: Filters = {};
-  company: CompanyOption | null = null;
+  /** The company that is chosen, or the text of a user who chose none yet. */
+  company: CompanyOption | string | null = null;
+  /** Why the filters were not searched, and at which field. */
+  problem: { at: 'company' | 'dates'; text: string } | null = null;
+  /** The typed ticker is looked up. */
+  looking = Subscription.EMPTY;
   facets: ReportFacets | null = this.places.facets(this.userKey);
   /** The values above came with this visit: until then they may be those of the last one. */
   private facetsRead = false;
@@ -57,7 +84,8 @@ export class SearchComponent implements OnInit, OnDestroy {
   failed = false;
 
   readonly typed = new Subject<string>();
-  readonly companyName = companyName;
+  readonly companyText = (company: CompanyOption | string | null) =>
+    typeof company === 'string' ? company : companyName(company);
   readonly companies$ = companyOptions(this.api, this.typed, true);
 
   topic = '';
@@ -72,10 +100,16 @@ export class SearchComponent implements OnInit, OnDestroy {
 
   /** The filters of the list that is shown: the page buttons keep to them. */
   private applied: Applied = {};
+  /** The same filters in words, for a list with no report. */
+  inUse = '';
   private page = 1;
   private loading = Subscription.EMPTY;
   /** The topic search of the way back, until the server gave it or no longer has it. */
   private wanted: { turnId: string; hitPage: number } | null = null;
+
+  @ViewChild('companyField') private companyField!: ElementRef<HTMLInputElement>;
+  @ViewChild('companyList') private companyList!: MatAutocompleteTrigger;
+  @ViewChild('fromField') private fromField!: ElementRef<HTMLInputElement>;
 
   ngOnInit(): void {
     // The way back to this screen shows it as the user left it. Only what the user chose was
@@ -85,6 +119,7 @@ export class SearchComponent implements OnInit, OnDestroy {
       this.filters = place.filters;
       this.company = place.company;
       this.applied = place.applied;
+      this.inUse = place.inUse;
       this.page = place.page;
       this.hitPages.go(place.hitPage);
       if (place.turnId) {
@@ -108,11 +143,13 @@ export class SearchComponent implements OnInit, OnDestroy {
       filters: this.filters,
       company: this.company,
       applied: this.applied,
+      inUse: this.inUse,
       page: this.page,
       turnId: this.found.turn?.turn_id ?? this.wanted?.turnId ?? null,
       hitPage: this.wanted?.hitPage ?? this.hitPages.page(this.hits),
     });
     this.loading.unsubscribe();
+    this.looking.unsubscribe();
     this.loader.stop('search');
   }
 
@@ -155,16 +192,83 @@ export class SearchComponent implements OnInit, OnDestroy {
     keep(this.recentKey, '[]');
   }
 
-  search(companyField: HTMLInputElement): void {
-    // A text with no company chosen is no filter, so the field does not keep it.
-    if (!this.company) companyField.value = '';
+  /** True when a field holds a filter, or the list has one. */
+  get filtered(): boolean {
+    return [this.company, ...Object.values(this.filters), ...Object.values(this.applied)].some(
+      Boolean,
+    );
+  }
+
+  companyChanged(): void {
+    this.looking.unsubscribe();
+    this.problem = null;
+  }
+
+  search(): void {
+    this.companyChanged();
+    const { published_from: from, published_to: to } = this.filters;
+    if (from && to && from > to) {
+      return this.refuse('dates', 'The start date is after the end date.');
+    }
+    if (typeof this.company !== 'string') return this.apply(this.company);
+    const typed = this.company.trim().toLowerCase();
+    if (!typed) return this.apply(null);
+    // The server looks up two characters or more.
+    if (typed.length < 2) return this.refuse('company', CHOOSE_COMPANY);
+    this.looking = this.api.searchCompanies(typed, true).subscribe({
+      next: ({ items }) => {
+        const same = items.filter(({ ticker }) => ticker.toLowerCase() === typed);
+        if (same.length !== 1) return this.refuse('company', CHOOSE_COMPANY);
+        this.companyList.closePanel();
+        this.apply(same[0]);
+      },
+      error: () => this.refuse('company', 'The company could not be looked up. Try again.'),
+    });
+  }
+
+  clearFilters(): void {
+    if (!this.filtered) return;
+    this.filters = {};
+    this.company = null;
+    this.typed.next(''); // the field offers nothing of the old text
+    this.search();
+  }
+
+  private refuse(at: 'company' | 'dates', text: string): void {
+    this.problem = { at, text };
+    (at === 'company' ? this.companyField : this.fromField).nativeElement.focus();
+  }
+
+  private apply(company: CompanyOption | null): void {
+    this.company = company;
     // A field that is empty or cleared is no filter.
     this.applied = Object.fromEntries(
-      Object.entries({ ...this.filters, company: this.company?.company_key }).filter(
+      Object.entries({ company: company?.company_key, ...this.filters }).filter(
         ([, value]) => value,
       ),
     ) as Applied;
+    this.inUse = this.inWords(company);
     this.turnTo(1);
+  }
+
+  private inWords(company: CompanyOption | null): string {
+    const { research_area, analyst, published_from, published_to } = this.applied;
+    const utc = new UtcPipe();
+    // The other values are words already.
+    const words: Applied = {
+      ...this.applied,
+      ...(company && { company: company.name }),
+      ...(analyst && {
+        analyst: this.facets?.analysts.find((one) => one.analyst_key === analyst)?.name ?? analyst,
+      }),
+      ...(published_from && { published_from: utc.transform(published_from) }),
+      ...(published_to && { published_to: utc.transform(published_to) }),
+    };
+    const parts = (Object.keys(words) as (keyof Applied)[]).map(
+      (key) =>
+        `${FILTER_NAMES[key]} ${key === 'research_area' ? this.areaNames[research_area!] : words[key]}`,
+    );
+    return parts.length ? `Filters in use: ${parts.join(', ')}`.replace(/\.?$/, '.') : '';
   }
 
   /** The user asks for rows: the view goes to them when they are here. */

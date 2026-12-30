@@ -155,14 +155,87 @@ describe('SearchComponent', () => {
     expect(page(fixture).text('count')).toBe('1 report');
   }));
 
-  it('By attributes: a company text that is not chosen from the list does not stay', fakeAsync(() => {
+  it('By attributes: a typed ticker is a choice, and any other text is not searched', fakeAsync(() => {
+    doubles.api.searchCompanies.and.returnValue(of({ items: [RAIL] }));
     open();
+    document.body.append(fixture.nativeElement);
     const company = page(fixture).all('filter-company')[0] as HTMLInputElement;
-    type(company, 'Sam');
+    for (const text of ['Sam', 'S']) {
+      type(company, text);
+      page(fixture).click('search');
+      settle();
+      expect(company.value).toBe(text);
+      expect(page(fixture).text('company-problem')).toBe('Choose a company from the list.');
+      expect(company.getAttribute('aria-invalid')).toBe('true');
+      expect(company.getAttribute('aria-describedby')).toBe('company-problem');
+      expect(document.activeElement).toBe(company);
+      expect(doubles.api.listReports).toHaveBeenCalledTimes(1); // the list of the start only
+    }
+
+    type(company, ' zzrl ');
+    expect(page(fixture).has('company-problem')).toBeFalse();
     page(fixture).click('search');
     settle();
-    expect(company.value).toBe('');
+    expect(company.value).toBe('Sample Rail Co.');
+    expect(lastQuery()).toEqual({ company: 'ZZRL:XZZA', page: 1, page_size: 20 });
+  }));
+
+  it('By attributes: a ticker that cannot be looked up is not searched', fakeAsync(() => {
+    doubles.api.searchCompanies.and.returnValue(throwError(() => new Error('Server text')));
+    open();
+    type(page(fixture).all('filter-company')[0] as HTMLInputElement, 'ZZRL');
+    page(fixture).click('search');
+    settle();
+    expect(page(fixture).text('company-problem')).toBe(
+      'The company could not be looked up. Try again.',
+    );
+    expect(doubles.api.listReports).toHaveBeenCalledTimes(1);
+  }));
+
+  it('By attributes: dates in the wrong order are not searched', fakeAsync(() => {
+    open();
+    const [from, to] = ['filter-from', 'filter-to'].map(
+      (id) => page(fixture).all(id)[0] as HTMLInputElement,
+    );
+    type(from, '2025-09-26');
+    type(to, '2025-09-01');
+    page(fixture).click('search');
+    settle();
+    expect(page(fixture).text('dates-problem')).toBe('The start date is after the end date.');
+    expect(from.getAttribute('aria-invalid')).toBe('true');
+    expect(doubles.api.listReports).toHaveBeenCalledTimes(1);
+
+    type(to, '2025-09-26'); // one day is a period
+    expect(page(fixture).has('dates-problem')).toBeFalse();
+    page(fixture).click('search');
+    settle();
+    expect(lastQuery()).toEqual({
+      published_from: '2025-09-26',
+      published_to: '2025-09-26',
+      page: 1,
+      page_size: 20,
+    });
+  }));
+
+  it('"Clear filters": empties the fields and shows every report', fakeAsync(() => {
+    open();
+    const clear = () => page(fixture).all('clear-filters')[0];
+    expect(clear().getAttribute('aria-disabled')).toBe('true');
+    page(fixture).click('clear-filters');
+    expect(doubles.api.listReports).toHaveBeenCalledTimes(1);
+
+    type(page(fixture).all('filter-company')[0] as HTMLInputElement, 'Sam');
+    choose('filter-type', 'Company report');
+    settle();
+    expect(clear().getAttribute('aria-disabled')).toBe('false');
+    page(fixture).click('clear-filters');
+    settle();
+    settle(); // `ngModel` writes the emptied fields one turn later
+    expect((page(fixture).all('filter-company')[0] as HTMLInputElement).value).toBe('');
+    const select = page(fixture).all('filter-type')[0] as HTMLSelectElement;
+    expect(select.selectedOptions[0].text).toBe('All types');
     expect(lastQuery()).toEqual({ page: 1, page_size: 20 });
+    expect(clear().getAttribute('aria-disabled')).toBe('true');
   }));
 
   it('By attributes: the page buttons keep the filters of the list that is shown', fakeAsync(() => {
@@ -366,12 +439,22 @@ describe('SearchComponent', () => {
     open();
     doubles.api.listReports.and.returnValue(of(listOf([])));
     choose('filter-type', 'Rates note');
+    choose('filter-area', 'Equity');
+    type(page(fixture).all('filter-from')[0] as HTMLInputElement, '2025-09-26');
     page(fixture).click('search');
     settle();
-    expect(page(fixture).text('count')).toBe('No report matches.');
+    expect(page(fixture).text('count')).toBe(
+      'No report matches. Filters in use: report type Rates note, research area Equity, ' +
+        'published from 26 Sep 2025.',
+    );
     expect(page(fixture).has('reports')).toBeFalse();
     const select = page(fixture).all('filter-type')[0] as HTMLSelectElement;
     expect(select.selectedOptions[0].text).toBe('Rates note');
+    page(fixture).click('clear-filters-empty');
+    settle();
+    expect(lastQuery()).toEqual({ page: 1, page_size: 20 });
+    expect(page(fixture).text('count')).toBe('No report matches.');
+    expect(page(fixture).has('clear-filters-empty')).toBeFalse();
   }));
 
   it('No result: by topic', fakeAsync(() => {
@@ -385,7 +468,9 @@ describe('SearchComponent', () => {
     );
     open();
     findTopic('tea');
-    expect(page(fixture).text('topic-empty')).toBe('No report matches.');
+    expect(page(fixture).text('topic-empty')).toBe(
+      'No report matches. Try other words, or a wider topic.',
+    );
     expect((page(fixture).all('topic')[0] as HTMLInputElement).value).toBe('tea');
     expect(page(fixture).text('by-topic')).not.toContain('Passages that score');
   }));
@@ -511,7 +596,8 @@ describe('SearchComponent', () => {
         page: 2,
         page_size: 20,
       });
-      expect(page(fixture).text('page')).toBe('Page 2 of 3');
+      const list = page(fixture).all('by-attributes')[0];
+      expect(list.querySelector('[data-testid="page"]')!.textContent).toBe('Page 2 of 3');
       expect(field('filter-company').value).toBe('Sample Rail Co.');
       expect(chosen('filter-sector')).toBe('Transportation');
       expect(chosen('filter-region')).toBe('Region A');
@@ -535,6 +621,7 @@ describe('SearchComponent', () => {
         filters: { sector: 'Transportation' },
         company: null,
         applied: { sector: 'Transportation' },
+        inUse: 'Filters in use: sector Transportation.',
         page: 1,
         turnId: TURN.turn_id,
         hitPage: 1,

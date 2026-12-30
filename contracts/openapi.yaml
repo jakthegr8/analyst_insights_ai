@@ -285,12 +285,16 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [conversation_id, turns]
+                required: [conversation_id, turns, ratings]
                 properties:
                   conversation_id: { type: string }
                   turns:
                     type: array
                     items: { $ref: "schemas/answer.schema.json#/$defs/turn" }
+                  ratings:
+                    description: The newest rating of the user, by `turn_id`. A turn with no rating is left out.
+                    type: object
+                    additionalProperties: { enum: [up, down] }
         "401": { $ref: "#/components/responses/NotSignedIn" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -885,7 +889,7 @@ components:
       additionalProperties: false
       required: [rating]
       properties:
-        rating: { enum: [up, down] }
+        rating: { enum: [up, down, none], description: "none: the user takes the rating back." }
         reason: { enum: [wrong_fact, wrong_source, missing, not_useful, other, null] }
         comment: { type: [string, "null"], maxLength: 1000 }
     ConversationSummary:
@@ -894,7 +898,7 @@ components:
       required: [conversation_id, title, started_at, turn_count, document_id]
       properties:
         conversation_id: { type: string }
-        title: { type: string, description: "The first question of the conversation, cut to 80 characters." }
+        title: { type: string, description: "The first question of the conversation, 'Search: ' and the topic of a topic search, or 'Summary: ' and the title of the report. The number stands for a report that the user cannot read now. Cut to 80 characters." }
         started_at: { type: string }
         turn_count: { type: integer, minimum: 1 }
         document_id:

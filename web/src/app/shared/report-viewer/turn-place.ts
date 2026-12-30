@@ -4,7 +4,7 @@ import { EMPTY, merge, Observable, of, Subscription, switchMap, tap } from 'rxjs
 
 import { ApiService } from '../../core/api.service';
 import { FeedbackRequest, Turn, TurnRequest } from '../../core/api.types';
-import { ShownTurn, TurnRunnerService } from '../../core/turn-runner.service';
+import { rated, ShownTurn, TurnRunnerService } from '../../core/turn-runner.service';
 import { waitText } from '../../core/wait-text';
 
 /**
@@ -20,6 +20,8 @@ export class TurnPlace {
   busy = false;
   /** The text for a turn that the server did not take. `aia-turn` shows a turn that failed. */
   refused = '';
+  /** The question that the server did not take. The question box shows it again. */
+  returned = '';
   /** The conversation of the last turn, for the questions that follow it. */
   conversationId: string | null = null;
   /** The last turn that the user asked for in this place: the view goes to it. */
@@ -52,7 +54,7 @@ export class TurnPlace {
     }
     this.running.unsubscribe();
     if (!this.keeps) this.turns = [];
-    this.refused = '';
+    this.refused = this.returned = '';
     this.loadFailed = false;
     this.busy = true;
     this.running = this.runner.run(request).subscribe({
@@ -62,6 +64,7 @@ export class TurnPlace {
       },
       error: (error: HttpErrorResponse) => {
         this.busy = false;
+        this.returned = request.question ?? '';
         this.refused =
           error.status === 429
             ? `Too many questions. Try again ${waitText(error)}.`
@@ -107,9 +110,11 @@ export class TurnPlace {
     this.running = found
       .pipe(
         switchMap((id) => (id ? this.api.getConversation(id) : EMPTY)),
-        switchMap(({ conversation_id, turns }) => {
-          this.conversationId = conversation_id;
-          this.turns = turns.filter(({ question }) => question).reverse(); // no summary
+        switchMap((conversation) => {
+          this.conversationId = conversation.conversation_id;
+          this.turns = rated(conversation)
+            .filter(({ question }) => question) // no summary
+            .reverse();
           this.loading = false;
           const running = this.turns.filter(({ status }) => status === 'running');
           this.busy ||= running.length > 0;
@@ -133,8 +138,17 @@ export class TurnPlace {
     if (next) this.start({ ...next, conversation_id: this.conversationId });
   }
 
+  /** The user stops the running answer. What came of it stays, and the turn says so. */
+  stop(): void {
+    this.running.unsubscribe();
+    this.busy = false;
+    this.turns = this.turns.map((turn) =>
+      turn.status === 'running' ? { ...turn, stopped: true } : turn,
+    );
+  }
+
   /** Sends the question of a failed turn again, or of a turn for the company that the user chose. */
-  askAgain(turn: ShownTurn, companyKey: string | null = null): void {
+  askAgain(turn: ShownTurn, companyKey: string | null = turn.company_key ?? null): void {
     this.start({
       origin: turn.origin,
       question: turn.question,
@@ -148,13 +162,17 @@ export class TurnPlace {
     this.running.unsubscribe();
     this.turns = [];
     this.busy = this.loading = this.loadFailed = false;
-    this.refused = '';
+    this.refused = this.returned = '';
     this.conversationId = this.askedId = this.waiting = null;
   }
 
   feedback(body: FeedbackRequest, turn = this.turn): void {
-    // A rating that is not stored changes nothing on the screen.
-    if (turn) this.api.sendFeedback(turn.turn_id, body).subscribe({ error: () => null });
+    if (!turn) return;
+    this.runner.rate(turn.turn_id, body).subscribe((change) => {
+      this.turns = this.turns.map((old) =>
+        old.turn_id === turn.turn_id ? { ...old, ...change } : old,
+      );
+    });
   }
 
   copied(turn = this.turn): void {

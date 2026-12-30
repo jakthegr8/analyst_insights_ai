@@ -33,7 +33,11 @@ import {
 } from '../shared/report-viewer/testing';
 import { ReportComponent } from './report.component';
 
-@Component({ selector: 'aia-report-viewer', standalone: false, template: '' })
+@Component({
+  selector: 'aia-report-viewer',
+  standalone: false,
+  template: '<ng-content></ng-content>',
+})
 class StubViewerComponent {
   @Input() document_id = '';
   @Input() page = 1;
@@ -270,6 +274,44 @@ describe('ReportComponent', () => {
     page(fixture).all('summary-page')[0].click();
     expect(viewer().page).toBe(1);
     expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('A page link with the PDF under the text: a control and Escape lead back to the link', fakeAsync(() => {
+    open();
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.append(host);
+    host.style.width = '500px'; // one column
+    for (const leave of [
+      () => page(fixture).click('back-to-text'),
+      () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+    ]) {
+      const link = page(fixture).all('summary-page')[0];
+      link.focus();
+      link.click();
+      fixture.detectChanges();
+      tick();
+      expect(document.activeElement).toBe(page(fixture).all('back-to-text')[0]);
+      leave();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(link);
+      expect(page(fixture).has('back-to-text')).toBeFalse();
+    }
+  }));
+
+  it('The way back: names the screen that the user came from', () => {
+    const state = spyOn(TestBed.inject(Location), 'getState');
+    for (const [back, text, href] of [
+      [undefined, 'Back to reports', '/reports'],
+      ['/coverage?sector=Rail', 'Back to coverage', '/coverage?sector=Rail'],
+      ['/results/RPT000124', 'Back to results', '/results/RPT000124'],
+      ['https://example.com/', 'Back to reports', '/reports'],
+    ] as const) {
+      state.and.returnValue({ back });
+      open();
+      const link = page(fixture).all('back')[0];
+      expect(link.textContent).toBe(text);
+      expect(link.getAttribute('href')).toBe(href);
+    }
   });
 
   it('keeps the page inside the report when the address changes', () => {
@@ -609,6 +651,30 @@ describe('The report screen keeps the questions of the user', () => {
     // The suggestions belong to the newest question.
     expect(page(fixture).all('asked-answer')[0].querySelector('aia-suggestions')).not.toBeNull();
     expect(page(fixture).all('asked-answer')[1].querySelector('aia-suggestions')).toBeNull();
+    // The older answer is closed, and its question opens it.
+    const turns = () => page(fixture).all('asked-answer').map((one) => !!one.querySelector('aia-turn'));
+    expect(turns()).toEqual([true, false]);
+    page(fixture).click('asked-toggle');
+    expect(turns()).toEqual([true, true]);
+    page(fixture).click('asked-toggle');
+    expect(turns()).toEqual([true, false]);
+  });
+
+  it('The sources and the checks of an answer are closed until the user asks for them', () => {
+    doubles.api.listConversations.and.returnValue(list());
+    doubles.runner.run.and.returnValue(of(FIRST));
+    open();
+    ask('First?');
+    const shown = () => fixture.nativeElement.querySelector('.evidence').hidden === false;
+    expect(shown()).toBeFalse();
+    page(fixture).click('asked-evidence');
+    expect(shown()).toBeTrue();
+    page(fixture).click('asked-evidence');
+    expect(shown()).toBeFalse();
+    // A source of another report shows in the list: the list opens for it.
+    parts(StubTurnComponent)[0].openSource.emit({ ...SOURCE, document_id: 'RPT000999' });
+    fixture.detectChanges();
+    expect(shown()).toBeTrue();
   });
 
   it('The questions of a report that is opened again: they show, and the next one goes on', () => {
@@ -690,7 +756,7 @@ describe('The report screen keeps the questions of the user', () => {
     expect(box().busy).toBeFalse();
     ask('Third?');
     expect(box().busy).toBeTrue();
-    reply.next({ conversation_id: CONVERSATION, turns: [FIRST, RUNNING] });
+    reply.next({ conversation_id: CONVERSATION, turns: [FIRST, RUNNING], ratings: {} });
     reply.complete();
     fixture.detectChanges();
     expect(page(fixture).has('asked-loading')).toBeFalse();
@@ -729,6 +795,7 @@ describe('The report screen keeps the questions of the user', () => {
     states.complete();
     fixture.detectChanges();
     expect(box().busy).toBeFalse();
+    page(fixture).click('asked-toggle');
     expect(parts(StubTurnComponent).map(({ turn }) => turn.status)).toEqual(['answered', 'answered']);
     expect(questions()).toEqual(['Second?', 'First?']);
   });
@@ -768,6 +835,7 @@ describe('The report screen keeps the questions of the user', () => {
     doubles.api.getConversation.and.returnValue(holds(closed, SECOND));
     open();
     expect(questions()).toEqual(['Second?', 'First?']);
+    page(fixture).click('asked-toggle');
     expect(parts(StubTurnComponent)[1].turn).toEqual(closed);
     expect(parts(StubSourcesComponent).length).toBe(1);
   });
@@ -816,6 +884,7 @@ describe('The report screen keeps the questions of the user', () => {
 
   it('marks a source under its own question, and rates and copies that answer', fakeAsync(() => {
     open();
+    page(fixture).click('asked-toggle');
     const older = parts(StubTurnComponent)[1];
     older.openSource.emit({ ...SOURCE, document_id: 'RPT000124' });
     fixture.detectChanges();
@@ -823,7 +892,7 @@ describe('The report screen keeps the questions of the user', () => {
     expect(parts(StubSourcesComponent).map(({ active }) => active)).toEqual([null, 1]);
     older.feedback.emit({ rating: 'up' });
     older.copy.emit();
-    expect(doubles.api.sendFeedback).toHaveBeenCalledOnceWith('first', { rating: 'up' });
+    expect(doubles.runner.rate).toHaveBeenCalledOnceWith('first', { rating: 'up' });
     expect(doubles.api.recordCopy).toHaveBeenCalledOnceWith('first');
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     older.askAllReports.emit();

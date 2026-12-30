@@ -1,4 +1,4 @@
-<article [class.running]="turn.status === 'running'" data-testid="turn">
+<div class="body" [class.running]="turn.status === 'running'" data-testid="turn">
   <!-- The answer is a live region: a screen reader reads each part when it arrives. -->
   <div aria-live="polite" data-testid="answer">
     @if (turn.status === 'running' && !turn.stopped) {
@@ -68,12 +68,13 @@
           }
           @if (block.view && block.view !== 'firm') {
             <!-- The firm view is the rule, and one line of the answer says so. A tag marks the
-                 other views. It is text: the number before it leads to the source. -->
-            <span class="tag" data-testid="view" [attr.aria-describedby]="hintId(block)">{{
+                 other views. It is text: the number before it leads to the source. It takes the
+                 focus for its hint. -->
+            <span class="tag" tabindex="0" data-testid="view" [attr.aria-describedby]="hintId(block)">{{
               views[block.view]
             }}</span>
             <!-- What the tag means. It shows while the pointer is on the tag, and by itself for
-                 a few seconds under the first tag of an answer. -->
+                 a few seconds under the first tag of an answer, on a line of its own. -->
             <span
               class="hint"
               role="tooltip"
@@ -103,11 +104,35 @@
       }
     }
     @if (turn.stopped) {
-      <p class="notice" data-testid="stopped">Stopped. This answer is not complete.</p>
+      <div class="notice">
+        <p data-testid="stopped">
+          {{
+            turn.blocks.length
+              ? 'Stopped. This answer is not complete.'
+              : 'Stopped before an answer was written.'
+          }}
+          The assistant may still finish it. The whole answer then shows when you open this
+          conversation again.
+        </p>
+        @if (hasQuestion) {
+          <div class="options">
+            <button type="button" class="plain" data-testid="ask-again" (click)="again.emit()">
+              Ask again
+            </button>
+            @if (edit.observed) {
+              <button type="button" class="plain" data-testid="edit" (click)="edit.emit()">
+                Edit the question
+              </button>
+            }
+          </div>
+        }
+      </div>
     }
     @if (turn.decline; as decline) {
       <div class="decline" data-testid="decline">
-        <p class="heading">No answer shown</p>
+        <p class="heading">
+          {{ decline.offer?.kind === 'clarify' ? 'Choose a company' : 'No answer shown' }}
+        </p>
         <p class="reason">{{ decline.text }}</p>
         @if (searched; as text) {
           <p class="searched" data-testid="searched">{{ text }}</p>
@@ -128,15 +153,16 @@
               <button
                 type="button"
                 class="plain"
+                [class.chosen]="option.company_key === chosen"
                 data-testid="option"
                 (click)="chooseOption.emit(option.company_key)"
               >
-                {{ option.label }}
+                {{ option.label }}{{ option.company_key === chosen ? ' · chosen' : '' }}
               </button>
             }
           </div>
         }
-        @if (!decline.offer && (decline.reason === 'no_evidence' || decline.reason === 'out_of_scope')) {
+        @if (hasNextSteps) {
           <!-- No offer of the server: the two screens that answer without a question. -->
           <div class="options" data-testid="next-steps">
             <a class="plain" href="#/reports">Find a report</a>
@@ -147,9 +173,8 @@
     }
     @if (turn.status === 'failed') {
       <div class="notice">
-        <p data-testid="failed">The assistant cannot answer at the moment.</p>
-        <!-- '[removed]': the turn failed before the personal-data check, so the server has no question. -->
-        @if (turn.question && turn.question !== '[removed]') {
+        <p data-testid="failed">{{ failedText }}</p>
+        @if (hasQuestion) {
           <button type="button" class="plain" data-testid="ask-again" (click)="again.emit()">
             Ask again
           </button>
@@ -180,6 +205,7 @@
       </button>
       <!-- While the form is open the control says so, and not what was sent before. -->
       <button
+        #poor
         type="button"
         class="plain thumb"
         data-testid="thumbs-down"
@@ -187,7 +213,7 @@
         [class.open]="asking"
         [attr.aria-pressed]="asking ? null : rated === 'down'"
         [attr.aria-expanded]="asking"
-        (click)="asking = !asking"
+        (click)="poorAnswer()"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
           <path transform="rotate(180 12 12)" d="M2 10h4v11H2zM8 21h10l4-9V9h-8l1-6-2-1-5 8z" />
@@ -195,14 +221,14 @@
       </button>
       <!-- A control of the screen for this turn. -->
       <ng-content></ng-content>
-      <span role="status" data-testid="turn-status">{{ copied ? 'Copied' : sent ? 'Feedback sent' : '' }}</span>
+      <span role="status" data-testid="turn-status">{{ copied ? 'Copied' : said }}</span>
       @if (turn.record_saved_at) {
         <span class="saved" data-testid="saved"
           >Saved to the record · {{ turn.record_saved_at | aiaUtc: 'time' }}</span
         >
       }
-      <!-- A copy or a feedback of this turn that the server did not take. -->
-      <p class="problem" role="alert" data-testid="turn-problem">{{ problem }}</p>
+      <!-- A copy or a feedback of this turn that failed. -->
+      <p class="problem" role="alert" data-testid="turn-problem">{{ trouble || problem }}</p>
     </div>
     @if (asking) {
       <form class="reasons" aiaInView="open" data-testid="feedback-form" (ngSubmit)="down()">
@@ -229,11 +255,11 @@
         ></textarea>
         <div class="options">
           <button type="submit" class="plain" data-testid="send-feedback">Send</button>
-          <button type="button" class="plain" data-testid="cancel-feedback" (click)="asking = false">
+          <button type="button" class="plain" data-testid="cancel-feedback" (click)="cancel()">
             Cancel
           </button>
         </div>
       </form>
     }
   }
-</article>
+</div>

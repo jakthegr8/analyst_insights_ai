@@ -140,6 +140,19 @@ describe('The frame of the chat view', () => {
       'Question 22',
       'Question 23',
     ]);
+    // The field finds a title, and starts at the first page.
+    const find = part('find-conversation') as HTMLInputElement;
+    const search = async (value: string) => {
+      find.value = value;
+      find.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    await search('question 17');
+    expect(links().map((link) => words(link.querySelector('.title')))).toEqual(['Question 17']);
+    await search('zebra');
+    expect(words(part('none-found'))).toBe('No conversation has these words.');
+    await search('');
+    expect(links().length).toBe(20);
   });
 
   it('marks the conversation of the address, and says when there is none', async () => {

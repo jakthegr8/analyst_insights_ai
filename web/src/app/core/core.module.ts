@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { NgModule } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterModule } from '@angular/router';
@@ -29,6 +30,7 @@ import { ViewSwitchComponent } from './view-switch.component';
   ],
   imports: [
     CommonModule,
+    FormsModule,
     RouterModule,
     PagerModule,
     DeleteConversationModule,

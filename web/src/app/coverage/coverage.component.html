@@ -23,25 +23,27 @@
     ></aia-asked-panel>
   </section>
 
-  @if (list && list.as_of) {
+  @if (list && list.as_of && rows.length) {
     <section class="panel" aria-labelledby="mix-heading" data-testid="rating-mix">
       <h2 id="mix-heading" class="heading">Rating mix</h2>
-      <div class="mix" aria-hidden="true">
-        @for (part of list.rating_mix; track part.rating_code) {
-          <div class="tone-{{ $index % 4 }}" [style.flex-grow]="part.count"></div>
-        }
-      </div>
-      <ul class="mix-names">
-        @for (part of list.rating_mix; track part.rating_code) {
-          <li data-testid="rating-count">
-            <span class="square tone-{{ $index % 4 }}" aria-hidden="true"></span>
-            {{ part.rating_name }} {{ part.count }}
-          </li>
-        }
-      </ul>
-      @if (list.restricted_count) {
+      @if (restricted < rows.length) {
+        <div class="mix" aria-hidden="true">
+          @for (part of mix; track part.rating_code) {
+            <div class="tone-{{ $index % 4 }}" [style.flex-grow]="part.count"></div>
+          }
+        </div>
+        <ul class="mix-names">
+          @for (part of mix; track part.rating_code) {
+            <li data-testid="rating-count">
+              <span class="square tone-{{ $index % 4 }}" aria-hidden="true"></span>
+              {{ part.rating_name }} {{ part.count }}
+            </li>
+          }
+        </ul>
+      }
+      @if (restricted) {
         <p class="note" data-testid="restricted-count">
-          Restricted, not counted: {{ list.restricted_count }}
+          Restricted, not counted: {{ restricted }}
         </p>
       }
     </section>
@@ -52,12 +54,32 @@
       <div class="fields">
         <h2 id="list-heading" class="heading list-heading">Coverage list</h2>
         <div class="field">
+          <label for="coverage-company">Company or ticker</label>
+          <input
+            id="coverage-company"
+            type="text"
+            maxlength="60"
+            data-testid="filter-company"
+            #filterField
+            [matAutocomplete]="listed"
+            [(ngModel)]="company"
+            (ngModelChange)="show()"
+            (input)="looked.next(filterField.value)"
+            (change)="choose()"
+          />
+          <mat-autocomplete #listed="matAutocomplete" (optionSelected)="choose()">
+            @for (option of listed$ | async; track option.company_key) {
+              <mat-option [value]="option.name">{{ option.name }} ({{ option.ticker }})</mat-option>
+            }
+          </mat-autocomplete>
+        </div>
+        <div class="field">
           <label for="coverage-sector">Sector</label>
           <select
             id="coverage-sector"
             data-testid="filter-sector"
             [(ngModel)]="filters.sector"
-            (ngModelChange)="load()"
+            (ngModelChange)="choose()"
           >
             <option [ngValue]="undefined">All sectors</option>
             @for (value of list?.facets?.sectors; track value) {
@@ -71,7 +93,7 @@
             id="coverage-rating"
             data-testid="filter-rating"
             [(ngModel)]="filters.rating"
-            (ngModelChange)="load()"
+            (ngModelChange)="choose()"
           >
             <option [ngValue]="undefined">All ratings</option>
             @for (rating of list?.facets?.ratings; track rating.rating_code) {
@@ -85,7 +107,7 @@
             id="coverage-analyst"
             data-testid="filter-analyst"
             [(ngModel)]="filters.analyst"
-            (ngModelChange)="load()"
+            (ngModelChange)="choose()"
           >
             <option [ngValue]="undefined">All analysts</option>
             @for (analyst of list?.facets?.analysts; track analyst.analyst_key) {
@@ -98,7 +120,7 @@
             type="checkbox"
             data-testid="filter-mine"
             [(ngModel)]="filters.mine"
-            (ngModelChange)="load()"
+            (ngModelChange)="choose()"
           />
           My names only
         </label>
@@ -115,13 +137,22 @@
         <p class="note" role="status" [class.aia-wait]="busy">
           @if (busy) {
             Loading…
-          } @else if (!list.rows.length) {
+          } @else if (filters.mine && myList && !myList.companies.length) {
+            Your list is empty.
+            @if (myList.editable) {
+              Add a company below.
+            }
+          } @else if (!rows.length) {
             No company matches.
           } @else {
-            {{ list.rows.length }} {{ list.rows.length === 1 ? 'row' : 'rows' }}
+            {{ rows.length }}
+            @if (rows.length < list.rows.length) {
+              of {{ list.rows.length }}
+            }
+            {{ list.rows.length === 1 ? 'row' : 'rows' }}
           }
         </p>
-        @if (list.rows.length) {
+        @if (rows.length) {
           <!-- A narrow window scrolls the table sideways: the keyboard can do it too. -->
           <div
             class="table-frame"
@@ -145,7 +176,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (row of pages.of(list.rows); track $index) {
+                @for (row of pages.of(rows); track $index) {
                   <tr data-testid="coverage-row" [class.restricted]="row.restricted">
                     <th scope="row">{{ row.company_name }}</th>
                     <td>{{ row.ticker }}</td>
@@ -161,16 +192,18 @@
                       <td>
                         <strong>{{ row.rating_name }}</strong>
                       </td>
-                      <td>{{ money(row.price_target, row.currency) }}</td>
-                      <td>{{ money(row.previous_price_target, row.currency) }}</td>
+                      <td class="date">{{ money(row.price_target, row.currency) }}</td>
+                      <td class="date">{{ money(row.previous_price_target, row.currency) }}</td>
                       <td data-testid="model-score">
                         {{ row.model_score === null ? '–' : (row.model_score | number: '1.2-2') }}
                       </td>
                       <td class="date">
                         @if (row.last_report_id) {
-                          <a [routerLink]="['/reports', row.last_report_id]">{{
-                            row.last_report_at | aiaUtc
-                          }}</a>
+                          <a
+                            [routerLink]="['/reports', row.last_report_id]"
+                            [state]="{ back: router.url }"
+                            >{{ row.last_report_at | aiaUtc }}</a
+                          >
                         } @else {
                           None
                         }
@@ -184,8 +217,8 @@
           </div>
           <aia-pager
             label="Pages of the coverage list"
-            [page]="pages.page(list.rows)"
-            [pages]="pages.count(list.rows)"
+            [page]="pages.page(rows)"
+            [pages]="pages.count(rows)"
             [busy]="busy"
             (pageChange)="pages.go($event); listMoves = listMoves + 1"
           ></aia-pager>
@@ -211,56 +244,81 @@
         <button type="button" class="button" (click)="loadMyList()">Try again</button>
       </div>
     </section>
-  } @else if (myList?.editable) {
+  } @else if (myList) {
     <section class="panel" aria-labelledby="names-heading" data-testid="my-names">
       <h2 id="names-heading" class="heading">My names</h2>
-      <div class="field names">
-        <label for="add-company">Add a company</label>
-        <input
-          id="add-company"
-          type="text"
-          maxlength="60"
-          data-testid="add-company"
-          #companyField
-          [matAutocomplete]="companies"
-          [disabled]="saving"
-          [(ngModel)]="added"
-          (input)="typed.next(companyField.value)"
-        />
-        <mat-autocomplete
-          #companies="matAutocomplete"
-          requireSelection
-          [displayWith]="companyName"
-          (optionSelected)="add($event.option.value)"
-        >
-          @if (companies$ | async; as options) {
-            @for (option of options; track option.company_key) {
-              <mat-option [value]="option">{{ option.name }} ({{ option.ticker }})</mat-option>
-            } @empty {
-              <mat-option disabled>No company matches</mat-option>
+      @if (myList.editable) {
+        <div class="field names">
+          <label for="add-company">Add a company</label>
+          <!-- Read only while a change is saved, and not disabled: the field keeps the focus. -->
+          <input
+            id="add-company"
+            type="text"
+            maxlength="60"
+            data-testid="add-company"
+            #companyField
+            [matAutocomplete]="companies"
+            [readonly]="saving"
+            [(ngModel)]="added"
+            (input)="typed.next(companyField.value)"
+          />
+          <mat-autocomplete
+            #companies="matAutocomplete"
+            requireSelection
+            [displayWith]="companyName"
+            (optionSelected)="add($event.option.value)"
+          >
+            @if (companies$ | async; as options) {
+              @for (option of options; track option.company_key) {
+                <mat-option [value]="option">{{ option.name }} ({{ option.ticker }})</mat-option>
+              } @empty {
+                <mat-option disabled>No company matches</mat-option>
+              }
             }
-          }
-        </mat-autocomplete>
-      </div>
-      @if (saving) {
-        <p class="note aia-wait" role="status" data-testid="saving">Saving…</p>
-      }
-      @if (saveFailed) {
-        <p role="alert" data-testid="save-failed">The change was not saved. Try again.</p>
-      }
-      <ul class="names-list" aria-label="My names">
-        @for (company of myList?.companies; track company.company_key) {
-          <li data-testid="my-name">
-            {{ company.name }} ({{ company.ticker }})
+          </mat-autocomplete>
+        </div>
+        @if (saving) {
+          <p class="note aia-wait" role="status" data-testid="saving">Saving…</p>
+        }
+        @if (saveFailed) {
+          <p role="alert" data-testid="save-failed">The change was not saved. Try again.</p>
+        }
+        <div class="names-note">
+          <span class="note" role="status" data-testid="names-note">{{ namesNote }}</span>
+          @if (removed; as last) {
             <button
               type="button"
               class="page-button"
-              [attr.aria-label]="'Remove ' + company.name"
-              [disabled]="saving"
-              (click)="remove(company)"
+              data-testid="undo"
+              [attr.aria-label]="'Undo: put ' + last.company.name + ' back'"
+              [attr.aria-disabled]="saving"
+              (click)="undo()"
             >
-              Remove
+              Undo
             </button>
+          }
+        </div>
+      } @else {
+        <p class="note" data-testid="names-follow">
+          These are the companies that you cover. The list follows the coverage list, so you cannot change it here.
+        </p>
+      }
+      <ul class="names-list" aria-label="My names">
+        @for (company of myList.companies; track company.company_key) {
+          <li data-testid="my-name">
+            {{ company.name }} ({{ company.ticker }})
+            @if (myList.editable) {
+              <button
+                type="button"
+                class="page-button"
+                #removeButton
+                [attr.aria-label]="'Remove ' + company.name"
+                [attr.aria-disabled]="saving"
+                (click)="remove(company)"
+              >
+                Remove
+              </button>
+            }
           </li>
         } @empty {
           <li>No company is on your list.</li>

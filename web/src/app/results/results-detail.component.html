@@ -7,7 +7,8 @@
       [class.on]="source?.no === no"
       [attr.aria-label]="'Show source ' + no"
       [attr.aria-pressed]="source?.no === no"
-      (click)="choose(no)"
+      #number
+      (click)="choose(no, number)"
     >
       {{ no }}
     </button>
@@ -16,12 +17,7 @@
 
 <section data-screen="results-detail">
   <p class="back">
-    <a
-      routerLink="/results"
-      [queryParams]="results ? { quarter: results.quarter } : {}"
-      data-testid="back"
-      >All companies{{ results ? ', ' + results.quarter_label : '' }}</a
-    >
+    <a [routerLink]="back" data-testid="back">All companies</a>
   </p>
   @if (problem === 'not_available') {
     <h1 class="title">Quarterly results</h1>
@@ -55,10 +51,17 @@
         } @else {
           <p>
             From the report
-            <a [routerLink]="['/reports', results.document_id]">{{ results.title }}</a
+            <a
+              [routerLink]="['/reports', results.document_id]"
+              [state]="{ back: router.url }"
+              >{{ results.title }}</a
             >, {{ results.published_at | aiaUtc }}.
             @if (results.release_id) {
-              <a [routerLink]="['/results', results.release_id]" data-testid="to-release"
+              <a
+                [routerLink]="['/results', results.release_id]"
+                queryParamsHandling="preserve"
+                [state]="{ back: back.toString() }"
+                data-testid="to-release"
                 >See the company release on this quarter</a
               >
             }
@@ -86,7 +89,7 @@
     </header>
 
     <div class="with-source">
-      <div class="content">
+      <div class="content" #content>
         <div class="pair">
           @if (results.reasons.length) {
             <section class="panel" aria-labelledby="why-heading" data-testid="why">
@@ -97,7 +100,6 @@
                     <span
                       aria-hidden="true"
                       [class.good]="reason.effect === 'helped'"
-                      [class.bad]="reason.effect === 'hurt'"
                       >{{ reason.effect === 'helped' ? '▲' : '▼' }}</span
                     >
                     <span class="visually-hidden">{{
@@ -135,13 +137,15 @@
                           <strong>{{ row.now }}</strong>
                         </td>
                         <td>
-                          @if (row.change) {
-                            {{ row.change === 'raised' ? '▲' : row.change === 'lowered' ? '▼' : '' }}
-                            {{ changes[row.change] }}
-                          }
-                          <ng-container
-                            *ngTemplateOutlet="cite; context: { $implicit: row.sources }"
-                          />
+                          <span class="cite">
+                            @if (row.change) {
+                              {{ row.change === 'raised' ? '▲' : row.change === 'lowered' ? '▼' : '' }}
+                              {{ changes[row.change] }}
+                            }
+                            <ng-container
+                              *ngTemplateOutlet="cite; context: { $implicit: row.sources }"
+                            />
+                          </span>
                         </td>
                       </tr>
                     }
@@ -214,10 +218,10 @@
         <div class="pair">
           @if (results.segments; as parts) {
             <section class="panel wide" aria-labelledby="segments-heading" data-testid="segments">
-              <h2 id="segments-heading" class="heading">
-                {{ parts.title }}
+              <div class="heading-line">
+                <h2 id="segments-heading" class="heading">{{ parts.title }}</h2>
                 <ng-container *ngTemplateOutlet="cite; context: { $implicit: [parts.source] }" />
-              </h2>
+              </div>
               <div class="table-frame" role="region" [attr.aria-label]="parts.title" tabindex="0">
                 <table class="results">
                   <thead>
@@ -350,7 +354,13 @@
       </div>
 
       @if (source; as shown) {
-        <aside class="source" aria-labelledby="source-heading" data-testid="results-source">
+        <aside
+          #sourcePanel
+          class="source"
+          tabindex="-1"
+          aria-labelledby="source-heading"
+          data-testid="results-source"
+        >
           <h2 id="source-heading" class="heading">Source {{ shown.no }}</h2>
           <div aria-live="polite">
             <strong>{{ shown.title }}</strong>
@@ -374,9 +384,19 @@
               data-testid="open-source"
               [routerLink]="['/reports', shown.document_id]"
               [queryParams]="{ page: shown.page }"
-              [state]="{ highlight: shown.quote }"
+              [state]="{ highlight: shown.quote, back: router.url }"
               >Open the report at this page</a
             >
+          }
+          @if (pressed) {
+            <button
+              type="button"
+              class="page-button to-figures"
+              data-testid="to-figures"
+              (click)="toFigures()"
+            >
+              Back to the figures
+            </button>
           }
         </aside>
       }

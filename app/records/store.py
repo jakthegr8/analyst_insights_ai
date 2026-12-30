@@ -7,11 +7,12 @@ never changed. Rules: docs/specs/08-turns-and-records.md.
 import asyncio
 import contextlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import batched
 from pathlib import Path
+from typing import Literal
 
 from app import clock
 from app.log import log_fault
@@ -24,6 +25,9 @@ WRITE_TRIES = 3  # docs/specs/08-turns-and-records.md, "The record cannot be wri
 # The record files that the start reads at the same time. From a measured start of about 850
 # records: 154 seconds one at a time, 11 seconds 16 at a time.
 START_READS = 16
+# shortcut: the start reads the event files of these days only, so the rating of an older turn does
+# not show after a restart. Keep the ratings in the index file of a day when users miss them.
+RATING_DAYS = 30
 
 
 @dataclass(frozen=True)
@@ -37,11 +41,13 @@ class Entry:
     path: str
     question: str | None  # as recorded: personal data is already replaced
     document_id: str | None  # the report of the scope
+    searched: bool  # a topic search, not a question
 
 
 _entries: dict[str, Entry] = {}
 _conversations: dict[str, list[Entry]] = {}
 _hidden: set[str] = set()  # the conversations that their user deleted
+_ratings: dict[str, Literal["up", "down"]] = {}  # by `turn_id`: the newest rating
 # The turns of each UTC day that may still need its index file.
 _open_days: dict[str, list[IndexedTurn]] = {}
 
@@ -79,6 +85,20 @@ async def save_turn_record(record: TurnRecord) -> None:
 async def save_event(event: EventRecord) -> None:
     """Write `records/events/<yyyy>/<mm>/<dd>/<event_id>.json`, by the UTC date of `at`."""
     await write_once(f"events/{clock.from_text(event.at):%Y/%m/%d}/{event.event_id}.json", event)
+    _rate(event)
+
+
+def _rate(event: EventRecord) -> None:
+    if event.feedback is None:
+        return
+    if event.feedback.rating == "none":
+        _ratings.pop(event.turn_id, None)
+    else:
+        _ratings[event.turn_id] = event.feedback.rating
+
+
+def ratings_of(turn_ids: Iterable[str]) -> dict[str, Literal["up", "down"]]:
+    return {turn_id: _ratings[turn_id] for turn_id in turn_ids if turn_id in _ratings}
 
 
 async def hide_conversation(conversation_id: str, user_key: str) -> None:
@@ -107,6 +127,7 @@ def _indexed(record: TurnRecord) -> IndexedTurn:
         created_at=record.created_at,
         question=record.shown.question,
         document_id=record.shown.scope.document_id if record.shown.scope else None,
+        searched=record.shown.action == "topic_search",
     )
 
 
@@ -119,6 +140,7 @@ def _add(turn: IndexedTurn, path: str) -> None:
         path=path,
         question=turn.question,
         document_id=turn.document_id,
+        searched=turn.searched,
     )
     _entries[entry.turn_id] = entry
     turns = _conversations.setdefault(entry.conversation_id, [])
@@ -177,6 +199,26 @@ async def _read_index_files() -> dict[str, IndexedTurn]:
     return kept
 
 
+async def _read_ratings() -> None:
+    """The ratings of the last days. A rating that cannot be read is logged and does not show."""
+    first = f"events/{clock.now() - timedelta(days=RATING_DAYS):%Y/%m/%d}"
+    paths = [f.path for f in await ports().files.list("records", "events/") if f.path >= first]
+    events = []
+    for chunk in batched(paths, START_READS):
+        contents = await asyncio.gather(
+            *(ports().files.get("records", path) for path in chunk), return_exceptions=True
+        )
+        for path, content in zip(chunk, contents, strict=True):
+            try:
+                if isinstance(content, BaseException):
+                    raise content
+                events.append(EventRecord.model_validate_json(content))
+            except (ValueError, PortError) as fault:
+                log_fault(fault, event_id=Path(path).stem)
+    for event in sorted(events, key=lambda event: clock.from_text(event.at)):
+        _rate(event)
+
+
 async def index_closed_days() -> None:
     """Write the index file of each UTC day that is over, once.
 
@@ -208,8 +250,10 @@ async def startup(add_cost: Callable[[datetime, float], None]) -> None:
     _conversations.clear()
     _open_days.clear()
     _hidden.clear()
+    _ratings.clear()
     # The names are enough: no file of a deleted conversation is read.
     _hidden.update(Path(f.path).stem for f in await ports().files.list("records", "hidden/"))
+    await _read_ratings()
     kept = await _read_index_files()
     indexed_days = {_day_of(path) for path in kept}
     for chunk in batched(await ports().files.list("records", "turns/"), START_READS):

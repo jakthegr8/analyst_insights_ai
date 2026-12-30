@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationEnd, NavigationSkipped, Router } from '@angular/router';
 import { filter } from 'rxjs';
 
-import { User } from '../api.types';
+import { ConversationSummary, User } from '../api.types';
 import { ConversationListService } from '../conversation-list.service';
 import { Pages } from '../pager.component';
 import { SessionService } from '../session.service';
@@ -58,6 +58,8 @@ export class ChatFrameComponent implements OnChanges {
   readonly list = inject(ConversationListService);
   /** The side bar shows 20 conversations a page, the newest first. */
   readonly conversationPages = new Pages(20);
+  /** The words that the titles of the list must hold. */
+  words = '';
   readonly runner = inject(TurnRunnerService);
   readonly frame = inject(ChatFrameService);
 
@@ -132,6 +134,18 @@ export class ChatFrameComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['on'] && this.on) this.read();
+    if (!this.on) this.words = ''; // the next user must not see them
+  }
+
+  /** The conversations whose title holds each of the words. */
+  get found(): ConversationSummary[] | null {
+    const words = this.words.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return this.list.items;
+    return (
+      this.list.items?.filter(({ title }) =>
+        words.every((word) => title.toLowerCase().includes(word)),
+      ) ?? null
+    );
   }
 
   /** Not `menuOpen = false` in the template: that gives `false`, and Angular then stops the key. */

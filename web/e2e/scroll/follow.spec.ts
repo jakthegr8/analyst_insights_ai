@@ -91,59 +91,49 @@ const SCREENS = [
   { name: 'coverage', route: '/coverage' },
 ];
 
+const asked = (page: Page) => page.getByTestId('asked').last();
+
 for (const { name, route } of SCREENS) {
   test(`An answer grows past the lower end of the window: ${name}`, async ({ page }) => {
     const send = await turnsFromHere(page);
     await openAs(page, 'p01', route);
     await askHere(page, 1);
     await expect(page.getByTestId('status')).toBeInViewport({ ratio: 1 });
-    for (const item of sentences(12)) {
-      await send('block', item);
-      await expect(text(page, item.seq), `sentence ${item.seq}`).toBeInViewport({ ratio: 0.9 });
-    }
-    // The end of the answer shows, with the switch, and the suggestions when they come.
+    for (const item of sentences(12)) await send('block', item);
+    // The answer is higher than the view: its first line stays, and the user reads from there.
+    await expect(text(page, 1)).toBeInViewport({ ratio: 1 });
+    await expect(text(page, 12)).not.toBeInViewport();
+    if (name === 'chat') await expect(asked(page)).toBeInViewport({ ratio: 1 });
+
+    // The switch at the end of the answer, and a follow-up: the view goes to its question.
     await send('done', longTurn(1));
     const part = page.getByTestId('suggestions');
-    // The column of the report screen is narrow: the sources and the checks, which come in one
-    // piece, are higher than the view there, and the view stays at their start.
-    if (name === 'report') await part.scrollIntoViewIfNeeded();
-    await expect(part.getByTestId('suggestions-switch')).toBeInViewport();
+    await part.scrollIntoViewIfNeeded();
     await part.getByTestId('suggestions-switch').click();
-    await expect(part.getByText('Follow-up 3?')).toBeInViewport({ ratio: 1 });
-
-    // A follow-up of the end of the page: the view goes to its question.
     await part.getByText('Follow-up 3?').click();
     await expect(page.getByTestId('status')).toBeInViewport({ ratio: 1 });
   });
 
-  test(`The sentences come faster than the view glides: ${name}`, async ({ page }) => {
-    const send = await turnsFromHere(page);
-    await openAs(page, 'p01', route);
-    await askHere(page, 1);
-    for (const item of sentences(12)) await send('block', item);
-    await expect(text(page, 12)).toBeInViewport({ ratio: 0.9 });
-  });
-
-  test(`The user scrolled up while an answer grows: ${name}`, async ({ page }) => {
+  test(`The user went to the end while an answer grows: ${name}`, async ({ page }) => {
     const send = await turnsFromHere(page);
     await openAs(page, 'p01', route);
     await askHere(page, 1);
     for (const item of sentences(9)) await send('block', item);
-    await text(page, 5).hover();
+    await text(page, 9).evaluate((part) => part.scrollIntoView({ block: 'end' }));
+    await send('block', sentence(10));
+    await expect(text(page, 10)).toBeInViewport({ ratio: 0.9 });
+    await send('block', sentence(11));
+    await expect(text(page, 11)).toBeInViewport({ ratio: 0.9 });
+    // The user scrolls up: the text that they read stays where it is.
+    // Not `hover()`: on a sentence that still fades in, it scrolls the page by itself.
+    await page.mouse.move(700, 360);
     await page.mouse.wheel(0, -400);
     const top = () => text(page, 2).evaluate((part) => Math.round(part.getBoundingClientRect().top));
     await page.waitForTimeout(300); // the wheel moves the view for a moment
     const before = await top();
-    await send('block', sentence(10));
-    await send('block', sentence(11));
+    await send('block', sentence(12));
+    await send('block', sentence(13));
     expect(await top()).toBe(before);
-    // Back at the end, the view follows again.
-    await page.mouse.wheel(0, 5000);
-    await page.waitForTimeout(300);
-    if (name === 'chat') {
-      await send('block', sentence(12));
-      await expect(text(page, 12)).toBeInViewport({ ratio: 0.9 });
-    }
   });
 }
 
@@ -161,8 +151,7 @@ for (const { name, route } of SCREENS) {
     await openAs(page, 'p01', route);
     await askHere(page, 1);
     await send('failed', { error: { code: 'service_problem', message: '' } });
-    // The coverage screen shows one turn at a time.
-    for (const no of name === 'coverage' ? [] : [2, 3]) {
+    for (const no of [2, 3]) {
       await askHere(page, no);
       await send('done', longTurn(no));
     }

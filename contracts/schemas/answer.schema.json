@@ -393,7 +393,8 @@
         "decline": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/decline" }] },
         "checks": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/checks" }] },
         "suggestions": { "type": "array", "items": { "$ref": "#/$defs/suggestion" }, "maxItems": 3 },
-        "record_saved_at": { "description": "Set when the turn record is stored.", "type": ["string", "null"] }
+        "record_saved_at": { "description": "Set when the turn record is stored.", "type": ["string", "null"] },
+        "company_key": { "description": "The company that the user chose in a clarification. Left out in a turn made before this field existed: read as null.", "oneOf": [{ "type": "null" }, { "$ref": "input.schema.json#/$defs/company_key" }] }
       },
       "examples": [
         {

@@ -9,9 +9,12 @@ export type Applied = Omit<ReportsQuery, 'page' | 'page_size'>;
 export interface SearchPlace {
   /** What the filter fields hold, with the chosen company. */
   filters: Filters;
-  company: CompanyOption | null;
+  /** A text: the user typed it and chose no company. */
+  company: CompanyOption | string | null;
   /** The filters and the page of the list that is shown. */
   applied: Applied;
+  /** These filters in words. */
+  inUse: string;
   page: number;
   /** The topic search that is shown, and the page of its results. */
   turnId: string | null;

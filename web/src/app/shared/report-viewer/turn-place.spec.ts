@@ -46,6 +46,22 @@ describe('TurnPlace', () => {
     place.start({ origin: 'report', question: 'Q' });
     expect(place.refused).toBe('Too many questions. Try again in 40 seconds.');
     expect(place.busy).toBeFalse();
+    expect(place.returned).toBe('Q'); // for the question box
+    doubles.runner.run.and.returnValue(of(TURN));
+    place.start({ origin: 'report', question: 'Q' });
+    expect(place.returned).toBe('');
+  });
+
+  it('Stop: what came of the answer stays, and the next question can go out', () => {
+    const states = new Subject<ShownTurn>();
+    doubles.runner.run.and.returnValue(states);
+    place.start({ origin: 'coverage', question: 'Q' });
+    states.next({ ...TURN, status: 'running' });
+    place.stop();
+    expect(place.turn?.stopped).toBeTrue();
+    expect(place.turn?.blocks).toEqual(TURN.blocks);
+    expect(place.busy).toBeFalse();
+    expect(states.observed).toBeFalse();
   });
 
   it('A clarification: sends the same question with the company, in the same conversation', () => {
@@ -120,10 +136,12 @@ describe('TurnPlace', () => {
 
   it('stores the rating and the copy of the turn that is shown', () => {
     doubles.runner.run.and.returnValue(of(TURN));
+    doubles.runner.rate.and.returnValue(of({ feedback: 'failed' }));
     place.start({ origin: 'report', question: 'Q' });
     place.feedback({ rating: 'down', reason: 'wrong_source' });
     place.copied();
-    expect(doubles.api.sendFeedback).toHaveBeenCalledOnceWith(TURN.turn_id, {
+    expect(place.turn?.feedback).toBe('failed');
+    expect(doubles.runner.rate).toHaveBeenCalledOnceWith(TURN.turn_id, {
       rating: 'down',
       reason: 'wrong_source',
     });

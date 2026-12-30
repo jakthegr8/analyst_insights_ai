@@ -1,11 +1,11 @@
-article {
+.body {
   padding: 22px 28px 24px;
   border: 1px solid var(--aia-card);
   border-top: 3px solid var(--aia-brand);
 }
 
 /* A screen that draws the turn in a thread gives it the class `free`: no frame around it. */
-:host(.free) article {
+:host(.free) .body {
   padding: 0;
   border: 0;
 }
@@ -77,6 +77,13 @@ p {
 .block p {
   margin: 0;
   font-size: 16px;
+}
+
+/* A word of the search, as the list of reports marks it. */
+mark {
+  padding: 0 2px;
+  background: var(--aia-card);
+  color: inherit;
 }
 
 .quoted {
@@ -177,8 +184,19 @@ button.tag:hover {
   }
 }
 
+/* It has a line of its own there: it covers no text, and no text moves when it goes. */
 .hint.intro {
+  position: static;
+  display: block;
+  width: fit-content;
+  margin-top: 6px;
   animation: hint-intro 5s ease-in both;
+}
+
+/* The animation would hold the hint hidden after its end. */
+.tag:hover + .hint.intro,
+.tag:focus-visible + .hint.intro {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -245,6 +263,13 @@ button.tag:hover {
 
 .notice .plain {
   margin-top: 10px;
+}
+
+/* The company that the user chose. */
+.plain.chosen {
+  border-color: var(--aia-line-strong);
+  background: var(--aia-band);
+  color: var(--aia-ink);
 }
 
 .decline {

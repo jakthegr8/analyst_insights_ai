@@ -2,6 +2,10 @@
   flex-basis: 260px;
 }
 
+.title {
+  margin-bottom: 20px;
+}
+
 /* A field that is alone on the last row keeps the size of a field. */
 @media (min-width: 768px) {
   .field:not(.wide) {
@@ -56,4 +60,54 @@ mark {
 .hit strong {
   display: block;
   font-size: 20px;
+}
+
+/* The two dates are one filter: they stay on one line. */
+.dates {
+  display: flex;
+  flex: 2 1 336px;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  min-width: 0;
+}
+
+/* It stands over the field, so that the fields of a row stay in line. */
+.problem {
+  flex-basis: 100%;
+  margin: 0 0 4px;
+  color: var(--aia-brand);
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.text-button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aia-radius-button);
+  background: none;
+  color: var(--aia-brand);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.text-button:hover {
+  color: var(--aia-brand-dark);
+}
+
+.text-button[aria-disabled='true'] {
+  color: var(--aia-muted);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.under {
+  display: block;
+  margin: -8px 0 14px;
 }

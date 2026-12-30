@@ -273,7 +273,7 @@ Borders do the work that corners do elsewhere. A quiet box has a 1-pixel hairlin
 Plain and certain: capitals on a block of colour.
 - **Shape:** small corner (4px), 1-pixel Claret border, 48px high.
 - **Primary:** Claret fill, Paper text, Button style, padding 0 30px. One per form: Ask, Sign in. The main button of the search screen has the fill in sentence case. "New conversation" in the side bar is a primary button in Label style, 44px high.
-- **Outline:** Paper fill, Claret text and border, medium weight, sentence case, padding 0 20px beside an answer and 10px 30px on the report, search and coverage screens. For an option of an answer, feedback, a second action. A pressed toggle fills with Claret: the control of a turn, a thumb, the scope. On the dark band, where Claret does not stand out, the pressed scope fills with Paper.
+- **Outline:** Paper fill, Claret text and border, medium weight, sentence case, padding 0 20px beside an answer and 10px 30px on the report, search and coverage screens. For an option of an answer, feedback, a second action. A pressed toggle fills with Claret: a thumb, the scope. The control of a turn whose panel is open fills with Band Grey, because an open panel is no choice. On the dark band, where Claret does not stand out, the pressed scope fills with Paper.
 - **Under the pointer:** Band Grey under an outline button, Deep Claret under a filled one, a Claret border on a chip.
 - **Text:** no border and no fill, Claret, medium weight, underlined at rest or under the pointer. For "open the report", sign out.
 - **Small:** the outline button at 32px, with 13px or 14px text and padding 0 10px or 0 12px.
@@ -317,7 +317,7 @@ A suggested question is a button that looks like a line of text in a box.
 - **Credit tab:** the same narrow tab in the upper right corner, 12px from the top, in 11px capitals. It names the developer. It is no control, so a click goes to what lies under it, and it has no pressed or hover look.
 
 ### Ask box (signature)
-The place where a question is written. In the classic view it is a square text area (17px text, Strong Rule border, padding 10px 14px) with the primary Ask button beside it and a character counter below. In the chat view it is one square box that holds the text area, the scope control, the counter, the microphone and the Ask button; the text area inside has no border of its own, and the focus outline goes around the whole box. The text area grows with the text, up to 8 lines. In the chat view the counter shows from 1,600 of 2,000 characters. The open list of companies stands above the box, so the Ask button stays free.
+The place where a question is written. In the classic view it is a square text area (17px text, Strong Rule border, padding 10px 14px) with the primary Ask button beside it. In the chat view it is one square box that holds the text area, the scope control, the counter, the microphone and the Ask button; the text area inside has no border of its own, and the focus outline goes around the whole box. The text area grows with the text, up to 8 lines. The counter shows from 1,600 of 2,000 characters. In a window of 760px or less in height, the box of the chat view is one line with the Ask button beside it. The open list of companies stands above the box, so the Ask button stays free.
 
 ### Voice
 - **Microphone:** a 48px square outline button with a filled icon, left of the Ask button and beside the topic field. While it listens it fills with Claret and shows a square: it is then the stop button. A browser that cannot listen shows no button and no gap.
@@ -331,10 +331,10 @@ A numbered circle after a sentence: small and pale (24px, a Rule border, a Clare
 A small square label, as pale as the citation beside it: 10.5px capitals with 0.6px spacing, Muted Ink, a Card Grey hairline, padding 0 6px, 24px high. A strong tag has Ink text and border, in medium weight. A tag names a kind of content and is never a control: Claret is for what can be pressed. The firm view has no tag: one line of the answer names it. The hint of a tag says what it means, in a floating note.
 
 ### Floating note
-A short text over the page, beside the part it explains: Paper, square, a Strong Rule border, the one shadow, Small in Ink, padding 4px 10px. The hint of a tag stands under its line, and the note of the microphone 6px from its button. It moves nothing on the page.
+A short text over the page, beside the part it explains: Paper, square, a Strong Rule border, the one shadow, Small in Ink, padding 4px 10px. The hint of a tag stands under its line, and the hint that shows by itself has a line of its own, so it covers no text. The note of the microphone stands 6px from its button. A floating note moves nothing on the page.
 
 ### Switch
-A square switch, for a setting that is on or off: a track of 40px by 24px with a 4px corner and a Strong Rule border, and a square 16px knob. Off: Paper track, Strong Rule knob at the left. On: Claret track and border, Paper knob at the right. Its label stands before it in medium 14px, Muted Ink. The knob moves in 0.12s, and not at all under reduced motion. One class, `aia-switch`, draws it: "Suggestions" and "Motion".
+A square switch, for a setting that is on or off: a track of 40px by 24px with a 4px corner and a Strong Rule border, and a square 16px knob. Off: Paper track, Strong Rule knob at the left. On: Claret track and border, Paper knob at the right. Its label stands before it in medium 14px, Muted Ink. The knob moves in 0.12s, and not at all under reduced motion. One class, `aia-switch`, draws it: "Suggestions", "Motion", and "Keys Space and R" in the help.
 
 ### Motion
 Motion says that something is happening, and nothing else. A new block rises 6px as it fades in (0.5s, ease-out). A wait is a ring that turns (0.8s, linear). The dot of a running step pulses (1.1s). The mark in the side bar wakes once, when the application opens, and turns while an answer is written (1.4s). The bars of the sound wave move while the microphone listens (about 1.1s). A hint fades in under the pointer (0.15s). The page goes to what changed in one step and never glides.

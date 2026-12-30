@@ -14,7 +14,7 @@ test('The real session routes: development sign-in, sign-out and a refused sign-
   await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'chat');
   await page.getByTestId('sign-out').click();
   await expect(page.getByTestId('sign-in-form')).toBeVisible();
-  await expect(page.locator('main')).toBeFocused();
+  await expect(page.getByTestId('user-name')).toBeFocused();
   await page.getByTestId('user-name').fill('P01');
   await page.getByTestId('password').fill('not the password');
   await page.getByTestId('sign-in').click();
@@ -24,6 +24,20 @@ test('The real session routes: development sign-in, sign-out and a refused sign-
   await page.reload();
   await expect(page.getByTestId('sign-in-form')).toBeVisible();
   await expect(page.getByTestId('user')).toHaveCount(0);
+});
+
+test('An empty sign-in on a low laptop window: the form fits, and the field says what is missing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 720 });
+  await page.goto('/#/sign-in');
+  await expect(page.getByTestId('user-name')).toBeFocused();
+  await expect(page.getByTestId('sign-in')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('user-name-error')).toHaveText('Enter your user name.');
+  await expect(page.getByTestId('password-error')).toHaveText('Enter your password.');
+  await expect(page.getByTestId('user-name')).toBeFocused();
+  await expect(page.getByTestId('sign-in')).toBeInViewport({ ratio: 1 });
 });
 
 test('A button waits: the sign-in button shows the ring until the reply arrives', async ({

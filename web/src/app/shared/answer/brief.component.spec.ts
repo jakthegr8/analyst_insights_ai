@@ -86,7 +86,9 @@ describe('BriefComponent', () => {
     show({ brief: { has_names: false, items: [], restricted: [] } });
     expect(text(page.querySelector('h2'))).toBe('Latest on my names');
     const line = parts('brief-empty')[0];
-    expect(text(line)).toContain('Your list "My names" is empty.');
+    expect(text(line)).toBe(
+      'Your list "My names" is empty. Add companies on Coverage and ratings',
+    );
     expect(line.querySelector('a')?.getAttribute('href')).toBe('#/coverage');
     expect(parts('brief-item')).toEqual([]);
     expect(page.querySelector('ul')).toBeNull();

@@ -1,4 +1,5 @@
 <section data-screen="results">
+  <h1 class="title">Results</h1>
   <div class="fields">
     <div class="field short">
       <label for="results-quarter">Quarter</label>
@@ -39,7 +40,7 @@
         }
       </select>
     </div>
-    @if (shown.length) {
+    @if (shown.length && !busy && !failed) {
       <button type="button" class="button download" data-testid="download" (click)="download()">
         Download for Excel
       </button>
@@ -47,16 +48,13 @@
   </div>
 
   @if (failed) {
-    <h1 class="title">Quarterly results</h1>
     <div role="alert" data-testid="load-failed">
       <p>This could not be loaded.</p>
       <button type="button" class="button" (click)="load()">Try again</button>
     </div>
   } @else if (!season) {
-    <h1 class="title">Quarterly results</h1>
     <p class="aia-wait" role="status">Loading…</p>
   } @else if (!rows.length) {
-    <h1 class="title">Quarterly results</h1>
     <p role="status" data-testid="no-results">
       @if (!season.quarters.length) {
         No quarterly results have been read from the reports yet.
@@ -69,7 +67,7 @@
     </p>
   } @else {
     <header class="panel">
-      <h1 class="title" data-testid="headline">{{ headline }}</h1>
+      <p class="lead" data-testid="headline">{{ headline }}</p>
       <p class="line" data-testid="eps-line">{{ line }}</p>
       <p class="note">
         AI read these figures from the reports, and from the releases of companies with no report.
@@ -95,13 +93,18 @@
           <ul class="lines">
             @for (item of first; track item.row.document_id) {
               <li data-testid="read-first">
-                <a [routerLink]="['/results', item.row.document_id]">{{ item.row.company_name }}</a>
+                <a
+                  [routerLink]="['/results', item.row.document_id]"
+                  queryParamsHandling="preserve"
+                  [state]="{ back: router.url }"
+                  >{{ item.row.company_name }}</a
+                >
                 {{ item.text }}
               </li>
             }
           </ul>
           <p class="note">
-            Fixed rules choose these: guidance cut, the largest EPS miss, or figures that disagree.
+            Fixed rules choose these: guidance lowered, the largest EPS miss, or figures that disagree.
           </p>
         </section>
       }
@@ -122,25 +125,42 @@
 
     <section class="panel" aria-labelledby="all-heading">
       <h2 id="all-heading" class="heading">All results</h2>
-      <div role="group" aria-label="Filter the table" class="filters">
-        @for (one of counts; track one.filter.key) {
-          <button
-            type="button"
-            class="filter"
-            data-testid="results-filter"
-            [attr.aria-pressed]="one.filter === filter"
-            (click)="pick(one.filter)"
-          >
-            {{ one.filter.label }} {{ one.count }}
-          </button>
-        }
+      <div class="fields">
+        <div class="field short">
+          <label for="results-find">Company or ticker</label>
+          <input
+            id="results-find"
+            type="text"
+            maxlength="60"
+            data-testid="results-find"
+            [(ngModel)]="find"
+            (ngModelChange)="choose()"
+          />
+        </div>
+        <div role="group" aria-label="Filter the table" class="filters">
+          @for (one of counts; track one.filter.key) {
+            <button
+              type="button"
+              class="filter"
+              data-testid="results-filter"
+              [attr.aria-pressed]="one.filter === filter"
+              (click)="pick(one.filter)"
+            >
+              {{ one.filter.label }} {{ one.count }}
+            </button>
+          }
+        </div>
       </div>
+      @if (!shown.length) {
+        <p role="status" data-testid="no-match">No company matches.</p>
+      }
       <div
         class="table-frame"
         role="region"
         aria-label="Results table"
         tabindex="0"
         [class.aia-wait]="busy"
+        [hidden]="!shown.length"
       >
         <table class="results" data-testid="results">
           <thead>
@@ -148,8 +168,26 @@
               <th scope="col">Company</th>
               <th scope="col">Report</th>
               <th scope="col" class="number">EPS, change on the year</th>
-              <th scope="col" class="number">Revenue against ours</th>
-              <th scope="col" class="number">EPS against ours</th>
+              @for (one of sortable; track one.column) {
+                <th scope="col" class="number" [attr.aria-sort]="wayOf(one.column)">
+                  <button
+                    type="button"
+                    class="sort"
+                    [attr.data-testid]="'sort-' + one.column"
+                    (click)="sortBy(one.column)"
+                  >
+                    {{ one.label }}
+                    <svg viewBox="0 0 10 14" aria-hidden="true">
+                      @if (wayOf(one.column) !== 'descending') {
+                        <path d="M1.5 5L5 1.5L8.5 5" />
+                      }
+                      @if (wayOf(one.column) !== 'ascending') {
+                        <path d="M1.5 9L5 12.5L8.5 9" />
+                      }
+                    </svg>
+                  </button>
+                </th>
+              }
               <th scope="col">Guidance</th>
               <th scope="col">Price target</th>
               <th scope="col" class="reason">Main reason</th>
@@ -160,7 +198,12 @@
               <tr data-testid="results-row">
                 <th scope="row">
                   @if (row.document_id) {
-                    <a [routerLink]="['/results', row.document_id]">{{ row.company_name }}</a>
+                    <a
+                      [routerLink]="['/results', row.document_id]"
+                      queryParamsHandling="preserve"
+                      [state]="{ back: router.url }"
+                      >{{ row.company_name }}</a
+                    >
                   } @else {
                     {{ row.company_name }}
                   }
@@ -191,14 +234,23 @@
                   </td>
                   <td class="number">
                     <aia-gap [value]="row.eps?.estimate ?? null" none="No estimate" />
+                    <!-- The order of the column goes by it. -->
+                    @if (row.eps_gap_percent) {
+                      <span class="under">{{ row.eps_gap_percent | number: '1.1-1' }}%</span>
+                    }
                   </td>
                   <td>
                     @if (row.guidance) {
                       <span
+                        class="date"
                         [class.good]="row.guidance === 'raised'"
                         [class.bad]="row.guidance === 'lowered'"
-                        >{{ guidance[row.guidance] }}</span
                       >
+                        @if (row.guidance === 'raised' || row.guidance === 'lowered') {
+                          <span aria-hidden="true">{{ row.guidance === 'raised' ? '▲' : '▼' }}</span>
+                        }
+                        {{ guidance[row.guidance] }}
+                      </span>
                     } @else {
                       <span class="muted">None given</span>
                     }
@@ -211,7 +263,14 @@
                         [class.good]="row.target_change === 'raised'"
                         [class.bad]="row.target_change === 'lowered'"
                       >
-                        {{ row.previous_price_target }} to {{ row.price_target }}
+                        <span class="date"
+                          ><span aria-hidden="true">{{
+                            row.target_change === 'raised' ? '▲' : '▼'
+                          }}</span>
+                          <span class="visually-hidden">{{ guidance[row.target_change] }}:</span>
+                          {{ row.previous_price_target }}</span
+                        >
+                        <span class="date">to {{ row.price_target }}</span>
                       </span>
                     } @else {
                       {{ row.price_target }}{{ row.target_change === 'held' ? ', no change' : '' }}

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ReadKeysComponent } from './read-keys.component';
+import { SingleKeysService } from './single-keys.service';
 
 describe('The key R', () => {
   let fixture: ComponentFixture<ReadKeysComponent>;
@@ -45,6 +46,15 @@ describe('The key R', () => {
     press('r');
     press('R', { shiftKey: true });
     expect([read, asks()]).toEqual([['1', '1'], '']);
+  });
+
+  it('The user turned the keys off: R reads nothing', () => {
+    const keys = TestBed.inject(SingleKeysService);
+    keys.on = false;
+    show(1);
+    press('r');
+    expect(read).toEqual([]);
+    localStorage.removeItem('aia.keys');
   });
 
   it('More texts: R asks for a number, and the number reads its text', () => {

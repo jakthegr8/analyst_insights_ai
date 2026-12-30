@@ -2,7 +2,7 @@ import { Component, Input } from '@angular/core';
 
 import { ResultsComparison } from '../core/api.types';
 
-/** A difference: an arrow for its direction, a colour for good or bad, and the words. */
+/** A difference: an arrow for its direction and the words. Green is for good; bad stays in ink. */
 @Component({
   selector: 'aia-gap',
   standalone: false,
@@ -13,7 +13,7 @@ import { ResultsComparison } from '../core/api.types';
       @if (base) {
         {{ value.text }}<br />
       }
-      <span class="gap" [class.good]="value.good === true" [class.bad]="value.good === false">
+      <span class="gap" [class.good]="value.good === true">
         @if (value.direction === 'level') {
           {{ words ? 'Level' : 'No change' }}
         } @else {
@@ -33,9 +33,6 @@ import { ResultsComparison } from '../core/api.types';
     }
     .good {
       color: var(--aia-good);
-    }
-    .bad {
-      color: var(--aia-brand);
     }
     .none {
       color: var(--aia-muted);

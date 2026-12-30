@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 
+import { SingleKeysService } from '../../core/single-keys.service';
 import { ListenProblem, SpeechService } from '../../core/speech.service';
 
 const PROBLEMS: Record<ListenProblem, string> = {
@@ -23,6 +24,15 @@ const PROBLEMS: Record<ListenProblem, string> = {
 
 /** A press as short as a click holds no word. */
 const SHORTEST_MS = 300;
+
+/**
+ * Space scrolls the part that the user reached with Tab. A click in a part gives it the focus
+ * too, but no ring (read-keys.component.ts): there the key stays with the microphone.
+ */
+function scrolls(at: HTMLElement): boolean {
+  const clicked = document.documentElement.hasAttribute('data-no-ring');
+  return !clicked && at.tabIndex === 0 && at.scrollHeight > at.clientHeight;
+}
 
 /**
  * The microphone button: it listens while the user holds it, or holds the Space key, and gives the
@@ -48,7 +58,9 @@ const SHORTEST_MS = 300;
         aria-keyshortcuts="Space"
         [class.on]="listening"
         [attr.aria-label]="listening ? 'Stop listening' : label"
-        [title]="listening ? 'Stop listening' : 'Hold to speak, or hold Space'"
+        [title]="
+          listening ? 'Stop listening' : keys.on ? 'Hold to speak, or hold Space' : 'Hold to speak'
+        "
         (pointerdown)="$event.button || press()"
         (click)="$event.detail || toggle()"
       >
@@ -88,6 +100,7 @@ export class MicComponent implements OnDestroy {
   @ViewChild('button') button?: ElementRef<HTMLButtonElement>;
 
   readonly speech = inject(SpeechService);
+  readonly keys = inject(SingleKeysService);
   listening = false;
   /** A problem, or that the words are being written. */
   note = '';
@@ -121,7 +134,7 @@ export class MicComponent implements OnDestroy {
     // No question starts with a space: in the empty field of the microphone the key is free.
     const field = at.closest<HTMLInputElement>('input, textarea, select, [contenteditable]');
     if (field && (field.value || field.form !== button.form)) return;
-    if (at !== button && at.closest('button, summary')) return;
+    if (at !== button && (!this.keys.on || at.closest('button, summary') || scrolls(at))) return;
     // Hidden, or under the full window of a report.
     if (!button.getClientRects().length || document.querySelector('dialog:modal')) return;
     event.preventDefault();

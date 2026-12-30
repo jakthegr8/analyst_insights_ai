@@ -1,11 +1,133 @@
 <section data-screen="search">
   <h1 class="title">Find reports</h1>
 
+  <section class="panel" aria-labelledby="topic-heading" data-testid="by-topic">
+    <h2 id="topic-heading" class="heading">By topic</h2>
+    <p class="note">
+      Describe what the report discusses. Matches are found by meaning, not only by the words used.
+    </p>
+    <form class="fields" (ngSubmit)="searchTopic()">
+      <div class="field wide">
+        <label for="topic">Topic</label>
+        <input
+          id="topic"
+          type="text"
+          name="topic"
+          maxlength="2000"
+          data-testid="topic"
+          #topicField
+          [matAutocomplete]="pastTopics"
+          [(ngModel)]="topic"
+        />
+        <!-- The topics that this user searched in this browser, the newest first. -->
+        <mat-autocomplete #pastTopics="matAutocomplete" (optionSelected)="searchTopic()">
+          @for (past of matchingRecent; track past) {
+            <mat-option [value]="past">{{ past }}</mat-option>
+          }
+        </mat-autocomplete>
+      </div>
+      <aia-mic label="Speak the topic" (heard)="topic = $event"></aia-mic>
+      <button
+        type="submit"
+        class="button main"
+        data-testid="search-topic"
+        [attr.aria-disabled]="found.busy || !topic.trim()"
+        [attr.aria-busy]="found.busy"
+      >
+        Search
+      </button>
+    </form>
+    @if (recent.length) {
+      <button
+        type="button"
+        class="text-button under"
+        data-testid="clear-recent"
+        (click)="clearRecent(); topicField.focus()"
+      >
+        Clear recent searches
+      </button>
+    }
+
+    <div aria-live="polite" [aiaInView]="searches">
+      @if (found.busy) {
+        <p class="note aia-wait" data-testid="topic-busy">Searching the reports…</p>
+      }
+      @if (found.refused) {
+        <p data-testid="topic-refused">{{ found.refused }}</p>
+      }
+      @if (found.turn; as turn) {
+        @for (notice of notices; track notice.seq) {
+          <p class="note" data-testid="topic-notice">{{ notice.text }}</p>
+        }
+        @if (turn.status === 'failed') {
+          <p data-testid="topic-failed">The assistant cannot answer at the moment.</p>
+        } @else if (turn.decline && turn.decline.reason !== 'no_evidence') {
+          <p data-testid="topic-declined">{{ turn.decline.text }}</p>
+        } @else if (unranked) {
+          <p data-testid="topic-unranked">
+            The search cannot rank the reports at the moment. Try again later.
+          </p>
+        } @else if (!found.busy && !hits.length) {
+          <p data-testid="topic-empty">
+            No report matches. Try other words, or a wider topic.
+          </p>
+        }
+      }
+    </div>
+
+    @if (hits.length) {
+      <ul class="hits" [aiaInView]="found.busy ? null : hitMoves">
+        @for (hit of hitPages.of(hits); track $index) {
+          <li class="hit aia-rise" data-testid="report-hit">
+            <div class="hit-text">
+              <div class="note">
+                {{ hit.doc_kind }} · {{ hit.published_at | aiaUtc }}
+                @if (hit.page) {
+                  · page {{ hit.page }}
+                }
+              </div>
+              <a
+                class="hit-title"
+                [routerLink]="['/reports', hit.document_id]"
+                [queryParams]="{ page: hit.page }"
+                [state]="{ highlight: hit.snippet?.hit }"
+                >{{ hit.title }}</a
+              >
+              @if (hit.snippet; as snippet) {
+                <p class="snippet" data-testid="snippet"
+                  >{{ snippet.pre }}<mark>{{ snippet.hit }}</mark>{{ snippet.post }}</p
+                >
+              }
+            </div>
+            @if (hit.ranker_score !== null) {
+              <div data-testid="relevance">
+                <span class="note">Relevance</span>
+                <strong>{{ hit.ranker_score | number: '1.1-1' }} of 4</strong>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+      <aia-pager
+        label="Pages of the topic results"
+        [page]="hitPages.page(hits)"
+        [pages]="hitPages.count(hits)"
+        (pageChange)="hitPages.go($event); hitMoves = hitMoves + 1"
+      ></aia-pager>
+      <p class="note">Passages that score below 2.0 of 4 are not shown.</p>
+    }
+  </section>
+
   <section class="panel" aria-labelledby="attributes-heading" data-testid="by-attributes">
     <h2 id="attributes-heading" class="heading">By attributes</h2>
-    <form class="band fields" (ngSubmit)="search(companyField)">
+    <form class="band fields" (ngSubmit)="search()">
       <div class="field wide">
         <label for="filter-company">Company or ticker</label>
+        @if (problem?.at === 'company') {
+          <p id="company-problem" class="problem" role="alert" data-testid="company-problem">
+            {{ problem?.text }}
+          </p>
+        }
         <input
           id="filter-company"
           type="text"
@@ -13,11 +135,15 @@
           maxlength="60"
           data-testid="filter-company"
           #companyField
+          #companyList="matAutocompleteTrigger"
+          [attr.aria-invalid]="problem?.at === 'company' || null"
+          [attr.aria-describedby]="problem?.at === 'company' ? 'company-problem' : null"
           [matAutocomplete]="companies"
           [(ngModel)]="company"
+          (ngModelChange)="companyChanged()"
           (input)="typed.next(companyField.value)"
         />
-        <mat-autocomplete #companies="matAutocomplete" requireSelection [displayWith]="companyName">
+        <mat-autocomplete #companies="matAutocomplete" [displayWith]="companyText">
           @if (companies$ | async; as options) {
             @for (option of options; track option.company_key) {
               <mat-option [value]="option">{{ option.name }} ({{ option.ticker }})</mat-option>
@@ -159,29 +285,60 @@
           }
         </select>
       </div>
-      <div class="field">
-        <label for="filter-from">Published from (UTC)</label>
-        <input
-          id="filter-from"
-          type="date"
-          name="published_from"
-          data-testid="filter-from"
-          [(ngModel)]="filters.published_from"
-        />
+      <div class="dates">
+        @if (problem?.at === 'dates') {
+          <p id="dates-problem" class="problem" role="alert" data-testid="dates-problem">
+            {{ problem?.text }}
+          </p>
+        }
+        <div class="field">
+          <label for="filter-from">Published from (UTC)</label>
+          <input
+            id="filter-from"
+            type="date"
+            name="published_from"
+            data-testid="filter-from"
+            #fromField
+            [attr.aria-invalid]="problem?.at === 'dates' || null"
+            [attr.aria-describedby]="problem?.at === 'dates' ? 'dates-problem' : null"
+            [(ngModel)]="filters.published_from"
+            (ngModelChange)="problem = null"
+          />
+        </div>
+        <div class="field">
+          <label for="filter-to">Published to (UTC)</label>
+          <input
+            id="filter-to"
+            type="date"
+            name="published_to"
+            data-testid="filter-to"
+            [attr.aria-invalid]="problem?.at === 'dates' || null"
+            [attr.aria-describedby]="problem?.at === 'dates' ? 'dates-problem' : null"
+            [(ngModel)]="filters.published_to"
+            (ngModelChange)="problem = null"
+          />
+        </div>
       </div>
-      <div class="field">
-        <label for="filter-to">Published to (UTC)</label>
-        <input
-          id="filter-to"
-          type="date"
-          name="published_to"
-          data-testid="filter-to"
-          [(ngModel)]="filters.published_to"
-        />
+      <div class="actions">
+        <button
+          type="submit"
+          class="button main"
+          data-testid="search"
+          #searchButton
+          [attr.aria-busy]="busy || !looking.closed"
+        >
+          Search
+        </button>
+        <button
+          type="button"
+          class="text-button"
+          data-testid="clear-filters"
+          [attr.aria-disabled]="!filtered"
+          (click)="clearFilters()"
+        >
+          Clear filters
+        </button>
       </div>
-      <button type="submit" class="button main" data-testid="search" [attr.aria-busy]="busy">
-        Search
-      </button>
     </form>
 
     @if (failed) {
@@ -194,11 +351,22 @@
         @if (busy) {
           Loading…
         } @else if (list.total === 0) {
-          No report matches.
+          No report matches. {{ inUse }}
         } @else {
           {{ list.total }} {{ list.total === 1 ? 'report' : 'reports, newest first' }}
         }
       </p>
+      @if (!busy && list.total === 0 && inUse) {
+        <!-- The button goes away with the empty list: the focus goes to the form. -->
+        <button
+          type="button"
+          class="text-button"
+          data-testid="clear-filters-empty"
+          (click)="clearFilters(); searchButton.focus()"
+        >
+          Clear filters
+        </button>
+      }
       @if (list.items.length) {
         <!-- A narrow window scrolls the table sideways: the keyboard can do it too. -->
         <div
@@ -248,115 +416,6 @@
       ></aia-pager>
     } @else {
       <p class="aia-wait" role="status">Loading…</p>
-    }
-  </section>
-
-  <section class="panel" aria-labelledby="topic-heading" data-testid="by-topic">
-    <h2 id="topic-heading" class="heading">By topic</h2>
-    <p class="note">
-      Describe what the report discusses. Matches are found by meaning, not only by the words used.
-    </p>
-    <form class="fields" (ngSubmit)="searchTopic()">
-      <div class="field wide">
-        <label for="topic">Topic</label>
-        <input
-          id="topic"
-          type="text"
-          name="topic"
-          maxlength="2000"
-          data-testid="topic"
-          [matAutocomplete]="pastTopics"
-          [(ngModel)]="topic"
-        />
-        <!-- The topics that this user searched in this browser, the newest first. -->
-        <mat-autocomplete #pastTopics="matAutocomplete" (optionSelected)="searchTopic()">
-          @for (past of matchingRecent; track past) {
-            <mat-option [value]="past">{{ past }}</mat-option>
-          }
-        </mat-autocomplete>
-      </div>
-      <aia-mic label="Speak the topic" (heard)="topic = $event"></aia-mic>
-      <button
-        type="submit"
-        class="button main"
-        data-testid="search-topic"
-        [attr.aria-disabled]="found.busy || !topic.trim()"
-        [attr.aria-busy]="found.busy"
-      >
-        Search
-      </button>
-      @if (recent.length) {
-        <button type="button" class="button" data-testid="clear-recent" (click)="clearRecent()">
-          Clear recent searches
-        </button>
-      }
-    </form>
-
-    <div aria-live="polite" [aiaInView]="searches">
-      @if (found.busy) {
-        <p class="note aia-wait" data-testid="topic-busy">Searching the reports…</p>
-      }
-      @if (found.refused) {
-        <p data-testid="topic-refused">{{ found.refused }}</p>
-      }
-      @if (found.turn; as turn) {
-        @for (notice of notices; track notice.seq) {
-          <p class="note" data-testid="topic-notice">{{ notice.text }}</p>
-        }
-        @if (turn.status === 'failed') {
-          <p data-testid="topic-failed">The assistant cannot answer at the moment.</p>
-        } @else if (turn.decline && turn.decline.reason !== 'no_evidence') {
-          <p data-testid="topic-declined">{{ turn.decline.text }}</p>
-        } @else if (unranked) {
-          <p data-testid="topic-unranked">
-            The search cannot rank the reports at the moment. Try again later.
-          </p>
-        } @else if (!found.busy && !hits.length) {
-          <p data-testid="topic-empty">No report matches.</p>
-        }
-      }
-    </div>
-
-    @if (hits.length) {
-      <ul class="hits" [aiaInView]="found.busy ? null : hitMoves">
-        @for (hit of hitPages.of(hits); track $index) {
-          <li class="hit aia-rise" data-testid="report-hit">
-            <div class="hit-text">
-              <div class="note">
-                {{ hit.doc_kind }} · {{ hit.published_at | aiaUtc }}
-                @if (hit.page) {
-                  · page {{ hit.page }}
-                }
-              </div>
-              <a
-                class="hit-title"
-                [routerLink]="['/reports', hit.document_id]"
-                [queryParams]="{ page: hit.page }"
-                [state]="{ highlight: hit.snippet?.hit }"
-                >{{ hit.title }}</a
-              >
-              @if (hit.snippet; as snippet) {
-                <p class="snippet" data-testid="snippet"
-                  >{{ snippet.pre }}<mark>{{ snippet.hit }}</mark>{{ snippet.post }}</p
-                >
-              }
-            </div>
-            @if (hit.ranker_score !== null) {
-              <div data-testid="relevance">
-                <span class="note">Relevance</span>
-                <strong>{{ hit.ranker_score | number: '1.1-1' }} of 4</strong>
-              </div>
-            }
-          </li>
-        }
-      </ul>
-      <aia-pager
-        label="Pages of the topic results"
-        [page]="hitPages.page(hits)"
-        [pages]="hitPages.count(hits)"
-        (pageChange)="hitPages.go($event); hitMoves = hitMoves + 1"
-      ></aia-pager>
-      <p class="note">Passages that score below 2.0 of 4 are not shown.</p>
     }
   </section>
 </section>

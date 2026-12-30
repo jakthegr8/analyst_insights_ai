@@ -183,6 +183,18 @@ textarea::placeholder {
   font-size: 14px;
 }
 
+/* Always there, so that a screen reader hears its text. It has no height while it is empty. */
+.told {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.told:not(:empty) {
+  margin-top: 6px;
+}
+
 /* Empty in the classic view: it takes no room and no gap of the row. */
 .slot:empty {
   display: none;
@@ -222,8 +234,8 @@ textarea::placeholder {
   color: var(--aia-muted);
 }
 
-/* Still there for a screen reader, which reads it with the field. */
-:host(.composer) .count.far {
+/* Far from the limit: still there for a screen reader, which reads it with the field. */
+.count.far {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -260,10 +272,19 @@ textarea::placeholder {
   left: -19px;
 }
 
-/* A low window: one line, so that the thread keeps its room. */
-@media (max-height: 600px) {
+/* A low window: one line, with the Ask button beside it, so that the thread keeps its room. The
+   field still grows with the text. */
+@media (max-height: 760px) {
   :host(.composer) textarea {
     min-height: 1lh;
+  }
+
+  :host(.composer) form {
+    grid-template-areas:
+      'field field ask'
+      'slot count ask';
+    gap: 6px 14px;
+    padding: 10px 10px 10px 18px;
   }
 }
 

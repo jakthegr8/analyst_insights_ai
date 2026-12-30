@@ -39,7 +39,7 @@ describe('aia-suggestions: the switch', () => {
   function show(inputs: Record<string, unknown> = {}): void {
     start();
     fixture = TestBed.createComponent(SuggestionsComponent);
-    for (const [name, value] of Object.entries({ items: [suggestion], ...inputs })) {
+    for (const [name, value] of Object.entries({ items: [suggestion], turn_id: 't0', ...inputs })) {
       fixture.componentRef.setInput(name, value);
     }
     page = fixture.nativeElement;
@@ -81,7 +81,8 @@ describe('aia-suggestions: the switch', () => {
     expect(TestBed.inject(SuggestionsService).on).toBeFalse();
     expect(box().checked).toBeFalse();
     expect(chips()).toEqual([]);
-    expect(state()).toBe('Suggestions are off.');
+    expect(state()).toBeUndefined(); // the switch says it
+    expect(box().checked).toBeFalse();
     expect(note()).toBeUndefined();
     // The browser keeps nothing until the user makes a choice.
     expect(localStorage.getItem('aia.suggestions')).toBeNull();
@@ -105,7 +106,8 @@ describe('aia-suggestions: the switch', () => {
     expect(note()).toBe(NOTE);
     flip();
     expect(note()).toBeUndefined();
-    expect(state()).toBe('Suggestions are off.');
+    expect(state()).toBeUndefined(); // the switch says it
+    expect(box().checked).toBeFalse();
   });
 
   it('The choice "on" is kept: the chips show under a heading row with the switch', () => {
@@ -127,7 +129,7 @@ describe('aia-suggestions: the switch', () => {
     show();
     flip();
     expect(chips()).toEqual([]);
-    expect(state()).toBe('Suggestions are off.');
+    expect(state()).toBeUndefined(); // the switch says it
     expect(box().checked).toBeFalse();
     expect(localStorage.getItem('aia.suggestions')).toBe('off');
     flip(); // The turn holds its suggestions: they show again.
@@ -143,7 +145,8 @@ describe('aia-suggestions: the switch', () => {
     expect(box()).toBeNull();
     fixture.componentRef.setInput('items', []); // none to show: the row is as under any answer
     fixture.detectChanges();
-    expect(state()).toBe('Suggestions are off.');
+    expect(state()).toBeUndefined(); // the switch says it
+    expect(box().checked).toBeFalse();
   });
 
   it('A question with the suggestions off', () => {
@@ -159,7 +162,8 @@ describe('aia-suggestions: the switch', () => {
     expect(TestBed.inject(SuggestionsService).on).toBeFalse();
     expect(box().checked).toBeFalse();
     expect(chips()).toEqual([]);
-    expect(state()).toBe('Suggestions are off.');
+    expect(state()).toBeUndefined(); // the switch says it
+    expect(box().checked).toBeFalse();
     expect(asked()).toEqual({ origin: 'ask', question: QUESTION, suggestions: false });
   });
 
@@ -169,12 +173,20 @@ describe('aia-suggestions: the switch', () => {
     expect(part('suggestions')).toBeNull();
     fixture.componentRef.setInput('ended', true);
     fixture.detectChanges();
-    expect(state()).toBe('Suggestions are off.');
+    expect(state()).toBeUndefined(); // the switch says it
+    expect(box().checked).toBeFalse();
+  });
+
+  it('A turn with no answer has no row', () => {
+    show({ items: [], turn_id: null });
+    expect(part('suggestions')).toBeNull();
   });
 
   it('A turn with no suggestion while the switch is on: shows nothing', () => {
     keepOn();
     show({ items: [] });
+    later('t0').flush({ items: [] });
+    fixture.detectChanges();
     expect(part('suggestions')).toBeNull();
   });
 
@@ -224,6 +236,8 @@ describe('aia-suggestions: the switch', () => {
     localStorage.setItem('aia.suggestions', 'off');
     show({ items: [] });
     flip();
+    later('t0').flush({ items: [] });
+    fixture.detectChanges();
     expect(box().checked).toBeTrue();
     expect(localStorage.getItem('aia.suggestions')).toBe('on');
     // The turn holds no suggestion. The row stays: first the note, then the line in its place.

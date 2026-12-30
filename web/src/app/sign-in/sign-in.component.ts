@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { SessionService } from '../core/session.service';
@@ -12,7 +12,7 @@ import { waitText } from '../core/wait-text';
   templateUrl: './sign-in.component.html',
   styleUrl: './sign-in.component.css',
 })
-export class SignInComponent implements OnInit {
+export class SignInComponent implements OnInit, AfterViewInit {
   readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -36,7 +36,7 @@ export class SignInComponent implements OnInit {
     },
     {
       title: 'Suggested follow-ups',
-      text: 'After each answer, the next questions an analyst is likely to ask.',
+      text: 'Turn on suggestions under an answer to see the next questions an analyst is likely to ask.',
     },
     {
       title: 'No answer without evidence',
@@ -50,6 +50,19 @@ export class SignInComponent implements OnInit {
   repeated = '';
   busy = false;
   message = '';
+  /** The last press of "Sign in" found an empty field. */
+  private incomplete = false;
+
+  @ViewChild('nameField') private nameField?: ElementRef<HTMLInputElement>;
+  @ViewChild('passwordField') private passwordField?: ElementRef<HTMLInputElement>;
+
+  get noName(): boolean {
+    return this.incomplete && !this.name.trim();
+  }
+
+  get noPassword(): boolean {
+    return this.incomplete && !this.password;
+  }
 
   get canChange(): boolean {
     return (
@@ -77,10 +90,19 @@ export class SignInComponent implements OnInit {
     }
   }
 
+  ngAfterViewInit(): void {
+    this.nameField?.nativeElement.focus();
+  }
+
   signIn(): void {
-    if (this.busy || !this.name.trim() || !this.password) return;
-    this.busy = true;
+    if (this.busy) return;
     this.message = '';
+    this.incomplete = !this.name.trim() || !this.password;
+    if (this.incomplete) {
+      (this.noName ? this.nameField : this.passwordField)?.nativeElement.focus();
+      return;
+    }
+    this.busy = true;
     this.session.signIn(this.name.trim(), this.password).subscribe({
       next: () => this.done(),
       error: (error: HttpErrorResponse) => {

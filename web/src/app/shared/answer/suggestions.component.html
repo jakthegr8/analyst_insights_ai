@@ -1,12 +1,10 @@
-@if (starters || (choice.on ? shown.length || finding || (ended && turnedOn) : ended)) {
+@if (starters || (choice.on ? shown.length || finding || (ended && turnedOn) : ended && turn_id)) {
   <section data-testid="suggestions">
     <div class="head">
       @if (starters) {
         <h3>Questions to try</h3>
       } @else if (choice.on) {
         <h3>Suggested follow-ups</h3>
-      } @else {
-        <p class="state" data-testid="suggestions-state">Suggestions are off.</p>
       }
       @if (!starters) {
         <label class="aia-switch">

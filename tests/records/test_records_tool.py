@@ -81,6 +81,10 @@ def test_two_feedback_events_on_one_turn(
         body = {"rating": rating, "reason": reason, "comment": "private words"}
         web.post(f"/api/turns/{turn_id}/feedback", json=body)
     web.post(f"/api/turns/{liked}/feedback", json={"rating": "up"}, headers=as_user(P02))
+    taken_back = web.ask_and_wait().turn_id
+    for rating in ("up", "none"):
+        clock.advance(seconds=1)
+        web.post(f"/api/turns/{taken_back}/feedback", json={"rating": rating})
     clock.advance(days=2)
     run_as(declines("no_evidence"))
     web.ask_and_wait()  # outside the range
@@ -90,13 +94,13 @@ def test_two_feedback_events_on_one_turn(
     assert json.loads(out) == {
         "from": "2025-09-25",
         "to": "2025-09-26",
-        "turns": 3,
+        "turns": 4,
         "up": 1,
         "down": 1,
         "reasons": {"none": 1, "wrong_fact": 1},
         "paths": {
             "A": {"turns": 2, "up": 1, "down": 1},
-            "none": {"turns": 1, "up": 0, "down": 0},
+            "none": {"turns": 2, "up": 0, "down": 0},
         },
         "down_turn_ids": [turn_id],
     }

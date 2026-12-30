@@ -19,6 +19,8 @@ from app.records import store
 
 def _covers_restricted(shown: Turn, router: RouterOutput | None, snapshot: Snapshot) -> bool:
     keys = {fact.company_key for fact in shown.facts if fact.company_key}
+    if shown.company_key:
+        keys.add(shown.company_key)
     words = [shown.question, shown.source_line, *(s.text for s in shown.suggestions)]
     if router:
         keys.update(router.companies)

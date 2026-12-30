@@ -57,7 +57,7 @@ dd.about {
   color: var(--aia-muted);
 }
 
-/* A check that did not run is quiet. A check that stopped something is strong: by weight and
+/* A check that was not needed is quiet. A check that stopped something is strong: by weight and
    by ink, with no further colour. */
 .idle dd {
   font-weight: 400;
@@ -142,8 +142,9 @@ dd.about {
   min-width: 0;
 }
 
-/* A quote of a table keeps its rows. */
+/* A quote of a table keeps its rows. A longer line is hard to read. */
 .text p {
+  max-width: 75ch;
   white-space: pre-line;
 }
 

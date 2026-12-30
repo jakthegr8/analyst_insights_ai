@@ -7,8 +7,8 @@ The tools speak MCP (Model Context Protocol) over Streamable HTTP, at one addres
 https://<your application>/mcp
 ```
 
-An application of a person, or a script, can also use the HTTP API: [api.md](api.md). For an agent,
-take these tools: they are smaller, and they give less out (section 4).
+An application of a person, or a script, can also use [the HTTP API](api.md). For an agent, take
+these tools: they are smaller, and they give less out (section 4).
 
 ## 1. Get a token
 
@@ -200,5 +200,5 @@ token. This works for the invented sample data only, and never on a deployed app
 claude mcp add --transport http analyst-insights-sample "http://127.0.0.1:8000/mcp?as=p01"
 ```
 
-The code is `app/mcp_server.py`. The rules of the token:
-[specs/03-accounts-and-sessions.md](specs/03-accounts-and-sessions.md).
+(The code is `app/mcp_server.py`. The rules of the token:
+[specs/03-accounts-and-sessions.md](specs/03-accounts-and-sessions.md).)

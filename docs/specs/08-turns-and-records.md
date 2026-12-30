@@ -229,6 +229,12 @@ feedback passes the personal-data check as a question does, and each finding is 
 - **WHEN** the user sends feedback again
 - **THEN** a second event record is written, and reports use the newest
 
+#### Scenario: A rating is taken back
+
+- **WHEN** the user sends the rating `none` on a turn that they rated
+- **THEN** an event record with `none` is written, and the turn counts as one with no rating, in the
+  conversation and in the feedback report
+
 #### Scenario: Feedback on another user's turn
 
 - **WHEN** a user sends feedback on a turn of another user
@@ -238,7 +244,9 @@ feedback passes the personal-data check as a question does, and each finding is 
 
 `GET /api/conversations` SHALL list the user's conversations, newest first. Each has a
 `document_id`: the report of its latest question that covered one report. It is null when no
-question did, and a summary of a report is not a question.
+question did, and a summary of a report is not a question. Its title is its first question. A topic
+search has "Search: " before the topic. A conversation of summaries has "Summary: " and the title of
+its first report, or the number of the report when the user cannot read that report now.
 `GET /api/conversations/{conversation_id}` SHALL return its turns as shown, in order, each
 screened again against the restricted list in force now: an earlier answer on a company that is
 restricted now is shown as a decline, and its record file does not change. The same SHALL hold
@@ -252,6 +260,13 @@ it runs, with the status `running`, and for 10 minutes after it failed. It has t
 until its record is written, also when its answer is complete. The conversation gives it with none
 of its content: that comes from its stream. So a conversation can be opened
 while its first turn runs. The list holds recorded turns only.
+The reply also holds `ratings`: the newest rating of the user, `up` or `down`, for each turn that has
+one. A turn keeps the `company_key` that the user chose, and that company counts in the check against
+the restricted list.
+
+`shortcut: the ratings are held in memory, and a start reads the feedback events of the last 30 days;
+an older rating stays in its record and does not show after a restart. Read more days when users ask.`
+
 A change of the user's role does not change the history. The index
 of conversations is held in memory and built at start from the record files. When a UTC day is over, the application SHALL write one `turn_index` of its turn records to
 `records/index/<yyyy>/<mm>/<dd>.json` with `overwrite=False`: at the next start, or after the next
@@ -262,6 +277,16 @@ record file is gone is not added. A record file that is not valid is logged and 
 start goes on. The records of an index file that is not valid are read one by one. Any other
 fault of a read stops the start. A fault of the write of an index file is logged and stops
 nothing: the next turn or start writes it.
+
+`shortcut: an index file that was written before 2026-12-31 does not say which turns are topic
+searches, so an older search shows its topic alone. Write these files anew when users ask.`
+
+#### Scenario: The title of a conversation with no question
+
+- **WHEN** a conversation holds only a summary of a report
+- **THEN** its title is "Summary: " and the title of the report
+- **AND** after the company of the report is restricted, its title is "Summary: " and the number of
+  the report
 
 #### Scenario: A start after a day that is over
 

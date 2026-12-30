@@ -83,7 +83,11 @@
           @if (report.newer; as newer) {
             <p class="values" data-testid="newer-report">
               A newer report was published on {{ newer.published_at | aiaUtc }}.
-              <a [href]="reportLink(newer.document_id)">Open the newer report</a>
+              <a
+                [href]="reportLink(newer.document_id)"
+                [attr.aria-label]="'Open the newer report than “' + report.title + '”'"
+                >Open the newer report</a
+              >
             </p>
           }
         </li>

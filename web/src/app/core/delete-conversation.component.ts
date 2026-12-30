@@ -78,11 +78,14 @@ export class DeleteConversationComponent {
     this.busy = true;
     this.failed = false;
     this.list.delete(this.item.conversation_id).subscribe({
-      // Before the line goes: the focus moves to the line beside it.
+      // Before the line goes: the focus moves to the line beside it, or to the head of the list.
       complete: () => {
         const line = this.host.closest('li');
         const beside = line?.nextElementSibling ?? line?.previousElementSibling;
-        beside?.querySelector<HTMLElement>('[data-testid="delete"]')?.focus();
+        const next = beside
+          ? beside.querySelector<HTMLElement>('[data-testid="delete"]')
+          : line?.closest('nav, section')?.querySelector<HTMLElement>('h2');
+        next?.focus();
       },
       error: () => {
         this.busy = false;

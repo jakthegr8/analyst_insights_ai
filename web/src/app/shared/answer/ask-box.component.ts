@@ -4,9 +4,11 @@ import {
   EventEmitter,
   inject,
   Input,
+  OnChanges,
   OnDestroy,
   OnInit,
   Output,
+  SimpleChanges,
   ViewChild,
 } from '@angular/core';
 import { catchError, map, of, Subject, Subscription, switchMap, timer } from 'rxjs';
@@ -23,6 +25,8 @@ export interface AskEvent {
 let boxes = 0;
 /** The marks that end a sentence or a part of it, at the end of a word. */
 const END_MARKS = /[?!.,;:]+$/;
+const CUT = 'The text was cut at 2,000 characters.';
+const WAIT = 'Wait until this answer ends, then ask.';
 
 /**
  * The question box: a text area of up to 2,000 characters with a counter, the company
@@ -34,12 +38,14 @@ const END_MARKS = /[?!.,;:]+$/;
   templateUrl: './ask-box.component.html',
   styleUrl: './ask-box.component.css',
 })
-export class AskBoxComponent implements OnInit, OnDestroy {
+export class AskBoxComponent implements OnInit, OnChanges, OnDestroy {
   @Input() placeholder = '';
   @Input() starters: Suggestion[] = [];
   @Input() busy = false;
   /** The server asked to wait: no question can be sent now. */
   @Input() held = false;
+  /** A question that the server refused: it goes back into the box. */
+  @Input() returned = '';
   @Output() readonly ask = new EventEmitter<AskEvent>();
 
   @ViewChild('box', { static: true }) box!: ElementRef<HTMLTextAreaElement>;
@@ -52,6 +58,8 @@ export class AskBoxComponent implements OnInit, OnDestroy {
   chosen = -1;
   /** The microphone listens: the box says so, and shows a sound wave. */
   listening = false;
+  /** Why the box did not do what the user expects. */
+  note = '';
   // shortcut: the bars are a fixed animation and do not follow the voice, read the level of the
   // microphone stream with an AnalyserNode when a real level is wanted.
   readonly bars = Array.from({ length: 64 });
@@ -82,13 +90,27 @@ export class AskBoxComponent implements OnInit, OnDestroy {
       });
   }
 
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['busy'] && this.note === WAIT) this.note = '';
+    if (changes['returned'] && this.returned) this.text ||= this.returned;
+  }
+
   ngOnDestroy(): void {
     this.lookup?.unsubscribe();
   }
 
-  typed(): void {
+  typed(event: Event): void {
+    if ((event as InputEvent).inputType !== 'insertFromPaste') this.note = '';
     // "upside on ZZRL?": the mark at the end is not part of the name.
     this.word.next(this.lastWord().replace(END_MARKS, ''));
+  }
+
+  /** The field cuts a long text without a word. */
+  paste(event: ClipboardEvent): void {
+    const { value, selectionStart, selectionEnd } = this.box.nativeElement;
+    const added = event.clipboardData?.getData('text').replace(/\r\n/g, '\n') ?? '';
+    const length = value.length - (selectionEnd - selectionStart) + added.length;
+    this.note = length > this.max ? CUT : '';
   }
 
   close(): void {
@@ -134,15 +156,18 @@ export class AskBoxComponent implements OnInit, OnDestroy {
 
   /** Spoken words join what the box holds. The user reads them, then sends them. */
   heard(words: string): void {
-    this.text = [this.text.trim(), words].filter(Boolean).join(' ').slice(0, this.max);
+    const text = [this.text.trim(), words].filter(Boolean).join(' ');
+    this.note = text.length > this.max ? CUT : '';
+    this.text = text.slice(0, this.max);
     this.spoken = true;
     this.box.nativeElement.focus();
   }
 
   send(): void {
     const text = this.text.trim();
+    if (text && this.busy) this.note = WAIT;
     if (!text || this.busy || this.held) return;
-    this.text = '';
+    this.text = this.note = '';
     this.close();
     this.ask.emit({ text });
     // A user who speaks goes on with the keys of the voice. One who types stays in the box.

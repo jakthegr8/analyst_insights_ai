@@ -17,6 +17,7 @@ import { Conversation } from './conversation';
 import {
   block,
   brief,
+  clarify,
   conversation,
   CONVERSATION_ID,
   eventsOf,
@@ -275,15 +276,62 @@ describe('Conversation', () => {
   it('says in its turn that a feedback or a copy was not saved', () => {
     show();
     load();
+    talk.turns = [turn()];
     talk.sendFeedback(turn(), { rating: 'up' });
     http.expectOne(`/api/turns/${TURN_ID}/feedback`).flush(null, { status: 500, statusText: 'Error' });
-    expect(talk.problemOf(turn())).toBe('The feedback was not saved. Try again.');
-    expect(talk.problemOf(turn({ turn_id: SECOND_ID }))).toBe('');
+    expect(talk.turns).toEqual([{ ...turn(), feedback: 'failed' }]);
+    for (const [rating, held] of [['up', 'up'], ['none', null]] as const) {
+      talk.sendFeedback(turn(), { rating });
+      http.expectOne(`/api/turns/${TURN_ID}/feedback`).flush(null);
+      expect(talk.turns).toEqual([{ ...turn(), rating: held, feedback: 'sent' }]);
+    }
     expect(talk.message).toBe('');
     talk.recordCopy(turn());
     expect(talk.problemOf(turn())).toBe('');
     http.expectOne(`/api/turns/${TURN_ID}/copy`).flush(null, { status: 500, statusText: 'Error' });
-    expect(talk.problemOf(turn())).toBe('The copy was not saved to the record. Copy the answer again.');
+    expect(talk.problemOf(turn())).toBe(
+      'The answer is on the clipboard, but the copy was not saved to the record. Copy it again.',
+    );
+  });
+
+  it('names the company that the user chose, and the choice in the clarification', () => {
+    const unclear = turn({ status: 'declined', blocks: [], sources: [], decline: clarify });
+    query.next(convertToParamMap({ conversation: CONVERSATION_ID }));
+    show();
+    load();
+    const chosen = turn({ turn_id: SECOND_ID, company_key: 'ZZRL:XZZB' });
+    http
+      .expectOne(`/api/conversations/${CONVERSATION_ID}`)
+      .flush({ turns: [unclear, chosen], ratings: { [SECOND_ID]: 'down' } });
+    const [second, first] = talk.turns;
+    expect([talk.companyOf(first), talk.companyOf(second)]).toEqual([
+      '',
+      'Sample Rail Holdings Co. (ZZRL, XZZB)',
+    ]);
+    expect([talk.chosenOf(first), talk.chosenOf(second)]).toEqual(['ZZRL:XZZB', null]);
+    expect([first.rating, second.rating]).toEqual([undefined, 'down']);
+    // "Ask again" keeps the company.
+    talk.askAgain(second);
+    expect(accept('3')).toEqual(jasmine.objectContaining({ company_key: 'ZZRL:XZZB' }));
+    // The user stops it: the focus goes to the box, and the question can be changed there.
+    talk.stopRun();
+    http.expectOne('/api/conversations').flush({ items: [] });
+    const { box } = fixture.componentInstance;
+    expect(document.activeElement).toBe(box.box.nativeElement);
+    talk.edit(talk.turns[0]);
+    expect(box.text).toBe(QUESTION);
+  });
+
+  it('One list fails: the other parts show, and the text names the list', () => {
+    show();
+    http.expectOne('/api/starters?screen=ask').flush({ items: [starter] });
+    http.expectOne('/api/conversations').flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/brief').flush(brief);
+    expect([talk.starters, talk.brief]).toEqual([[starter], brief]);
+    expect(talk.retryText).toBe('Your conversations could not be loaded.');
+    talk.retry!();
+    load();
+    expect(talk.retry).toBeNull();
   });
 
   it('Back from a report: the turn and the source that the user left show as chosen', () => {

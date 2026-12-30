@@ -36,7 +36,14 @@
 }
 
 .list-heading {
-  flex: 2 1 240px;
+  flex: 1 1 100%;
+}
+
+/* A field that is alone on the last row keeps the size of a field. */
+@media (min-width: 768px) {
+  .field {
+    max-width: 240px;
+  }
 }
 
 .mine {
@@ -49,6 +56,7 @@
 .mine input {
   width: 20px;
   height: 20px;
+  accent-color: var(--aia-brand);
 }
 
 .restricted > * {
@@ -77,4 +85,17 @@
   justify-content: space-between;
   padding: 6px 0;
   border-bottom: 1px solid var(--aia-card);
+}
+
+.names-note {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.page-button[aria-disabled='true'] {
+  border-color: var(--aia-line);
+  background: var(--aia-band);
+  color: var(--aia-muted);
+  cursor: not-allowed;
 }

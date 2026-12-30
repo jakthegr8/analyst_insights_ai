@@ -19,14 +19,17 @@ export class StubAskBoxComponent {
   @Input() placeholder = '';
   @Input() starters: Suggestion[] = [];
   @Input() busy = false;
+  @Input() returned = '';
   @Output() readonly ask = new EventEmitter<AskEvent>();
 }
 
-@Component({ selector: 'aia-turn', standalone: false, template: '' })
+@Component({ selector: 'aia-turn', standalone: false, template: '<ng-content></ng-content>' })
 export class StubTurnComponent {
   @Input({ required: true }) turn!: Turn;
   @Input() active: number | null = null;
+  @Input() viewLine = true;
   @Output() readonly openSource = new EventEmitter<Source>();
+  @Output() readonly stop = new EventEmitter<void>();
   @Output() readonly clearSource = new EventEmitter<void>();
   @Output() readonly again = new EventEmitter<void>();
   @Output() readonly askAllReports = new EventEmitter<void>();
@@ -35,6 +38,7 @@ export class StubTurnComponent {
   // eslint-disable-next-line @angular-eslint/no-output-native
   @Output() readonly copy = new EventEmitter<void>();
   readonly showCited = jasmine.createSpy('showCited');
+  readonly focusCitation = jasmine.createSpy('focusCitation');
 }
 
 @Component({
@@ -48,6 +52,7 @@ export class StubSourcesComponent {
   @Input() active: number | null = null;
   @Output() readonly openReport = new EventEmitter<Source>();
   @Output() readonly choose = new EventEmitter<Source | null>();
+  @Output() readonly leave = new EventEmitter<Source>();
   readonly focusActive = jasmine.createSpy('focusActive');
 }
 
@@ -112,6 +117,7 @@ export function serviceDoubles() {
     getConversation: NEVER,
   });
   const runner = jasmine.createSpyObj<TurnRunnerService>('TurnRunnerService', {
+    rate: NEVER,
     run: NEVER,
     follow: NEVER,
   });

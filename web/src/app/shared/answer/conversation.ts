@@ -16,10 +16,13 @@ import {
   TurnRequest,
 } from '../../core/api.types';
 import { ConversationListService } from '../../core/conversation-list.service';
-import { ShownTurn, TurnRunnerService } from '../../core/turn-runner.service';
+import { rated, ShownTurn, TurnRunnerService } from '../../core/turn-runner.service';
 import { waitText } from '../../core/wait-text';
 import { AskBoxComponent, AskEvent } from './ask-box.component';
 import { textToMark } from './sources.component';
+
+const COPY_PROBLEM =
+  'The answer is on the clipboard, but the copy was not saved to the record. Copy it again.';
 
 /**
  * The conversation of an ask screen: its turns, its place in the address, the scope of the next
@@ -60,7 +63,7 @@ export class Conversation {
   /** An earlier conversation is on its way from the server. */
   loading = false;
   message = '';
-  /** A copy or a feedback that the server did not take, and its turn. */
+  /** A copy that the server did not take, and its turn. */
   problem: { turn_id: string; text: string } | null = null;
   /** Set when a read call failed: what "Try again" does. */
   retry: (() => void) | null = null;
@@ -115,24 +118,24 @@ export class Conversation {
   load(): void {
     this.retry = null;
     this.loader.start('ask');
+    // Each part shows when it came, also when another one failed.
     forkJoin([
-      this.api.listStarters({ screen: 'ask' }),
-      this.list.read(),
-      // The screen works without the brief: its panel says that it could not be loaded.
+      this.api.listStarters({ screen: 'ask' }).pipe(catchError(() => of(null))),
+      this.list.read().pipe(catchError(() => of(null))),
       this.api.getBrief().pipe(catchError(() => of(null))),
     ])
       .pipe(finalize(() => this.loader.stop('ask')))
-      .subscribe({
-        next: ([starters, conversations, brief]) => {
-          this.starters = starters.items;
-          this.conversations = conversations;
-          this.brief = brief;
-          this.briefFailed = !brief;
-        },
-        error: () => {
-          this.retryText = 'The starter questions and your conversations could not be loaded.';
-          this.retry = () => this.load();
-        },
+      .subscribe(([starters, conversations, brief]) => {
+        this.starters = starters?.items ?? [];
+        this.conversations = conversations;
+        this.brief = brief;
+        this.briefFailed = !brief;
+        const failed = [!starters && 'starter questions', !conversations && 'your conversations']
+          .filter(Boolean)
+          .join(' and ');
+        if (!failed) return;
+        this.retryText = `${starters ? 'Your conversations' : `The ${failed}`} could not be loaded.`;
+        this.retry = () => this.load();
       });
   }
 
@@ -157,7 +160,38 @@ export class Conversation {
 
   /** The question of a failed turn, once more. */
   askAgain(turn: ShownTurn): void {
-    this.send({ question: turn.question, scope: turn.scope });
+    this.send({
+      question: turn.question,
+      scope: turn.scope,
+      ...(turn.company_key && { company_key: turn.company_key }),
+    });
+  }
+
+  /** The question of a stopped turn goes into the box, with its scope. */
+  edit(turn: ShownTurn): void {
+    if (!this.box) return;
+    this.oneReport = !!turn.scope && turn.scope.document_id === this.reportId;
+    this.box.text = turn.question ?? '';
+    this.box.box.nativeElement.focus();
+  }
+
+  /** The company that the user chose for this turn, by the name that a clarification offered. */
+  companyOf({ company_key }: ShownTurn): string {
+    if (!company_key) return '';
+    for (const { decline } of this.turns) {
+      const option = decline?.offer?.options.find((item) => item.company_key === company_key);
+      if (option) return option.label;
+    }
+    return '';
+  }
+
+  /** The company of a clarification that the user chose: that of a later turn. */
+  chosenOf(turn: ShownTurn): string | null {
+    const keys = turn.decline?.offer?.options.map(({ company_key }) => company_key);
+    if (!keys?.length) return null;
+    // The newest turn is the first: the next question after the clarification comes first here.
+    const later = this.turns.slice(0, this.turns.indexOf(turn)).reverse();
+    return later.find((item) => keys.includes(item.company_key ?? ''))?.company_key ?? null;
   }
 
   /**
@@ -172,6 +206,8 @@ export class Conversation {
     this.turns = this.turns.map((turn) =>
       turn.status === 'running' ? { ...turn, stopped: true } : turn,
     );
+    // The Stop control leaves the screen: the focus goes to the box.
+    this.box?.box.nativeElement.focus();
     this.refreshConversations();
   }
 
@@ -193,7 +229,8 @@ export class Conversation {
       // It also ends when a question or another conversation takes its place.
       .pipe(finalize(() => (this.loading = false)))
       .subscribe({
-        next: ({ turns }) => {
+        next: (conversation) => {
+          const turns = rated(conversation);
           this.show(conversationId, [...turns].reverse());
           this.backToPlace();
           this.reportId = turns.at(-1)?.scope?.document_id ?? null;
@@ -219,7 +256,7 @@ export class Conversation {
     this.activeSource = source?.no ?? null;
   }
 
-  /** The text of a copy or a feedback of this turn that the server did not take. */
+  /** The text of a copy of this turn that the server did not take. */
   problemOf(turn: ShownTurn): string {
     return this.problem?.turn_id === turn.turn_id ? this.problem.text : '';
   }
@@ -229,21 +266,22 @@ export class Conversation {
     history.replaceState({ ...history.state, place: { turn: this.selectedId, source: source.no } }, '');
     void this.router.navigate(['/reports', source.document_id], {
       queryParams: { page: source.page_from },
-      state: { highlight: textToMark(source) },
+      state: { highlight: textToMark(source), back: this.router.url },
     });
   }
 
   sendFeedback(turn: ShownTurn, body: FeedbackRequest): void {
     this.problem = null;
-    this.api.sendFeedback(turn.turn_id, body).subscribe({
-      error: () => this.tell(turn, 'The feedback was not saved. Try again.'),
+    this.runner.rate(turn.turn_id, body).subscribe((change) => {
+      const now = this.turns.find(({ turn_id }) => turn_id === turn.turn_id);
+      if (now) this.replace({ ...now, ...change });
     });
   }
 
   recordCopy(turn: ShownTurn): void {
     this.problem = null;
     this.api.recordCopy(turn.turn_id).subscribe({
-      error: () => this.tell(turn, 'The copy was not saved to the record. Copy the answer again.'),
+      error: () => this.tell(turn, COPY_PROBLEM),
     });
   }
 
@@ -331,7 +369,7 @@ export class Conversation {
     this.activeSource = place?.source ?? null;
   }
 
-  /** A feedback or a copy failed: the text shows in the foot of its turn. */
+  /** A copy failed: the text shows in the foot of its turn. */
   private tell(turn: ShownTurn, text: string): void {
     this.problem = { turn_id: turn.turn_id, text };
   }
@@ -341,7 +379,10 @@ export class Conversation {
     if (!(seconds > 0)) return;
     this.held = true;
     clearTimeout(this.holdTimer);
-    this.holdTimer = setTimeout(() => (this.held = false), Math.ceil(seconds) * 1000);
+    this.holdTimer = setTimeout(() => {
+      this.held = false;
+      this.message = '';
+    }, Math.ceil(seconds) * 1000);
   }
 
   private clear(): void {

@@ -43,7 +43,7 @@
                 "output": "/assets/"
               },
               {
-                "glob": "source-sans-3-latin-{400,700}-normal.woff2",
+                "glob": "source-sans-3-latin-{400,500,700}-normal.woff2",
                 "input": "node_modules/@fontsource/source-sans-3/files/",
                 "output": "/guides/"
               }

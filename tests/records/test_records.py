@@ -229,6 +229,35 @@ def test_a_second_feedback_on_the_same_turn(web: Any, loaded: Any, run_as: Any) 
     assert len(records(loaded, "events")) == 2
 
 
+async def test_a_rating_shows_again_and_can_be_taken_back(
+    web: Any, loaded: Any, run_as: Any, clock: Any
+) -> None:
+    """Scenario: A rating is taken back."""
+    run_as(answers())
+    turn = web.ask_and_wait()
+    path = f"/api/conversations/{turn.conversation_id}"
+    assert web.get(path).json()["ratings"] == {}
+    for rating, shown in (
+        ("up", {turn.turn_id: "up"}),
+        ("down", {turn.turn_id: "down"}),
+        ("none", {}),
+    ):
+        clock.advance(seconds=1)
+        assert feedback(web, turn.turn_id, rating=rating) == 204
+        assert web.get(path).json()["ratings"] == shown
+        await loaded.put("records", "events/2025/09/26/broken.json", b"{}", overwrite=True)
+        await runner.startup()
+        assert web.get(path).json()["ratings"] == shown
+
+
+def test_the_turn_keeps_the_company_that_the_user_chose(web: Any, run_as: Any) -> None:
+    run_as(answers())
+    question = "What is the target on Sample Rail Co.?"
+    turn = web.ask_and_wait(question, company_key="ZZRL:XZZA")
+    (shown,) = web.get(f"/api/conversations/{turn.conversation_id}").json()["turns"]
+    assert shown["company_key"] == "ZZRL:XZZA"
+
+
 def test_feedback_on_another_users_turn(web: Any, loaded: Any, run_as: Any) -> None:
     """Scenario: Feedback on another user's turn. A copy has the same rule."""
     run_as(answers())
@@ -278,10 +307,28 @@ async def test_a_record_that_is_not_valid_does_not_stop_the_start(
     assert "private" not in str(log_lines)
 
 
-def test_a_conversation_of_summaries_has_a_title(web: Any, run_as: Any) -> None:
+async def test_a_conversation_of_summaries_has_the_title_of_its_report(
+    web: Any, loaded: Any, run_as: Any
+) -> None:
+    """Scenario: The title of a conversation with no question. The title of a report that the user
+    cannot read now does not show."""
     run_as(answers())
+    title = web.get("/api/reports/RPT000123").json()["title"]
     web.ask_and_wait(None, action="summary_short", scope={"document_id": "RPT000123"})
-    assert web.get("/api/conversations").json()["items"][0]["title"] == "RPT000123"
+    assert web.get("/api/conversations").json()["items"][0]["title"] == f"Summary: {title}"[:80]
+    await restrict(loaded, "ZZRL:XZZA")
+    assert web.get("/api/conversations").json()["items"][0]["title"] == "Summary: RPT000123"
+
+
+async def test_a_topic_search_says_so_in_the_list(web: Any, run_as: Any, clock: Any) -> None:
+    """Also after a restart, when the list comes from the index file of the day."""
+    run_as(answers())
+    web.ask_and_wait("rail volumes", action="topic_search", origin="search")
+    clock.advance(days=1)
+    await runner.startup()
+    await store.index_closed_days()
+    await runner.startup()
+    assert web.get("/api/conversations").json()["items"][0]["title"] == "Search: rail volumes"
 
 
 def test_the_list_names_the_report_of_a_conversation(web: Any, run_as: Any, clock: Any) -> None:

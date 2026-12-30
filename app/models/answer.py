@@ -284,6 +284,7 @@ class Turn(Model):
     checks: Checks | None
     suggestions: list[Suggestion] = Field(max_length=3)
     record_saved_at: str | None
+    company_key: CompanyKey | None = None  # the company that the user chose in a clarification
 
     @field_validator("label")
     @classmethod

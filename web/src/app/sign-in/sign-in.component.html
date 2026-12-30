@@ -87,9 +87,15 @@
             spellcheck="false"
             required
             maxlength="64"
+            aria-describedby="user-name-error"
             data-testid="user-name"
+            #nameField
+            [attr.aria-invalid]="noName"
             [(ngModel)]="name"
           />
+          <p class="message" role="alert" id="user-name-error" data-testid="user-name-error">{{
+            noName ? 'Enter your user name.' : ''
+          }}</p>
           <label for="password">Password</label>
           <input
             id="password"
@@ -98,9 +104,15 @@
             autocomplete="current-password"
             required
             maxlength="256"
+            aria-describedby="password-error"
             data-testid="password"
+            #passwordField
+            [attr.aria-invalid]="noPassword"
             [(ngModel)]="password"
           />
+          <p class="message" role="alert" id="password-error" data-testid="password-error">{{
+            noPassword ? 'Enter your password.' : ''
+          }}</p>
           <button
             type="submit"
             data-testid="sign-in"

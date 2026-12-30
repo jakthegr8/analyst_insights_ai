@@ -4,8 +4,9 @@ import { open } from './open';
 
 test('The companies of a quarter, and a company of my names with no report', async ({ page }) => {
   await open(page, '/results');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Results');
   await expect(page.getByTestId('headline')).toHaveText('Q2 2025 results: 2 companies with a report');
-  await expect(page.getByTestId('read-first').first()).toContainText('Sample Zinc Co. Guidance cut.');
+  await expect(page.getByTestId('read-first').first()).toContainText('Sample Zinc Co. Guidance lowered.');
   await page.getByRole('button', { name: 'Guidance raised 1' }).click();
   await expect(page.getByTestId('results-row')).toHaveCount(1);
   expect(await accessibilityFindings(page)).toEqual([]);
@@ -22,6 +23,42 @@ test('The companies of a quarter, and a company of my names with no report', asy
 
   await page.getByTestId('results-quarter').selectOption('Q1 2025');
   await expect(page.getByTestId('headline')).toContainText('Q1 2025 results');
+});
+
+test('The way back from a company and its report keeps the choices', async ({ page }) => {
+  await open(page, '/results');
+  await page.getByTestId('sort-eps').click();
+  await expect(page.locator('th[aria-sort="descending"]')).toContainText('EPS against ours');
+  await page.getByTestId('results-find').fill('rail');
+  await expect(page.getByTestId('results-row')).toHaveCount(1);
+  await expect(page).toHaveURL(/sort=eps-descending&find=rail/);
+
+  await page.getByTestId('results-row').getByRole('link').click();
+  await expect(page.getByTestId('results-source')).toBeVisible();
+  await page.getByTestId('back').click();
+  await expect(page.getByTestId('results-find')).toHaveValue('rail');
+  await expect(page.getByTestId('results-row')).toHaveCount(1);
+  await expect(page.locator('th[aria-sort="descending"]')).toContainText('EPS against ours');
+});
+
+test('The source stays beside the figures at 1180 pixels, and a narrow window leads to it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 720 });
+  await open(page, '/results/RPT000124');
+  const number = page.getByTestId('watch').getByTestId('cite').first();
+  await number.click();
+  await expect(page.getByTestId('results-quote')).toBeInViewport();
+  await expect(number).toBeInViewport();
+  await expect(page.getByTestId('to-figures')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 800, height: 720 });
+  await number.click();
+  await expect(page.getByTestId('results-source')).toBeFocused();
+  await expect(page.getByTestId('results-quote')).toBeInViewport();
+  await page.getByTestId('to-figures').click();
+  await expect(number).toBeFocused();
+  await expect(number).toBeInViewport();
 });
 
 test('A source number is chosen', async ({ page }) => {

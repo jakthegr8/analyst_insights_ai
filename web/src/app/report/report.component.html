@@ -1,5 +1,5 @@
 <section data-screen="report">
-  <a class="back" routerLink="/reports">Back to reports</a>
+  <a class="back" [routerLink]="back.link" data-testid="back">{{ back.text }}</a>
 
   @if (problem === 'not_available') {
     <h1 class="title">Report</h1>
@@ -190,24 +190,6 @@
           </div>
         </section>
 
-        <section class="panel" aria-labelledby="ask-heading" data-testid="report-ask">
-          <h2 id="ask-heading" class="heading">Ask about this report</h2>
-          <aia-asked-panel
-            placeholder="Ask a question about this report"
-            note="Question. Scope: this report"
-            [asked]="asked"
-            [starters]="starters"
-            [(activeSource)]="activeSource"
-            (ask)="ask($event)"
-            (openSource)="openCitation($event)"
-            (openReport)="openReport($event)"
-            (askAllReports)="askAllReports($event)"
-            (loadAgain)="loadAsked()"
-          ></aia-asked-panel>
-        </section>
-      </div>
-
-      <div class="viewing">
         <section class="panel" aria-labelledby="facts-heading" data-testid="key-facts">
           <h2 id="facts-heading" class="heading">Key facts</h2>
           @if (report.key_facts.length) {
@@ -243,14 +225,47 @@
           }
         </section>
 
-        <aia-report-viewer
-          #viewer
-          [document_id]="report.document_id"
-          [page]="inReport(report, page)"
-          [highlight]="highlight"
-          [startedFile]="startedFile"
-          (pageChange)="page = $event"
-        ></aia-report-viewer>
+        <section class="panel" aria-labelledby="ask-heading" data-testid="report-ask">
+          <h2 id="ask-heading" class="heading">Ask about this report</h2>
+          <aia-asked-panel
+            placeholder="Ask a question about this report"
+            note="Question. Scope: this report"
+            [asked]="asked"
+            [starters]="starters"
+            [(activeSource)]="activeSource"
+            (ask)="ask($event)"
+            (openSource)="openCitation($event)"
+            (openReport)="openReport($event)"
+            (askAllReports)="askAllReports($event)"
+            (loadAgain)="loadAsked()"
+          ></aia-asked-panel>
+        </section>
+      </div>
+
+      <div class="viewing">
+        <div class="beside">
+          <aia-report-viewer
+            #viewer
+            [document_id]="report.document_id"
+            [page]="inReport(report, page)"
+            [highlight]="highlight"
+            [startedFile]="startedFile"
+            (pageChange)="page = $event"
+          >
+            <!-- In the head of the viewer: the PDF library scrolls the page to the mark, and a
+                 control over the viewer would go out of view. -->
+            @if (from) {
+              <button
+                type="button"
+                class="page-button to-text"
+                data-testid="back-to-text"
+                (click)="goBack()"
+              >
+                {{ fromAnswer ? 'Back to the answer' : 'Back to the page link' }}
+              </button>
+            }
+          </aia-report-viewer>
+        </div>
       </div>
     </div>
   }

@@ -23,6 +23,45 @@ test('By attributes: a company from the type-ahead and a type filter the list', 
   await expect(page).toHaveURL(/#\/reports\/RPT000125$/);
 });
 
+test('By attributes: a typed ticker is a choice, and any other text is not searched', async ({
+  page,
+}) => {
+  await open(page, '/reports');
+  await expect(page.getByTestId('report-row')).toHaveCount(5);
+  const company = page.getByLabel('Company or ticker');
+  await company.fill('Sample');
+  await company.press('Enter');
+  await expect(page.getByTestId('company-problem')).toHaveText('Choose a company from the list.');
+  await expect(company).toHaveValue('Sample');
+  await expect(company).toBeFocused();
+  await expect(page.getByTestId('report-row')).toHaveCount(5);
+
+  await company.fill('zzrl');
+  await company.press('Enter');
+  await expect(company).toHaveValue('Sample Rail Co.');
+  await expect(page.getByTestId('count')).toHaveText('2 reports, newest first');
+});
+
+test('By attributes: dates in the wrong order, then "Clear filters"', async ({ page }) => {
+  await open(page, '/reports');
+  const from = page.getByTestId('filter-from');
+  const to = page.getByTestId('filter-to');
+  // The two dates stand on one line.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect((await from.boundingBox())!.y).toBe((await to.boundingBox())!.y);
+  await from.fill('2025-09-26');
+  await to.fill('2025-08-07');
+  await page.getByTestId('search').click();
+  await expect(page.getByTestId('dates-problem')).toHaveText(
+    'The start date is after the end date.',
+  );
+  await expect(page.getByTestId('report-row')).toHaveCount(5);
+  await page.getByTestId('clear-filters').click();
+  await expect(from).toHaveValue('');
+  await expect(page.getByTestId('dates-problem')).toHaveCount(0);
+  await expect(page.getByTestId('clear-filters')).toHaveAttribute('aria-disabled', 'true');
+});
+
 test('By attributes: a part of the title or of the file name', async ({ page }) => {
   await open(page, '/reports');
   await page.getByLabel('Title or file name').fill('rpt000124.PDF');
@@ -122,8 +161,13 @@ test('No result: the filters stay', async ({ page }) => {
   await page.getByLabel('Report type').selectOption('Rates note');
   await page.getByLabel('Research area').selectOption('Equity');
   await page.getByTestId('search').click();
-  await expect(page.getByTestId('count')).toHaveText('No report matches.');
+  await expect(page.getByTestId('count')).toHaveText(
+    'No report matches. Filters in use: report type Rates note, research area Equity.',
+  );
   await expect(page.getByLabel('Research area').locator('option:checked')).toHaveText('Equity');
+  await page.getByTestId('clear-filters-empty').click();
+  await expect(page.getByTestId('report-row')).toHaveCount(5);
+  await expect(page.getByTestId('search')).toBeFocused();
 });
 
 test('By topic: a result opens the report at the page of the passage', async ({ page }) => {
@@ -220,6 +264,8 @@ test('No result: a topic that no report covers', async ({ page }) => {
   await open(page, '/reports', 'p02');
   await page.getByLabel('Topic', { exact: true }).fill('zebra umbrella');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('topic-empty')).toHaveText('No report matches.');
+  await expect(page.getByTestId('topic-empty')).toHaveText(
+    'No report matches. Try other words, or a wider topic.',
+  );
   await expect(page.getByLabel('Topic', { exact: true })).toHaveValue('zebra umbrella');
 });

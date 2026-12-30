@@ -8,6 +8,7 @@ describe('SearchPlaceService', () => {
     filters: { sector: 'Transportation' },
     company: RAIL,
     applied: { sector: 'Transportation', company: RAIL.company_key },
+    inUse: '',
     page: 2,
     turnId: '0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11',
     hitPage: 1,

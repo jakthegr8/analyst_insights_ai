@@ -259,12 +259,33 @@ ul {
   text-decoration: none;
 }
 
+/* Two lines: the name of the company often stands behind the first words. */
 .title {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
   font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.find {
+  flex: none;
+  box-sizing: border-box;
+  height: 40px;
+  margin: 8px 0 2px;
+  padding: 0 11px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: 0;
+  background: var(--aia-paper);
+  color: var(--aia-ink-strong);
+  font: inherit;
+  font-size: 15px;
+}
+
+.find::placeholder {
+  color: var(--aia-muted);
+  opacity: 1;
 }
 
 .active .title {

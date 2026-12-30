@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { Router, RouterModule } from '@angular/router';
+import { Router, RouterLink, RouterModule } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { MyList } from '../core/api.types';
@@ -87,8 +87,8 @@ describe('CoverageComponent', () => {
       'ZZRL',
       'Transportation',
       'Rating A',
-      '$36.00',
-      '$34.00',
+      'USD 36.00',
+      'USD 34.00',
       '0.62',
       '26 Sep 2025',
       'Analyst A',
@@ -124,12 +124,79 @@ describe('CoverageComponent', () => {
     const select = page(fixture).all('filter-rating')[0] as HTMLSelectElement;
     select.selectedIndex = 1;
     select.dispatchEvent(new Event('change'));
+    settle();
     page(fixture).click('filter-mine');
+    settle();
     expect(doubles.api.getCoverage.calls.allArgs()).toEqual([
       [{}],
       [{ rating: 'A' }],
       [{ rating: 'A', mine: true }],
     ]);
+    expect(TestBed.inject(Router).url).toBe('/?rating=A&mine=true');
+  }));
+
+  it('Back from a report: the filters of the address are in force again', fakeAsync(() => {
+    void TestBed.inject(Router).navigateByUrl('/?rating=A&mine=true&company=zzr');
+    tick();
+    open();
+    expect(doubles.api.getCoverage).toHaveBeenCalledOnceWith({ rating: 'A', mine: true });
+    const select = page(fixture).all('filter-rating')[0] as HTMLSelectElement;
+    expect(select.selectedOptions[0].text).toBe('Rating A');
+    expect((page(fixture).all('filter-mine')[0] as HTMLInputElement).checked).toBeTrue();
+    expect((page(fixture).all('filter-company')[0] as HTMLInputElement).value).toBe('zzr');
+    expect(page(fixture).all('coverage-row').length).toBe(1);
+
+    // The report gets the address of this list for its way back.
+    const link = fixture.debugElement
+      .queryAll(By.directive(RouterLink))
+      .map((one) => one.injector.get(RouterLink));
+    expect(link.map((one) => one.state)).toEqual([
+      { back: '/?rating=A&mine=true&company=zzr' },
+    ]);
+
+    // The link of the side bar has no filter.
+    void TestBed.inject(Router).navigateByUrl('/');
+    settle();
+    expect(doubles.api.getCoverage.calls.mostRecent().args).toEqual([{}]);
+    expect(page(fixture).all('coverage-row').length).toBe(2);
+  }));
+
+  it('A company look-up: the rows, the count and the rating mix follow, with no call', fakeAsync(() => {
+    doubles.api.searchCompanies.and.returnValue(of({ items: [RAIL] }));
+    open();
+    const input = page(fixture).all('filter-company')[0] as HTMLInputElement;
+    const type = (text: string) => {
+      input.dispatchEvent(new Event('focusin'));
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      settle();
+    };
+    type('bank'); // a part of the name
+    expect(page(fixture).texts('coverage-row').length).toBe(1);
+    expect(page(fixture).everything()).toContain('1 of 2 rows');
+    expect(page(fixture).has('rating-count')).toBeFalse(); // a restricted row only
+    expect(page(fixture).text('restricted-count')).toBe('Restricted, not counted: 1');
+    type('nothing like it');
+    expect(page(fixture).everything()).toContain('No company matches.');
+    expect(page(fixture).has('rating-mix')).toBeFalse();
+    type('ZZR'); // the start of the ticker
+    document.querySelector<HTMLElement>('mat-option')!.click();
+    settle();
+    expect(input.value).toBe('Sample Rail Co.');
+    expect(page(fixture).all('coverage-row').length).toBe(1);
+    expect(page(fixture).texts('rating-count')).toEqual(['Rating A 1', 'Rating B 0']);
+    expect(TestBed.inject(Router).url).toBe('/?company=Sample%20Rail%20Co.');
+    expect(doubles.api.getCoverage).toHaveBeenCalledTimes(1);
+  }));
+
+  it('"My names only" with an empty list: says so, and shows no rating mix', fakeAsync(() => {
+    doubles.api.getCoverage.and.returnValue(of({ ...COVERAGE, rows: [], restricted_count: 0 }));
+    doubles.api.getMyList.and.returnValue(of({ editable: true, companies: [] }));
+    open();
+    page(fixture).click('filter-mine');
+    settle();
+    expect(page(fixture).everything()).toContain('Your list is empty. Add a company below.');
+    expect(page(fixture).has('rating-mix')).toBeFalse();
   }));
 
   it('shows the empty state', fakeAsync(() => {
@@ -150,6 +217,15 @@ describe('CoverageComponent', () => {
       suggestion_id: null,
     });
     const answer = page(fixture).all('asked-answer')[0];
+    // A second question: the first answer stays under it.
+    doubles.runner.run.and.returnValue(
+      of({ ...TURN, turn_id: 'second', origin: 'coverage', scope: null }),
+    );
+    part(StubAskBoxComponent).ask.emit({ text: 'And which were cut?' });
+    settle();
+    expect(doubles.runner.run.calls.mostRecent().args[0].conversation_id).toBe(TURN.conversation_id);
+    expect(page(fixture).all('asked-answer').length).toBe(2);
+    expect(page(fixture).all('asked-answer')[1]).toBe(answer);
     const table = page(fixture).all('coverage')[0];
     expect(answer.compareDocumentPosition(table)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
@@ -161,7 +237,7 @@ describe('CoverageComponent', () => {
     part(StubSourcesComponent).openReport.emit(SOURCE);
     expect(navigate).toHaveBeenCalledOnceWith(['/reports', 'RPT000123'], {
       queryParams: { page: 3 },
-      state: { highlight: SOURCE.quote },
+      state: { highlight: SOURCE.quote, back: '/' },
     });
   }));
 
@@ -190,7 +266,7 @@ describe('CoverageComponent', () => {
     part(StubSourcesComponent).openReport.emit({ ...SOURCE, whole_report: true });
     expect(navigate).toHaveBeenCalledOnceWith(['/reports', 'RPT000123'], {
       queryParams: { page: 3 },
-      state: { highlight: null },
+      state: { highlight: null, back: '/' },
     });
   }));
 
@@ -239,10 +315,57 @@ describe('CoverageComponent', () => {
     expect(page(fixture).all('my-name').length).toBe(1);
   }));
 
-  it('shows no panel to a user with a linked analyst', fakeAsync(() => {
+  it('"Remove": the focus goes to the next name, and "Undo" puts the company back at its place', fakeAsync(() => {
+    const three = [PIPELINES, RAIL, { ...RAIL, company_key: 'ZZ:XZZA', name: 'Sample Zinc Co.' }];
+    const keys = three.map((company) => company.company_key);
+    doubles.api.getMyList.and.returnValue(of({ editable: true, companies: three }));
+    doubles.api.putMyList.and.callFake(({ company_keys }) =>
+      of({
+        editable: true,
+        companies: company_keys.map((key) => three.find((one) => one.company_key === key)!),
+      }),
+    );
+    open();
+    document.body.append(fixture.nativeElement);
+    const press = (button: HTMLElement) => {
+      button.focus();
+      button.click();
+      settle();
+    };
+    const remove = (at: number) =>
+      press(page(fixture).all('my-name')[at].querySelector('button')!);
+    const focused = () => document.activeElement?.getAttribute('aria-label');
+
+    remove(1);
+    expect(focused()).toBe('Remove Sample Zinc Co.');
+    expect(page(fixture).text('names-note')).toBe('Sample Rail Co. was removed from your list.');
+    press(page(fixture).all('undo')[0]);
+    expect(doubles.api.putMyList.calls.mostRecent().args).toEqual([{ company_keys: keys }]);
+    expect(focused()).toBe('Remove Sample Rail Co.');
+    expect(page(fixture).has('undo')).toBeFalse();
+
+    remove(2); // the last one: the focus goes to the one before it
+    expect(focused()).toBe('Remove Sample Rail Co.');
+    remove(1);
+    remove(0);
+    expect(document.activeElement).toBe(page(fixture).all('add-company')[0]);
+  }));
+
+  it('A company that is on the list already: says so, and saves nothing', fakeAsync(() => {
+    open();
+    fixture.componentInstance.add(PIPELINES);
+    settle();
+    expect(page(fixture).text('names-note')).toBe(`${PIPELINES.name} is already on your list.`);
+    expect(doubles.api.putMyList).not.toHaveBeenCalled();
+  }));
+
+  it('shows the list of a user with a linked analyst, with nothing to change', fakeAsync(() => {
     doubles.api.getMyList.and.returnValue(of({ editable: false, companies: [RAIL] }));
     open();
-    expect(page(fixture).has('my-names')).toBeFalse();
+    expect(page(fixture).texts('my-name')).toEqual(['Sample Rail Co. (ZZRL)']);
+    expect(page(fixture).text('names-follow')).toContain('The list follows the coverage list');
+    expect(page(fixture).has('add-company')).toBeFalse();
+    expect(page(fixture).all('my-names')[0].querySelector('button')).toBeNull();
   }));
 
   it('No coverage list is loaded: says where the values come from, and shows "My names"', fakeAsync(() => {

@@ -100,6 +100,8 @@ async def _feedback(first: date, last: date) -> dict[str, Any]:
         path["turns"] += 1
         if turn_id not in newest or (feedback := newest[turn_id].feedback) is None:
             continue
+        if feedback.rating == "none":  # the user took the rating back
+            continue
         ratings[feedback.rating] += 1
         path[feedback.rating] += 1
         reasons[feedback.reason or "none"] += 1

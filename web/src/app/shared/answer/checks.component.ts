@@ -11,7 +11,7 @@ interface CheckLine {
   good: boolean;
   /** The check stopped something. */
   bad: boolean;
-  /** The check did not run. */
+  /** The check was not needed, or it was not available. */
   idle: boolean;
 }
 
@@ -56,9 +56,9 @@ export function checkLines(checks: Checks): CheckLine[] {
   const total = released + removed;
   return [
     {
-      name: 'Prompt attack check',
+      name: 'Attempt to change the rules',
       about: 'Looks for text that tries to change the rules of the assistant.',
-      result: RESULTS[checks.prompt_attack],
+      result: checks.prompt_attack === 'passed' ? 'None found' : RESULTS[checks.prompt_attack],
       good: checks.prompt_attack === 'passed',
       bad: checks.prompt_attack === 'blocked',
       idle: checks.prompt_attack === 'unavailable',
@@ -80,17 +80,21 @@ export function checkLines(checks: Checks): CheckLine[] {
       idle: false,
     },
     {
-      name: 'Evidence gate',
-      about: 'Asks whether the passages that were found are enough for an answer.',
-      result: gate ? (gate.passed ? 'Passed' : 'Not passed') : 'Not run',
+      name: 'Enough evidence',
+      about: gate
+        ? 'Asks whether the passages that were found are enough for an answer.'
+        : 'No passage was looked for, so there was nothing to check.',
+      result: gate ? (gate.passed ? 'Passed' : 'Not passed') : 'Not needed',
       good: !!gate?.passed,
       bad: !!gate && !gate.passed,
       idle: !gate,
     },
     {
       name: 'Sentence and support checks',
-      about: 'Checks each sentence against its source. The result: sentences shown, of sentences written.',
-      result: total ? `${released} of ${total}` : 'Not run',
+      about: total
+        ? 'Checks each sentence against its source. The result: sentences shown, of sentences written.'
+        : 'The assistant wrote no sentence, so there was nothing to check.',
+      result: total ? `${released} of ${total}` : 'Not needed',
       good: total > 0 && removed === 0,
       bad: removed > 0,
       idle: !total,

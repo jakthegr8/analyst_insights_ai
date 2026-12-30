@@ -61,6 +61,8 @@ mat-sidenav-container {
   box-sizing: border-box;
   height: 100%;
   overflow-y: auto;
+  /* What gets the focus stays free of the head. */
+  scroll-padding-top: 72px;
 }
 
 .panel .bar {
@@ -261,13 +263,13 @@ aia-suggestions {
   background: var(--aia-band);
 }
 
+/* The panel is open. The fill is for the next step, and this one is done. */
 .plain[aria-expanded='true'] {
-  background: var(--aia-brand);
-  color: var(--aia-paper);
+  background: var(--aia-band);
 }
 
 .plain[aria-expanded='true']:hover {
-  background: var(--aia-brand-dark);
+  background: var(--aia-card);
 }
 
 .hello {
@@ -275,7 +277,7 @@ aia-suggestions {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 40px 32px;
+  padding: 24px 32px;
   overflow-y: auto;
 }
 
@@ -309,7 +311,7 @@ aia-suggestions {
   text-transform: uppercase;
 }
 
-.hello p {
+.hello .column > p {
   max-width: 640px;
   font-size: 20px;
   line-height: 1.5;
@@ -328,8 +330,15 @@ aia-suggestions {
   color: var(--aia-brand);
 }
 
+/* The text of the control starts at the edge of the column. */
+.hello .text {
+  align-self: flex-start;
+  min-height: 48px;
+  margin: -12px 0 -12px -10px;
+}
+
 /* A starter has the look of a follow-up chip. */
-.hello ul {
+.starters {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -337,11 +346,11 @@ aia-suggestions {
   list-style: none;
 }
 
-.hello li {
+.starters li {
   max-width: 320px;
 }
 
-.hello li button {
+.starters button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -355,7 +364,7 @@ aia-suggestions {
   text-align: left;
 }
 
-.hello li button:hover {
+.starters button:hover {
   border-color: var(--aia-brand);
 }
 
@@ -373,8 +382,9 @@ aia-suggestions {
   padding: 8px 32px 14px;
 }
 
-/* The thread ends at a rule, not at a cut. */
-.thread + .dock {
+/* What scrolls above the box ends at a rule, not at a cut. */
+.thread + .dock,
+.hello + .dock {
   border-top: 1px solid var(--aia-card);
 }
 
@@ -465,6 +475,10 @@ p.scope {
   line-height: 1.5;
 }
 
+.help .aia-switch {
+  align-self: flex-start;
+}
+
 .help[hidden] {
   display: none;
 }
@@ -517,8 +531,6 @@ p.scope {
 
 aia-checks {
   display: block;
-  /* Under the head of the panel, which stays in view. */
-  scroll-margin-top: 72px;
 }
 
 aia-checks:focus-visible {
@@ -558,17 +570,25 @@ aia-checks:focus-visible {
     padding-bottom: 0;
   }
 
+  .panel .bar {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
   .centre .icon {
     top: 0;
   }
 
+  .note {
+    display: none;
+  }
+}
+
+/* A laptop with a low window: the box takes less, and the answer gets it. */
+@media (max-height: 760px) {
   .dock {
     padding-top: 6px;
     padding-bottom: 8px;
-  }
-
-  .note {
-    display: none;
   }
 }
 
@@ -605,8 +625,7 @@ aia-checks:focus-visible {
   }
 
   .dock {
-    padding-left: 12px;
-    padding-right: 12px;
+    padding-left: 16px;
   }
 }
 
@@ -630,9 +649,15 @@ aia-checks:focus-visible {
 
 @media (max-width: 1200px) {
   .thread,
-  .hello {
+  .hello,
+  .dock {
     padding-right: 28px;
   }
+}
+
+.still.mat-drawer-transition mat-sidenav,
+.still.mat-drawer-transition mat-sidenav-content {
+  transition-duration: 1ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

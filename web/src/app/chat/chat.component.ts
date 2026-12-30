@@ -17,13 +17,15 @@ import { ActivatedRoute } from '@angular/router';
 import { Source } from '../core/api.types';
 import { ChatFrameService } from '../core/chat-frame/chat-frame.service';
 import { ICONS, MARK } from '../core/chat-frame/icons';
+import { DraftService } from '../core/draft.service';
 import { SessionService } from '../core/session.service';
+import { SingleKeysService } from '../core/single-keys.service';
 import { ShownTurn } from '../core/turn-runner.service';
 import { AskBoxComponent } from '../shared/answer/ask-box.component';
 import { checkSummary } from '../shared/answer/checks.component';
 import { Conversation } from '../shared/answer/conversation';
 import { SourcesComponent } from '../shared/answer/sources.component';
-import { TurnComponent } from '../shared/answer/turn.component';
+import { givesFirmView, TurnComponent } from '../shared/answer/turn.component';
 
 /** The title of a tab with no conversation, as `index.html` has it. */
 const APPLICATION = 'Analyst Insights AI';
@@ -47,6 +49,7 @@ const APPLICATION = 'Analyst Insights AI';
 export class ChatComponent implements OnInit, AfterViewChecked {
   readonly session = inject(SessionService);
   readonly frame = inject(ChatFrameService);
+  readonly keys = inject(SingleKeysService);
   readonly talk = new Conversation();
 
   readonly mark = MARK;
@@ -57,6 +60,10 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   over = false;
   /** The explainer of the panel shows. */
   help = false;
+  /** The same text shows on the empty screen. */
+  firstHelp = false;
+  /** The panel comes with the first question at once. It slides only when the user moves it. */
+  still = true;
   /** The panel that lies over the thread is open. It is closed at the start. */
   private overOpen = false;
 
@@ -66,6 +73,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   @ViewChild('scroller') private scroller?: ElementRef<HTMLElement>;
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly draft = inject(DraftService);
   private readonly route = inject(ActivatedRoute);
   private readonly tab = inject(Title);
   private readonly destroyed = inject(DestroyRef);
@@ -92,15 +100,19 @@ export class ChatComponent implements OnInit, AfterViewChecked {
       this.frame.panelBeside = null;
       this.frame.skipTo = null;
       this.tab.setTitle(APPLICATION);
+      this.draft.keep(this.box.text);
     });
   }
 
   ngOnInit(): void {
+    this.box.text = this.draft.read();
     this.talk.start(this.box);
     // An address with no conversation, at the start or after "New conversation" of the side
     // bar: the empty screen shows, and the user can type at once.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyed)).subscribe((query) => {
-      if (!query.get('conversation')) this.box.box.nativeElement.focus();
+      if (query.get('conversation')) return;
+      this.still = true;
+      this.box.box.nativeElement.focus();
     });
   }
 
@@ -122,6 +134,11 @@ export class ChatComponent implements OnInit, AfterViewChecked {
       this.order = { from: this.talk.turns, turns: [...this.talk.turns].reverse() };
     }
     return this.order.turns;
+  }
+
+  /** The first turn with a firm view: the line on that view shows there, and not in each turn. */
+  get firmTurn(): string | undefined {
+    return this.thread.find(givesFirmView)?.turn_id;
   }
 
   /** The first question names the conversation, as in the list of the side bar. */
@@ -176,9 +193,9 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 
   /** Escape on a source: the focus goes back to the first sentence that cites it. */
   backToSentence(turn: ShownTurn, source: Source): void {
-    const numbers = `[data-turn="${CSS.escape(turn.turn_id)}"] .citation`;
-    const all = this.host.nativeElement.querySelectorAll<HTMLElement>(numbers);
-    [...all].find((number) => number.textContent?.trim() === String(source.no))?.focus();
+    this.answers
+      ?.find((answer) => answer.turn.turn_id === turn.turn_id)
+      ?.focusCitation(source.no);
   }
 
   /** The line with the result of the checks leads to the checks. */
@@ -202,6 +219,7 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   setPanel(open: boolean, from?: HTMLElement, focus = true): void {
     if (open) this.opener = from ?? (document.activeElement as HTMLElement | null);
     if (open === this.panelOpen) return;
+    this.still = false;
     if (this.over) this.overOpen = open;
     else this.frame.panelOpen = open;
     // A chosen source shows in the panel: with no panel, no sentence stays marked.

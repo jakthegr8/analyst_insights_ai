@@ -273,6 +273,26 @@ describe('The voice buttons', () => {
       expect(speech.finish).toHaveBeenCalledTimes(2);
     });
 
+    it('Space scrolls a part that the user reached with Tab, and does nothing while the keys are off', () => {
+      const { fixture } = mic();
+      document.documentElement.removeAttribute('data-no-ring'); // an earlier test can leave it
+      const part = document.body.appendChild(document.createElement('div'));
+      part.tabIndex = 0;
+      part.style.cssText = 'height: 20px; overflow: auto';
+      part.innerHTML = '<p style="height: 200px">text</p>';
+      expect(key('keydown', ' ', {}, part).defaultPrevented).toBeFalse();
+      // A click gave the part the focus: the key stays with the microphone.
+      document.documentElement.setAttribute('data-no-ring', '');
+      expect(key('keydown', ' ', {}, part).defaultPrevented).toBeTrue();
+      clock.and.returnValue(2000);
+      key('keyup');
+      document.documentElement.removeAttribute('data-no-ring');
+      part.remove();
+      fixture.componentInstance.keys.on = false;
+      expect(key('keydown').defaultPrevented).toBeFalse();
+      localStorage.removeItem('aia.keys');
+    });
+
     it('The next press does not drop the words of the last one', () => {
       const { fixture, root, words } = mic();
       key('keydown');

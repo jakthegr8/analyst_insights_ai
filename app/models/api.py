@@ -87,7 +87,7 @@ class TurnAccepted(Model):
 
 
 class FeedbackRequest(Model):
-    rating: Literal["up", "down"]
+    rating: Literal["up", "down", "none"]  # none: the user takes the rating back
     reason: Literal["wrong_fact", "wrong_source", "missing", "not_useful", "other"] | None = None
     comment: Annotated[str, StringConstraints(max_length=1000)] | None = None
 
@@ -107,6 +107,7 @@ class ConversationList(Model):
 class Conversation(Model):
     conversation_id: str
     turns: list[Turn]
+    ratings: dict[str, Literal["up", "down"]]  # by `turn_id`: the newest rating of the user
 
 
 class StarterList(Model):

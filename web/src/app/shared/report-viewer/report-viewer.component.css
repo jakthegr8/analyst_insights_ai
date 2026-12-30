@@ -1,7 +1,7 @@
 /* The height of the loaded viewer from the start, so that a scroll to it lands on it. */
 :host {
   display: block;
-  min-height: 750px;
+  min-height: min(750px, calc(100vh - 56px));
 }
 
 dialog {
@@ -32,6 +32,11 @@ dialog:modal {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 10px;
+}
+
+.controls {
+  display: flex;
+  gap: 10px;
 }
 
 .head .heading {

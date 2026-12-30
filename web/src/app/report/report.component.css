@@ -28,21 +28,29 @@
 }
 
 .reading {
-  flex: 1 1 520px;
+  flex: 1 1 400px;
   min-width: 0;
 }
 
+/* The report has the larger part: its text must be readable at the width of the column. Beside a
+   long answer it stays in view. */
 .viewing {
-  flex: 1 1 480px;
+  flex: 1.5 1 600px;
+  align-self: stretch;
   min-width: 0;
+}
+
+.beside {
+  position: sticky;
+  top: 16px;
 }
 
 .wide-report .reading {
-  flex: 1 1 340px;
+  flex: 1 1 300px;
 }
 
 .wide-report .viewing {
-  flex: 2.4 1 600px;
+  flex: 3 1 700px;
 }
 
 .summary-name {

@@ -61,6 +61,40 @@ describe('SignInComponent', () => {
     expect(part('session-ended')).toBeNull();
   });
 
+  it('puts the focus on the user name when the screen opens', () => {
+    document.body.appendChild(page);
+    fixture.componentInstance.ngAfterViewInit();
+    expect(document.activeElement).toBe(part('user-name'));
+  });
+
+  it('An empty sign-in: says what is missing at the field, and sends nothing', async () => {
+    document.body.appendChild(page);
+    const errors = () => ['user-name', 'password'].map((id) => part(`${id}-error`).textContent);
+    const press = async () => {
+      part('sign-in').click();
+      await settle();
+    };
+    expect(errors()).toEqual(['', '']);
+
+    await press();
+    expect(errors()).toEqual(['Enter your user name.', 'Enter your password.']);
+    expect(part('user-name').getAttribute('aria-invalid')).toBe('true');
+    expect(part('user-name').getAttribute('aria-describedby')).toBe(part('user-name-error').id);
+    expect(document.activeElement).toBe(part('user-name'));
+
+    type('user-name', 'P01');
+    await settle();
+    expect(errors()).toEqual(['', 'Enter your password.']);
+    await press();
+    expect(document.activeElement).toBe(part('password'));
+
+    type('password', 'sample');
+    await settle();
+    expect(errors()).toEqual(['', '']);
+    expect(part('password').getAttribute('aria-invalid')).toBe('false');
+    http.expectNone({ method: 'POST', url: '/api/session' });
+  });
+
   it('A deep link without a session: opens the wanted screen after sign-in', async () => {
     const call = await signIn();
     expect(call.request.body).toEqual({ sign_in_name: 'P01', password: 'sample' });
@@ -78,6 +112,7 @@ describe('SignInComponent', () => {
     (await signIn()).flush(null, { status: 401, statusText: 'Unauthorized' });
     await settle();
     expect(part('message').textContent).toBe('The user name or the password is not correct.');
+    expect(part('password-error').textContent).toBe('');
     expect(part<HTMLInputElement>('password').value).toBe('');
     expect(part<HTMLInputElement>('user-name').value).toBe('P01');
   });

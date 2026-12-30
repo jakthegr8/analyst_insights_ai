@@ -1,5 +1,5 @@
 import { ResultsRow } from '../core/api.types';
-import { asCsv, epsLine, headline, readFirst, sharedReasons } from './season-lists';
+import { asCsv, epsLine, headline, named, readFirst, sharedReasons, sorted } from './season-lists';
 
 type Gap = NonNullable<NonNullable<ResultsRow['eps']>['estimate']>;
 
@@ -70,10 +70,10 @@ describe('the lists of the results screen', () => {
       'Q2 2025 results: 1 company with a report, 1 with a company release only',
     );
     expect(epsLine(rows)).toContain('Against our estimate: 1 above, 0 below.');
-    expect(asCsv(rows)).toContain('"Company release"');
+    expect(asCsv(rows, 'Q2 2025')).toContain('"Company release"');
   });
 
-  it('puts a guidance cut before the largest miss, and a miss before two figures', () => {
+  it('puts lower guidance before the largest miss, and a miss before two figures', () => {
     const rows = [
       row('ZZA', { disagrees: true }),
       row('ZZB', { eps: eps('below', 'below'), eps_gap_percent: -9 }),
@@ -96,10 +96,42 @@ describe('the lists of the results screen', () => {
   });
 
   it('writes no formula into the file for Excel', () => {
-    const csv = asCsv([
-      row('=1+1', { ticker: '-2+3', previous_price_target: '-$0.02', price_target: 'He said "x"' }),
-    ]);
+    const values = { ticker: '-2+3', previous_price_target: '-$0.02', price_target: 'He said "x"' };
+    const csv = asCsv([row('=1+1', values)], 'Q2 2025');
     expect(csv).toContain(`"'=1+1","'-2+3"`);
     expect(csv).toContain('"-$0.02","He said ""x"""');
+  });
+
+  it('names the quarter and lower guidance in the file for Excel', () => {
+    const [head, line] = asCsv([row('ZZA', { guidance: 'lowered' })], 'Q2 2025').split('\r\n');
+    expect(head).toContain('"Sector","Quarter","Report date"');
+    expect(line).toContain('"Materials","Q2 2025","2025-09-12"');
+    expect(line).toContain('"Lowered"');
+  });
+
+  it('sorts by the difference in percent, with nothing to compare last in both directions', () => {
+    const revenue = (difference: string, direction: Gap['direction']) => ({
+      revenue: { ...eps('above', null), name: 'Revenue', estimate: gap(direction, difference) },
+    });
+    const rows = [
+      row('ZZA'),
+      row('ZZB', { eps_gap_percent: -9, ...revenue('10.5%', 'below') }),
+      row('ZZC', { eps_gap_percent: 0, ...revenue('0.0%', 'level') }),
+      row('ZZD', { eps_gap_percent: 3.3, ...revenue('9.2%', 'above') }),
+      row('ZZE', { ...revenue('$4 million', 'above') }),
+    ];
+    const names = (sort: Parameters<typeof sorted>[1]) =>
+      sorted(rows, sort).map(({ ticker }) => ticker);
+    expect(names('eps-descending')).toEqual(['ZZD', 'ZZC', 'ZZB', 'ZZA', 'ZZE']);
+    expect(names('eps-ascending')).toEqual(['ZZB', 'ZZC', 'ZZD', 'ZZA', 'ZZE']);
+    expect(names('revenue-descending')).toEqual(['ZZD', 'ZZC', 'ZZB', 'ZZA', 'ZZE']);
+    expect(names('revenue-ascending')).toEqual(['ZZB', 'ZZC', 'ZZD', 'ZZA', 'ZZE']);
+    expect(names(null)).toEqual(['ZZA', 'ZZB', 'ZZC', 'ZZD', 'ZZE']);
+  });
+
+  it('finds a company by its name or its ticker', () => {
+    const one = row('Sample Rail Co.', { ticker: 'ZZRL' });
+    expect(['', 'rail', 'zzrl', 'sample co '].every((words) => named(one, words))).toBeTrue();
+    expect(named(one, 'zinc')).toBeFalse();
   });
 });

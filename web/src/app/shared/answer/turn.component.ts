@@ -9,6 +9,7 @@ import {
   OnDestroy,
   Output,
   SimpleChanges,
+  ViewChild,
 } from '@angular/core';
 
 import { Block, FeedbackRequest, Source } from '../../core/api.types';
@@ -25,6 +26,10 @@ const STEPS: Record<TurnStep, string> = {
   writing: 'Writing from the passages…',
   checking: 'Checking each sentence against its source…',
 };
+
+export function givesFirmView(turn: ShownTurn): boolean {
+  return turn.blocks.some(({ view }) => view === 'firm');
+}
 
 /**
  * One turn, running or ended: the status step, the label, the source line, blocks with
@@ -43,16 +48,22 @@ export class TurnComponent implements OnChanges, OnDestroy {
   @Input() active: number | null = null;
   /** How many reports the user can read. A decline after a search names the number. */
   @Input() reportCount: number | null = null;
-  /** A copy or a feedback of this turn that the server did not take: the text to show. */
+  /** A copy of this turn that the server did not take: the text to show. */
   @Input() problem = '';
+  /** The line on the firm view shows. A screen shows it once for a conversation. */
+  @Input() viewLine = true;
+  /** The company of a clarification that the user chose: its `company_key`. */
+  @Input() chosen: string | null = null;
   /** The user opens the source of a citation. */
   @Output() readonly openSource = new EventEmitter<Source>();
   /** The user chooses the number of the source that is shown as chosen: no source is chosen. */
   @Output() readonly clearSource = new EventEmitter<void>();
   /** The user stops the running turn. The control shows only on a screen that listens. */
   @Output() readonly stop = new EventEmitter<void>();
-  /** The user asks the question of a failed turn again. */
+  /** The user asks the question of a failed or stopped turn again. */
   @Output() readonly again = new EventEmitter<void>();
+  /** The user changes the question of a stopped turn. The control shows only on a screen that listens. */
+  @Output() readonly edit = new EventEmitter<void>();
   /** The user takes the offer to ask the same question of all reports. */
   @Output() readonly askAllReports = new EventEmitter<void>();
   /** The user chooses a company of a clarification: its `company_key`. */
@@ -90,10 +101,15 @@ export class TurnComponent implements OnChanges, OnDestroy {
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
+  @ViewChild('poor') private poor?: ElementRef<HTMLButtonElement>;
+
   copied = false;
-  /** A feedback of this turn went out. */
-  sent = false;
-  rated: FeedbackRequest['rating'] | null = null;
+  /** What the server did with the last feedback. */
+  said = '';
+  /** A copy or a feedback that failed. */
+  trouble = '';
+  /** The rating on its way to the server. */
+  private sending: FeedbackRequest['rating'] | null = null;
   /** The reason form of a thumbs-down is open. */
   asking = false;
   reason: FeedbackRequest['reason'] = null;
@@ -103,12 +119,40 @@ export class TurnComponent implements OnChanges, OnDestroy {
   private copiedTimer?: ReturnType<typeof setTimeout>;
 
   ngOnChanges(changes: SimpleChanges): void {
+    // "Copied" does not stand beside the text that says what failed.
+    if (changes['problem'] && this.problem) this.copied = false;
     const before: ShownTurn | undefined = changes['turn']?.previousValue;
     if (before && before.turn_id !== this.turn.turn_id) {
-      this.copied = this.sent = this.asking = false;
-      this.rated = this.reason = null;
-      this.comment = '';
+      this.copied = this.asking = false;
+      this.sending = this.reason = null;
+      this.comment = this.said = this.trouble = '';
+    } else if (before && this.sending && this.turn.feedback) {
+      const { sending } = this;
+      this.sending = null;
+      if (this.turn.feedback === 'sent') {
+        this.said = sending === 'none' ? 'Feedback taken back' : 'Feedback sent';
+      } else {
+        this.trouble = 'The feedback was not saved. Try again.';
+        this.asking = sending === 'down'; // with the reason and the comment as they were
+      }
     }
+  }
+
+  /** The rating that shows as pressed: the one on its way, or the one that the server holds. */
+  get rated(): 'up' | 'down' | null {
+    const rating = this.sending ?? this.turn.rating ?? null;
+    return rating === 'none' ? null : rating;
+  }
+
+  get failedText(): string {
+    const cut = this.turn.blocks.length ? ' This answer is not complete.' : '';
+    if (!this.turn.lost) return `The assistant cannot answer at the moment.${cut}`;
+    return cut ? `The connection was lost.${cut}` : 'The connection was lost before an answer came.';
+  }
+
+  /** '[removed]': the turn failed before the personal-data check, so the server has no question. */
+  get hasQuestion(): boolean {
+    return !!this.turn.question && this.turn.question !== '[removed]';
   }
 
   ngOnDestroy(): void {
@@ -130,13 +174,20 @@ export class TurnComponent implements OnChanges, OnDestroy {
 
   /** A sentence of the answer gives the firm view: one line says so, in place of a tag on each. */
   get firmView(): boolean {
-    return this.turn.blocks.some(({ view }) => view === 'firm');
+    return this.viewLine && givesFirmView(this.turn);
   }
 
   readonly cells = cells;
 
   get sentences(): Block[] {
     return this.turn.blocks.filter(({ kind }) => kind === 'sentence' || kind === 'passage');
+  }
+
+  /** A decline with no offer: the screens that answer without a question can still help. */
+  get hasNextSteps(): boolean {
+    const { decline } = this.turn;
+    const reasons = ['no_evidence', 'out_of_scope', 'restricted'];
+    return !!decline && !decline.offer && reasons.includes(decline.reason);
   }
 
   /**
@@ -189,6 +240,12 @@ export class TurnComponent implements OnChanges, OnDestroy {
     );
   }
 
+  /** The user leaves the source: the focus goes back to the first number that leads to it. */
+  focusCitation(no: number): void {
+    const numbers = this.host.nativeElement.querySelectorAll<HTMLElement>('.citation');
+    [...numbers].find((number) => number.textContent?.trim() === String(no))?.focus();
+  }
+
   hitLink(documentId: string, page: number | null): string {
     return `#/reports/${encodeURIComponent(documentId)}${page ? `?page=${page}` : ''}`;
   }
@@ -215,32 +272,45 @@ export class TurnComponent implements OnChanges, OnDestroy {
         return `[${source.no}] ${about.filter(Boolean).join(', ')}`;
       }),
     ].join('\n');
+    this.said = this.trouble = '';
     this.copied = this.clipboard.copy(text);
-    if (!this.copied) return;
-    this.sent = false;
+    if (!this.copied) {
+      this.trouble = 'The answer was not copied. Select the text and copy it.';
+      return;
+    }
     this.copy.emit();
     // The word "Copied" goes after a moment, so that the next copy says it again.
     clearTimeout(this.copiedTimer);
     this.copiedTimer = setTimeout(() => (this.copied = false), 3000);
   }
 
+  /** A second press of a chosen thumb takes the rating back. */
   up(): void {
-    this.asking = false;
-    this.rated = 'up';
-    this.copied = false;
-    this.sent = true;
-    this.feedback.emit({ rating: 'up' });
+    this.send({ rating: this.rated === 'up' ? 'none' : 'up' });
+  }
+
+  /** The thumbs-down opens and closes its form. */
+  poorAnswer(): void {
+    if (this.rated === 'down' && !this.asking) this.send({ rating: 'none' });
+    else this.asking = !this.asking;
   }
 
   down(): void {
+    this.send({ rating: 'down', reason: this.reason, comment: this.comment.trim() || null });
+    this.poor?.nativeElement.focus();
+  }
+
+  /** The form leaves the screen: the focus goes to the control that opened it. */
+  cancel(): void {
     this.asking = false;
-    this.rated = 'down';
-    this.copied = false;
-    this.sent = true;
-    this.feedback.emit({
-      rating: 'down',
-      reason: this.reason,
-      comment: this.comment.trim() || null,
-    });
+    this.poor?.nativeElement.focus();
+  }
+
+  private send(body: FeedbackRequest): void {
+    if (this.sending) return;
+    this.asking = this.copied = false;
+    this.said = this.trouble = '';
+    this.sending = body.rating;
+    this.feedback.emit(body);
   }
 }

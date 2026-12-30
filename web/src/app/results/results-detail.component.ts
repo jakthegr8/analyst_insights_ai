@@ -1,6 +1,7 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { Subscription } from 'rxjs';
 
@@ -44,7 +45,8 @@ export class ResultsDetailComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly conversations = inject(ConversationListService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  readonly router = inject(Router);
   private readonly loader = inject(NgxUiLoaderService);
   private readonly view = inject(ViewService);
 
@@ -65,12 +67,19 @@ export class ResultsDetailComponent implements OnInit, OnDestroy {
   results: ResultsDetail | null = null;
   problem: 'not_available' | 'failed' | null = null;
   source: ResultsSource | null = null;
+  /** The list that the user came from, with its choices. */
+  back!: UrlTree;
+  /** The number that led to a source under the figures: the way back goes to it. */
+  pressed: HTMLElement | null = null;
   charts: Chart[] = [];
   /** The quarter that the user points at: every chart shows it. */
   quarter = '';
 
   readonly asked = new TurnPlace(true);
   activeSource: number | null = null;
+
+  @ViewChild('content') private content?: ElementRef<HTMLElement>;
+  @ViewChild('sourcePanel') private sourcePanel?: ElementRef<HTMLElement>;
 
   private readonly address = new Subscription();
   private loading = Subscription.EMPTY;
@@ -80,6 +89,7 @@ export class ResultsDetailComponent implements OnInit, OnDestroy {
       this.route.paramMap.subscribe((path) => {
         this.leave();
         this.documentId = path.get('document_id') ?? '';
+        this.back = this.router.parseUrl(this.listAddress());
         this.load();
       }),
     );
@@ -94,7 +104,7 @@ export class ResultsDetailComponent implements OnInit, OnDestroy {
 
   load(): void {
     this.loading.unsubscribe();
-    this.results = this.source = this.problem = this.activeSource = null;
+    this.results = this.source = this.problem = this.activeSource = this.pressed = null;
     this.loader.start('results');
     this.loadAsked();
     this.loading = this.api.getResults(this.documentId).subscribe({
@@ -114,12 +124,30 @@ export class ResultsDetailComponent implements OnInit, OnDestroy {
     });
   }
 
-  choose(no: number): void {
+  choose(no: number, number: HTMLElement): void {
     this.source = this.results?.sources.find((one) => one.no === no) ?? null;
+    const panel = this.sourcePanel?.nativeElement;
+    const content = this.content?.nativeElement;
+    if (!panel || !content) return;
+    // Beside the figures the panel is in view, and the focus stays on the number.
+    const under = panel.getBoundingClientRect().left < content.getBoundingClientRect().right;
+    this.pressed = under ? number : null;
+    if (!under) return;
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView();
+  }
+
+  toFigures(): void {
+    this.pressed?.focus({ preventScroll: true });
+    this.pressed?.scrollIntoView({ block: 'center' });
+    this.pressed = null;
   }
 
   openQuarter(documentId: string): void {
-    void this.router.navigate(['/results', documentId]);
+    void this.router.navigate(['/results', documentId], {
+      queryParamsHandling: 'preserve',
+      state: { back: this.back.toString() },
+    });
   }
 
   get kind(): 'release' | 'report' {
@@ -162,8 +190,18 @@ export class ResultsDetailComponent implements OnInit, OnDestroy {
     if (!source.document_id) return;
     void this.router.navigate(['/reports', source.document_id], {
       queryParams: { page: source.page_from },
-      state: { highlight: textToMark(source) },
+      state: { highlight: textToMark(source), back: this.router.url },
     });
+  }
+
+  /**
+   * The state of the navigation names the list. A way back from a report has no such state: then
+   * the choices of the list are in the address of this screen.
+   */
+  private listAddress(): string {
+    const { back } = (this.location.getState() ?? {}) as { back?: unknown };
+    if (typeof back === 'string' && /^\/results(\?|$)/.test(back)) return back;
+    return this.router.url.replace(/^\/results\/[^?]*/, '/results');
   }
 
   private leave(): void {

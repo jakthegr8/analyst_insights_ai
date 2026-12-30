@@ -8,6 +8,8 @@ import { ask, openAs } from './server';
 
 test('The session ends during use: the sign-in screen says so', async ({ page, context }) => {
   await openAs(page, 'p03');
+  // A request of the opening screen would end the session before the question is typed.
+  await page.waitForLoadState('networkidle');
   await context.clearCookies();
   await page.getByTestId('question').fill('What drives grain carloads at ZZRL?');
   await page.getByTestId('question').press('Enter');

@@ -456,7 +456,7 @@ export interface components {
             conversation_id: string;
         };
         FeedbackRequest: {
-            rating: "up" | "down";
+            rating: "up" | "down" | "none";
             reason?: "wrong_fact" | "wrong_source" | "missing" | "not_useful" | "other" | null;
             comment?: string | null;
         };
@@ -909,6 +909,7 @@ export interface components {
             checks: null | components["schemas"]["checks"];
             suggestions: components["schemas"]["suggestion"][];
             record_saved_at: string | null;
+            company_key?: null | components["schemas"]["company_key"];
         };
         research_area: "equity" | "economics" | "ficc";
     };
@@ -1296,6 +1297,9 @@ export interface operations {
                     "application/json": {
                         conversation_id: string;
                         turns: components["schemas"]["turn"][];
+                        ratings: {
+                            [key: string]: "up" | "down";
+                        };
                     };
                 };
             };

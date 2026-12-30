@@ -1,8 +1,16 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  inject,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { Subscription } from 'rxjs';
 
@@ -57,6 +65,11 @@ export class ReportComponent implements OnInit, OnDestroy {
   length: 'short' | 'long' = 'short';
   /** Hidden, the summary gives its room to the report. The choice stays for the next report. */
   summaryShown = true;
+  /** The control that led to a page of the PDF, while the PDF stands under the text. */
+  from: HTMLElement | null = null;
+  fromAnswer = false;
+  /** Where the user came from. */
+  back: { text: string; link: UrlTree } = this.wayBack(undefined);
   readonly summaries = { short: new TurnPlace(), long: new TurnPlace() };
   /** The user's newest conversation on this report. */
   readonly asked = new TurnPlace(true);
@@ -70,6 +83,8 @@ export class ReportComponent implements OnInit, OnDestroy {
     this.viewer = element;
     if (this.page > 1 || this.highlight) this.reveal();
   }
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private pressed: HTMLElement | null = null;
   private viewer?: ElementRef<HTMLElement>;
   @ViewChild('viewer') private pdf?: ReportViewerComponent;
 
@@ -80,7 +95,8 @@ export class ReportComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.routeChanges.add(
       this.route.queryParamMap.subscribe((query) => {
-        const state = this.location.getState() as { highlight?: unknown } | null;
+        const state = this.location.getState() as { highlight?: unknown; back?: unknown } | null;
+        this.back = this.wayBack(state?.back);
         const quote = state?.highlight;
         this.showPage(
           Math.max(1, Math.trunc(Number(query.get('page')))) || 1,
@@ -120,6 +136,7 @@ export class ReportComponent implements OnInit, OnDestroy {
     this.starters = [];
     this.length = 'short';
     this.activeSource = null;
+    this.from = null;
     for (const place of [this.summaries.short, this.summaries.long]) place.clear();
 
     // The tab has the word "Report" until the report is here, and when it cannot be shown.
@@ -230,7 +247,58 @@ export class ReportComponent implements OnInit, OnDestroy {
 
   /** The viewer is below the fold on most screens: a page link must show its page. */
   private reveal(): void {
-    this.viewer?.nativeElement.scrollIntoView({ block: 'nearest' });
+    this.from = this.leftBehind();
+    this.fromAnswer = !!this.from?.closest('aia-turn, aia-sources');
+    if (!this.from) return this.viewer?.nativeElement.scrollIntoView({ block: 'nearest' });
+    // After the control that leads back is on the screen.
+    setTimeout(() => {
+      const beside = this.viewer?.nativeElement.parentElement;
+      // Not `nearest`: that leaves the control out of view when the viewer is higher than the window.
+      beside?.scrollIntoView({ block: 'start' });
+      beside?.querySelector<HTMLElement>('.to-text')?.focus({ preventScroll: true });
+    });
+  }
+
+  /** The pressed control, when the PDF stands under the text and not beside it. */
+  private leftBehind(): HTMLElement | null {
+    const text = this.host.nativeElement.querySelector<HTMLElement>('.reading');
+    const viewer = this.viewer?.nativeElement;
+    if (!text || !viewer) return null;
+    const { right } = text.getBoundingClientRect();
+    if (viewer.getBoundingClientRect().left >= right) return null;
+    // Safari gives a pressed button no focus.
+    const controls = [document.activeElement as HTMLElement | null, this.pressed];
+    return controls.find((control) => control && text.contains(control)) ?? null;
+  }
+
+  @HostListener('pointerdown', ['$event'])
+  press(event: PointerEvent): void {
+    this.pressed = (event.target as HTMLElement).closest('button, a');
+  }
+
+  /** Escape does the same, but not in the full window of the viewer: there it closes that window. */
+  @HostListener('document:keydown.escape', ['$event'])
+  goBack(event?: Event): void {
+    const { from } = this;
+    if (!from || event?.defaultPrevented || this.pdf?.full) return;
+    this.from = null;
+    // The next press on the same number opens its page again.
+    this.activeSource = null;
+    from.scrollIntoView({ block: 'center' });
+    from.focus({ preventScroll: true });
+  }
+
+  /** `back`: the address that a screen of the application hands over with its link. */
+  private wayBack(back: unknown): { text: string; link: UrlTree } {
+    const names: [string, string][] = [
+      ['/coverage', 'Back to coverage'],
+      ['/results', 'Back to results'],
+      ['/chat', 'Back to the conversation'],
+    ];
+    const known = typeof back === 'string' && names.find(([start]) => back.startsWith(start));
+    return known
+      ? { text: known[1], link: this.router.parseUrl(back) }
+      : { text: 'Back to reports', link: this.router.parseUrl('/reports') };
   }
 
   /** The file of one report never reaches the viewer of another, or a screen that is closed. */

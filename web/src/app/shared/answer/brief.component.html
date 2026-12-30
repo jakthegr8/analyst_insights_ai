@@ -7,7 +7,7 @@
       @if (!brief.has_names) {
         <p data-testid="brief-empty">
           Your list "My names" is empty.
-          <a href="#/coverage">Coverage and ratings</a>
+          <a href="#/coverage">Add companies on Coverage and ratings</a>
         </p>
       }
       @if (brief.items.length) {
@@ -16,7 +16,7 @@
             <li data-testid="brief-item">
               <span class="meta">{{ item.as_of | aiaUtc }}</span>
               <div>
-                <p>{{ item.text }}</p>
+                <p>{{ whole(item.text) }}</p>
                 @if (item.question || item.document_id) {
                   <div class="chips">
                     @if (item.question; as question) {

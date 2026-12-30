@@ -24,7 +24,8 @@
         [maxlength]="max"
         [placeholder]="listening ? 'Listening…' : placeholder"
         [(ngModel)]="text"
-        (input)="typed()"
+        (input)="typed($event)"
+        (paste)="paste($event)"
         (keydown)="key($event)"
         (blur)="close()"
       ></textarea>
@@ -60,7 +61,7 @@
       </button>
     </div>
   </div>
-  <!-- Far from the limit, the box of the chat view does not show the counter. -->
+  <!-- Far from the limit, the counter does not show. -->
   <div class="count" data-testid="counter" [class.far]="text.length < max * 0.8" [id]="id + '-count'">
     {{ text.length | number }} of {{ max | number }} characters
   </div>
@@ -70,6 +71,7 @@
     }
   </div>
 </form>
+<p class="told" role="status" data-testid="box-note">{{ note }}</p>
 @if (starters.length) {
   <ul class="starters" aria-label="Suggested questions" data-testid="starters">
     @for (starter of starters; track starter.suggestion_id) {
