@@ -30,6 +30,7 @@ _ABBREVIATIONS = frozenset("cco ceo cfo cio cmo coo cro cto scr".split())
 
 # An exchange beside a ticker: "TSX: ZZ", "ZZ:NYSE", "ZZ-T", "ZZ CN".
 _EXCHANGE_BEFORE = re.compile(r"\b(?:TSXV?|NYSE|NASDAQ|CSE)\s?[:\-]\s?$", re.IGNORECASE)
+_CLOSES = re.compile(r"\W?\)")
 _EXCHANGE_AFTER = re.compile(r"[:\-](?:TSXV?|NYSE|NASDAQ|CSE|[TVNQ])\b|\.TO\b| CN\b")
 
 
@@ -95,8 +96,6 @@ def _supported(text: str, start: int, end: int) -> bool:
 
     Nothing but the name supports one letter: "($B)" is billions, "(B)" is a column or a clause,
     and "ZZ/B CN" is a class of the shares of another company.
-    shortcut: the title of an officer in brackets still counts for a company with that ticker. A
-    report is then closed too often, never too seldom.
     """
     before, after = text[start - 1 : start], text[end : end + 1]
     return end - start > 1 and (
@@ -105,6 +104,17 @@ def _supported(text: str, start: int, end: int) -> bool:
         or _EXCHANGE_BEFORE.search(text[max(0, start - 10) : start]) is not None
         or _EXCHANGE_AFTER.match(text, end) is not None
     )
+
+
+def _spelled_out(text: str, start: int, end: int) -> bool:
+    """Whether the words before the brackets spell the letters: "Chief Operating Officer (COO)"."""
+    ticker = text[start:end]
+    if len(ticker) < 3 or not ticker.isalpha() or not _CLOSES.match(text, end):
+        return False
+    small = r"(?:(?:of|and|for|the|in|&)\s+)*"
+    words = rf"[\s\-]+{small}".join(rf"{letter}\w+" for letter in ticker)
+    before = text[max(0, start - 120) : start]
+    return re.search(rf"(?<!\w){words}\s*\(\W?$", before, re.IGNORECASE) is not None
 
 
 def find_companies(text: str) -> list[CompanyMention]:
@@ -127,6 +137,15 @@ def find_companies(text: str) -> list[CompanyMention]:
     ]
     named = {form.company_key for _, _, form in found if form.kind == "name"}
 
+    # `European Medicines Agency (EMA)`: in this text the letters are no ticker, unless one of them
+    # has an exchange or `$` beside it.
+    spelled = {
+        (start, end)
+        for start, end, form in found
+        if form.kind == "ticker" and _spelled_out(text, start, end)
+    }
+    letters = {text[start:end] for start, end in spelled}
+
     # Place in the text to the companies found there, for each strength.
     strong: dict[tuple[int, int], list[str]] = defaultdict(list)
     weak: dict[tuple[int, int], list[str]] = defaultdict(list)
@@ -140,9 +159,9 @@ def find_companies(text: str) -> list[CompanyMention]:
                     continue
                 keys = weak
             elif (
-                (short or ticker.lower() in _ABBREVIATIONS)
+                (short or ticker.lower() in _ABBREVIATIONS or ticker in letters)
                 and form.company_key not in named
-                and not _supported(text, start, end)
+                and ((start, end) in spelled or not _supported(text, start, end))
             ):
                 keys = weak
         if form.company_key not in keys[start, end]:

@@ -137,8 +137,8 @@ match counts only in a question, and only when the router output lists that comp
 | What is in the text | Rule | Match |
 |---|---|---|
 | A company key, as `ZZRL:XZZA` | Exact, in upper case | Strong |
-| A ticker of 3 or more characters | A whole token in upper case. A token ends at any character that is not a letter, a digit or an underscore, or at the end of the text: `ZZRL's` and `ZZRL:` match. `zzrl` and `ZZRLX` do not match. Not a ticker that is also an abbreviation, as `COO` for an officer: code has the list | Strong |
-| A ticker of 2 characters, or one that is also an abbreviation | A whole token in upper case, and the same text holds the name or an alias of that company, or the token stands directly after `$`, in brackets or beside an exchange: `TSX: ZZ`, `ZZ:NYSE`, `ZZ-T`, `ZZ CN` | Strong |
+| A ticker of 3 or more characters | A whole token in upper case. A token ends at any character that is not a letter, a digit or an underscore, or at the end of the text: `ZZRL's` and `ZZRL:` match. `zzrl` and `ZZRLX` do not match. Not a ticker that is also an abbreviation, as `COO` for an officer: code has the list, and a text can spell one out, as "Sample Harbour Authority (SHA)" | Strong |
+| A ticker of 2 characters, or one that is also an abbreviation | A whole token in upper case, and the same text holds the name or an alias of that company, or the token stands directly after `$`, in brackets or beside an exchange: `TSX: ZZ`, `ZZ:NYSE`, `ZZ-T`, `ZZ CN`. Brackets after the words that spell the letters do not count | Strong |
 | A ticker of 1 character | A whole token in upper case, and the same text holds the name or an alias of that company. `$` and brackets do not count: "(US$B)" is billions, and "(B)" is a column or a clause | Strong |
 | A name or an alias | The whole phrase at word boundaries, case ignored. A last word "Co.", "Inc.", "Ltd." or "Corp." may be missing | Strong |
 | A ticker of 3 or more characters in another case | A whole token, case ignored. Not a plain word such as "are", "key" or "well": code has the list, and such a word is no match | Weak |
@@ -183,6 +183,13 @@ the ticker.
 - **WHEN** the company list has the ticker `COO`, and a report holds "She was promoted to COO" and
   no name of that company
 - **THEN** the report does not have the key of that company
+
+#### Scenario: A text that spells out the letters of a ticker
+
+- **WHEN** the company list has the ticker `SHA`, and a text holds "the State Health Agency (SHA)",
+  then "SHA approved it", and no name of that company
+- **THEN** no company is found in the text
+- **AND** a text with "SHA approved it" alone, or with "TSX: SHA" too, finds the company
 - **AND** a report with "(COO-T)" has it, and so has each passage with `COO` of a report that names
   the company
 

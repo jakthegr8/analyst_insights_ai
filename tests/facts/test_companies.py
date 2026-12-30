@@ -124,6 +124,30 @@ async def test_a_ticker_that_is_also_an_abbreviation(files: FileStore) -> None:
         assert ("COO", (key,), "strong") in found(real), real
 
 
+async def test_a_text_that_spells_out_the_letters_of_a_ticker(files: FileStore) -> None:
+    """Scenario: A text that spells out the letters of a ticker."""
+    key = await _list_company(files, "SHA", "Sample Harbour Co.")
+    strong, weak = ("SHA", (key,), "strong"), ("SHA", (key,), "weak")
+    for words in (
+        "the State Health Agency (SHA)",
+        "the state-health agency (“SHA”)",
+        "the State of Health and Agency (SHA)",
+    ):
+        assert found(f"SHA said so. In May {words} approved it.") == [weak, weak], words
+    spelled = "the State Health Agency (SHA) approved it."
+    assert strong in found(f"{spelled} Sample Harbour rose.")
+    assert strong in found(f"{spelled} TSX: SHA rose.")
+    assert strong in found(f"{spelled} Harbour (SHA) rose.")
+    # Without the words that spell it, or with others, it is the ticker.
+    for real in (
+        "SHA approved it",
+        "Harbour (SHA)",
+        "State Agency (SHA)",
+        "State | Health Agency (SHA)",
+    ):
+        assert found(real) == [strong], real
+
+
 async def test_a_ticker_listed_on_two_exchanges(files: FileStore) -> None:
     rows = await rows_of(files, "companies.jsonl")
     second = rows[0] | {"company_key": "ZZRL:XZZB", "exchange": "XZZB", "name": "Sample Other Co."}
