@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-24T17:18:11+00:00",
+  "generatedAt": "2026-12-30T15:02:48+00:00",
   "title": "Design System: Analyst Insights AI",
   "extensions": {
     "colorMeta": {
@@ -196,7 +196,7 @@
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "the lead sentence under a title, and the reason of a decline."
+        "purpose": "the greeting above the title of an empty ask screen, the lead sentence under a title, and the reason of a decline."
       },
       "title": {
         "displayName": "Title",
@@ -236,7 +236,7 @@
       {
         "name": "focus-halo",
         "value": "0 0 0 6px #ffffff",
-        "purpose": "A ring of Paper outside the focus outline of the ask box, so the outline is visible on the dark band."
+        "purpose": "A ring of Paper outside the focus outline of the ask box and its buttons, so the outline is visible on the dark band."
       }
     ],
     "motion": [
@@ -266,9 +266,19 @@
         "purpose": "The mark in the side bar wakes once, when the application opens. The large mark wakes with the empty chat screen."
       },
       {
+        "name": "mark-breathe",
+        "value": "mark-breathe 1.8s ease-in-out 0.9s 2",
+        "purpose": "The mark in the side bar turns and swells twice after it wakes, and then rests."
+      },
+      {
         "name": "mark-blink",
         "value": "mark-blink 1.6s ease-in-out infinite",
         "purpose": "The large mark of the empty chat screen, until the switch \"Motion\" stops it."
+      },
+      {
+        "name": "empty-screen",
+        "value": "aia-rise 0.2s ease-out both",
+        "purpose": "The empty chat screen comes in one step, with no delay on its parts."
       },
       {
         "name": "sound-wave",
@@ -289,6 +299,11 @@
         "name": "note-dissolve",
         "value": "note-fade 6s ease-in forwards",
         "purpose": "The note on speed after the suggestions are turned on."
+      },
+      {
+        "name": "switch-knob",
+        "value": "background-position 0.12s ease-out",
+        "purpose": "The knob of a switch moves to the other side. Not at all under reduced motion."
       }
     ],
     "breakpoints": [
@@ -299,6 +314,10 @@
       {
         "name": "chat-narrow",
         "value": "900px"
+      },
+      {
+        "name": "search-columns",
+        "value": "768px"
       },
       {
         "name": "view-switch-thin",
@@ -339,7 +358,7 @@
       "name": "Chip",
       "kind": "chip",
       "refersTo": "chip",
-      "description": "A starter question or a suggested follow-up. It is a button, so it has the 4px corner.",
+      "description": "A starter question, a suggested follow-up, or the question of an item of the brief. It is a button, so it has the 4px corner.",
       "html": "<button class=\"ds-chip\"><svg class=\"ds-spark\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"currentColor\"><path d=\"M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9z\"/><path d=\"M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z\"/></svg><span>What are the main risks in the latest report?</span></button>",
       "css": ".ds-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; border: 1px solid var(--aia-line-strong, #707070); border-radius: var(--aia-radius-button, 4px); background: var(--aia-paper, #ffffff); color: var(--aia-ink, #383b3e); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 16px; line-height: 26px; text-align: left; cursor: pointer; } .ds-chip:hover, .ds-chip:active { border-color: var(--aia-brand, #8b1d41); } .ds-chip:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-spark { flex: none; color: var(--aia-brand, #8b1d41); }"
     },
@@ -362,9 +381,9 @@
       "name": "Citation, Tag and Hint",
       "kind": "custom",
       "refersTo": "citation",
-      "description": "What stands after a sentence: the small pale number that opens the source, a tag that names another view, and the hint of the tag. The chosen number is filled, and its sentence has the wash.",
-      "html": "<p class=\"ds-cite-line\">Revenue grew in the quarter.<button class=\"ds-citation\" aria-label=\"Source 1\">1</button> <span class=\"ds-cited\">The network can carry more volume.</span><button class=\"ds-citation ds-citation-on\" aria-label=\"Source 2, chosen\">2</button><span class=\"ds-tag\" tabindex=\"0\">Management view</span><span class=\"ds-hint\" role=\"tooltip\">Management view: what the management of the company said.</span></p>",
-      "css": ".ds-cite-line { position: relative; max-width: 31em; margin: 0 0 34px; font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 18px; line-height: 1.6; color: var(--aia-ink, #383b3e); } .ds-citation { min-width: 24px; height: 24px; margin-left: 6px; padding: 0 6px; border: 1px solid var(--aia-line, #bbbcbc); border-radius: 50%; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 12px; font-weight: 500; line-height: 1; vertical-align: 2px; cursor: pointer; } .ds-citation:hover { border-color: var(--aia-brand, #8b1d41); background: var(--aia-band, #f5f5f5); } .ds-citation-on, .ds-citation:active { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-citation-on:hover { background: var(--aia-brand-dark, #6a1532); } .ds-citation:focus-visible, .ds-tag:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-cited { padding: 2px 8px; background: var(--aia-brand-tint, #f6ecef); } .ds-tag { margin-left: 6px; padding: 0 6px; border: 1px solid var(--aia-card, #e4e4e4); font-size: 10.5px; line-height: 22px; letter-spacing: 0.6px; text-transform: uppercase; white-space: nowrap; vertical-align: 2px; color: var(--aia-muted, #555555); } .ds-hint { position: absolute; top: 100%; left: 0; max-width: 100%; padding: 4px 10px; border: 1px solid var(--aia-line-strong, #707070); background: var(--aia-paper, #ffffff); box-shadow: var(--aia-float-shadow, 0 3px 5px -1px rgb(0 0 0 / 20%), 0 6px 10px rgb(0 0 0 / 14%)); font-size: 13px; line-height: 18px; visibility: hidden; opacity: 0; transition: opacity 0.15s ease-out, visibility 0.15s; } .ds-tag:hover + .ds-hint, .ds-tag:focus-visible + .ds-hint { visibility: visible; opacity: 1; } @media (prefers-reduced-motion: reduce) { .ds-hint { transition: none; } }"
+      "description": "What stands after a sentence: the small pale number that opens the source, a tag that names another view, and the hint of the tag. The chosen number is filled, and its sentence has the wash. The number of a whole-report summary is grey.",
+      "html": "<p class=\"ds-cite-line\">Revenue grew in the quarter.<button class=\"ds-citation\" aria-label=\"Source 1\">1</button> <span class=\"ds-cited\">The network can carry more volume.</span><button class=\"ds-citation ds-citation-on\" aria-label=\"Source 2, chosen\">2</button><span class=\"ds-tag\" tabindex=\"0\">Management view</span><span class=\"ds-hint\" role=\"tooltip\">Management view: what the management of the company said.</span></p><p class=\"ds-cite-line\">The report expects steady growth.<button class=\"ds-citation ds-citation-whole\" aria-label=\"Source 3, the summary of the whole report\">3</button><span class=\"ds-tag ds-tag-strong\">Newer value on the coverage list</span></p>",
+      "css": ".ds-cite-line { position: relative; max-width: 31em; margin: 0 0 34px; font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 18px; line-height: 1.6; color: var(--aia-ink, #383b3e); } .ds-citation { min-width: 24px; height: 24px; margin-left: 6px; padding: 0 6px; border: 1px solid var(--aia-line, #bbbcbc); border-radius: 50%; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 12px; font-weight: 500; line-height: 1; vertical-align: 2px; cursor: pointer; } .ds-citation-whole { border-color: var(--aia-line-strong, #707070); background: var(--aia-card, #e4e4e4); color: var(--aia-ink, #383b3e); } .ds-citation:hover { border-color: var(--aia-brand, #8b1d41); background: var(--aia-band, #f5f5f5); } .ds-citation-on, .ds-citation:active { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-citation-on:hover { background: var(--aia-brand-dark, #6a1532); } .ds-citation:focus-visible, .ds-tag:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; } .ds-cited { padding: 2px 8px; background: var(--aia-brand-tint, #f6ecef); } .ds-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--aia-card, #e4e4e4); font-size: 10.5px; line-height: 22px; letter-spacing: 0.6px; text-transform: uppercase; white-space: nowrap; vertical-align: 2px; color: var(--aia-muted, #555555); } .ds-tag-strong { border-color: var(--aia-ink, #383b3e); color: var(--aia-ink, #383b3e); font-weight: 500; } .ds-hint { position: absolute; top: 100%; left: 0; max-width: 100%; padding: 4px 10px; border: 1px solid var(--aia-line-strong, #707070); background: var(--aia-paper, #ffffff); box-shadow: var(--aia-float-shadow, 0 3px 5px -1px rgb(0 0 0 / 20%), 0 6px 10px rgb(0 0 0 / 14%)); font-size: 13px; line-height: 18px; visibility: hidden; opacity: 0; transition: opacity 0.15s ease-out, visibility 0.15s; } .ds-tag:hover + .ds-hint, .ds-tag:focus-visible + .ds-hint { visibility: visible; opacity: 1; } @media (prefers-reduced-motion: reduce) { .ds-hint { transition: none; } }"
     },
     {
       "name": "Answer Card",
@@ -378,9 +397,9 @@
       "name": "Source Card",
       "kind": "card",
       "refersTo": "source-card",
-      "description": "One card for each report beside an answer. Each cited passage is a row with its number; the chosen row has the accent border and the wash.",
-      "html": "<div class=\"ds-source\"><p class=\"ds-source-title\">Quarterly results: a steady quarter</p><p class=\"ds-source-meta\">Company report · 12 March 2026</p><div class=\"ds-passage\"><button class=\"ds-source-no\" aria-label=\"Source 1\">1</button><div><p class=\"ds-source-meta\">page 3</p><p>Revenue grew on higher volumes.</p></div></div><div class=\"ds-passage ds-passage-active\"><button class=\"ds-source-no\" aria-pressed=\"true\" aria-label=\"Source 2\">2</button><div><p class=\"ds-source-meta\">page 7</p><p>The margin was stable.</p></div></div></div>",
-      "css": ".ds-source { max-width: 340px; margin-bottom: 12px; padding: 14px 18px; border: 1px solid var(--aia-card, #e4e4e4); background: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 15px; line-height: 1.5; color: var(--aia-ink, #383b3e); } .ds-source p { margin: 0; } .ds-source .ds-source-title { margin: 0 0 2px; font-size: 17px; font-weight: 500; line-height: 1.35; } .ds-source-meta { font-size: 14px; color: var(--aia-muted, #555555); } .ds-passage { display: flex; align-items: flex-start; gap: 12px; margin: 0 -10px; padding: 10px; border: 1px solid transparent; border-top-color: var(--aia-card, #e4e4e4); } .ds-source-title + .ds-source-meta { margin-bottom: 8px; } .ds-passage-active { border-color: var(--aia-brand, #8b1d41); background: var(--aia-brand-tint, #f6ecef); } .ds-source-no { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--aia-brand, #8b1d41); border-radius: 50%; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; font-weight: 500; cursor: pointer; } .ds-source-no:hover { background: var(--aia-band, #f5f5f5); } .ds-source-no[aria-pressed='true'], .ds-source-no:active { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-source-no:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
+      "description": "One card for each report beside an answer. Each cited passage is a row with its number; the chosen row has the accent border and the wash. The number of a whole-report summary is grey.",
+      "html": "<div class=\"ds-source\"><p class=\"ds-source-title\">Quarterly results: a steady quarter</p><p class=\"ds-source-meta\">Company report · 12 March 2026</p><div class=\"ds-passage\"><button class=\"ds-source-no\" aria-label=\"Source 1\">1</button><div><p class=\"ds-source-meta\">page 3</p><p>Revenue grew on higher volumes.</p></div></div><div class=\"ds-passage ds-passage-active\"><button class=\"ds-source-no\" aria-pressed=\"true\" aria-label=\"Source 2\">2</button><div><p class=\"ds-source-meta\">page 7</p><p>The margin was stable.</p></div></div><div class=\"ds-passage\"><button class=\"ds-source-no ds-source-whole\" aria-label=\"Source 3, the summary of the whole report\">3</button><div><p class=\"ds-source-meta\">summary of the whole report</p><p>The report expects steady growth.</p></div></div></div>",
+      "css": ".ds-source { max-width: 340px; margin-bottom: 12px; padding: 14px 18px; border: 1px solid var(--aia-card, #e4e4e4); background: var(--aia-paper, #ffffff); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 15px; line-height: 1.5; color: var(--aia-ink, #383b3e); } .ds-source p { margin: 0; } .ds-source .ds-source-title { margin: 0 0 2px; font-size: 17px; font-weight: 500; line-height: 1.35; } .ds-source-meta { font-size: 14px; color: var(--aia-muted, #555555); } .ds-passage { display: flex; align-items: flex-start; gap: 12px; margin: 0 -10px; padding: 10px; border: 1px solid transparent; border-top-color: var(--aia-card, #e4e4e4); } .ds-source-title + .ds-source-meta { margin-bottom: 8px; } .ds-passage-active { border-color: var(--aia-brand, #8b1d41); background: var(--aia-brand-tint, #f6ecef); } .ds-source-no { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--aia-brand, #8b1d41); border-radius: 50%; background: var(--aia-paper, #ffffff); color: var(--aia-brand, #8b1d41); font-family: var(--aia-font, 'Source Sans 3', 'Segoe UI', sans-serif); font-size: 14px; font-weight: 500; cursor: pointer; } .ds-source-no:hover { background: var(--aia-band, #f5f5f5); } .ds-source-whole { border-color: var(--aia-line-strong, #707070); background: var(--aia-card, #e4e4e4); color: var(--aia-ink, #383b3e); } .ds-source-no[aria-pressed='true'], .ds-source-no:active { background: var(--aia-brand, #8b1d41); color: var(--aia-paper, #ffffff); } .ds-source-no:focus-visible { outline: 2px solid var(--aia-brand, #8b1d41); outline-offset: 2px; }"
     },
     {
       "name": "Navigation Bar",
@@ -475,6 +494,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "28a963e3d546f5a380cb762947c3a96b313b5d9eb1e348440d0d8441f1987ce6"
+    "digest": "d6641eec626ea0f4b0e5ec47911040f088bb24f4aab71fcc265007b736d9011d"
   }
 }
