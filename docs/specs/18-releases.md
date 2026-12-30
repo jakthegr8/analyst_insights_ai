@@ -75,7 +75,8 @@ Code SHALL then hold these rules, because tests on 24 releases showed the faults
 | An amount in millions can stand on the page in thousands or in billions. The figure is then kept as printed | The same |
 | Guidance can stand under a heading, or in a column, that names it. A column of another year does not count | The guidance of half of the companies was lost |
 | The EPS of the quarter is the adjusted one, unless only another one has a value of the year before | One release gave three |
-| A figure that stands only in a column of six, nine or twelve months is dropped | The cash flow of nine months stood for the quarter |
+| A figure that stands only in a column, or in a sentence, of six, nine or twelve months is dropped | The cash flow of nine months stood for the quarter |
+| Revenue is dropped when the release prints the figure as a profit, and nowhere as revenue or sales | The adjusted earnings stood as revenue |
 | A segment counts only in a row, a paragraph or a table with its name, not under the name of a column | Each mine had the revenue of its neighbour |
 | "Raised", "lowered" and "held" need the range before, or a line on guidance that says so | Guidance that a company had updated was marked as held |
 | "New" is dropped when the line says "now expects" or "updated" | The same |
@@ -97,7 +98,7 @@ calls it. Compare a sample of releases with their pages after each change of the
 
 #### Scenario: A figure of nine months
 
-- **WHEN** the page prints a figure only under "Nine Months Ended"
+- **WHEN** the page prints a figure only under "Nine Months Ended", or only as "in the first nine months"
 - **THEN** the row does not hold it as a figure of the quarter
 
 #### Scenario: The segments of a release

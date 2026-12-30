@@ -154,6 +154,44 @@ async def test_a_figure_of_nine_months() -> None:
     assert [one.actual for one in (await kept(page, measures=said)).measures] == [210]
 
 
+async def test_a_sentence_about_nine_months() -> None:
+    page = (
+        "Free cash flow was $1.73 billion in the first nine months of 2025.\n"
+        "Operating income was $210 million bringing the first nine months to $640 million.\n"
+        "Net income was $95 million in the quarter and $240 million in the first nine months."
+    )
+    said = {**EPS, "kind": "other", "unit": "amount", "page": 3}
+    measures = [
+        {**said, "name": "Free cash flow", "unit_label": "$B", "actual": 1.73},
+        {**said, "name": "Operating income", "unit_label": "$M", "actual": 210},
+        {**said, "name": "Net income", "unit_label": "$M", "actual": 95},
+        {**said, "name": "Net income of the period", "unit_label": "$M", "actual": 240},
+    ]
+    # Another page has the number too: as another measure, or as the quarter's figure of this one.
+    other = " | Q2 2025 | Q2 2024\nAdjusted EPS | 1.90 | 1.73"
+    same = " | Q2 2025 | Q2 2024\nNet income of the period | 240 | 230"
+    assert [one.actual for one in (await kept(page, other, measures=measures)).measures] == [
+        210,
+        95,
+    ]
+    assert [m.actual for m in (await kept(page, same, measures=measures)).measures] == [
+        210,
+        95,
+        240,
+    ]
+
+
+async def test_a_profit_that_the_model_calls_revenue() -> None:
+    page = (
+        "Millions | Q2 2025 | Q1 2025\nAdjusted Earnings1 | 4,410 | 3,120\n"
+        "Highlights\n$7.25 billion, an 11% increase\nIncome from product sales | 8,300 | 8,100"
+    )
+    said = {**REVENUE, "page": 3, "year_ago": None}
+    for actual, stays in ((4410, False), (7250, True), (8300, True)):
+        row = await kept(page, measures=[{**said, "actual": actual}, EPS])
+        assert [one.kind for one in row.measures] == ["revenue"] * stays + ["eps"], actual
+
+
 async def test_the_segments_of_a_release() -> None:
     page = (
         "Overview by division\nPipelines | 512 | 498\nFacilities | 275 | 260\n"

@@ -75,6 +75,12 @@ _LONGER = re.compile(
     r"(?i)\b(?:six|nine|twelve|6|9|12) months|\b(?:26|39|52|53) weeks|\byear[\s-]to[\s-]date|"
     r"\b(?:fiscal )?years? ended"
 )
+# `$1.73 billion in the first nine months`: the words after a figure, up to the next clause.
+_THEN_LONGER = re.compile(
+    rf"(?i)(?:(?!\bquarter|\bthree\b|\bbring)[^,;.|\d]){{0,80}}?(?:{_LONGER.pattern.removeprefix('(?i)')})"
+)
+_REVENUE = re.compile(r"(?i)revenue|sales|turnover")
+_PROFIT = re.compile(r"(?i)earnings|income|loss|profit|ebitda")
 # What a release must say when it does not print the range before.
 _CHANGES = {
     "raised": re.compile(r"(?i)\brais|\bincreas|\bhigher"),
@@ -128,14 +134,20 @@ class Page:
         return printed and (named(others) or not named(self.years))
 
     def only_longer(self, actual: float) -> bool:
-        """Whether the page prints the figure only in columns of more than a quarter, such as
-        `Nine Months Ended`."""
+        """Whether the page prints the figure only for more than a quarter: in columns such as
+        `Nine Months Ended`, or in sentences such as `$1.73 billion in the first nine months`."""
         number, columns, longer = abs(Decimal(str(actual))), list[str](), False
         for line in self.text.split("\n"):
             cells = line.split("|")
             if len(cells) == 1:
                 columns = []
-            elif any(map(_PERIOD.search, cells[1:])):
+                for found in _NUMBER.finditer(line):
+                    if Decimal(found[0].replace(",", "")) == number:
+                        if not _THEN_LONGER.match(line, found.end()):
+                            return False
+                        longer = True
+                continue
+            if any(map(_PERIOD.search, cells[1:])):
                 columns = cells
             for at, cell in enumerate(cells):
                 if number in map(abs, _values(cell)):
@@ -143,6 +155,19 @@ class Page:
                         return False
                     longer = True
         return longer
+
+    def names_profit(self, actual: float) -> bool | None:
+        """Whether the rows and paragraphs with the figure speak of a profit and never of revenue.
+        None when none of them speaks of either."""
+        number, profit = abs(Decimal(str(actual))), None
+        for line in self.text.split("\n"):
+            if number in map(abs, _values(line)):
+                label = line.split("|")[0] if "|" in line else line
+                if _REVENUE.search(line):
+                    return False
+                if _PROFIT.search(label):
+                    profit = True
+        return profit
 
     def names_row(self, name: str, actual: float) -> bool:
         """Whether the figure is in a row or a paragraph with this name, or in a table
@@ -426,6 +451,7 @@ def _of_company(said: StatedResults, pages: dict[int, Page]) -> StatedResults:
                 one.model_copy(update=none)
                 for one in (_printed_form(each, pages) for each in said.measures)
                 if not ((page := pages.get(one.page)) and page.only_longer(one.actual))
+                and not (one.kind == "revenue" and _is_profit(one.actual, pages))
             ],
             "reasons": [one.model_copy(update={"view": "management"}) for one in said.reasons],
             "guidance": [_guided_form(one, pages) for one in said.guidance],
@@ -433,6 +459,12 @@ def _of_company(said: StatedResults, pages: dict[int, Page]) -> StatedResults:
             "watch": [one for one in said.watch if not _CALL.search(f"{one.text} {one.quote}")],
         }
     )
+
+
+def _is_profit(actual: float, pages: dict[int, Page]) -> bool:
+    """Whether the release prints the figure as a profit, and nowhere as revenue."""
+    said = {page.names_profit(actual) for page in pages.values()}
+    return True in said and False not in said
 
 
 def _of_year(one: ResultMeasure, pages: dict[int, Page], now: tuple[int, int]) -> ResultMeasure:
@@ -501,9 +533,12 @@ def _printed_form(one: ResultMeasure, pages: dict[int, Page]) -> ResultMeasure:
         one = one.model_copy(update={"unit": "per_share", "name": f"{one.name} per share"})
     named = pages.get(one.page)
     places = sorted(pages.items(), key=lambda place: place[1] is not named)
+    # Another measure can have the same number by chance: cash of `$2.61 billion`, EPS of `$2.61`.
+    longer = named is not None and named.only_longer(one.actual)
     for number, page in places:
         if (
             page.prints(one.actual)
+            and (not longer or page.names_row(one.name, one.actual))
             and page.of_quarter(one.name, one.actual)
             and not page.only_longer(one.actual)
         ):
