@@ -12,6 +12,7 @@ from typing import Literal
 
 from app import clock
 from app.facts import lookups
+from app.facts.companies import title_keys
 from app.facts.index import index
 from app.facts.values import money
 from app.models.api import (
@@ -40,6 +41,7 @@ from app.models.api import (
 from app.models.base import Role
 from app.models.loading import (
     CatalogDocument,
+    Release,
     ReportResults,
     ResultGuidance,
     ResultMeasure,
@@ -50,7 +52,10 @@ from app.policy.snapshot import Snapshot, current_lists
 _SEASON = timedelta(days=90)  # the reports that decide which quarter opens first
 _POINTS = 5  # the quarters of a chart
 
-_Found = tuple[CatalogDocument, ReportResults]
+# What states the results. A release is both: the filing, and what it states.
+_Document = CatalogDocument | Release
+_Results = ReportResults | Release
+_Found = tuple[_Document, _Results]
 
 
 def _exact(value: float) -> Decimal:
@@ -165,27 +170,46 @@ def _label(year: int, quarter: int) -> str:
     return f"Q{quarter} {year}"
 
 
-def _value(found: ReportResults) -> str:
+def _value(found: _Results) -> str:
     return f"{found.fiscal_year}-Q{found.quarter}"
 
 
 def _found(snapshot: Snapshot, role: Role) -> tuple[list[_Found], int]:
-    """The results of each report that the user may open, newest first, and the number of the
-    quarterly reports without."""
+    """The results of each report that the user may open, newest first, then those of each release.
+    And the number of the quarterly reports without."""
     held = {(row.document_id, row.version): row for row in current_lists().results if row.measures}
-    found, without = [], 0
+    found, without = list[_Found](), 0
     for report in lookups.listed_reports(snapshot, role):
         if (results := held.get((report.document_id, report.version))) is not None:
             found.append((report, results))
         elif report.is_quarterly:
             without += 1
+    if lookups.reads_equity(snapshot, role):
+        restricted = snapshot.restricted_keys()
+        found += [
+            (row, row)
+            for row in sorted(current_lists().releases, key=lambda one: one.published_at)[::-1]
+            if row.measures and not _names_restricted(row, restricted)
+        ]
     return found, without
 
 
-def _company(report: CatalogDocument) -> tuple[str | None, str, str | None]:
+def _names_restricted(row: Release, restricted: frozenset[str]) -> bool:
+    """The rule of a report: the company, a company that the text names, or the ticker."""
+    keys = [*([row.company_key] if row.company_key else []), *row.named_company_keys]
+    tickers = [row.ticker] if row.ticker else []
+    return lookups.names_restricted(
+        restricted, [*keys, *title_keys(f"{row.company_name}\n{row.title}")], tickers
+    )
+
+
+def _company(report: _Document) -> tuple[str | None, str, str | None]:
     """The key, the name and the ticker. A company outside the company list has no key."""
-    if options := lookups.company_options(report.company_keys[:1]):
+    key = report.company_key if isinstance(report, Release) else next(iter(report.company_keys), "")
+    if options := lookups.company_options([key or ""]):
         return options[0].company_key, options[0].name, options[0].ticker
+    if isinstance(report, Release):
+        return None, report.company_name, report.ticker
     said = report.first_pages
     if said and (name := said.company_name or said.ticker):
         return None, name, said.ticker
@@ -206,7 +230,7 @@ def _guided(one: ResultGuidance) -> ResultChangeKind | None:
 
 
 def _guidance_of(
-    found: ReportResults,
+    found: _Results,
 ) -> Literal["raised", "lowered", "mixed", "held", "given"] | None:
     kinds = {_guided(one) for one in found.guidance}
     if {"raised", "lowered"} <= kinds:
@@ -270,7 +294,7 @@ async def season(
     if quarter is None and found:
         # A company whose year ends early is a quarter or two ahead of all others, so the first
         # quarter shown is the one that most of the newest reports are on.
-        newest = clock.from_text(found[0][0].published_at)
+        newest = max(clock.from_text(report.published_at) for report, _ in found)
         recent = Counter(
             _value(results)
             for report, results in found
@@ -283,7 +307,7 @@ async def season(
         key, name, ticker = _company(report)
         if _value(results) != quarter or (mine and key not in keys):
             continue
-        # Newest first, so a later report on the same company is an earlier one.
+        # Newest first and reports first: a release counts where no report is on the quarter.
         rows.setdefault(key or name, _row(snapshot, role, report, results, (key, name, ticker)))
     restricted = snapshot.restricted_keys()
     open_keys = [key for key in keys if key not in restricted]
@@ -299,6 +323,7 @@ async def season(
                     sector=company.sector if company else None,
                     document_id=None,
                     published_at=None,
+                    release=False,
                     eps=None,
                     eps_gap_percent=None,
                     revenue=None,
@@ -325,8 +350,8 @@ async def season(
 def _row(
     snapshot: Snapshot,
     role: Role,
-    report: CatalogDocument,
-    results: ReportResults,
+    report: _Document,
+    results: _Results,
     company: tuple[str | None, str, str | None],
 ) -> ResultsRow:
     of_kind = {one.kind: one for one in results.measures if one.kind != "other"}
@@ -337,21 +362,26 @@ def _row(
             _rounded((_exact(eps.actual) / _exact(eps.estimate) - 1) * 100)
             * (1 if eps.estimate > 0 else -1)
         )
-    stated = _Stated(snapshot, role, report)
+    if isinstance(report, Release):  # it has no rating and no price target
+        listed = lookups.company_of(company[0] or "")
+        stated, sector = None, listed.sector if listed else None
+    else:
+        stated, sector = _Stated(snapshot, role, report), report.sector
     return ResultsRow(
         company_key=company[0],
         company_name=company[1],
         ticker=company[2],
-        sector=report.sector,
+        sector=sector,
         document_id=report.document_id,
         published_at=report.published_at,
+        release=stated is None,
         eps=_figure(eps, results.currency, None) if eps else None,
         eps_gap_percent=gap,
         revenue=_figure(revenue, results.currency, None) if revenue else None,
         guidance=_guidance_of(results),
-        price_target=stated.target_text,
-        previous_price_target=stated.before_text,
-        target_change=stated.target_change,
+        price_target=stated.target_text if stated else None,
+        previous_price_target=stated.before_text if stated else None,
+        target_change=stated.target_change if stated else None,
         reasons=[
             ResultsDriver(driver=one.driver, effect=one.effect, text=one.text)
             for one in results.reasons
@@ -366,7 +396,7 @@ class _Sources:
     def __init__(self) -> None:
         self.items: list[ResultsSource] = []
 
-    def no(self, report: CatalogDocument, page: int, quote: str | None = None) -> int:
+    def no(self, report: _Document, page: int, quote: str | None = None) -> int:
         for item in self.items:
             if (item.document_id, item.page, item.quote) == (report.document_id, page, quote):
                 return item.no
@@ -378,14 +408,24 @@ class _Sources:
                 published_at=report.published_at,
                 page=page,
                 quote=quote,
+                url=report.url if isinstance(report, Release) else None,
             )
         )
         return len(self.items)
 
 
 def detail(snapshot: Snapshot, role: Role, document_id: str) -> ResultsDetail:
-    """The results of one report. Raises `ReportNotFound` or `ReportRestricted`."""
-    report = lookups.readable_report(snapshot, role, document_id)
+    """The results of one report or release. Raises `ReportNotFound` or `ReportRestricted`."""
+    report: _Document
+    release = next((r for r in current_lists().releases if r.document_id == document_id), None)
+    if release is None:
+        report = lookups.readable_report(snapshot, role, document_id)
+    elif not lookups.reads_equity(snapshot, role):
+        raise lookups.ReportNotFound
+    elif _names_restricted(release, snapshot.restricted_keys()):
+        raise lookups.ReportRestricted
+    else:
+        report = release
     found, _ = _found(snapshot, role)
     results = next((r for row, r in found if row.document_id == document_id), None)
     if results is None:
@@ -402,17 +442,31 @@ def detail(snapshot: Snapshot, role: Role, document_id: str) -> ResultsDetail:
         )
         for one in results.reasons
     ]
-    changes = _changes(_Stated(snapshot, role, report), results, report, sources)
+    stated = None if isinstance(report, Release) else _Stated(snapshot, role, report)
+    changes = _changes(stated, results, report, sources)
     figures = [_figure(one, currency, sources.no(report, one.page)) for one in results.measures]
     return ResultsDetail(
         document_id=report.document_id,
         title=report.title,
         published_at=report.published_at,
+        url=release.url if release else None,
+        release_id=None
+        if release
+        else next(
+            (
+                row.document_id
+                for row, stated_there in found
+                if isinstance(row, Release)
+                and _company(row)[:2] == (key, name)
+                and _value(stated_there) == _value(results)
+            ),
+            None,
+        ),
         company_name=name,
         ticker=ticker,
         quarter=_value(results),
         quarter_label=_label(results.fiscal_year or 0, results.quarter or 0),
-        reports=_reports(found, (key, name)),
+        reports=_reports(found, (key, name), document_id),
         summary=_summary(figures),
         figures=figures,
         reasons=reasons,
@@ -448,13 +502,19 @@ def detail(snapshot: Snapshot, role: Role, document_id: str) -> ResultsDetail:
     )
 
 
-def _reports(found: Sequence[_Found], company: tuple[str | None, str]) -> list[ResultsReport]:
-    """One report for each quarter of the company, the newest quarter first."""
+def _reports(
+    found: Sequence[_Found], company: tuple[str | None, str], shown: str
+) -> list[ResultsReport]:
+    """One report or release for each quarter of the company, the newest quarter first. The one
+    that is shown stands for its quarter."""
     kept: dict[tuple[int, int], ResultsReport] = {}
     for report, results in found:
         if _company(report)[:2] == company:
             at = (results.fiscal_year or 0, results.quarter or 0)
-            kept.setdefault(at, ResultsReport(document_id=report.document_id, label=_label(*at)))
+            one = ResultsReport(document_id=report.document_id, label=_label(*at))
+            if report.document_id == shown:
+                kept[at] = one
+            kept.setdefault(at, one)
     return [kept[at] for at in sorted(kept, reverse=True)]
 
 
@@ -474,7 +534,7 @@ def _summary(figures: Sequence[ResultsFigure]) -> str:
     return ""
 
 
-def _without(results: ReportResults, effect: float | None) -> str | None:
+def _without(results: _Results, effect: float | None) -> str | None:
     eps = next((one for one in results.measures if one.kind == "eps"), None)
     if eps is None or not effect:
         return None
@@ -492,10 +552,10 @@ def _without(results: ReportResults, effect: float | None) -> str | None:
 
 
 def _changes(
-    stated: _Stated, results: ReportResults, report: CatalogDocument, sources: _Sources
+    stated: _Stated | None, results: _Results, report: _Document, sources: _Sources
 ) -> list[ResultsChange]:
     changes = []
-    if stated.rating:
+    if stated and stated.rating:
         before = stated.rating_before
         same = before is not None and before.casefold() == stated.rating.casefold()
         changes.append(
@@ -506,7 +566,7 @@ def _changes(
                 None if before is None else "held" if same else "changed",
             )
         )
-    if stated.target_text:
+    if stated and stated.target_text:
         changes.append(
             ("Price target", stated.before_text, stated.target_text, stated.target_change)
         )
@@ -524,6 +584,7 @@ def _changes(
             ),
         )
         for name, before, now, change in changes
+        if stated
     ]
     for one in results.estimate_changes:
         places = _places((one.before, one.now))
@@ -558,9 +619,7 @@ def _range(one: ResultGuidance, currency: str | None, *, before: bool = False) -
     return first if low == high else f"{first} to {last}"
 
 
-def _segments(
-    results: ReportResults, report: CatalogDocument, sources: _Sources
-) -> ResultsSegments | None:
+def _segments(results: _Results, report: _Document, sources: _Sources) -> ResultsSegments | None:
     said = results.segments
     if said is None:
         return None
@@ -599,7 +658,7 @@ def _segments(
 
 
 def _against_guidance(
-    results: ReportResults, report: CatalogDocument, sources: _Sources
+    results: _Results, report: _Document, sources: _Sources
 ) -> list[ResultsGuidance]:
     rows = []
     for one in results.guidance:
@@ -629,9 +688,7 @@ def _against_guidance(
     return rows
 
 
-def _history(
-    results: ReportResults, report: CatalogDocument, sources: _Sources
-) -> list[ResultsHistory]:
+def _history(results: _Results, report: _Document, sources: _Sources) -> list[ResultsHistory]:
     """The actual figures by quarter, of the first four measures with three quarters or more."""
     rows: list[ResultsHistory] = []
     year, quarter = results.fiscal_year or 0, results.quarter or 0

@@ -296,6 +296,26 @@ class ReportResults(_Results):
     prompt_version: str = Field(min_length=1)
 
 
+class Filing(Model):
+    """A results release that a company filed with the SEC, before it is read."""
+
+    document_id: str = Field(pattern=r"^SEC-[0-9]{10}-[0-9]{2}-[0-9]{6}$")  # its number there
+    version: Literal[1]  # a filing never changes: a correction is another filing
+    published_at: DateTime
+    title: str = Field(min_length=1)
+    url: str = Field(pattern=r"^https://www\.sec\.gov/Archives/edgar/data/[^\s]+$")
+    company_key: str | None  # None for a company that only the reports name
+    company_name: str = Field(min_length=1)
+    ticker: str | None
+
+
+class Release(Filing, _Results):
+    """One row of `facts/releases.jsonl`: a filing and what it states."""
+
+    named_company_keys: list[str]
+    prompt_version: str = Field(min_length=1)
+
+
 class CatalogDocument(Model):
     """One row of `facts/catalog/documents.jsonl`."""
 
@@ -411,6 +431,7 @@ class FetchedFile(Model):
             "size_mismatch",
             "store_failed",
             "invalid_publishing_record",
+            "read_failed",
         ]
         | None
     )
@@ -418,7 +439,7 @@ class FetchedFile(Model):
 
 
 class FetchJob(Model):
-    """`records/fetches/<fetch_job_id>.json`."""
+    """`records/fetches/<fetch_job_id>.json`, of the SharePoint tool or of the release tool."""
 
     fetch_job_id: str = Field(pattern=r"^fetch_[0-9]{8}_[0-9]{2,4}$")
     started_at: DateTime

@@ -54,6 +54,7 @@ Rules for the team:
 | D-18 | Report files reach `raw/reports/` by hand or by one copy tool that reads one SharePoint folder with read-only access ([specs/12-sharepoint-intake.md](specs/12-sharepoint-intake.md)). The loader reads only the file store. No user uploads a file. The tool is in `app/adapters/sharepoint/` and is built with the Azure adapters, not in the common core | The loader, its duplicate rules and its tests do not change. D-03 holds: only an adapter talks to SharePoint |
 | D-19 | The users are staff in three groups: research analysts; editorial and compliance; sales, marketing and trading. The role of an account decides which reports its user may read. `facts/entitlements.jsonl` holds, for each role, the research areas and, optionally, the report types. A role with no row reads nothing ([specs/13-users-and-entitlements.md](specs/13-users-and-entitlements.md)) | Product owner, 23 December 2026. D1 and D2 of [../intent.md](../intent.md), sections 4a and 5, say the same. Access is two clauses on the query and one function for everything else, with no new service |
 | D-20 | A report has one research area: equity, economics or FICC. Economics and FICC reports use the same loader, index and answer paths. They have no first-page box and no coverage facts ([specs/14-economics-and-ficc.md](specs/14-economics-and-ficc.md)) | Product owner, 23 December 2026 |
+| D-21 | A results release that a company filed with the SEC is a second source, on the results screens only ([specs/18-releases.md](specs/18-releases.md)). It is marked as the company's own. A report on the same quarter comes first. No answer, search or rating uses a release | Product owner, 30 December 2026. Ratings, estimates and price targets still come from the reports only |
 
 ## 3. Repository layout
 
@@ -160,9 +161,10 @@ place; the application never writes it.
 | `facts/catalog/documents.jsonl` | [loading](../contracts/schemas/loading.schema.json) `catalog_document` | Loader | Lookups; status check |
 | `facts/report_box.jsonl` | loading `report_box` | Loader | Rating and target history; key facts |
 | `facts/results.jsonl` | loading `report_results` | Loader, `--read-results` | The results screens |
+| `facts/releases.jsonl` | loading `release` | The release tool of [specs/18-releases.md](specs/18-releases.md) | The results screens |
 | `facts/review/<review_id>.json` | loading `review_item` | Loader; answer checks. Once each, with `overwrite=False` | Engineer, with the review tool |
 | `facts/review/closed/<review_id>.json` | loading `review_closure` | Review tool, once | Review tool |
-| `facts/runs/<job_id>.json` | loading `run_start` | Loader and fetch tool: created once, then `seen_at` is written each minute | Loader; fetch tool |
+| `facts/runs/<job_id>.json` | loading `run_start` | Loader and fetch tools: created once, then `seen_at` is written each minute | Loader; fetch tools |
 | `passages/<document_id>/v<version>.json` | loading `passage_file` | Loader | Question on one report; custom summary; index rebuild |
 | `passages/parsed/<file_hash>.json` | The result of `Parser.parse` ([specs/04-loading.md](specs/04-loading.md)) | Loader | Loader, in place of a parser call |
 | `records/turns/<yyyy>/<mm>/<dd>/<turn_id>.json` | [records](../contracts/schemas/records.schema.json) `turn_record` | Application, once | History; acceptance runner |
@@ -388,7 +390,8 @@ tests run on a stand-in for Microsoft Graph and call no service. A real run stil
 grant of a tenant administrator. The daily timer that starts the entry point is part of the
 Azure build and is not built yet. Also built after these waves: the Azure adapters
 ([specs/15-azure-adapters.md](specs/15-azure-adapters.md)) and the Azure deployment in
-`infra/azure/` ([specs/16-azure-deployment.md](specs/16-azure-deployment.md)).
+`infra/azure/` ([specs/16-azure-deployment.md](specs/16-azure-deployment.md)), and the tool that reads the results releases of companies from the
+SEC, in `app/adapters/sec/` and `app/loading/releases.py` ([specs/18-releases.md](specs/18-releases.md)).
 
 ## 10. Seams between sessions
 
@@ -403,7 +406,7 @@ calling session builds against the stub.
 | `app/facts/companies.py` `find_companies(text)` | S4 | S3, S5, S6 | The matching rule of [specs/06-answering.md](specs/06-answering.md) (D-17). Returns each mention with its place in the text, every company key it matches, and whether the match is strong or weak |
 | `app/facts/lookups.py` | S4 | S5, routes | `current_rating`, `rating_history`, `price_target`, `coverage_rows`, `count_by_rating`, `highest_upside`, `report_list`, `report_facets`, `report_detail`, `company_search`, `my_company_keys`, `estimate`, `model_score`. Each takes the snapshot and the role of the user, and screens restricted companies and reports that the role may not read itself. `definitions(question)` reads the glossary and takes neither. Rules: [specs/11-lookups.md](specs/11-lookups.md) |
 | `app/facts/brief.py` `brief(snapshot, user)` | S4 | Its route | The items of "Latest on my names", by the rules of [specs/11-lookups.md](specs/11-lookups.md). No model runs |
-| `app/facts/results.py` `season`, `detail` | S4 | Their routes | The results of a quarter and of one report, by the rules of [specs/17-results.md](specs/17-results.md). No model runs |
+| `app/facts/results.py` `season`, `detail` | S4 | Their routes | The results of a quarter and of one report or company release, by the rules of [specs/17-results.md](specs/17-results.md). No model runs |
 | `app/answer/pipeline.py` `run_turn(context, emit)` | S5 | S6 | Runs one turn to its end. Calls `emit` for every event of the stream. Returns the data of the turn record. Never raises: a fault ends the turn with "Service problem" |
 | `app/turns/release.py` `release_block(turn, block)` | S6 | S5 | The only way a block leaves the application (D-07) |
 | `app/records/store.py` `save_turn_record`, `save_event` | S6 | S6 | Write once through `FileStore.put(..., overwrite=False)`. The start of the application calls `app/turns/runner.py` `startup()`. The admin events of S2 and the policy events of S4 are written by their own module, in the same way |

@@ -29,7 +29,7 @@ interface Chart {
   line: string;
 }
 
-/** The results that one report states (docs/specs/17-results.md). */
+/** The results that one report or company release states (docs/specs/17-results.md). */
 @Component({
   selector: 'aia-results-detail',
   standalone: false,
@@ -120,6 +120,14 @@ export class ResultsDetailComponent implements OnInit, OnDestroy {
 
   openQuarter(documentId: string): void {
     void this.router.navigate(['/results', documentId]);
+  }
+
+  get kind(): 'release' | 'report' {
+    return this.results?.url ? 'release' : 'report';
+  }
+
+  get figuresTitle(): string {
+    return this.results?.url ? 'Figures of the quarter' : 'Actual against estimate';
   }
 
   hasEstimate(results: ResultsDetail): boolean {

@@ -295,6 +295,7 @@ class ResultsSource(Model):
     published_at: str
     page: int = Field(ge=1)
     quote: str | None
+    url: str | None  # of a company release: it is no report of the store
 
 
 class ResultsQuarter(Model):
@@ -333,6 +334,7 @@ class ResultsRow(Model):
     sector: str | None
     document_id: str | None
     published_at: str | None
+    release: bool  # from the release of the company: no report is on the quarter
     eps: ResultsFigure | None
     eps_gap_percent: float | None
     revenue: ResultsFigure | None
@@ -427,6 +429,8 @@ class ResultsDetail(Model):
     document_id: str
     title: str
     published_at: str
+    url: str | None  # the release at the SEC. None for a report
+    release_id: str | None  # for a report: the release of the company on the same quarter
     company_name: str
     ticker: str | None
     quarter: str

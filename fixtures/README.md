@@ -15,6 +15,7 @@ A later session does not edit this folder: it asks the lead for a change.
 |---|---|---|
 | `store/facts/*.jsonl`, `store/facts/ref/*.json` | Companies, analysts, coverage, restricted list, entitlements, estimates, model scores, rating scale, starter templates, glossary | By hand |
 | `store/facts/results.jsonl` | The results of a quarter for five of the reports, as `--read-results` would write them. The figures are invented and the sample PDFs do not print them all | By hand |
+| `store/facts/releases.jsonl` | Two invented results releases, as the release tool would write them. The addresses lead to no filing | By hand |
 | `store/facts/identity/accounts.json` | The accounts `p01` to `p04`, each with the hash of a random password that nobody keeps | Once, by the builder |
 | `store/raw/reports/` | Ten PDFs and nine saved web pages (`RPT000201` as `.mhtml`) | By the builder |
 | `store/raw/metadata/publishing.jsonl` | A row for each report but `RPT000401` | By the builder |

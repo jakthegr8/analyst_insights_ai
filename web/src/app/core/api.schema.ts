@@ -612,6 +612,7 @@ export interface components {
             published_at: string;
             page: number;
             quote: string | null;
+            url: string | null;
         };
         ResultsQuarter: {
             value: string;
@@ -643,6 +644,7 @@ export interface components {
             sector: string | null;
             document_id: string | null;
             published_at: string | null;
+            release: boolean;
             eps: components["schemas"]["ResultsFigure"] | null;
             eps_gap_percent: number | null;
             revenue: components["schemas"]["ResultsFigure"] | null;
@@ -724,6 +726,8 @@ export interface components {
             document_id: string;
             title: string;
             published_at: string;
+            url: string | null;
+            release_id: string | null;
             company_name: string;
             ticker: string | null;
             quarter: string;

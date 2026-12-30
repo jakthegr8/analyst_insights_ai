@@ -64,3 +64,31 @@ test('A question on the results is asked of the report', async ({ page }) => {
   expect((await sent).postDataJSON()).toMatchObject({ scope: { document_id: 'RPT000124' } });
   await expect(page.getByTestId('results-ask').locator('aia-turn').last()).toContainText('$38.00');
 });
+
+test('A company with a release and no report', async ({ page }) => {
+  await open(page, '/results?quarter=2025-Q1');
+  await expect(page.getByTestId('headline')).toHaveText(
+    'Q1 2025 results: 1 company with a report, 1 with a company release only',
+  );
+  await page.getByRole('button', { name: 'Company release only 1' }).click();
+  await expect(page.getByTestId('results-row')).toHaveCount(1);
+  await expect(page.getByTestId('release')).toHaveText('Company release');
+  expect(await accessibilityFindings(page)).toEqual([]);
+
+  await page.getByRole('link', { name: 'Sample Rail Holdings Co.' }).click();
+  await expect(page.getByTestId('from-release')).toContainText('No analyst wrote it');
+  await expect(page.getByTestId('figures')).not.toContainText('Consensus');
+  await expect(page.getByTestId('open-source')).toHaveAttribute(
+    'href',
+    /^https:\/\/www\.sec\.gov\//,
+  );
+  await expect(page.getByTestId('results-ask')).toHaveCount(0);
+  expect(await accessibilityFindings(page)).toEqual([]);
+});
+
+test('A company with a release and a report', async ({ page }) => {
+  await open(page, '/results/RPT000124');
+  await page.getByTestId('to-release').click();
+  await expect(page.getByTestId('from-release')).toBeVisible();
+  await expect(page.getByTestId('company-quarter').locator('option:checked')).toHaveText('Q2 2025');
+});

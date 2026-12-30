@@ -108,6 +108,17 @@ client secret and no sign-in of a person. A tenant administrator first gives the
 `Sites.Selected` with the role `read` on the one site. The rules:
 `docs/specs/12-sharepoint-intake.md`.
 
+## Read the results releases of companies
+
+    uv run python -m app.adapters.sec.fetch --match companies.jsonl
+    uv run python -m app.adapters.sec.fetch --companies companies.jsonl --dry-run
+    uv run python -m app.adapters.sec.fetch --companies companies.jsonl
+
+The first writes a list of our companies, each with the company of the SEC that it seems to be. Check
+each line and delete the wrong ones. The second counts the new releases. The third reads them for the
+results screens, with one call of the model for each. `SEC_CONTACT` holds a contact, such as an
+e-mail address, which the SEC asks for in each request. The rules: `docs/specs/18-releases.md`.
+
 ## Layout
 
 | Path | What it holds |

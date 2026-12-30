@@ -64,7 +64,7 @@
         No company of “My names” can be shown. You can add one on the screen
         <a routerLink="/coverage">Coverage and ratings</a>.
       } @else {
-        No report on this quarter.
+        No report or company release on this quarter.
       }
     </p>
   } @else {
@@ -72,7 +72,8 @@
       <h1 class="title" data-testid="headline">{{ headline }}</h1>
       <p class="line" data-testid="eps-line">{{ line }}</p>
       <p class="note">
-        AI read these figures from the reports. Open the source before you use one.
+        AI read these figures from the reports, and from the releases of companies with no report.
+        Open the source before you use one.
         @if (season.not_read) {
           <span data-testid="not-read">
             {{ season.not_read }} quarterly
@@ -111,7 +112,7 @@
             @for (reason of shared; track reason.text) {
               <li data-testid="shared-reason">
                 <strong>{{ reason.text }}</strong>
-                {{ reason.names.length }} reports: {{ reason.names.join(', ') }}
+                {{ reason.names.length }} companies: {{ reason.names.join(', ') }}
               </li>
             }
           </ul>
@@ -170,7 +171,12 @@
                 @if (!row.document_id) {
                   <td colspan="7" class="muted">No report yet</td>
                 } @else {
-                  <td class="date">{{ row.published_at | aiaUtc }}</td>
+                  <td class="date">
+                    {{ row.published_at | aiaUtc }}
+                    @if (row.release) {
+                      <span class="tag" data-testid="release">Company release</span>
+                    }
+                  </td>
                   <td class="number">
                     @if (row.eps; as eps) {
                       <strong>{{ eps.actual }}</strong
@@ -225,7 +231,8 @@
           </tbody>
         </table>
       </div>
-      <p class="note">“Ours” is the estimate that the same report gives.</p>
+      <p class="note">“Ours” is the estimate that the same report gives. A company release gives none, and no price
+        target.</p>
     </section>
   }
 </section>

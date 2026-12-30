@@ -45,12 +45,28 @@
         @if (results.summary) {
           <p class="line" data-testid="summary">{{ results.summary }}</p>
         }
-        <p>
-          From the report
-          <a [routerLink]="['/reports', results.document_id]">{{ results.title }}</a
-          >, {{ results.published_at | aiaUtc }}.
+        @if (results.url) {
+          <p data-testid="from-release">
+            From the
+            <a [href]="results.url" target="_blank" rel="noopener noreferrer"
+              >release of the company at the SEC</a
+            >, {{ results.published_at | aiaUtc }}. No analyst wrote it.
+          </p>
+        } @else {
+          <p>
+            From the report
+            <a [routerLink]="['/reports', results.document_id]">{{ results.title }}</a
+            >, {{ results.published_at | aiaUtc }}.
+            @if (results.release_id) {
+              <a [routerLink]="['/results', results.release_id]" data-testid="to-release"
+                >See the company release on this quarter</a
+              >
+            }
+          </p>
+        }
+        <p class="note">
+          AI read these figures from the {{ kind }}. Open the source before you use one.
         </p>
-        <p class="note">AI read these figures from the report. Open the source before you use one.</p>
       </div>
       @if (results.reports.length > 1) {
         <div class="field short">
@@ -89,7 +105,7 @@
                     }}</span>
                     {{ reason.text }}
                     <ng-container *ngTemplateOutlet="cite; context: { $implicit: [reason.source] }" />
-                    @if (reason.management) {
+                    @if (reason.management && !results.url) {
                       <span class="tag">Management view</span>
                     }
                   </li>
@@ -137,20 +153,22 @@
         </div>
 
         <section class="panel" aria-labelledby="actual-heading" data-testid="figures">
-          <h2 id="actual-heading" class="heading">Actual against estimate</h2>
-          @if (!hasEstimate(results)) {
+          <h2 id="actual-heading" class="heading">{{ figuresTitle }}</h2>
+          @if (!results.url && !hasEstimate(results)) {
             <p data-testid="no-estimate">
               This report gives no estimate for the quarter, so no beat or miss is shown.
             </p>
           }
-          <div class="table-frame" role="region" aria-label="Actual against estimate" tabindex="0">
+          <div class="table-frame" role="region" [attr.aria-label]="figuresTitle" tabindex="0">
             <table class="results">
               <thead>
                 <tr>
                   <th scope="col">Measure</th>
                   <th scope="col" class="number">Actual</th>
-                  <th scope="col" class="number">Our estimate</th>
-                  <th scope="col" class="number">Consensus</th>
+                  @if (!results.url) {
+                    <th scope="col" class="number">Our estimate</th>
+                    <th scope="col" class="number">Consensus</th>
+                  }
                   <th scope="col" class="number">Year ago, and change</th>
                 </tr>
               </thead>
@@ -164,8 +182,10 @@
                     <td class="number">
                       <strong>{{ row.actual }}</strong>
                     </td>
-                    <td class="number"><aia-gap [value]="row.estimate" [base]="true" /></td>
-                    <td class="number"><aia-gap [value]="row.consensus" [base]="true" /></td>
+                    @if (!results.url) {
+                      <td class="number"><aia-gap [value]="row.estimate" [base]="true" /></td>
+                      <td class="number"><aia-gap [value]="row.consensus" [base]="true" /></td>
+                    }
                     <td class="number">
                       <aia-gap [value]="row.year_ago" [base]="true" [words]="false" />
                     </td>
@@ -174,17 +194,17 @@
               </tbody>
             </table>
           </div>
-          <p class="note">The application calculates each difference from the figures of the report.</p>
+          <p class="note">The application calculates each difference from the figures of the {{ kind }}.</p>
           @for (item of results.one_offs; track $index) {
             <p class="band" data-testid="one-off">
               <strong>One-off item.</strong> {{ item.text }}
               <ng-container *ngTemplateOutlet="cite; context: { $implicit: [item.source] }" />
-              {{ item.without ?? 'The report gives no amount per share.' }}
+              {{ item.without ?? 'The ' + kind + ' gives no amount per share.' }}
             </p>
           }
           @for (item of results.conflicts; track $index) {
             <p class="band" data-testid="conflict">
-              <strong>Two figures in one report.</strong> {{ item.text }}
+              <strong>Two figures in one {{ kind }}.</strong> {{ item.text }}
               <ng-container *ngTemplateOutlet="cite; context: { $implicit: [item.source] }" />
               The text may use another basis, such as constant currency. Check it before you use one.
             </p>
@@ -338,33 +358,45 @@
             @if (shown.quote) {
               <blockquote data-testid="results-quote">{{ shown.quote }}</blockquote>
             } @else {
-              <p>The figures are on this page of the report.</p>
+              <p>The figures are on this page of the {{ kind }}.</p>
             }
           </div>
-          <a
-            data-testid="open-source"
-            [routerLink]="['/reports', shown.document_id]"
-            [queryParams]="{ page: shown.page }"
-            [state]="{ highlight: shown.quote }"
-            >Open the report at this page</a
-          >
+          @if (shown.url) {
+            <a
+              data-testid="open-source"
+              [href]="shown.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Open the release at the SEC</a
+            >
+          } @else {
+            <a
+              data-testid="open-source"
+              [routerLink]="['/reports', shown.document_id]"
+              [queryParams]="{ page: shown.page }"
+              [state]="{ highlight: shown.quote }"
+              >Open the report at this page</a
+            >
+          }
         </aside>
       }
     </div>
 
-    <section class="panel" aria-labelledby="ask-heading" data-testid="results-ask">
-      <h2 id="ask-heading" class="heading">Ask about these results</h2>
-      <aia-asked-panel
-        placeholder="Ask a question about this report"
-        note="Question. Scope: this report"
-        [asked]="asked"
-        [(activeSource)]="activeSource"
-        (ask)="ask($event)"
-        (openSource)="openReport($event)"
-        (openReport)="openReport($event)"
-        (askAllReports)="askAllReports($event)"
-        (loadAgain)="loadAsked()"
-      ></aia-asked-panel>
-    </section>
+    @if (!results.url) {
+      <section class="panel" aria-labelledby="ask-heading" data-testid="results-ask">
+        <h2 id="ask-heading" class="heading">Ask about these results</h2>
+        <aia-asked-panel
+          placeholder="Ask a question about this report"
+          note="Question. Scope: this report"
+          [asked]="asked"
+          [(activeSource)]="activeSource"
+          (ask)="ask($event)"
+          (openSource)="openReport($event)"
+          (openReport)="openReport($event)"
+          (askAllReports)="askAllReports($event)"
+          (loadAgain)="loadAsked()"
+        ></aia-asked-panel>
+      </section>
+    }
   }
 </section>

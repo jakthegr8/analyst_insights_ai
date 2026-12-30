@@ -51,6 +51,7 @@ MODELS: dict[str, dict[str, type[Model] | None]] = {
         "report_box": loading.ReportBox,
         "first_pages": loading.FirstPages,
         "report_results": loading.ReportResults,
+        "release": loading.Release,
         "catalog_document": loading.CatalogDocument,
         "review_item": loading.ReviewItem,
         "review_closure": loading.ReviewClosure,

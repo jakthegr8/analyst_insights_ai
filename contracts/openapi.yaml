@@ -581,8 +581,8 @@ paths:
       tags: [results]
       operationId: listResults
       summary: >
-        The quarterly results of every company with a report on the quarter, as
-        the loader stored them. No model runs, and code calculates every
+        The quarterly results of every company with a report on the quarter, or
+        else a release of its own, as the tools stored them. No model runs, and code calculates every
         difference.
       parameters:
         - name: quarter
@@ -606,7 +606,7 @@ paths:
     get:
       tags: [results]
       operationId: getResults
-      summary: The results that one live report states, with the place of each. No model runs.
+      summary: The results that one live report or company release states, with the place of each. No model runs.
       parameters:
         - { $ref: "#/components/parameters/DocumentId" }
       responses:
@@ -1167,7 +1167,7 @@ components:
     ResultsSource:
       type: object
       additionalProperties: false
-      required: ["no", document_id, title, published_at, page, quote]
+      required: ["no", document_id, title, published_at, page, quote, url]
       description: A numbered place that the screen refers to.
       properties:
         "no": { type: integer, minimum: 1 }
@@ -1176,6 +1176,7 @@ components:
         published_at: { type: string }
         page: { type: integer, minimum: 1 }
         quote: { type: [string, "null"], description: "A passage of the page, word for word. Null for figures of a table." }
+        url: { type: [string, "null"], description: The address at the SEC of a company release. Null for a report of the store. }
     ResultsQuarter:
       type: object
       additionalProperties: false
@@ -1218,7 +1219,7 @@ components:
     ResultsRow:
       type: object
       additionalProperties: false
-      required: [company_key, company_name, ticker, sector, document_id, published_at, eps, eps_gap_percent, revenue, guidance, price_target, previous_price_target, target_change, reasons, disagrees]
+      required: [company_key, company_name, ticker, sector, document_id, published_at, release, eps, eps_gap_percent, revenue, guidance, price_target, previous_price_target, target_change, reasons, disagrees]
       description: One company in one quarter. Without a report only the company is set.
       properties:
         company_key: { type: [string, "null"], description: Null for a company outside the company list. }
@@ -1227,6 +1228,7 @@ components:
         sector: { type: [string, "null"] }
         document_id: { type: [string, "null"] }
         published_at: { type: [string, "null"] }
+        release: { type: boolean, description: The row comes from the release of the company. No report is on the quarter. }
         eps: { oneOf: [{ $ref: "#/components/schemas/ResultsFigure" }, { type: "null" }] }
         eps_gap_percent: { type: [number, "null"], description: "EPS against our estimate, in percent of the estimate." }
         revenue: { oneOf: [{ $ref: "#/components/schemas/ResultsFigure" }, { type: "null" }] }
@@ -1354,12 +1356,14 @@ components:
     ResultsDetail:
       type: object
       additionalProperties: false
-      required: [document_id, title, published_at, company_name, ticker, quarter, quarter_label, reports, summary, figures, reasons, changes, one_offs, conflicts, segments, watch, general_risks, guidance, history, sources]
-      description: The results that one report states.
+      required: [document_id, title, published_at, url, release_id, company_name, ticker, quarter, quarter_label, reports, summary, figures, reasons, changes, one_offs, conflicts, segments, watch, general_risks, guidance, history, sources]
+      description: The results that one report or one company release states.
       properties:
         document_id: { type: string }
         title: { type: string }
         published_at: { type: string }
+        url: { type: [string, "null"], description: The address of a company release at the SEC. Null for a report of the store. }
+        release_id: { type: [string, "null"], description: "For a report: the release of the company on the same quarter." }
         company_name: { type: string }
         ticker: { type: [string, "null"] }
         quarter: { type: string }

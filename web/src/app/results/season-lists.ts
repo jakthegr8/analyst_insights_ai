@@ -16,6 +16,7 @@ export const FILTERS: Filter[] = [
   { key: 'below', label: 'EPS below our estimate', test: (r) => r.eps?.estimate?.direction === 'below' },
   { key: 'raised', label: 'Guidance raised', test: (r) => guided(r, 'raised') },
   { key: 'cut', label: 'Guidance cut', test: (r) => guided(r, 'lowered') },
+  { key: 'release', label: 'Company release only', test: (r) => r.release },
   { key: 'none', label: 'No report yet', test: (r) => !r.document_id },
 ];
 
@@ -43,17 +44,19 @@ const companies = (n: number) => `${n} ${n === 1 ? 'company' : 'companies'}`;
 
 export function headline(season: ResultsSeason, rows: ResultsRow[], mine: boolean): string {
   const label = season.quarters.find((one) => one.value === season.quarter)?.label ?? '';
-  const reported = count(rows, (row) => !!row.document_id);
+  const reported = count(rows, (row) => !!row.document_id && !row.release);
+  const released = count(rows, (row) => row.release);
+  const rest = released ? `, ${released} with a company release only` : '';
   if (mine) {
-    return `${label} results: ${reported} of ${companies(rows.length)} ${reported === 1 ? 'has' : 'have'} a report`;
+    return `${label} results: ${reported} of ${companies(rows.length)} ${reported === 1 ? 'has' : 'have'} a report${rest}`;
   }
-  return `${label} results: ${companies(reported)} with a report`;
+  return `${label} results: ${companies(reported)} with a report${rest}`;
 }
 
 export function epsLine(rows: ResultsRow[]): string {
   const year = (way: string) => count(rows, (row) => row.eps?.year_ago?.direction === way);
   const ours = (way: string) => count(rows, (row) => row.eps?.estimate?.direction === way);
-  const without = count(rows, (row) => !!row.document_id && !row.eps?.estimate);
+  const without = count(rows, (row) => !!row.document_id && !row.release && !row.eps?.estimate);
   const level = ours('level') ? `, ${ours('level')} level` : '';
   const rest = without ? `, ${without} with no estimate in the report` : '';
   return (
@@ -79,7 +82,11 @@ export function readFirst(rows: ResultsRow[]): FirstItem[] {
       if (row === worst) {
         texts.push(`The largest EPS miss: ${row.eps?.estimate?.difference} below our estimate.`);
       }
-      if (row.disagrees) texts.push('The report gives two figures for one change on the year.');
+      if (row.disagrees) {
+        texts.push(
+          `The ${row.release ? 'release' : 'report'} gives two figures for one change on the year.`,
+        );
+      };
       const rank = (cut ? 4 : 0) + (row === worst ? 2 : 0) + (row.disagrees ? 1 : 0);
       return { row, rank, text: texts.join(' ') };
     })
@@ -127,6 +134,7 @@ export function asCsv(rows: ResultsRow[]): string {
     row.ticker,
     row.sector,
     row.published_at?.slice(0, 10) ?? 'No report yet',
+    row.document_id && (row.release ? 'Company release' : 'Report'),
     row.eps?.actual,
     row.eps?.year_ago?.text,
     gap(row.eps?.year_ago),
@@ -146,6 +154,7 @@ export function asCsv(rows: ResultsRow[]): string {
     'Ticker',
     'Sector',
     'Report date',
+    'Source',
     'EPS',
     'EPS a year ago',
     'EPS change on the year',

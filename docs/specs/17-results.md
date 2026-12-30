@@ -5,8 +5,10 @@ Formats: [loading.schema.json](../../contracts/schemas/loading.schema.json), `re
 [openapi.yaml](../../contracts/openapi.yaml), `listResults` and `getResults`. Sessions: S3 (load),
 S4 (lookups), S8 (screens).
 
-All of it comes from the reports of the store. No market data, no company filing and no web site is
-read. A value that the report does not state is not on the screen.
+Ratings, estimates and price targets come from the reports of the store only. For a quarter with no
+report, the figures come from the results release that the company filed with the SEC
+([18-releases.md](18-releases.md)). No market data is read. A value that the source does not state is
+not on the screen.
 
 ## Requirements
 
@@ -152,11 +154,13 @@ with `=`, `+`, `-` or `@` and is no number gets an apostrophe before it, so Exce
 #### Scenario: The companies of a quarter
 
 - **WHEN** the user opens the screen
-- **THEN** each company with a report on the quarter has one row, from its newest report on it
+- **THEN** each company with a report on the quarter has one row, from its newest report on it, and
+  a company with a release only has one row that says so
 
 #### Scenario: A company of my names with no report
 
-- **WHEN** the user chooses "My names", and one of them has no report on the quarter
+- **WHEN** the user chooses "My names", and one of them has no report and no
+  release on the quarter
 - **THEN** its row says "No report yet"
 
 ### Requirement: The results screen of one report opens the source of each value

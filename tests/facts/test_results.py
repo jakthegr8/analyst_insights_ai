@@ -9,6 +9,7 @@ from app.models.loading import ResultMeasure
 from tests.contract.schemas import check_api
 from tests.facts.catalogue import (
     BANK,
+    HOLDINGS,
     RAIL,
     change,
     put_rows,
@@ -113,7 +114,8 @@ def test_results_of_a_replaced_version(site: Site) -> None:
 
 
 def test_a_store_with_no_results(site: Site) -> None:
-    site.run(put_rows, site.files, RESULTS, [])
+    for path in (RESULTS, "releases.jsonl"):
+        site.run(put_rows, site.files, path, [])
     found = season(site)
     assert (found["quarters"], found["quarter"], found["rows"]) == ([], None, [])
     assert site.get("/api/results/RPT000123").status_code == 404
@@ -213,3 +215,59 @@ def test_the_values_of_a_row_are_written_alike() -> None:
     figure = _figure(one, "USD", 1)
     assert (figure.name, figure.actual) == ("Revenue, $M", "1,312.0")
     assert figure.estimate and figure.estimate.text == "1,306.5"
+
+
+RAIL_RELEASE = "SEC-0000000001-25-000101"
+HOLDINGS_RELEASE = "SEC-0000000002-25-000077"
+
+
+def test_a_company_with_a_release_and_no_report(site: Site) -> None:
+    row = row_of(site, "Sample Rail Holdings Co.", quarter="2025-Q1")
+    assert (row["release"], row["document_id"], row["price_target"]) == (
+        True,
+        HOLDINGS_RELEASE,
+        None,
+    )
+    assert (row["eps"]["actual"], row["eps"]["estimate"], row["sector"]) == (
+        "$0.21",
+        None,
+        "Transportation",
+    )
+    found = detail(site, HOLDINGS_RELEASE)
+    assert found["summary"].startswith("Against last year: Revenue")
+    assert found["url"] == found["sources"][0]["url"]
+    assert [one["name"] for one in found["changes"]] == ["Guidance: Capital spending, $M, 2025"]
+    assert found["release_id"] is None
+
+
+def test_a_company_with_a_release_and_a_report(site: Site) -> None:
+    row = row_of(site, "Sample Rail Co.")
+    assert (row["release"], row["document_id"]) == (False, "RPT000124")
+    found = detail(site)
+    assert (found["release_id"], found["url"]) == (RAIL_RELEASE, None)
+    shown = detail(site, RAIL_RELEASE)
+    # The release stands for its quarter in its own list of quarters, and nowhere else.
+    assert [one["document_id"] for one in shown["reports"]] == [RAIL_RELEASE, "RPT000125"]
+    assert [one["document_id"] for one in found["reports"]] == ["RPT000124", "RPT000125"]
+
+
+def test_a_release_of_a_company_that_is_restricted_now(site: Site) -> None:
+    rows = site.run(rows_of, site.files, "restricted.jsonl")
+    held = {**next(row for row in rows if row["company_key"] == BANK), "company_key": HOLDINGS}
+    site.run(put_rows, site.files, "restricted.jsonl", [*rows, held])
+    assert HOLDINGS_RELEASE not in str(season(site, quarter="2025-Q1"))
+    reply = site.get(f"/api/results/{HOLDINGS_RELEASE}")
+    assert (reply.status_code, reply.json()["error"]["code"]) == (403, "restricted")
+    # A release that names a restricted company is closed too.
+    edited = [
+        row | {"named_company_keys": [BANK]}
+        for row in site.run(rows_of, site.files, "releases.jsonl")
+    ]
+    site.run(put_rows, site.files, "releases.jsonl", edited)
+    assert site.get(f"/api/results/{RAIL_RELEASE}").status_code == 403
+
+
+def test_a_release_for_a_role_with_no_equity_research(site: Site) -> None:
+    row = {"role": "analyst", "research_areas": ["ficc"], "doc_kinds": None}
+    site.run(put_rows, site.files, "entitlements.jsonl", [row])
+    assert site.get(f"/api/results/{HOLDINGS_RELEASE}").status_code == 404

@@ -1,5 +1,5 @@
 import { ResultsRow } from '../core/api.types';
-import { asCsv, epsLine, readFirst, sharedReasons } from './season-lists';
+import { asCsv, epsLine, headline, readFirst, sharedReasons } from './season-lists';
 
 type Gap = NonNullable<NonNullable<ResultsRow['eps']>['estimate']>;
 
@@ -18,6 +18,7 @@ export function row(name: string, values: Partial<ResultsRow> = {}): ResultsRow 
     sector: 'Materials',
     document_id: `RPT-${name}`,
     published_at: '2025-09-12T00:00:00Z',
+    release: false,
     eps: null,
     eps_gap_percent: null,
     revenue: null,
@@ -51,6 +52,25 @@ describe('the lists of the results screen', () => {
       'EPS rose on the year at 1 company and fell at 1. ' +
         'Against our estimate: 1 above, 0 below, 1 with no estimate in the report.',
     );
+  });
+
+  it('counts a company release apart from the reports', () => {
+    const rows = [
+      row('ZZA', { eps: eps('above', 'above') }),
+      row('ZZB', { eps: eps('below', null), release: true }),
+    ];
+    const season = {
+      quarters: [{ value: '2025-Q2', label: 'Q2 2025' }],
+      quarter: '2025-Q2',
+      rows,
+      not_read: 0,
+      restricted: [],
+    };
+    expect(headline(season, rows, false)).toBe(
+      'Q2 2025 results: 1 company with a report, 1 with a company release only',
+    );
+    expect(epsLine(rows)).toContain('Against our estimate: 1 above, 0 below.');
+    expect(asCsv(rows)).toContain('"Company release"');
   });
 
   it('puts a guidance cut before the largest miss, and a miss before two figures', () => {

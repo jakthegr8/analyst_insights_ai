@@ -490,6 +490,36 @@
         }
       ]
     },
+    "release": {
+      "description": "One row of facts/releases.jsonl: a results release that a company filed with the SEC, and what it states on the quarter, with the checks of report_results. It is no report: no catalogue row, no passage and no index entry. It holds no estimate and no consensus. Rules: docs/specs/18-releases.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "version", "published_at", "title", "url", "company_key", "company_name", "ticker", "named_company_keys", "prompt_version"],
+      "properties": {
+        "document_id": { "type": "string", "pattern": "^SEC-[0-9]{10}-[0-9]{2}-[0-9]{6}$", "description": "`SEC-` and the number of the filing." },
+        "version": { "const": 1 },
+        "published_at": { "$ref": "input.schema.json#/$defs/date_time", "description": "When the SEC accepted the filing." },
+        "title": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "pattern": "^https://www\\.sec\\.gov/Archives/edgar/data/[^\\s]+$" },
+        "company_key": { "type": ["string", "null"], "description": "Null for a company that only the reports name." },
+        "company_name": { "type": "string", "minLength": 1 },
+        "ticker": { "type": ["string", "null"] },
+        "named_company_keys": { "type": "array", "items": { "type": "string" }, "description": "The companies that the text names, for the restricted screen." },
+        "prompt_version": { "$ref": "#/$defs/report_results/properties/prompt_version" },
+        "quarter": { "$ref": "#/$defs/report_results/properties/quarter" },
+        "fiscal_year": { "$ref": "#/$defs/report_results/properties/fiscal_year" },
+        "currency": { "$ref": "#/$defs/report_results/properties/currency" },
+        "measures": { "$ref": "#/$defs/report_results/properties/measures" },
+        "reasons": { "$ref": "#/$defs/report_results/properties/reasons" },
+        "one_offs": { "$ref": "#/$defs/report_results/properties/one_offs" },
+        "segments": { "$ref": "#/$defs/report_results/properties/segments" },
+        "guidance": { "$ref": "#/$defs/report_results/properties/guidance" },
+        "estimate_changes": { "$ref": "#/$defs/report_results/properties/estimate_changes" },
+        "watch": { "$ref": "#/$defs/report_results/properties/watch" },
+        "general_risks": { "$ref": "#/$defs/report_results/properties/general_risks" }
+      },
+      "examples": [{ "document_id": "SEC-0000000000-25-000001", "version": 1, "published_at": "2025-07-30T20:05:00Z", "title": "Sample Rail Co.: results release", "url": "https://www.sec.gov/Archives/edgar/data/1/000000000025000001/release.htm", "company_key": "ZZRL:XZZA", "company_name": "Sample Rail Co.", "ticker": "ZZRL", "named_company_keys": ["ZZRL:XZZA"], "prompt_version": "2", "quarter": 2, "fiscal_year": 2025, "currency": "USD", "measures": [{ "name": "EPS", "kind": "eps", "unit": "per_share", "page": 1, "actual": 0.64, "year_ago": 0.55 }] }]
+    },
     "review_item": {
       "description": "One file per item: facts/review/<review_id>.json, written once with `overwrite=False`. Something a person must look at. The loader and the answer checks both write items, so there is no shared file to append to. In the first release an engineer reads the folder; no screen shows it.",
       "type": "object",
@@ -557,7 +587,7 @@
       "examples": [{ "document_id": "RPT000123", "file_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "outcome": "unchanged", "version": 1, "duplicate_of": null, "passage_count": null, "error": null }]
     },
     "fetch_job": {
-      "description": "One file per run of the SharePoint fetch tool: records/fetches/<fetch_job_id>.json. Written once, at the end of the run. Rules: docs/specs/12-sharepoint-intake.md.",
+      "description": "One file per run of a fetch tool: records/fetches/<fetch_job_id>.json. Written once, at the end of the run. Rules: docs/specs/12-sharepoint-intake.md for SharePoint, docs/specs/18-releases.md for the releases of companies, whose `name` is the identifier of the filing.",
       "type": "object",
       "additionalProperties": false,
       "required": ["fetch_job_id", "started_at", "ended_at", "folder", "error", "counts", "files"],
@@ -565,7 +595,7 @@
         "fetch_job_id": { "type": "string", "pattern": "^fetch_[0-9]{8}_[0-9]{2,4}$" },
         "started_at": { "$ref": "input.schema.json#/$defs/date_time" },
         "ended_at": { "$ref": "input.schema.json#/$defs/date_time" },
-        "folder": { "description": "The folder path of the setting. Never the address of the site.", "type": "string" },
+        "folder": { "description": "The folder path of the setting, or `SEC` for the releases. Never the address of the site.", "type": "string" },
         "error": { "description": "source_unavailable: the folder could not be read and no file was listed. already_running: another run of the loader or of the fetch tool was open, and this run did nothing.", "enum": ["source_unavailable", "already_running", null] },
         "counts": { "description": "Number of files per outcome.", "type": "object" },
         "files": {
@@ -578,7 +608,7 @@
             "properties": {
               "name": { "description": "The file name in the folder.", "type": "string" },
               "outcome": { "enum": ["copied", "unchanged", "skipped", "failed"] },
-              "reason": { "description": "Set for skipped and failed.", "enum": [null, "not_a_report_file", "invalid_name", "malware_flagged", "too_large", "duplicate_name", "download_failed", "size_mismatch", "store_failed", "invalid_publishing_record"] },
+              "reason": { "description": "Set for skipped and failed.", "enum": [null, "not_a_report_file", "invalid_name", "malware_flagged", "too_large", "duplicate_name", "download_failed", "size_mismatch", "store_failed", "invalid_publishing_record", "read_failed"] },
               "size": { "description": "The size that SharePoint gives, in bytes.", "type": ["integer", "null"], "minimum": 0 }
             }
           }
