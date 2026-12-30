@@ -31,8 +31,8 @@ BANK = {**RAIL, "cik": 33, "company_key": "ZZBK:XZZA", "company_name": "Sample B
 BANK["ticker"] = "ZZBK"
 RELEASE = """<html><body><p>Sample Rail Co. reports second quarter 2025 results</p>
 <table><tr><td></td><td colspan="2">Q2 2025</td><td colspan="2">Q2 2024</td></tr>
-<tr><td>Adjusted EPS</td><td>$</td><td>0.64</td><td>$</td><td>0.55</td></tr></table>
-</body></html>"""
+<tr><td>Adjusted EPS</td><td>$</td><td>0.64</td><td>$</td><td>0.55</td></tr>
+ROWS</table></body></html>""".replace("ROWS", "<tr><td>Another line</td><td>1</td></tr>" * 200)
 STATEMENTS = "<p>Condensed consolidated financial statements for the second quarter 2025</p>"
 SAID = {
     "quarter": 2,
@@ -74,9 +74,11 @@ class Sec:
             body = json.dumps({"filings": {"recent": recent, "files": []}})
         elif url.endswith("-index.htm"):
             body = (
-                "<table><tr><th>Seq</th><th>Document</th><th>Type</th></tr>"
-                "<tr><td>1</td><td>cover.htm</td><td>8-K</td></tr>"
-                "<tr><td>2</td><td>release.htm</td><td>EX-99.1</td></tr></table>"
+                "<table><tr><th>Seq</th><th>Description</th><th>Document</th><th>Type</th>"
+                "<th>Size</th></tr>"
+                "<tr><td>1</td><td>8-K</td><td>cover.htm iXBRL</td><td>8-K</td><td>50387</td></tr>"
+                "<tr><td>2</td><td>EX-99.1</td><td>release.htm</td><td>EX-99.1</td>"
+                "<td>1002840</td></tr></table>"
             )
         else:
             body = self.page
@@ -204,5 +206,6 @@ def test_two_companies_with_nearly_one_name(sec: Sec, tmp_path: Path) -> None:
 
 def test_no_contact(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.delenv("SEC_CONTACT", raising=False)
+    monkeypatch.setattr(fetch, "configure", lambda: None)  # else later tests log to a closed stream
     assert fetch.main(["--match", "x"]) == 2
     assert "SEC_CONTACT" in capsys.readouterr().err

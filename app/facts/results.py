@@ -4,6 +4,7 @@ The loader stored what the reports state (`app/loading/results.py`). Code calcul
 difference here. Rules: docs/specs/17-results.md.
 """
 
+import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import timedelta
@@ -50,6 +51,9 @@ from app.models.loading import (
 from app.policy.snapshot import Snapshot, current_lists
 
 _SEASON = timedelta(days=90)  # the reports that decide which quarter opens first
+_COST = re.compile(
+    r"(?i)\b(?:costs?|aisc|expenses?|expenditures?|capex|capital (?:spend|invest)|tax)"
+)
 _POINTS = 5  # the quarters of a chart
 
 # What states the results. A release is both: the filing, and what it states.
@@ -154,12 +158,17 @@ def _conflict(one: ResultMeasure) -> tuple[str, str] | None:
     if calculated is None:
         return None
     stated = _exact(one.stated_growth)
-    half = Decimal("0.5").scaleb(-_places([one.actual, one.year_ago]))
+    # An EPS of 0.9 beside 0.85 is 0.90. An amount of $0.7 billion beside $1.24 billion is rounded.
+    pair = [one.actual, one.year_ago]
+    alike = one.unit == "per_share"
+    half_now, half_base = (
+        Decimal("0.5").scaleb(-_places(pair if alike else [value])) for value in pair
+    )
     now, base = _exact(one.actual), _exact(one.year_ago)
-    if base <= half:
+    if base <= half_base:
         return None
-    low = ((now - half) / (base + half) - 1) * 100
-    high = ((now + half) / (base - half) - 1) * 100
+    low = ((now - half_now) / (base + half_base) - 1) * 100
+    high = ((now + half_now) / (base - half_base) - 1) * 100
     slack = Decimal("0.5").scaleb(-_places([one.stated_growth]))
     if low - slack <= stated <= high + slack:
         return None
@@ -232,7 +241,11 @@ def _guided(one: ResultGuidance) -> ResultChangeKind | None:
 def _guidance_of(
     found: _Results,
 ) -> Literal["raised", "lowered", "mixed", "held", "given"] | None:
-    kinds = {_guided(one) for one in found.guidance}
+    # Lower costs are no cut of guidance, and higher costs are no raise.
+    kinds = {
+        "given" if _COST.search(one.name) and _guided(one) != "held" else _guided(one)
+        for one in found.guidance
+    }
     if {"raised", "lowered"} <= kinds:
         return "mixed"
     if "raised" in kinds:

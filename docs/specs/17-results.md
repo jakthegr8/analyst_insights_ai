@@ -146,7 +146,8 @@ the reply names the restricted tickers of the user's list and nothing else of th
 The screen `#/results` SHALL open on the quarter that most of the reports of the newest 90 days
 are on. It shows a headline, the counts, up to four things to read first, the shared reasons, the
 filters with a count each, and one row for each company. Fixed rules in code choose what to read
-first: guidance that was cut, the largest EPS miss, and a report that disagrees with itself.
+first: guidance that was cut, the largest EPS miss, and a report that disagrees with itself. A lower
+range for a cost is no cut of guidance, and a higher one is no raise.
 
 A button SHALL save the rows that are shown as a CSV file, which Excel opens. A text that starts
 with `=`, `+`, `-` or `@` and is no number gets an apostrophe before it, so Excel runs no formula.

@@ -198,7 +198,9 @@ async def _company(
         )
         text = "\n".join(page_texts(read_page(page)).values())
         try:
-            held[name] = await releases.read_release(filing, page, list(strong_keys(text)))
+            held[name] = await releases.read_release(
+                filing, page, list(dict.fromkeys(strong_keys(text)))
+            )
         except PortError:  # the next run reads it
             add(name, "failed", "read_failed", size)
             continue

@@ -37,6 +37,8 @@ _GLUED = "|".join(rf"(?<={code})" for code in _CODES)
 _NUMBER = re.compile(rf"(?:(?<![\w.])|(?<=[$€£¥])|{_GLUED})(?:\d[\d,]*(?:\.\d+)?|\.\d+)")
 _SIGN = rf"(?:[A-Z]{{0,3}}\$|[€£¥]|{'|'.join(_CODES)})?"
 _MINUS = re.compile(rf"(?:^|[^\w%)])[-−–]\s?{_SIGN}\s?$")
+# `310 - 345` and `$640 million - $680 million`: a range, and no negative number.
+_RANGE = re.compile(rf"\d\s?(?:%|[mb]illion|[MB])?\s[-−–]\s{_SIGN}\s?$")
 _BRACKET = re.compile(rf"\(\s?{_SIGN}\s?$")
 _CLOSED = re.compile(r"\s?[%\w]{0,2}\s?\)")
 _FALL = re.compile(r"(?i)\b(?:loss|negative|deficit|outflow|fell|fall|down|declin|decreas|lower)")
@@ -68,6 +70,22 @@ _CALL = re.compile(r"(?i)\b(?:conference call|webcast|earnings call|dial-?in|rep
 _BULLET = re.compile(r"\s*[•■▪●◦\-–—*]")
 _FOOTNOTE = re.compile(r"\(\w{1,2}\)")
 _UNITS = {"eps": "per_share", "revenue": "amount"}
+_PERIOD = re.compile(r"(?i)\b(?:months|weeks|quarter|year)\b")
+_LONGER = re.compile(
+    r"(?i)\b(?:six|nine|twelve|6|9|12) months|\b(?:26|39|52|53) weeks|\byear[\s-]to[\s-]date|"
+    r"\b(?:fiscal )?years? ended"
+)
+# What a release must say when it does not print the range before.
+_CHANGES = {
+    "raised": re.compile(r"(?i)\brais|\bincreas|\bhigher"),
+    "lowered": re.compile(r"(?i)\blower|\breduc|\bdecreas|\bcut"),
+    "held": re.compile(
+        r"(?i)\breaffirm|\breiterat|\bmaintain|\bunchanged|\bon track|\bremains?\b|\bcontinues? to"
+    ),
+}
+_NOT_NEW = re.compile(r"(?i)\bnow expect|\bupdat|\brevis|\bprevious|\brais|\blower")
+_BEFORE = re.compile(r"(?i)\bsequential|\b(?:previous|prior|preceding) quarter")
+_COLUMN_OF_GUIDANCE = re.compile(r"(?i)\s*(?:current|new|updated|revised|prior|previous)\s*:?\s*$")
 _ORDINALS = ("first", "second", "third", "fourth")
 
 
@@ -107,6 +125,40 @@ class Page:
 
         printed = any(number in map(abs, _values(line)) for line in others)
         return printed and (named(others) or not named(self.years))
+
+    def only_longer(self, actual: float) -> bool:
+        """Whether the page prints the figure only in columns of more than a quarter, such as
+        `Nine Months Ended`."""
+        number, columns, longer = abs(Decimal(str(actual))), list[str](), False
+        for line in self.text.split("\n"):
+            cells = line.split("|")
+            if len(cells) == 1:
+                columns = []
+            elif any(map(_PERIOD.search, cells[1:])):
+                columns = cells
+            for at, cell in enumerate(cells):
+                if number in map(abs, _values(cell)):
+                    if at >= len(columns) or not _LONGER.search(columns[at]):
+                        return False
+                    longer = True
+        return longer
+
+    def names_row(self, name: str, actual: float) -> bool:
+        """Whether the figure is in a row or a paragraph with this name, or in a table
+        under a line with it. The names over the columns do not count: a heading over several
+        columns can be one off."""
+        number, wanted, above = abs(Decimal(str(actual))), _words(name), ""
+        for line in self.text.split("\n"):
+            label, *cells = line.split("|")
+            if not cells and wanted in _words(line) and number in map(abs, _values(line)):
+                return True
+            if not any(cell.strip() for cell in cells):
+                above = label
+            elif any(number in map(abs, _values(cell)) for cell in cells) and (
+                wanted in _words(label) or wanted in _words(above)
+            ):
+                return True
+        return False
 
     def guides_to(self, values: Sequence[float]) -> bool:
         """Whether one paragraph prints the values and speaks of guidance. The forecast table of
@@ -192,13 +244,17 @@ def _under_guidance(lines: Sequence[str]) -> Iterator[tuple[str, str]]:
         if "|" in line:
             cells = line.split("|")
             columns = columns or cells
-            if any(map(_GUIDES.search, columns)):
+            if _GUIDES.search(columns[0]):  # `2026 Guidance - Summary | Current`
+                yield columns[0], line
+            elif any(map(_GUIDES.search, columns)):
                 pairs = zip(columns, cells, strict=False)
                 yield from (pair for pair in pairs if _GUIDES.search(pair[0]))
             elif heading:
                 yield heading, line
             continue
         columns = []
+        if _COLUMN_OF_GUIDANCE.match(line):
+            continue
         plain = _YEAR.sub("", _FOOTNOTE.sub("", line))
         if (
             len(line.split()) <= 12
@@ -216,9 +272,10 @@ def _values(text: str) -> Iterator[Decimal]:
     """The numbers of a text, with their signs."""
     for found in _NUMBER.finditer(text):
         value = Decimal(found[0].replace(",", ""))
-        before = text[max(0, found.start() - 8) : found.start()]
+        before = text[max(0, found.start() - 16) : found.start()]
         bracket = _BRACKET.search(before) and _CLOSED.match(text, found.end())
-        yield -value if bracket or _MINUS.search(before) else value
+        minus = _MINUS.search(before) and not _RANGE.search(before)
+        yield -value if bracket or minus else value
 
 
 def _near(one: Decimal, actual: float) -> bool:
@@ -302,7 +359,7 @@ async def checked(
         said = _of_company(said, pages)
     measures = _measures(said.measures, pages, (year, quarter))
     if released:
-        measures = _headline_eps(measures)
+        measures = _headline_eps([_of_year(one, pages, (year, quarter)) for one in measures])
 
     later = [divmod(year * 4 + quarter - 1 + ahead, 4) for ahead in (1, 2)]
 
@@ -330,7 +387,7 @@ async def checked(
                 else one.model_copy(update={"eps_effect": None})
                 for one in (await _supported(of_now(said.one_offs), pages))[:2]
             ],
-            "segments": _segments(said.segments, pages),
+            "segments": _segments(said.segments, pages, released),
             "guidance": [
                 kept for one in said.guidance if (kept := _guidance(one, pages, released))
             ][:4],
@@ -357,7 +414,9 @@ def _of_company(said: StatedResults, pages: dict[int, Page]) -> StatedResults:
     return said.model_copy(
         update={
             "measures": [
-                _printed_form(one, pages).model_copy(update=none) for one in said.measures
+                one.model_copy(update=none)
+                for one in (_printed_form(each, pages) for each in said.measures)
+                if not ((page := pages.get(one.page)) and page.only_longer(one.actual))
             ],
             "reasons": [one.model_copy(update={"view": "management"}) for one in said.reasons],
             "guidance": [_guided_form(one, pages) for one in said.guidance],
@@ -365,6 +424,21 @@ def _of_company(said: StatedResults, pages: dict[int, Page]) -> StatedResults:
             "watch": [one for one in said.watch if not _CALL.search(f"{one.text} {one.quote}")],
         }
     )
+
+
+def _of_year(one: ResultMeasure, pages: dict[int, Page], now: tuple[int, int]) -> ResultMeasure:
+    """Without a growth that the release states against the quarter before."""
+    if one.stated_growth is None or one.year_ago is not None:
+        return one
+    year, quarter = divmod(now[0] * 4 + now[1] - 2, 4)
+    both = {abs(Decimal(str(value))) for value in (one.actual, one.stated_growth)}
+    against = any(
+        both <= set(map(abs, _values(line)))
+        and (_BEFORE.search(line) or _names_quarter(line, quarter + 1, year))
+        for page in pages.values()
+        for line in page.text.split("\n")
+    )
+    return one.model_copy(update={"stated_growth": None}) if against else one
 
 
 def _headline_eps(kept: Sequence[ResultMeasure]) -> list[ResultMeasure]:
@@ -389,6 +463,15 @@ def _headline_eps(kept: Sequence[ResultMeasure]) -> list[ResultMeasure]:
 
 def _guided_form(one: ResultGuidance, pages: dict[int, Page]) -> ResultGuidance:
     """The guidance on a page that gives it as guidance: the named one, or else another one."""
+    if re.fullmatch(r"(?i)koz|thousands? (?:of )?ounces", one.unit_label or ""):
+        # The page prints `210,000 to 225,000 ounces`.
+        for number, page in pages.items():
+            low, high = (_thousandfold(value, page) for value in (one.low, one.high))
+            if low is not None and high is not None and page.guides_to((low, high)):
+                before = {"previous_low": None, "previous_high": None}
+                scaled = {"low": low, "high": high, "unit_label": "ounces", "page": number}
+                one = one.model_copy(update=before | scaled)
+                break
     values = one.low, one.high
     at = next(
         (
@@ -403,14 +486,18 @@ def _guided_form(one: ResultGuidance, pages: dict[int, Page]) -> ResultGuidance:
 
 def _printed_form(one: ResultMeasure, pages: dict[int, Page]) -> ResultMeasure:
     """The measure on a page that prints it: the page that the model names, or else another one,
-    or else the same amount in the next smaller scale."""
+    or else the same amount in another scale."""
     if one.kind == "eps" and one.unit == "amount" and not one.unit_label:
         # `Net loss was $4.7 million, or $0.04 per share`
         one = one.model_copy(update={"unit": "per_share", "name": f"{one.name} per share"})
     named = pages.get(one.page)
     places = sorted(pages.items(), key=lambda place: place[1] is not named)
     for number, page in places:
-        if page.prints(one.actual) and page.of_quarter(one.name, one.actual):
+        if (
+            page.prints(one.actual)
+            and page.of_quarter(one.name, one.actual)
+            and not page.only_longer(one.actual)
+        ):
             return one.model_copy(update={"page": number})
     smaller = next(
         (
@@ -422,9 +509,26 @@ def _printed_form(one: ResultMeasure, pages: dict[int, Page]) -> ResultMeasure:
     )
     if one.unit != "amount" or smaller is None:
         return one
+    if _SCALES[0][0].search(one.unit_label or ""):
+        # The page says `$3.25 billion`, and the model 3,250 million.
+        billions = float(Decimal(str(one.actual)) / 1000)
+        for number, page in places:
+            if (
+                re.search(rf"(?<![\d.,]){re.escape(str(billions))}\s?(?:billion|B\b)", page.text)
+                and page.of_quarter(one.name, billions)
+                and not page.only_longer(billions)
+            ):
+                label = _SCALES[0][0].sub("B", one.unit_label or "")
+                before = None if one.year_ago is None else one.year_ago / 1000
+                figures = {"actual": billions, "year_ago": before, "unit_label": label}
+                return one.model_copy(update={"page": number} | figures)
     for number, page in places:
         actual = _thousandfold(one.actual, page)
-        if actual is not None and page.of_quarter(one.name, actual):
+        if (
+            actual is not None
+            and page.of_quarter(one.name, actual)
+            and not page.only_longer(actual)
+        ):
             before = None if one.year_ago is None else _thousandfold(one.year_ago, page)
             return one.model_copy(
                 update={
@@ -556,7 +660,9 @@ def _measures(
     return kept[:6]
 
 
-def _segments(said: ResultSegments | None, pages: dict[int, Page]) -> ResultSegments | None:
+def _segments(
+    said: ResultSegments | None, pages: dict[int, Page], released: bool = False
+) -> ResultSegments | None:
     page = pages.get(said.page) if said else None
     if said is None or page is None:
         return None
@@ -565,7 +671,9 @@ def _segments(said: ResultSegments | None, pages: dict[int, Page]) -> ResultSegm
         if one.year_ago is None or page.prints(one.year_ago)
         else one.model_copy(update={"year_ago": None})
         for one in said.rows
-        if page.prints(one.actual) and _words(one.name) in page.words
+        if page.prints(one.actual)
+        and _words(one.name) in page.words
+        and (not released or page.names_row(one.name, one.actual))
     ]
     return said.model_copy(update={"rows": rows[:8]}) if len(rows) > 1 else None
 
@@ -588,6 +696,21 @@ def _guidance(
     elif said.previous_low == said.previous_high and said.low < said.high:
         # `5% to 7% (vs. 6% in 2024)`: the actual figure of last year, no range.
         update |= {"previous_low": None, "previous_high": None, "change": None}
+    words = _CHANGES.get(said.change or "") if released and None in before else None
+    if words and not any(
+        _GUIDES.search(line) and words.search(line) for line in page.text.split("\n")
+    ):
+        update |= {"change": None}
+    wanted = {abs(Decimal(str(value))) for value in values}
+    if (
+        released
+        and said.change == "new"
+        and any(
+            _NOT_NEW.search(line) and wanted <= set(map(abs, _values(line)))
+            for line in page.text.split("\n")
+        )
+    ):
+        update |= {"change": None}
     estimate = said.our_estimate
     if estimate is None or not _printed([estimate], pages.get(said.estimate_page or 0)):
         update |= {"our_estimate": None, "estimate_page": None}

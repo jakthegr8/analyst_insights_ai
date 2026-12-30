@@ -16,6 +16,7 @@ from app.ports import ports
 from contracts.ports import ParsedDocument
 
 _RELEASES = LOADER_FILES["releases"]
+_LEAST_NUMBERS = 200  # a notice of the day had up to 85, the shortest of 20 releases 416
 _START = 3000  # the characters that tell what a document is
 _QUARTER = re.compile(r"(?i)\b(?:Q[1-4]|[1-4]Q|(?:first|second|third|fourth)[\s-]quarter|quarter)")
 _REPORTS = re.compile(r"(?i)\b(?:results|earnings|net income|net loss|reports|reported)\b")
@@ -27,10 +28,13 @@ _OTHER = re.compile(
 
 def is_release(parsed: ParsedDocument) -> bool:
     """Whether a document opens as a company that reports a quarter, and not as the statements,
-    the discussion or the tables that companies file with such a release."""
-    start = "\n".join(results.page_texts(parsed).values())[:_START]
+    the discussion or the tables that companies file with such a release. A notice of the day of
+    the results has no statements: `We will report the third quarter on October 29`."""
+    text = "\n".join(results.page_texts(parsed).values())
+    if len(re.findall(r"\d[\d.,]*", text)) < _LEAST_NUMBERS:
+        return False
     seen = ""
-    for line in start.split("\n"):
+    for line in text[:_START].split("\n"):
         if _OTHER.search(line):
             return False
         seen += f"{line}\n"

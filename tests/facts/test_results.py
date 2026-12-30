@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
-from app.facts.results import _conflict, _figure
-from app.models.loading import ResultMeasure
+from app.facts.results import _conflict, _figure, _guidance_of
+from app.models.loading import ReportResults, ResultMeasure
 from tests.contract.schemas import check_api
 from tests.facts.catalogue import (
     BANK,
@@ -200,6 +200,23 @@ def test_a_report_that_disagrees_with_itself(
         stated_growth=stated,
     )
     assert (_conflict(one) is not None) is disagrees
+
+
+def test_an_amount_that_is_rounded_more_than_that_of_the_year_before() -> None:
+    cash = {"name": "Cash flow", "kind": "other", "unit": "amount", "page": 1, "year_ago": 1.24}
+    for stated, disagrees in ((-42, False), (-30, True)):
+        one = ResultMeasure.model_validate({**cash, "actual": 0.7, "stated_growth": stated})
+        assert (_conflict(one) is not None) is disagrees
+
+
+def test_lower_costs_are_no_cut_of_guidance() -> None:
+    guide = {"period": "2025", "unit": "amount", "page": 1, "low": 1, "high": 2}
+    cost = {**guide, "name": "Net cash unit costs", "change": "lowered"}
+    sales = {**guide, "name": "Net sales", "change": "raised"}
+    said = {"document_id": "RPT000001", "version": 1, "prompt_version": "results@1"}
+    for guidance, shown in (([cost], "given"), ([cost, sales], "raised")):
+        row = ReportResults.model_validate({**said, "guidance": guidance})
+        assert _guidance_of(row) == shown
 
 
 def test_the_values_of_a_row_are_written_alike() -> None:

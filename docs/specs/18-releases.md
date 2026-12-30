@@ -36,7 +36,8 @@ restricted after the list was written.
 `--companies <file>` SHALL read, for each company of the list, its filings since a day: 100 days ago
 when `--since` names none. A filing counts when it is an 8-K with the item 2.02, 7.01 or 8.01, or a
 6-K. Its release is the first press exhibit (`EX-99`) that opens as a report on a quarter. The
-financial statements, the discussion of the management and the tables of figures are no release.
+financial statements, the discussion of the management and the tables of figures are no release, and
+neither is the short notice of the day on which results will come.
 
 Each release is read once with one version of the prompt. `--dry-run` counts the releases and calls
 no model. The tool SHALL send only `GET` requests, to the two hosts of the SEC, about 5 a second, with
@@ -63,7 +64,7 @@ the repository, in a job file or in the log. The run follows the rule of one run
 
 The checks of [17-results.md](17-results.md) hold for a release. The tool reads the page as text and
 tables: the cells `$`, `1,204` and `)` are one figure, and each column gets the whole of its heading.
-Code SHALL then hold these rules, because a test on ten releases showed the faults that they stop:
+Code SHALL then hold these rules, because tests on 24 releases showed the faults that they stop:
 
 | Rule | The fault that it stops |
 |---|---|
@@ -71,9 +72,14 @@ Code SHALL then hold these rules, because a test on ten releases showed the faul
 | Earlier quarters come only from columns that name them | The figure of nine months stood for the second quarter |
 | Each reason is the view of the company | A reason was marked as the view of the authors |
 | A figure can stand on another page than the model names | A right figure was lost |
-| An amount in millions can stand on the page in thousands. The figure is then kept as printed | The same |
+| An amount in millions can stand on the page in thousands or in billions. The figure is then kept as printed | The same |
 | Guidance can stand under a heading, or in a column, that names it. A column of another year does not count | The guidance of half of the companies was lost |
 | The EPS of the quarter is the adjusted one, unless only another one has a value of the year before | One release gave three |
+| A figure that stands only in a column of six, nine or twelve months is dropped | The cash flow of nine months stood for the quarter |
+| A segment counts only in a row, a paragraph or a table with its name, not under the name of a column | Each mine had the revenue of its neighbour |
+| "Raised", "lowered" and "held" need the range before, or a line on guidance that says so | Guidance that a company had updated was marked as held |
+| "New" is dropped when the line says "now expects" or "updated" | The same |
+| A growth against the quarter before is dropped | It stood beside the year before |
 | A conference call is nothing to watch | It filled the list |
 
 `shortcut: the check proves that a figure is on the page, not that it is the figure that the model
@@ -88,6 +94,26 @@ calls it. Compare a sample of releases with their pages after each change of the
 
 - **WHEN** a range stands in a list under the heading "Full-Year 2025 Outlook"
 - **THEN** it is kept, and a range under the next heading is not
+
+#### Scenario: A figure of nine months
+
+- **WHEN** the page prints a figure only under "Nine Months Ended"
+- **THEN** the row does not hold it as a figure of the quarter
+
+#### Scenario: The segments of a release
+
+- **WHEN** a segment is named only over a column
+- **THEN** it is dropped, and the segments that name their row are kept
+
+#### Scenario: A change of guidance that the release does not state
+
+- **WHEN** the model marks guidance as held, and no line on guidance says so
+- **THEN** the range is kept with no mark
+
+#### Scenario: A growth against the quarter before
+
+- **WHEN** the release compares a figure with the quarter before only
+- **THEN** the figure is kept without the growth
 
 #### Scenario: Guidance of two years in one table
 

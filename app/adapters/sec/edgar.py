@@ -27,6 +27,7 @@ _BUSY = (429, 503)
 _BUSY_S = 10
 _MAX_BYTES = 20 * 1024 * 1024
 _FILE = re.compile(r"[A-Za-z0-9_\-][A-Za-z0-9_.\-]{0,150}\.html?")
+_PRESS = re.compile(r"(?i)(?<!\S)EX-99(?:\.\w+)?(?!\S)")
 _ACCESSION = r"^[0-9]{10}-[0-9]{2}-[0-9]{6}$"
 # 2.02 is the results of a quarter. Some companies file their release under 7.01 or 8.01.
 _ITEMS = {"2.02", "7.01", "8.01"}
@@ -130,9 +131,9 @@ class Edgar:
         found = []
         for element in read_page(page.decode(errors="replace")).elements:
             for cells in element.rows or ():
-                if any(re.fullmatch(r"(?i)EX-99(?:\.\w+)?", cell.strip()) for cell in cells):
-                    names = (name for cell in cells if (name := _FILE.search(cell)))
-                    found += [f"{filing.folder}{name[0]}" for name in list(names)[:1]]
+                row = " ".join(cells)
+                if _PRESS.search(row) and (name := _FILE.search(row)):
+                    found.append(f"{filing.folder}{name[0]}")
         return found
 
     async def text(self, url: str) -> str:
