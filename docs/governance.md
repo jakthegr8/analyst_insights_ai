@@ -294,7 +294,9 @@ Entitlement list (D2, changed on 23 December 2026). The rules are in [architectu
 Draft safeguards:
 
 - A banner on every draft citation.
-- A draft or a note is never a number source.
+- A draft or a note is never a number source for an answer on reports. An answer to the owner of a
+  private note may give a number of that note, with the label "My note"
+  ([specs/19-notes-and-drafts.md](specs/19-notes-and-drafts.md)).
 - 10% of answers that cite drafts are reviewed (starting value).
 
 **Known tension.** The compliance research for this design recommends a corpus of published research only. Decision D3 includes drafts and notes. The switch and the safeguards are the control. This is risk R3, owned by compliance.

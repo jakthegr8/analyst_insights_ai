@@ -51,10 +51,11 @@ Rules for the team:
 | D-15 | Tunable values are in `app/settings.py` with the starting values of section 6. No other module holds a threshold | Values are set again per adapter without a code change |
 | D-16 | Code reads the time only through `app/clock.py` `now()`, which gives UTC. A test fails the build if another module of `app/` reads the system clock | Restriction periods, session ends, locks, rate limits and the 12-month window can then be tested without waiting |
 | D-17 | A company is found in a text by one function, `find_companies`, with the matching rule of [specs/06-answering.md](specs/06-answering.md). The loader, the question checks and the sentence checks all call it | One rule decides what "names a company" means, at load and at answer time |
-| D-18 | Report files reach `raw/reports/` by hand or by one copy tool that reads one SharePoint folder with read-only access ([specs/12-sharepoint-intake.md](specs/12-sharepoint-intake.md)). The loader reads only the file store. No user uploads a file. The tool is in `app/adapters/sharepoint/` and is built with the Azure adapters, not in the common core | The loader, its duplicate rules and its tests do not change. D-03 holds: only an adapter talks to SharePoint |
+| D-18 | Report files reach `raw/reports/` by hand or by one copy tool that reads one SharePoint folder with read-only access ([specs/12-sharepoint-intake.md](specs/12-sharepoint-intake.md)). The loader reads only the file store. No user uploads a report. A private note of D-22 is no report. The tool is in `app/adapters/sharepoint/` and is built with the Azure adapters, not in the common core | The loader, its duplicate rules and its tests do not change. D-03 holds: only an adapter talks to SharePoint |
 | D-19 | The users are staff in three groups: research analysts; editorial and compliance; sales, marketing and trading. The role of an account decides which reports its user may read. `facts/entitlements.jsonl` holds, for each role, the research areas and, optionally, the report types. A role with no row reads nothing ([specs/13-users-and-entitlements.md](specs/13-users-and-entitlements.md)) | Product owner, 23 December 2026. D1 and D2 of [../intent.md](../intent.md), sections 4a and 5, say the same. Access is two clauses on the query and one function for everything else, with no new service |
 | D-20 | A report has one research area: equity, economics or FICC. Economics and FICC reports use the same loader, index and answer paths. They have no first-page box and no coverage facts ([specs/14-economics-and-ficc.md](specs/14-economics-and-ficc.md)) | Product owner, 23 December 2026 |
 | D-21 | A results release that a company filed with the SEC is a second source, on the results screens only ([specs/18-releases.md](specs/18-releases.md)). It is marked as the company's own. A report on the same quarter comes first. No answer, search or rating uses a release | Product owner, 30 December 2026. Ratings, estimates and price targets still come from the reports only |
+| D-22 | An analyst can keep private notes, ask questions on them, and build a NAV model and a Word draft from them ([specs/19-notes-and-drafts.md](specs/19-notes-and-drafts.md)). Only the owner reaches them. They lie in an area and an index of their own, and can be erased. No answer on reports reads a note. Specified and not built | Product owner, 31 December 2026. Invented notes only until compliance approves real ones |
 
 ## 3. Repository layout
 
@@ -482,8 +483,9 @@ as 0.
 - The Azure adapters and the local adapters of parser, search and models.
 - An admin application. An engineer replaces a list file; the account tool manages accounts.
 - A database and a ledger. Section 2, D-04 and D-07, name the seams.
-- The history of the estimates, drafts, notes, external content, transcripts and every collection
-  other than `published`.
+- The history of the estimates, drafts of the firm, external content, transcripts and every
+  collection other than `published`. Private notes are specified in
+  [specs/19-notes-and-drafts.md](specs/19-notes-and-drafts.md) and not built.
 - Export of an answer. No screen has it. Copy is recorded.
 - A synonym map for the search. It is set per search adapter.
 - Per-user learning for suggestions. Only counts per kind and template are kept.

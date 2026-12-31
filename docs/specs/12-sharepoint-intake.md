@@ -9,7 +9,8 @@ part of the web application: it is built with the Azure adapters. It runs before
 [04-loading.md](04-loading.md), which stays as it is. The tool writes through `FileStore`, so it
 fills the local folder on a laptop and Blob Storage in Azure in the same way.
 
-No user uploads a file, and no screen takes a link. An engineer sets the folder once.
+No user uploads a report, and no screen takes a link. An engineer sets the folder once. The private
+notes of [19-notes-and-drafts.md](19-notes-and-drafts.md) are no reports and do not pass this tool.
 
 ## The steps
 
