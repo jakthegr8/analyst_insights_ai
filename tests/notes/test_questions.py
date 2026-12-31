@@ -121,7 +121,7 @@ def test_a_value_of_the_firm_does_not_come_from_a_note(
 
 
 def test_a_sentence_never_mixes_a_note_and_a_report() -> None:
-    note: Any = {"collection": "internal"}
+    note: Any = {"collection": "internal", "answer_text": "Volumes grew."}
     report: Any = {"collection": "published"}
     verdict = checks.Verdict.__new__(checks.Verdict)
     verdict.facts = []

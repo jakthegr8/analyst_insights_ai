@@ -209,6 +209,10 @@ change the choice. A question on one open report has no switch.
 With "My notes" or "Both", only the greetings that code knows get the reply to small talk. The router
 takes "Summarise the call with management" for small talk, and there it is a question on a note.
 
+A sentence SHALL name a person as the speaker only when the sentence of the note that it rests on, or
+the speaker at the start of its line, names that person. "Met the CFO" does not say who said the
+rest: code then writes "The note says". A view ("The CFO expects") with no such name is removed.
+
 A turn on notes SHALL run a search and the writer. Every check of a sentence of
 [06-answering.md](06-answering.md) holds, with these rules for a passage of a note:
 

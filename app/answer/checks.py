@@ -17,6 +17,7 @@ from app.answer.numbers import (
     with_upsides,
 )
 from app.answer.reader import Passage, is_of_note
+from app.answer.speakers import guessed_holder, named_by_the_note
 from app.answer.state import Answer, Labels, headings, section
 from app.answer.words import phrase, plain
 from app.facts import companies as matching
@@ -196,14 +197,18 @@ _SAYS_NOTE = re.compile(r"\b(?:notes?|handout|transcript|recording)\b", re.IGNOR
 
 
 def _note_fault(text: str, v: Verdict) -> str | None:
-    """The rules for a sentence that cites a note: it cites no report beside it, and it gives no
-    rating, target or estimate as one of the firm. These come from the reports."""
+    """The rules for a sentence that cites a note: it cites no report beside it, it gives no
+    rating, target or estimate as one of the firm (these come from the reports), and it guesses no
+    speaker."""
     of_notes = [is_of_note(passage) for passage in v.passages]
     if not any(of_notes):
         return None
     if not all(of_notes) or v.facts:
         return "note and report"
-    return "value of the firm" if _OF_THE_FIRM.search(text) else None
+    if _OF_THE_FIRM.search(text):
+        return "value of the firm"
+    guessed = guessed_holder(text, [passage["answer_text"] for passage in v.passages])
+    return f"speaker: {guessed}" if guessed else None
 
 
 def _from_note(v: Verdict) -> str:
@@ -406,6 +411,8 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     facts = [card[key] for key in fact_ids if key in card]
     if not _QUOTED.search(text):
         text = as_printed(text, _with_sections(passages), facts)
+    if passages and all(map(is_of_note, passages)):
+        text = named_by_the_note(text, [passage["answer_text"] for passage in passages])
     v = Verdict(
         text=SLOT.sub(
             lambda slot: _slot_value(a, card[slot[1]]) if slot[1] in card else slot[0], text
