@@ -114,6 +114,7 @@ describe('The shell and the session', () => {
       'Reports',
       'Coverage and ratings',
       'Results',
+      'AI agents and API',
     ]);
     expect(page.querySelector('[aria-current="page"]')?.textContent).toContain('Ask');
     expect(part('user')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Analyst A · Sell side');

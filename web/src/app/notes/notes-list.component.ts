@@ -48,6 +48,13 @@ export class NotesListComponent implements OnInit, OnDestroy {
 
   /** Of the address, so that "back" from a note gives the same list. */
   deletedOnly = false;
+  /** The open list of the page. `null`: the notes. */
+  tab: 'models' | 'drafts' | null = null;
+  readonly tabs = [
+    { tab: null, text: 'Notes', count: () => this.list?.total ?? 0 },
+    { tab: 'models', text: 'NAV models', count: () => this.models.length },
+    { tab: 'drafts', text: 'Report drafts', count: () => this.drafts.length },
+  ];
   words = '';
   company: string | null = null;
   kind: NoteSummary['kind'] | null = null;
@@ -77,6 +84,8 @@ export class NotesListComponent implements OnInit, OnDestroy {
       this.route.queryParamMap.subscribe((query) => {
         // An account that only reads has deleted nothing.
         this.deletedOnly = query.get('tab') === 'deleted' && this.session.notes === 'own';
+        const tab = query.get('tab');
+        this.tab = tab === 'models' || tab === 'drafts' ? tab : null;
         this.words = query.get('words') ?? '';
         this.company = query.get('company');
         this.kind = KINDS.find(({ value }) => value === query.get('kind'))?.value ?? null;

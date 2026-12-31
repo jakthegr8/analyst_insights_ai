@@ -26,9 +26,9 @@ describe('The styles of a screen', () => {
     expect(style.appearance).toBe('none');
     expect(style.backgroundImage).toContain('data:image/svg+xml');
     expect(style.backgroundRepeat).toBe('no-repeat');
-    expect(style.backgroundPosition).toBe('calc(100% - 14px) 50%'); // 14 pixels from the right
+    expect(style.backgroundPosition).toBe('calc(100% - 13px) 50%, calc(100% - 38px) 50%'); // 13 pixels from the right, and the line of its cell
     // The text of a choice does not run under the arrow.
-    expect(style.paddingRight).toBe('36px');
+    expect(style.paddingRight).toBe('48px');
     expect(style.borderRadius).toBe('0px');
     fixture.nativeElement.remove();
   });

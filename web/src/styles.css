@@ -1,6 +1,7 @@
 /* The one global style file: the font, the variables of the mockup, and the base rules.
    A screen styles itself in its own component. It uses these variables and adds none here. */
 
+@import '@fontsource/source-sans-3/latin-300.css';
 @import '@fontsource/source-sans-3/latin-400.css';
 @import '@fontsource/source-sans-3/latin-500.css';
 @import '@fontsource/source-sans-3/latin-700.css';
@@ -30,7 +31,7 @@
   --aia-caps-spacing: 1px;
 
   /* Layout */
-  --aia-page-width: 1420px;
+  --aia-page-width: 1284px;
   --aia-page-padding: 32px;
   --aia-radius-button: 4px;
 

@@ -270,3 +270,26 @@ test('No result: a topic that no report covers', async ({ page }) => {
   );
   await expect(page.getByLabel('Topic', { exact: true })).toHaveValue('zebra umbrella');
 });
+
+test('The search of the header searches the topic once, on this screen and from another', async ({
+  page,
+}) => {
+  await open(page, '/coverage');
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/turns')) sent.push('turn');
+  });
+  const field = page.getByTestId('header-search');
+  await field.fill('grain traffic');
+  await field.press('Enter');
+  await expect(page.getByTestId('topic')).toHaveValue('grain traffic');
+  await expect(page.getByTestId('report-hit').first()).toBeVisible();
+  await field.fill('wage talks');
+  await field.press('Enter');
+  await expect(page.getByTestId('topic')).toHaveValue('wage talks');
+  await expect(page.getByTestId('topic-busy')).toHaveCount(0);
+  expect(sent).toHaveLength(2);
+  await page.reload();
+  await expect(page.getByTestId('report-row').first()).toBeVisible();
+  expect(sent).toHaveLength(2);
+});

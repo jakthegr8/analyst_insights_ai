@@ -6,8 +6,10 @@ test('The companies of a quarter, and a company of my names with no report', asy
   await open(page, '/results');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Results');
   await expect(page.getByTestId('headline')).toHaveText('Q2 2025 results: 2 companies with a report');
+  await page.getByRole('button', { name: 'Read first (2)' }).click();
   await expect(page.getByTestId('read-first').first()).toContainText('Sample Zinc Co. Guidance lowered.');
-  await page.getByLabel('Show').selectOption('Guidance raised (1)');
+  expect(await accessibilityFindings(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Guidance raised (1)' }).click();
   await expect(page.getByTestId('results-row')).toHaveCount(1);
   expect(await accessibilityFindings(page)).toEqual([]);
 
@@ -15,7 +17,7 @@ test('The companies of a quarter, and a company of my names with no report', asy
   await page.getByTestId('download').click();
   expect((await saved).suggestedFilename()).toBe('results-2025-Q2.csv');
 
-  await page.getByLabel('Show').selectOption('All companies (2)');
+  await page.getByRole('button', { name: 'All companies (2)' }).click();
   await page.getByTestId('results-mine').selectOption('My names');
   await expect(page.getByTestId('results-row').last()).toContainText('No report yet');
   await expect(page.getByTestId('restricted')).toContainText('ZZPL');

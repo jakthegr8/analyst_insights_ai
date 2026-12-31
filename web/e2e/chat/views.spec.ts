@@ -9,10 +9,10 @@ import { conversationLink, openChat } from './chat';
 /** A test of the choice between the two views. It waits while the classic view is switched off. */
 const withClassic = CLASSIC_VIEW ? test : test.skip;
 
-/** The header of the classic view. The chat view has none. */
+/** The header of every screen but the chat screen. */
 const header = 'aia-shell > header';
 
-test('The classic view is switched off: no switch shows, and an old address opens the chat', async ({
+test('The side bar is only on the chat screen, no switch shows, and an old address opens the chat', async ({
   page,
 }) => {
   test.skip(CLASSIC_VIEW, 'The classic view is on.');
@@ -22,10 +22,14 @@ test('The classic view is switched off: no switch shows, and an old address open
   const question = 'What drives grain carloads at ZZRL?';
   await ask(page, question);
   const address = page.url();
-  for (const route of ['/reports', '/coverage', '/']) {
+  for (const [route, side] of [
+    ['/reports', 0],
+    ['/coverage', 0],
+    ['/', 1],
+  ] as const) {
     await page.goto(`/#${route}`);
-    await expect(page.getByTestId('side-bar')).toBeVisible();
-    await expect(page.locator(header)).toHaveCount(0);
+    await expect(page.getByTestId('side-bar')).toHaveCount(side);
+    await expect(page.locator(header)).toHaveCount(1 - side);
     await expect(page.getByTestId('view-switch')).toHaveCount(0);
   }
   await page.goto(address.replace('#/chat', '#/ask'));

@@ -1,5 +1,5 @@
 <section data-screen="draft">
-  <a class="back" routerLink="/notes" data-testid="back">
+  <a class="back" routerLink="/notes" [queryParams]="{ tab: 'drafts' }" data-testid="back">
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.back" /></svg>
     My notes
   </a>

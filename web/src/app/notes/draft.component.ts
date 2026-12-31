@@ -142,7 +142,7 @@ export class DraftComponent implements OnInit, OnDestroy {
   }
 
   toList(): void {
-    void this.router.navigateByUrl('/notes');
+    void this.router.navigateByUrl('/notes?tab=drafts');
   }
 
   private read({ draft: { sections, model } }: DraftDetail): void {

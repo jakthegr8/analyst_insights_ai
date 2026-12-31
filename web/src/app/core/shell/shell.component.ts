@@ -17,9 +17,8 @@ import { SessionService } from '../session.service';
 import { ViewService } from '../view.service';
 
 /**
- * The shell: the outlet of the screens, and the frame around it. The classic view and the
- * sign-in screen have the header, who is signed in, the navigation and the footer. The chat
- * view has `aia-chat-frame`.
+ * The shell: the outlet of the screens, and the frame around it. The chat screen has
+ * `aia-chat-frame`. Every other screen has the header, who is signed in, the menu and the footer.
  */
 @Component({
   selector: 'aia-shell',
@@ -29,15 +28,17 @@ import { ViewService } from '../view.service';
 })
 export class ShellComponent {
   readonly session = inject(SessionService);
-  private readonly view = inject(ViewService);
+  readonly view = inject(ViewService);
   private readonly router = inject(Router);
 
   readonly links = [
-    { route: '/ask', text: 'Ask' },
     { route: '/reports', text: 'Reports' },
     { route: '/coverage', text: 'Coverage and ratings' },
     { route: '/results', text: 'Results' },
+    { route: '/notes', text: 'My notes' },
   ];
+  /** The topic in the search field of the header. */
+  topic = '';
   /** The switch shows only while there are two views. */
   readonly twoViews = CLASSIC_VIEW;
   readonly sides = { buy: 'Buy side', sell: 'Sell side', none: '' };
@@ -73,18 +74,49 @@ export class ShellComponent {
   }
 
   /**
-   * The frame around the screen. The sign-in screen has the header and the footer in both views.
+   * The frame around the screen: the side bar for the chat screen, the header for the others.
    * `null`: the first screen of the chat view is not open yet, so no frame shows and none flashes.
    */
   get frame(): 'page' | 'chat' | null {
-    if (this.view.view !== 'chat' || this.router.url.startsWith('/sign-in')) return 'page';
-    return this.router.navigated ? 'chat' : null;
+    if (this.view.view !== 'chat') return 'page';
+    if (!this.router.navigated) return this.path === '/sign-in' ? 'page' : null;
+    return this.path === '/chat' ? 'chat' : 'page';
+  }
+
+  private get path(): string {
+    return this.router.url.split('?')[0];
+  }
+
+  /** The screen of the menu that the open address belongs to: the breadcrumb names it. */
+  get section(): { route: string; text: string } | undefined {
+    return this.links.find(({ route }) => this.path === route || this.path.startsWith(route + '/'));
+  }
+
+  /** The open address is that screen itself, and not a report or a company of it. */
+  get onSection(): boolean {
+    return this.path === this.section?.route;
+  }
+
+  /** With the notes off, the server has none and the menu does not name them. */
+  shows(route: string): boolean {
+    return route !== '/notes' || this.session.notes !== 'off';
+  }
+
+  /** The search of the header: the screen "Reports" searches the topic. */
+  search(): void {
+    const topic = this.topic.trim();
+    if (!topic) return;
+    this.topic = '';
+    // The user typed in a field and reads what comes: no ring around the whole screen.
+    document.documentElement.dataset['noRing'] = '';
+    // "reload": the user can be on that screen already.
+    void this.router.navigate(['/reports'], { state: { topic }, onSameUrlNavigation: 'reload' });
   }
 
   /** The chat screen fills the frame of the chat view and scrolls in itself. */
   get full(): boolean {
     return (
-      this.frame === 'chat' && !this.session.failed && this.router.url.split('?')[0] === '/chat'
+      this.frame === 'chat' && !this.session.failed && this.path === '/chat'
     );
   }
 

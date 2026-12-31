@@ -86,8 +86,9 @@ test('A thread in the chat view: the answer, its sources, its checks and the pan
     // The first source is a report that this user cannot open.
     await panel.getByTestId('open-report').first().click();
     await expect(page).toHaveURL(/#\/reports\/RPT\d+\?page=\d+$/);
-    // The report opens in the frame of the chat view, and Back shows the thread again.
-    await expect(page.getByTestId('side-bar')).toBeVisible();
+    // The report opens under the header, and Back shows the thread again.
+    await expect(page.getByTestId('side-bar')).toHaveCount(0);
+    await expect(page.getByTestId('crumb')).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId('asked')).toHaveText([ANSWERED]);
     // Back from a report: the source that the user left shows as chosen, with its sentences.
@@ -303,8 +304,9 @@ test('The chat view on a narrow window: the side bar and the panel open over the
   await menu.click();
   await side.getByRole('link', { name: 'Reports' }).click();
   await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'search');
-  await expect(side).toBeHidden();
-  await page.getByTestId('new-conversation-top').click();
+  await expect(side).toHaveCount(0);
+  await page.getByRole('link', { name: 'Ask', exact: true }).click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByTestId('empty')).toBeVisible();
 
   const turn = await askInChat(page, ANSWERED);
@@ -472,8 +474,9 @@ test('The automated check of the chat view: no accessibility finding, open and c
   await page.getByTestId('side-toggle').click();
   await page.getByTestId('navigation').getByRole('link', { name: 'Reports' }).click();
   await expect(page.getByTestId('report-row').first()).toBeVisible();
-  expect(await accessibilityFindings(page), 'a screen in the chat frame').toEqual([]);
+  expect(await accessibilityFindings(page), 'a screen with the header').toEqual([]);
 
+  await page.goto('/#/chat');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId('menu-toggle').click();
   await expect(page.getByTestId('side-bar')).toBeVisible();

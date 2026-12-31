@@ -110,13 +110,15 @@ test('A report is opened again while its answer runs: the first question goes on
 test('The deleted conversation of a report: the open report closes it, for good', async ({ page }) => {
   await openAsNewUser(page, '/reports/RPT000124');
   await ask(page, FIRST);
+  // The list of the conversations is on the screen "Ask".
+  const report = page.url();
+  await page.getByRole('link', { name: 'Ask', exact: true }).click();
   await expect(page.getByTestId('conversations').getByTestId('delete')).toHaveCount(1);
   await page.getByTestId('conversations').getByTestId('delete').click();
   await page.getByTestId('delete-yes').click();
-  await expect(questions(page)).toHaveCount(0);
-
-  await page.reload();
   await expect(page.getByTestId('no-conversations')).toBeVisible();
+
+  await page.goto(report);
   await expect(page.getByTestId('report-title')).toBeVisible();
   await expect(page.getByTestId('asked-loading')).toHaveCount(0);
   await expect(questions(page)).toHaveCount(0);

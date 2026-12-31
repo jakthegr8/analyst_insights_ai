@@ -90,7 +90,7 @@ test('A deep link and a temporary password: sign-in, the change form, then the w
   await page.getByTestId('change-password').click();
   await expect(page).toHaveURL(/#\/reports\/RPT000124$/);
   await expect(page.locator('[data-screen]')).toHaveAttribute('data-screen', 'report');
-  await expect(page.getByTestId('role')).toContainText('Sell side');
+  await expect(page.getByTestId('user')).toContainText('Sell side');
 });
 
 test('Keyboard only: sign in, ask, open a source and open the report', async ({ page }) => {

@@ -1,5 +1,5 @@
 <section data-screen="model-new">
-  <a class="back" routerLink="/notes" data-testid="back">
+  <a class="back" routerLink="/notes" [queryParams]="{ tab: 'models' }" data-testid="back">
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.back" /></svg>
     My notes
   </a>
@@ -92,7 +92,7 @@
         <button type="submit" class="button main" data-testid="save-model" [attr.aria-busy]="busy">
           Create the model
         </button>
-        <a class="button quiet" routerLink="/notes">Cancel</a>
+        <a class="button quiet" routerLink="/notes" [queryParams]="{ tab: 'models' }">Cancel</a>
       </div>
     </form>
   }

@@ -40,8 +40,34 @@
         }
       </select>
     </div>
+    <div class="field short">
+      <label for="results-find">Company or ticker</label>
+      <input
+        id="results-find"
+        type="text"
+        maxlength="60"
+        data-testid="results-find"
+        [(ngModel)]="find"
+        (ngModelChange)="choose()"
+      />
+    </div>
+    @if (others.length > 1) {
+      <div class="field short">
+        <label for="results-filter">Show</label>
+        <select
+          id="results-filter"
+          data-testid="results-filter"
+          [ngModel]="open === 'all' ? filter : others[0].filter"
+          (ngModelChange)="filter = $event; list = null; choose()"
+        >
+          @for (one of others; track one.filter.key) {
+            <option [ngValue]="one.filter">{{ one.filter.label }} ({{ one.count }})</option>
+          }
+        </select>
+      </div>
+    }
     @if (shown.length && !busy && !failed) {
-      <button type="button" class="button quiet download" data-testid="download" (click)="download()">
+      <button type="button" class="button download" data-testid="download" (click)="download()">
         Download for Excel
       </button>
     }
@@ -66,103 +92,72 @@
       }
     </p>
   } @else {
-    <header class="panel">
-      <p class="lead" data-testid="headline">{{ headline }}</p>
-      <p class="line" data-testid="eps-line">{{ line }}</p>
-      <p class="note">
-        AI read these figures from the reports, and from the releases of companies with no report.
-        Open the source before you use one.
-        @if (season.not_read) {
-          <span data-testid="not-read">
-            {{ season.not_read }} quarterly
-            {{ season.not_read === 1 ? 'report' : 'reports' }} without figures, on any quarter.
-          </span>
-        }
+    <p class="lead" data-testid="headline">{{ headline }}</p>
+    @if (season.restricted.length) {
+      <p class="note" data-testid="restricted">
+        Restricted, not shown: {{ season.restricted.join(', ') }}
       </p>
-      @if (season.restricted.length) {
-        <p class="note" data-testid="restricted">
-          Restricted, not shown: {{ season.restricted.join(', ') }}
-        </p>
-      }
-    </header>
+    }
 
-    <div class="pair">
-      @if (first.length) {
-        <section class="panel wide" aria-labelledby="first-heading">
-          <h2 id="first-heading" class="heading">Read first</h2>
-          <ul class="lines">
-            @for (item of first; track item.row.document_id) {
-              <li data-testid="read-first">
-                <a
-                  [routerLink]="['/results', item.row.document_id]"
-                  queryParamsHandling="preserve"
-                  [state]="{ back: router.url }"
-                  >{{ item.row.company_name }}</a
-                >
-                {{ item.text }}
-              </li>
-            }
-          </ul>
-          <p class="note">
-            Fixed rules choose these: guidance lowered, the largest EPS miss, or figures that disagree.
-          </p>
-        </section>
-      }
-      @if (shared.length) {
-        <section class="panel" aria-labelledby="shared-heading">
-          <h2 id="shared-heading" class="heading">Shared reasons</h2>
-          <ul class="lines">
-            @for (reason of shared; track reason.text) {
-              <li data-testid="shared-reason">
-                <strong>{{ reason.text }}</strong>
-                {{ reason.names.length }} companies:
-                {{ (opened.has(reason.text) ? reason.names : reason.names.slice(0, 5)).join(', ') }}
-                @if (reason.names.length > 5) {
-                  <button
-                    type="button"
-                    class="page-button"
-                    data-testid="more-names"
-                    [attr.aria-expanded]="opened.has(reason.text)"
-                    (click)="toggle(reason.text)"
-                  >
-                    {{ opened.has(reason.text) ? 'Show fewer' : reason.names.length - 5 + ' more' }}
-                  </button>
-                }
-              </li>
-            }
-          </ul>
-        </section>
+    <div class="tabs" role="group" aria-label="Lists of this quarter">
+      @for (tab of tabs; track tab.key) {
+        <button
+          type="button"
+          [class.on]="tab.key === open"
+          [attr.aria-pressed]="tab.key === open"
+          [attr.data-testid]="'tab-' + tab.key"
+          (click)="openTab(tab.key)"
+        >
+          {{ tab.label }} ({{ tab.count }})
+        </button>
       }
     </div>
 
-    <section class="panel" aria-labelledby="all-heading">
-      <h2 id="all-heading" class="heading">All results</h2>
-      <div class="fields">
-        <div class="field short">
-          <label for="results-find">Company or ticker</label>
-          <input
-            id="results-find"
-            type="text"
-            maxlength="60"
-            data-testid="results-find"
-            [(ngModel)]="find"
-            (ngModelChange)="choose()"
-          />
-        </div>
-        <div class="field short show">
-          <label for="results-filter">Show</label>
-          <select
-            id="results-filter"
-            data-testid="results-filter"
-            [(ngModel)]="filter"
-            (ngModelChange)="choose()"
-          >
-            @for (one of counts; track one.filter.key) {
-              <option [ngValue]="one.filter">{{ one.filter.label }} ({{ one.count }})</option>
-            }
-          </select>
-        </div>
-      </div>
+    @if (open === 'first') {
+      <section class="list" aria-label="Read first">
+        <p data-testid="eps-line">{{ line }}</p>
+        <ul class="lines">
+          @for (item of first; track item.row.document_id) {
+            <li data-testid="read-first">
+              <a
+                [routerLink]="['/results', item.row.document_id]"
+                queryParamsHandling="preserve"
+                [state]="{ back: router.url }"
+                >{{ item.row.company_name }}</a
+              >
+              {{ item.text }}
+            </li>
+          }
+        </ul>
+        <p class="note">
+          Fixed rules choose these: guidance lowered, the largest EPS miss, or figures that disagree.
+        </p>
+      </section>
+    } @else if (open === 'shared') {
+      <section class="list" aria-label="Shared reasons">
+        <ul class="lines">
+          @for (reason of shared; track reason.text) {
+            <li data-testid="shared-reason">
+              <strong>{{ reason.text }}</strong>
+              {{ reason.names.length }} companies:
+              {{ (opened.has(reason.text) ? reason.names : reason.names.slice(0, 5)).join(', ') }}
+              @if (reason.names.length > 5) {
+                <button
+                  type="button"
+                  class="page-button"
+                  data-testid="more-names"
+                  [attr.aria-expanded]="opened.has(reason.text)"
+                  (click)="toggle(reason.text)"
+                >
+                  {{ opened.has(reason.text) ? 'Show fewer' : reason.names.length - 5 + ' more' }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    } @else {
+    <section class="panel" aria-label="Results of the companies">
       @if (!shown.length) {
         <p role="status" data-testid="no-match">No company matches.</p>
       }
@@ -178,8 +173,10 @@
           <thead>
             <tr>
               <th scope="col">Company</th>
+              <th scope="col">Ticker</th>
               <th scope="col">Report</th>
-              <th scope="col" class="number">EPS, change on the year</th>
+              <th scope="col" class="number">EPS</th>
+              <th scope="col" class="number">On the year</th>
               @for (one of sortable; track one.column) {
                 <th scope="col" class="number" [attr.aria-sort]="wayOf(one.column)">
                   <button
@@ -219,12 +216,10 @@
                   } @else {
                     {{ row.company_name }}
                   }
-                  <span class="under">
-                    {{ row.ticker }}{{ row.ticker && row.sector ? ', ' : '' }}{{ row.sector }}
-                  </span>
                 </th>
+                <td>{{ row.ticker }}</td>
                 @if (!row.document_id) {
-                  <td colspan="7" class="muted">No report yet</td>
+                  <td colspan="8" class="muted">No report yet</td>
                 } @else {
                   <td class="date">
                     {{ row.published_at | aiaUtc }}
@@ -234,11 +229,18 @@
                   </td>
                   <td class="number">
                     @if (row.eps; as eps) {
-                      <strong>{{ eps.actual }}</strong
-                      ><br />
-                      <aia-gap [value]="eps.year_ago" [words]="false" none="No year-ago figure" />
+                      <strong>{{ eps.actual }}</strong>
                     } @else {
-                      <span class="muted">Not stated</span>
+                      <ng-container *ngTemplateOutlet="dash; context: { $implicit: 'Not stated' }" />
+                    }
+                  </td>
+                  <td class="number">
+                    @if (row.eps?.year_ago; as gap) {
+                      <aia-gap [value]="gap" [words]="false" />
+                    } @else {
+                      <ng-container
+                        *ngTemplateOutlet="dash; context: { $implicit: 'No year-ago figure' }"
+                      />
                     }
                   </td>
                   <td class="number">
@@ -309,9 +311,22 @@
           </tbody>
         </table>
       </div>
-      <p class="note">“Ours” is the estimate that the same report gives. A company release gives none, and no price
-        target. A dash marks what the source does not give.</p>
+      <p class="note">
+        “Ours” is the estimate that the same report gives. A company release gives none, and no
+        price target. A dash marks what the source does not give.
+      </p>
     </section>
+    }
+    <p class="note">
+      AI read these figures from the reports, and from the releases of companies with no report.
+      Open the source before you use one.
+      @if (season.not_read) {
+        <span data-testid="not-read">
+          {{ season.not_read }} quarterly
+          {{ season.not_read === 1 ? 'report' : 'reports' }} without figures, on any quarter.
+        </span>
+      }
+    </p>
   }
 </section>
 

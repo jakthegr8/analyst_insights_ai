@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -96,8 +97,8 @@ describe('The frame of the chat view', () => {
     expect(side()).toBeNull();
   });
 
-  it('A screen in the chat frame: the side bar shows, and no header, no tabs and no footer', async () => {
-    await open('/reports');
+  it('The chat screen: the side bar shows, and no header, no tabs and no footer', async () => {
+    await open('/chat');
     expect(part('screen')).not.toBeNull();
     expect(page.querySelector('header')).toBeNull();
     expect(page.querySelector('footer')).toBeNull();
@@ -108,7 +109,7 @@ describe('The frame of the chat view', () => {
       'Results',
       'AI agents and API',
     ]);
-    expect(words(page.querySelector('[aria-current="page"]'))).toBe('Reports');
+    expect(words(page.querySelector('[aria-current="page"]'))).toBe('Ask');
     expect(words(part('user'))).toBe('Analyst A');
     expect(words(part('role'))).toBe('Analyst · Sell side');
     // The switch shows only while there are two views.
@@ -121,8 +122,43 @@ describe('The frame of the chat view', () => {
     expect(item?.getAttribute('href')).toBe(`#/chat?conversation=${CONVERSATION_ID}`);
   });
 
+  it('Every other screen has the header with the menu, and no side bar', async () => {
+    await open('/chat');
+    await router.navigateByUrl('/reports/RPT000124');
+    await settle();
+    expect(side()).toBeNull();
+    expect(page.querySelector('header')).not.toBeNull();
+    expect(page.querySelectorAll('[data-testid="navigation"]').length).toBe(1);
+    expect(words(page.querySelector('[data-testid="navigation"] .active'))).toBe('Reports');
+    // A report is one step under its screen: the breadcrumb leads back to it.
+    const crumbs = [...part('crumb')!.querySelectorAll('a')];
+    expect(crumbs.map(words)).toEqual(['Home', 'Reports']);
+    expect(crumbs.map((link) => link.getAttribute('href'))).toEqual(['#/chat', '#/reports']);
+    await router.navigateByUrl('/chat');
+    await settle();
+    expect(side()).not.toBeNull();
+    http.expectOne('/api/conversations').flush({ items: [] });
+  });
+
+  it('The search of the header gives its topic to the screen "Reports", also from that screen', async () => {
+    await open('/chat');
+    await router.navigateByUrl('/reports');
+    await settle();
+    for (const topic of ['grain', 'wages']) {
+      const field = part('header-search') as HTMLInputElement;
+      field.value = topic;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      field.form!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await settle();
+      expect(router.url).toBe('/reports');
+      expect(TestBed.inject(Location).getState()).toEqual(jasmine.objectContaining({ topic }));
+      expect(field.value).toBe('');
+    }
+  });
+
   it('The menu names the notes only for an account that has them', async () => {
-    await open('/reports', [], { ...session, user: { ...session.user, notes: 'samples' } });
+    await open('/chat', [], { ...session, user: { ...session.user, notes: 'samples' } });
     const link = page.querySelector('[data-testid="navigation"] a[href="#/notes"]');
     expect(words(link)).toBe('My notes');
   });
@@ -176,7 +212,7 @@ describe('The frame of the chat view', () => {
   });
 
   it('The side bar closes to a rail: icons with names, and the browser keeps the state', async () => {
-    await open('/reports');
+    await open('/chat');
     const toggle = part('side-toggle')!;
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(toggle.getAttribute('aria-controls')).toBe(side()!.id);
@@ -239,7 +275,7 @@ describe('The frame of the chat view', () => {
 
   it('The chat view on a narrow window: the side bar is closed at the start, and a top bar opens it', async () => {
     narrow.next({ matches: true });
-    await open('/reports');
+    await open('/chat');
     const menu = part('menu-toggle')!;
     expect(side()!.classList).toContain('mat-drawer-over');
     expect(side()!.classList).not.toContain('mat-drawer-opened');
@@ -266,7 +302,7 @@ describe('The frame of the chat view', () => {
     expect(side()!.classList).toContain('mat-drawer-opened');
 
     // A link of the side bar closes it.
-    await router.navigateByUrl('/coverage');
+    await router.navigateByUrl(`/chat?conversation=${CONVERSATION_ID}`);
     await settle();
     expect(side()!.classList).not.toContain('mat-drawer-opened');
     expect(menu.getAttribute('aria-expanded')).toBe('false');
@@ -276,7 +312,7 @@ describe('The frame of the chat view', () => {
     const frame = TestBed.inject(ChatFrameService);
     const rail = () => page.querySelector('mat-sidenav-container')!.classList.contains('rail');
     middle.next({ matches: true });
-    await open('/reports');
+    await open('/chat');
     expect(rail()).withContext('a screen with no panel').toBeFalse();
     frame.panelBeside = () => frame.panelOpen; // the chat screen shows a conversation
     fixture.detectChanges();
@@ -295,7 +331,7 @@ describe('The frame of the chat view', () => {
   });
 
   it('The control Skip: the first stop of the Tab key leads past the side bar', async () => {
-    await open('/reports');
+    await open('/chat');
     const skip = part('skip')!;
     const stops = [...page.querySelectorAll<HTMLElement>('button, a[href], [tabindex="0"]')];
     expect(stops[0]).toBe(skip);
@@ -316,7 +352,7 @@ describe('The frame of the chat view', () => {
   });
 
   it('The mark turns while a request runs: the mark of the side bar', async () => {
-    await open('/reports');
+    await open('/chat');
     const runner = TestBed.inject(TurnRunnerService);
     const mark = page.querySelector('.side .logo')!;
     expect(mark.classList).not.toContain('mark-work');
@@ -338,7 +374,7 @@ describe('The frame of the chat view', () => {
     await router.navigateByUrl('/sign-in');
     await settle();
     expect(part('view-switch')).withContext('the sign-in screen').toBeNull();
-    await open('/reports');
+    await open('/chat');
     const floats = (view: string) => {
       const tab = part('view-switch')!;
       expect(getComputedStyle(tab.parentElement!).position).withContext(view).toBe('fixed');
@@ -377,7 +413,7 @@ describe('The frame of the chat view', () => {
     await router.navigateByUrl('/sign-in');
     await settle();
     floats('the sign-in screen');
-    await open('/reports');
+    await open('/chat');
     floats('the chat view');
     TestBed.inject(ChatFrameService).sideOpen = false;
     fixture.detectChanges();
@@ -385,7 +421,7 @@ describe('The frame of the chat view', () => {
   });
 
   it('signs out from the side bar, and the sign-in screen has the header and the footer', async () => {
-    await open('/reports');
+    await open('/chat');
     part('sign-out')!.click();
     http.expectOne({ method: 'DELETE', url: '/api/session' }).flush(null, {
       status: 204,
@@ -399,18 +435,18 @@ describe('The frame of the chat view', () => {
   });
 
   it('says that the user is still signed in when sign-out fails', async () => {
-    await open('/reports');
+    await open('/chat');
     part('sign-out')!.click();
     http
       .expectOne('/api/session')
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
     await settle();
     expect(side()?.querySelector('[role="alert"]')?.textContent).toContain('still signed in');
-    expect(router.url).toBe('/reports');
+    expect(router.url).toBe('/chat');
   });
 
   it('A list waits: the side bar says that the conversations load', async () => {
-    const opened = router.navigateByUrl('/reports');
+    const opened = router.navigateByUrl('/chat');
     await new Promise((resolve) => setTimeout(resolve));
     http.expectOne('/api/session').flush(session);
     await opened;
@@ -426,7 +462,7 @@ describe('The frame of the chat view', () => {
   });
 
   it('shows that sign-out waits: in the side bar, and on the account button of the rail', async () => {
-    await open('/reports');
+    await open('/chat');
     part('sign-out')!.click();
     fixture.detectChanges();
     expect(part('sign-out')?.getAttribute('aria-busy')).toBe('true');

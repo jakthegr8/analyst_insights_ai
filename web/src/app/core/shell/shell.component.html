@@ -1,5 +1,11 @@
 @let state = session.state$ | async;
 @if (frame === 'page') {
+  @if (section) {
+    <!-- The first stop of the Tab key: past the menu. It shows only while it has the focus. -->
+    <button type="button" class="skip" data-testid="skip" (click)="main.focus()">
+      Skip to the screen
+    </button>
+  }
   <header>
     <div class="page account">
       <span>Proof of concept · sample data</span>
@@ -35,16 +41,45 @@
           <div class="name">Analyst Insights <span>AI</span></div>
           <div class="tagline">Research assistant</div>
         </div>
+        @if (state && !state.must_change_password) {
+          <form class="search" role="search" (ngSubmit)="search()">
+            <input
+              type="text"
+              name="topic"
+              maxlength="2000"
+              placeholder="Search"
+              aria-label="Search the reports by topic"
+              autocomplete="off"
+              data-testid="header-search"
+              [(ngModel)]="topic"
+            />
+            <button type="submit" aria-label="Search" title="Search">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="M16 16l4.5 4.5" />
+              </svg>
+            </button>
+          </form>
+        }
       </div>
     </div>
     @if (state && !state.must_change_password) {
       <nav class="navigation" aria-label="Screens" data-testid="navigation">
         <div class="page">
+          <a [routerLink]="view.askRoute" routerLinkActive="active" ariaCurrentWhenActive="page"
+            >Ask</a
+          >
           @for (link of links; track link.route) {
-            <a [routerLink]="link.route" routerLinkActive="active" ariaCurrentWhenActive="page">{{
-              link.text
-            }}</a>
+            @if (shows(link.route)) {
+              <a [routerLink]="link.route" routerLinkActive="active" ariaCurrentWhenActive="page">{{
+                link.text
+              }}</a>
+            }
           }
+          <!-- A page of its own, in a new tab. -->
+          <a href="guides/mcp.html" target="_blank" rel="noopener" data-testid="guides"
+            >AI agents and API</a
+          >
         </div>
       </nav>
     } @else {
@@ -53,6 +88,10 @@
       </div>
     }
   </header>
+  @if (section) {
+    <!-- The grey strip under the menu, with the upper edge of the white sheet. -->
+    <div class="strip" aria-hidden="true"><div class="page"><div></div></div></div>
+  }
 }
 <!-- The frame of the chat view. In the classic view it is a plain block around the screen. -->
 <aia-chat-frame
@@ -61,7 +100,24 @@
   [signOutFailed]="signOutFailed"
   (signOut)="signOut()"
 >
-  <main [class.page]="!full" [class.full]="full" tabindex="-1">
+  <main
+    #main
+    [class.page]="!full"
+    [class.full]="full"
+    [class.sheet]="frame === 'page' && section"
+    tabindex="-1"
+  >
+    @if (frame === 'page' && section; as here) {
+      <nav class="crumb" aria-label="Breadcrumb" data-testid="crumb">
+        <a [routerLink]="view.askRoute">Home</a>
+        <span aria-hidden="true">▸</span>
+        @if (onSection) {
+          <span>{{ here.text }}</span>
+        } @else {
+          <a class="here" [routerLink]="here.route">{{ here.text }}</a>
+        }
+      </nav>
+    }
     @if (session.failed) {
       <div role="alert" data-testid="load-failed">
         <p>This could not be loaded.</p>

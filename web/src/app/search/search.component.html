@@ -1,11 +1,9 @@
 <section data-screen="search">
-  <h1 class="title">Find reports</h1>
+  <h1 class="title">Reports</h1>
 
-  <section class="panel" aria-labelledby="topic-heading" data-testid="by-topic">
-    <h2 id="topic-heading" class="heading">By topic</h2>
-    <p class="note">
-      Describe what the report discusses. Matches are found by meaning, not only by the words used.
-    </p>
+  <div class="box">
+  <section class="part" aria-labelledby="topic-heading" data-testid="by-topic">
+    <h2 id="topic-heading" class="visually-hidden">By topic</h2>
     <form class="fields" (ngSubmit)="searchTopic()">
       <div class="field wide">
         <label for="topic">Topic</label>
@@ -15,6 +13,7 @@
           name="topic"
           maxlength="2000"
           data-testid="topic"
+          placeholder="What the report discusses. It is found by meaning, not only by the words."
           [matAutocomplete]="pastTopics"
           [(ngModel)]="topic"
         />
@@ -118,9 +117,9 @@
     }
   </section>
 
-  <section class="panel" aria-labelledby="attributes-heading" data-testid="by-attributes">
-    <h2 id="attributes-heading" class="heading">By attributes</h2>
-    <form class="band fields" (ngSubmit)="search()">
+  <section class="part" aria-labelledby="attributes-heading" data-testid="by-attributes">
+    <h2 id="attributes-heading" class="visually-hidden">By attributes</h2>
+    <form class="fields" (ngSubmit)="search()">
       <div class="field wide">
         <label for="filter-company">Company or ticker</label>
         @if (problem?.at === 'company') {
@@ -395,7 +394,7 @@
                 <th scope="col">Report</th>
                 <th scope="col">Company</th>
                 <th scope="col">Type</th>
-                <th scope="col">Pages</th>
+                <th scope="col" class="number">Pages</th>
               </tr>
             </thead>
             <tbody>
@@ -412,7 +411,7 @@
                       <div class="reason" data-testid="row-reason">{{ report.report_reason }}</div>
                     }
                   </td>
-                  <td>{{ report.page_count }}</td>
+                  <td class="number">{{ report.page_count }}</td>
                 </tr>
               }
             </tbody>
@@ -430,4 +429,5 @@
       <p class="aia-wait" role="status">Loading…</p>
     }
   </section>
+  </div>
 </section>

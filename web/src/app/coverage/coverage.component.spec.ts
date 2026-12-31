@@ -206,7 +206,7 @@ describe('CoverageComponent', () => {
     expect(page(fixture).has('coverage')).toBeFalse();
   }));
 
-  it('A coverage question: a turn with the origin coverage, shown above the table', fakeAsync(() => {
+  it('A coverage question: a turn with the origin coverage, shown under the table', fakeAsync(() => {
     open();
     part(StubAskBoxComponent).ask.emit({ text: 'Which targets were raised?' });
     settle();
@@ -227,7 +227,7 @@ describe('CoverageComponent', () => {
     expect(page(fixture).all('asked-answer').length).toBe(2);
     expect(page(fixture).all('asked-answer')[1]).toBe(answer);
     const table = page(fixture).all('coverage')[0];
-    expect(answer.compareDocumentPosition(table)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(answer.compareDocumentPosition(table)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
 
     part(StubTurnComponent).openSource.emit(SOURCE);
     settle();

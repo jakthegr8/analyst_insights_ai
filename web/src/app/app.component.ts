@@ -22,6 +22,10 @@ export class AppComponent {
         skip(1),
         takeUntilDestroyed(),
       )
-      .subscribe(() => host.nativeElement.querySelector('main')?.focus());
+      .subscribe(() => {
+        // A screen under the header scrolls with the window: a new one starts at its top.
+        window.scrollTo(0, 0);
+        host.nativeElement.querySelector('main')?.focus({ preventScroll: true });
+      });
   }
 }

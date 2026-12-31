@@ -24,7 +24,7 @@ typography:
   screen-title:
     fontFamily: "'Source Sans 3', 'Segoe UI', sans-serif"
     fontSize: "32px"
-    fontWeight: 400
+    fontWeight: 300
     lineHeight: 1.25
   headline:
     fontFamily: "'Source Sans 3', 'Segoe UI', sans-serif"
@@ -217,7 +217,7 @@ One deep red on white paper, held in place by greys.
 
 ### Hierarchy
 - **Display** (400, 40px, line height 1.15, 1px spacing, uppercase): the page title on the dark band, and the title of the empty chat screen (32px there in a narrow window). One per screen.
-- **Screen title** (400, 32px, line height 1.25): the title of a screen with no dark band: a report, the search, the coverage list. In sentence case, because the title of a report is a sentence. The question above an answer in the classic view is the same style at 28px.
+- **Screen title** (300, 32px, line height 1.25, Claret, uppercase): the title of every screen under the header, at the left, with the breadcrumb at the right on the same line. The heading of a part is 20px (400) in the same style. The question above an answer in the classic view is the same style at 28px.
 - **Headline** (400, 20px, line height 1.5): the greeting above the title of an empty ask screen, the lead sentence under a title, and the reason of a decline.
 - **Title** (500, 16px, line height 1.35): the title of a source or of a report in a list (18px in a search hit). The title of a chat thread is the same weight at 20px.
 - **Answer** (400, 18px, line height 1.6): the sentences of an answer. Larger than body, because the answer is what the person came for. A line is at most 31em long, about 74 characters.
@@ -236,7 +236,7 @@ One deep red on white paper, held in place by greys.
 
 ## Layout
 
-One centred column, at most 1420px wide, with 32px of padding at each side. The classic view stacks three full-width bands above the page: an account line (36px), a brand band on Band Grey (93px) and a Claret navigation bar (60px). The chat view replaces them with a side bar on Band Grey (296px, or a 76px rail of icons) and lets the screen scroll beside it. There the thread is a column of at most 720px, and the panel of sources beside it is 384px wide.
+One centred column, at most 1284px wide, with 32px of padding at each side. Every screen but the chat stacks full-width bands above the page: an account line (36px), a brand band on Band Grey (93px) with the search field at its right, a Claret menu bar, and a Band Grey strip. The page is one Paper sheet that starts in that strip, and every title, filter row, tab and table starts at the same left edge of it. The chat screen has a side bar instead, on Band Grey (296px, or a 76px rail of icons) and lets the screen scroll beside it. There the thread is a column of at most 720px, and the panel of sources beside it is 384px wide.
 
 A report has its summary and questions on one side and its pages on the other. With the summary hidden, the pages take the larger part of the width. In the full window the pages stand alone on Paper, with 12px and 24px of padding and no frame.
 
@@ -275,7 +275,7 @@ Borders do the work that corners do elsewhere. A quiet box has a 1-pixel hairlin
 Plain and certain: capitals on a block of colour.
 - **Shape:** small corner (4px), 1-pixel Claret border, 48px high.
 - **Primary:** Claret fill, Paper text, Button style, padding 0 30px. One per form: Ask, Sign in. The main button of the search screen has the fill in sentence case. "New conversation" in the side bar is a primary button in Label style, 44px high.
-- **Outline:** Paper fill, Claret text and border, medium weight, sentence case, padding 0 20px beside an answer and 10px 30px on the report, search and coverage screens. For an option of an answer, to send feedback, to try again. A pressed toggle fills with Claret: a thumb, the scope. The control of a turn whose panel is open fills with Band Grey, because an open panel is no choice. On the dark band, where Claret does not stand out, the pressed scope fills with Paper.
+- **Outline:** Paper fill, Claret text and border, medium weight, sentence case, padding 0 20px, 40px high beside the fields of a screen. For an option of an answer, to send feedback, to try again. A pressed toggle fills with Claret: a thumb, the scope. The control of a turn whose panel is open fills with Band Grey, because an open panel is no choice. On the dark band, where Claret does not stand out, the pressed scope fills with Paper.
 - **Under the pointer:** Band Grey under an outline button, Deep Claret under a filled one.
 - **Text:** no border and no fill, Claret, medium weight, underlined at rest or under the pointer. For "open the report", sign out.
 - **Small:** a quiet button at 32px, with 14px text and padding 0 8px: a page number, "Full window", "Remove". The open one of two lengths of a summary has a 2-pixel Claret line under it.
@@ -287,7 +287,7 @@ Plain and certain: capitals on a block of colour.
 - **State, told once:** a toggle whose name stays the same has a pressed state (`aria-pressed`). A toggle whose name changes, as "Read aloud" and "Stop reading", has none: the name is the state, and the fill shows it.
 - **Forced palette:** a pressed button and the open screen of the side bar take the colours of the system for a chosen item.
 - **Busy:** a 1em ring turns before the text (0.8s, linear). On the Ask button the ring takes the place of the word, so the button keeps its width.
-- **Focus:** a 2-pixel Claret outline, 2px away from the edge. On the Claret bar the outline is Paper. A whole part of the screen, as the chat thread, shows it only for a user who moves with Tab, not after a click or the key R.
+- **Focus:** a 2-pixel Claret outline, 2px away from the edge. On the Claret bar the outline is Paper. A whole part of the screen, as the chat thread or the page itself, shows it only for a user who moves with Tab, not after a click, the key R or a page that just opened.
 
 ### Chips
 A suggested question is a button that looks like a line of text, with no frame.
@@ -305,19 +305,21 @@ A suggested question is a button that looks like a line of text, with no frame.
 
 ### Inputs
 - **Field:** square, 40px high, Paper, a Strong Rule border, padding 6px 12px, Ink Black text. Its label is above it in bold, 14px.
-- **Text area and select:** the same border and square corner, padding 8px 12px. The page draws the arrow of a select, 14px from the right edge, and the text leaves 36px for it.
+- **Text area and select:** the same border and square corner, padding 8px 12px. The page draws the Claret arrow of a select in a cell of its own, behind a hairline at its left. The text leaves 48px for it.
 - **Focus:** the 2-pixel Claret outline. The border does not change colour.
 - **Error:** a message under the form in Claret, medium weight. The field keeps its border.
 - **Open list** (the company type-ahead): a square Paper box with a Strong Rule border, 4px below the field. In the chat view it stands above the question box, as wide as the box and 8px from it. The row under the pointer and the chosen row are Claret with Paper text.
 
 ### Tables and pages
-- **Table:** no frame and no fill. The head is 12px capitals, bold, Muted Ink, over an Ink line; a row is Body with padding 8px 12px over a Card Grey line. The row of a restricted company is Band Grey.
+- **Table:** no frame. The head is 14px in sentence case over an Ink line. Every second row is Band Grey, and there is no line between rows. A link in a cell is Claret with no underline at rest.
 - **Wide table:** it scrolls sideways in its own frame, never with the page. The frame has a name and takes the focus, so the keyboard can scroll it.
 - **Page buttons:** "Previous", "Page 2 of 5", "Next" under a list: outline buttons, or small ones in the side bar. A list of one page shows none.
 
 ### Navigation
-- **Classic view:** a full-width Claret bar. Each tab is Label style in Paper, padding 14px 20px. The current tab and a tab under the pointer are underlined, 6px below the text. Nothing else marks them.
-- **Chat view:** a Band Grey side bar. Each row is 44px high, 14px text, with a 22px line icon (1.8px stroke, round caps). It closes to a rail of icons. The open screen is Paper with a Rule hairline and Claret text in medium. The open conversation is Paper with a Strong Rule border and a 3-pixel Claret rule at its left edge.
+- **Menu bar:** a full-width Claret bar on every screen but the chat. Each entry is Label style in Paper, padding 14px 20px. The open screen is a Paper tab with Claret text.
+- **Tabs of a list:** equal cells in one row with a hairline around them, Label style. The open one has a 3-pixel Claret line on top and no line under it. Each name has its count.
+- **Breadcrumb:** "Home", a Claret arrow and the screen, 14px capitals, at the right of the title.
+- **Chat screen:** a Band Grey side bar. Each row is 44px high, 14px text, with a 22px line icon (1.8px stroke, round caps). It closes to a rail of icons. The open screen is Paper with a Rule hairline and Claret text in medium. The open conversation is Paper with a Strong Rule border and a 3-pixel Claret rule at its left edge.
 - **View switch:** a narrow tab at the right edge of the window, at half height, with its text running down the edge. Two joined buttons, Paper with a Claret border; the current view is filled Claret. It takes no room in the layout.
 - **Credit tab:** the same narrow tab in the upper right corner, 12px from the top, in 12px capitals. It names the developer. It is no control, so a click goes to what lies under it, and it has no pressed or hover look.
 

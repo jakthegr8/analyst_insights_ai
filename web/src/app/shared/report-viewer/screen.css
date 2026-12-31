@@ -1,19 +1,22 @@
 /* What the report, search and coverage screens and the viewer have in common. */
 
 .heading {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 500;
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 28px;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
   color: var(--aia-brand);
 }
 
 .title {
-  margin: 4px 0 8px;
+  margin: 4px 0 24px;
   font-size: 32px;
-  font-weight: 400;
+  font-weight: 300;
   line-height: 1.25;
+  text-transform: uppercase;
+  color: var(--aia-brand);
 }
 
 .panel {
@@ -31,8 +34,8 @@
 }
 
 .button {
-  min-height: 48px;
-  padding: 10px 30px;
+  min-height: 40px;
+  padding: 6px 22px;
   border: 1px solid var(--aia-brand);
   border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
@@ -120,9 +123,56 @@ td .page-button {
   color: var(--aia-ink-strong);
 }
 
-/* Room for the arrow that the page draws in a list of choices (styles.css). */
+/* The arrow of a list of choices stands in a cell of its own. */
 .field > select {
-  padding-right: 36px;
+  padding-right: 48px;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%238b1d41' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"),
+    linear-gradient(var(--aia-line), var(--aia-line));
+  background-position:
+    right 13px center,
+    right 38px center;
+  background-size:
+    12px 8px,
+    1px 100%;
+}
+
+/* The lists of one screen: one shows at a time, and the open one runs into what is under it. */
+.tabs {
+  display: flex;
+  margin-bottom: 0;
+}
+
+.tabs > * {
+  flex: 1 1 0;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 10px 8px;
+  border: 1px solid var(--aia-line);
+  border-left-width: 0;
+  background: var(--aia-paper);
+  color: var(--aia-ink);
+  font-size: 14px;
+  line-height: 26px;
+  letter-spacing: var(--aia-caps-spacing);
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.tabs > :first-child {
+  border-left-width: 1px;
+}
+
+.tabs > :hover {
+  color: var(--aia-brand);
+}
+
+.tabs > .on {
+  padding-top: 8px;
+  border-top: 3px solid var(--aia-brand);
+  border-bottom-color: transparent;
+  color: var(--aia-brand);
 }
 
 .table-frame {
@@ -144,15 +194,31 @@ table {
 th,
 td {
   padding: 8px 12px;
-  border-bottom: 1px solid var(--aia-card);
   text-align: left;
   vertical-align: top;
 }
 
 thead th {
-  border-bottom-color: var(--aia-ink);
-  color: var(--aia-muted);
-  font-size: 12px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  padding-top: 14px;
+  border-bottom: 1px solid var(--aia-line-strong);
+  font-size: 14px;
+  font-weight: 400;
+  vertical-align: bottom;
+}
+
+tbody th {
+  font-weight: 500;
+}
+
+/* The colour names a link in a cell of its own. */
+tbody a {
+  text-decoration: none;
+}
+
+tbody a:hover {
+  text-decoration: underline;
+}
+
+tbody tr:nth-child(odd) > * {
+  background: var(--aia-band);
 }

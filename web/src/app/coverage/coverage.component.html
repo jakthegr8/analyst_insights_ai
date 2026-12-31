@@ -11,48 +11,10 @@
     </p>
   }
 
-  <section class="panel" aria-label="Coverage question" data-testid="coverage-ask">
-    <aia-asked-panel
-      placeholder="Ask about a rating, a target, a sector or an analyst"
-      [asked]="asked"
-      [starters]="starters"
-      [(activeSource)]="activeSource"
-      (ask)="ask($event)"
-      (openSource)="openCitation($event)"
-      (openReport)="openReport($event)"
-    ></aia-asked-panel>
-  </section>
-
-  @if (list && list.as_of && rows.length) {
-    <section class="panel" aria-labelledby="mix-heading" data-testid="rating-mix">
-      <h2 id="mix-heading" class="heading">Rating mix</h2>
-      @if (restricted < rows.length) {
-        <div class="mix" aria-hidden="true">
-          @for (part of mix; track part.rating_code) {
-            <div class="tone-{{ $index % 4 }}" [style.flex-grow]="part.count"></div>
-          }
-        </div>
-        <ul class="mix-names">
-          @for (part of mix; track part.rating_code) {
-            <li data-testid="rating-count">
-              <span class="square tone-{{ $index % 4 }}" aria-hidden="true"></span>
-              {{ part.rating_name }} {{ part.count }}
-            </li>
-          }
-        </ul>
-      }
-      @if (restricted) {
-        <p class="note" data-testid="restricted-count">
-          Restricted, not counted: {{ restricted }}
-        </p>
-      }
-    </section>
-  }
-
   @if (!list || list.as_of) {
     <section class="panel" aria-labelledby="list-heading">
       <div class="fields">
-        <h2 id="list-heading" class="heading list-heading">Coverage list</h2>
+        <h2 id="list-heading" class="visually-hidden">Coverage list</h2>
         <div class="field">
           <label for="coverage-company">Company or ticker</label>
           <input
@@ -236,94 +198,137 @@
     </section>
   }
 
-  @if (myListFailed) {
-    <section class="panel" aria-labelledby="names-heading" data-testid="my-names">
-      <h2 id="names-heading" class="heading">My names</h2>
-      <div role="alert">
-        <p>This could not be loaded.</p>
-        <button type="button" class="button" (click)="loadMyList()">Try again</button>
-      </div>
-    </section>
-  } @else if (myList) {
-    <section class="panel" aria-labelledby="names-heading" data-testid="my-names">
-      <h2 id="names-heading" class="heading">My names</h2>
-      @if (myList.editable) {
-        <div class="field names">
-          <label for="add-company">Add a company</label>
-          <!-- Read only while a change is saved, and not disabled: the field keeps the focus. -->
-          <input
-            id="add-company"
-            type="text"
-            maxlength="60"
-            data-testid="add-company"
-            #companyField
-            [matAutocomplete]="companies"
-            [readonly]="saving"
-            [(ngModel)]="added"
-            (input)="typed.next(companyField.value)"
-          />
-          <mat-autocomplete
-            #companies="matAutocomplete"
-            requireSelection
-            [displayWith]="companyName"
-            (optionSelected)="add($event.option.value)"
-          >
-            @if (companies$ | async; as options) {
-              @for (option of options; track option.company_key) {
-                <mat-option [value]="option">{{ option.name }} ({{ option.ticker }})</mat-option>
-              } @empty {
-                <mat-option disabled>No company matches</mat-option>
-              }
-            }
-          </mat-autocomplete>
-        </div>
-        @if (saving) {
-          <p class="note aia-wait" role="status" data-testid="saving">Saving…</p>
-        }
-        @if (saveFailed) {
-          <p role="alert" data-testid="save-failed">The change was not saved. Try again.</p>
-        }
-        <div class="names-note">
-          <span class="note" role="status" data-testid="names-note">{{ namesNote }}</span>
-          @if (removed; as last) {
-            <button
-              type="button"
-              class="page-button"
-              data-testid="undo"
-              [attr.aria-label]="'Undo: put ' + last.company.name + ' back'"
-              [attr.aria-disabled]="saving"
-              (click)="undo()"
-            >
-              Undo
-            </button>
-          }
-        </div>
-      } @else {
-        <p class="note" data-testid="names-follow">
-          These are the companies that you cover. The list follows the coverage list, so you cannot change it here.
-        </p>
-      }
-      <ul class="names-list" aria-label="My names">
-        @for (company of myList.companies; track company.company_key) {
-          <li data-testid="my-name">
-            {{ company.name }} ({{ company.ticker }})
-            @if (myList.editable) {
-              <button
-                type="button"
-                class="page-button"
-                #removeButton
-                [attr.aria-label]="'Remove ' + company.name"
-                [attr.aria-disabled]="saving"
-                (click)="remove(company)"
+  <div class="two">
+    <div class="wide">
+      <section class="panel" aria-labelledby="ask-heading" data-testid="coverage-ask">
+        <h2 id="ask-heading" class="heading">Ask about ratings</h2>
+        <aia-asked-panel
+          placeholder="Ask about a rating, a target, a sector or an analyst"
+          [asked]="asked"
+          [starters]="starters"
+          [(activeSource)]="activeSource"
+          (ask)="ask($event)"
+          (openSource)="openCitation($event)"
+          (openReport)="openReport($event)"
+        ></aia-asked-panel>
+      </section>
+    </div>
+    <div class="aside">
+      @if (myListFailed) {
+        <section class="panel" aria-labelledby="names-heading" data-testid="my-names">
+          <h2 id="names-heading" class="heading">My names</h2>
+          <div role="alert">
+            <p>This could not be loaded.</p>
+            <button type="button" class="button" (click)="loadMyList()">Try again</button>
+          </div>
+        </section>
+      } @else if (myList) {
+        <section class="panel" aria-labelledby="names-heading" data-testid="my-names">
+          <h2 id="names-heading" class="heading">My names</h2>
+          @if (myList.editable) {
+            <div class="field names">
+              <label for="add-company">Add a company</label>
+              <!-- Read only while a change is saved, and not disabled: the field keeps the focus. -->
+              <input
+                id="add-company"
+                type="text"
+                maxlength="60"
+                data-testid="add-company"
+                #companyField
+                [matAutocomplete]="companies"
+                [readonly]="saving"
+                [(ngModel)]="added"
+                (input)="typed.next(companyField.value)"
+              />
+              <mat-autocomplete
+                #companies="matAutocomplete"
+                requireSelection
+                [displayWith]="companyName"
+                (optionSelected)="add($event.option.value)"
               >
-                Remove
-              </button>
+                @if (companies$ | async; as options) {
+                  @for (option of options; track option.company_key) {
+                    <mat-option [value]="option">{{ option.name }} ({{ option.ticker }})</mat-option>
+                  } @empty {
+                    <mat-option disabled>No company matches</mat-option>
+                  }
+                }
+              </mat-autocomplete>
+            </div>
+            @if (saving) {
+              <p class="note aia-wait" role="status" data-testid="saving">Saving…</p>
             }
-          </li>
-        } @empty {
-          <li>No company is on your list.</li>
-        }
-      </ul>
-    </section>
-  }
+            @if (saveFailed) {
+              <p role="alert" data-testid="save-failed">The change was not saved. Try again.</p>
+            }
+            <div class="names-note">
+              <span class="note" role="status" data-testid="names-note">{{ namesNote }}</span>
+              @if (removed; as last) {
+                <button
+                  type="button"
+                  class="page-button"
+                  data-testid="undo"
+                  [attr.aria-label]="'Undo: put ' + last.company.name + ' back'"
+                  [attr.aria-disabled]="saving"
+                  (click)="undo()"
+                >
+                  Undo
+                </button>
+              }
+            </div>
+          } @else {
+            <p class="note" data-testid="names-follow">
+              These are the companies that you cover. The list follows the coverage list, so you cannot change it here.
+            </p>
+          }
+          <ul class="names-list" aria-label="My names">
+            @for (company of myList.companies; track company.company_key) {
+              <li data-testid="my-name">
+                {{ company.name }} ({{ company.ticker }})
+                @if (myList.editable) {
+                  <button
+                    type="button"
+                    class="page-button"
+                    #removeButton
+                    [attr.aria-label]="'Remove ' + company.name"
+                    [attr.aria-disabled]="saving"
+                    (click)="remove(company)"
+                  >
+                    Remove
+                  </button>
+                }
+              </li>
+            } @empty {
+              <li>No company is on your list.</li>
+            }
+          </ul>
+        </section>
+      }
+      @if (list && list.as_of && rows.length) {
+        <section class="panel" aria-labelledby="mix-heading" data-testid="rating-mix">
+          <h2 id="mix-heading" class="heading">Rating mix</h2>
+          @if (restricted < rows.length) {
+            <div class="mix" aria-hidden="true">
+              @for (part of mix; track part.rating_code) {
+                <div class="tone-{{ $index % 4 }}" [style.flex-grow]="part.count"></div>
+              }
+            </div>
+            <ul class="mix-names">
+              @for (part of mix; track part.rating_code) {
+                <li data-testid="rating-count">
+                  <span class="square tone-{{ $index % 4 }}" aria-hidden="true"></span>
+                  {{ part.rating_name }} {{ part.count }}
+                </li>
+              }
+            </ul>
+          }
+          @if (restricted) {
+            <p class="note" data-testid="restricted-count">
+              Restricted, not counted: {{ restricted }}
+            </p>
+          }
+        </section>
+      }
+    </div>
+  </div>
 </section>

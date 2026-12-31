@@ -148,10 +148,8 @@ describe('the screens of the results', () => {
     await press('sort-eps');
     expect(names()).toEqual(['ZZA', 'ZZB', 'ZZC']);
     expect(root().querySelector('[aria-sort]')?.getAttribute('aria-sort')).toBe('ascending');
-    const show = all('results-filter')[0] as unknown as HTMLSelectElement;
-    show.selectedIndex = [...show.options].findIndex(({ text }) => /lowered/.test(text));
-    show.dispatchEvent(new Event('change'));
-    await settle();
+    await press('tab-lowered');
+    expect(all('tab-lowered')[0].getAttribute('aria-pressed')).toBe('true');
     const find = all('results-find')[0] as HTMLInputElement;
     find.value = 'zzc';
     find.dispatchEvent(new Event('input'));
@@ -168,13 +166,16 @@ describe('the screens of the results', () => {
     const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => row(name, { reasons }));
     doubles.api.listResults.and.returnValue(of({ ...SEASON, rows }));
     await open('/results');
+    // A dash for the eye, and words for a screen reader.
+    expect(all('results-row')[0].querySelector('.visually-hidden')!.textContent).toBe('Not stated');
+    await press('tab-shared');
+    expect(address()).toContain('list=shared');
+    expect(all('results-row').length).toBe(0);
     const reason = () => all('shared-reason')[0].textContent!.replace(/\s+/g, ' ').trim();
     expect(reason()).toContain('7 companies: A, B, C, D, E 2 more');
     await press('more-names');
     expect(reason()).toContain('A, B, C, D, E, F, G Show fewer');
     expect(all('more-names')[0].getAttribute('aria-expanded')).toBe('true');
-    // A dash for the eye, and words for a screen reader.
-    expect(all('results-row')[0].querySelector('.visually-hidden')!.textContent).toBe('No estimate');
   });
 
   it('opens with the choices of the address', async () => {

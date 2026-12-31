@@ -110,38 +110,25 @@
       <p data-testid="none-deleted">No deleted note. One stays here for 30 days.</p>
     }
   } @else {
-    <form class="ask" data-testid="ask-notes" (ngSubmit)="ask()">
-      <label for="notes-question">Ask your notes</label>
-      <div class="ask-line">
-        <input
-          id="notes-question"
-          name="question"
-          type="text"
-          maxlength="2000"
-          autocomplete="off"
-          placeholder="What did management say about costs?"
-          aria-describedby="notes-question-help"
-          data-testid="notes-question"
-          [(ngModel)]="question"
-        />
-        <button
-          type="submit"
-          class="button main"
-          data-testid="ask-notes-send"
-          [attr.aria-disabled]="!question.trim()"
+    <nav class="tabs" aria-label="What you keep">
+      @for (one of tabs; track one.tab) {
+        <a
+          routerLink="/notes"
+          [queryParams]="{ tab: one.tab }"
+          [class.on]="tab === one.tab"
+          [attr.aria-current]="tab === one.tab ? 'page' : null"
+          [attr.data-testid]="'tab-' + (one.tab ?? 'notes')"
+          >{{ one.text }} ({{ one.count() }})</a
         >
-          Ask
-        </button>
-      </div>
-      <p id="notes-question-help" class="small">
-        The answer uses your notes only. Each sentence opens the place it comes from.
-      </p>
-    </form>
+      }
+    </nav>
 
     <div class="beside">
-      <section class="wide" aria-labelledby="notes-heading">
+      <div class="wide">
+      @if (!tab) {
+      <section aria-labelledby="notes-heading">
         <div class="bar">
-          <h2 id="notes-heading" class="part">Notes</h2>
+          <h2 id="notes-heading" class="visually-hidden">Notes</h2>
           <span role="status" class="count" [class.aia-wait]="busy" data-testid="notes-count">
             {{ filtered ? rows.length + ' of ' : '' }}{{ counted(list.total, 'note') }}
           </span>
@@ -262,13 +249,12 @@
           </p>
         }
       </section>
-
-      <div class="narrow">
+      } @else if (tab === 'models') {
         <section class="made" aria-labelledby="models-heading">
           <div class="bar">
-            <h2 id="models-heading" class="part">NAV models</h2>
+            <h2 id="models-heading" class="visually-hidden">NAV models</h2>
             @if (session.notes === 'own' && models.length) {
-              <a class="add" routerLink="/notes/models/new" data-testid="new-model">New model</a>
+              <a class="button" routerLink="/notes/models/new" data-testid="new-model">New model</a>
             }
           </div>
           @if (models.length) {
@@ -315,11 +301,9 @@
             }
           }
         </section>
-
+      } @else {
         <section class="made" aria-labelledby="drafts-heading">
-          <div class="bar">
-            <h2 id="drafts-heading" class="part">Report drafts</h2>
-          </div>
+          <h2 id="drafts-heading" class="visually-hidden">Report drafts</h2>
           @if (drafts.length) {
             <ul data-testid="drafts">
               @for (draft of draftPages.of(drafts); track draft.draft_id) {
@@ -360,6 +344,35 @@
             </p>
           }
         </section>
+      }
+      </div>
+
+      <div class="narrow">
+    <form class="ask" data-testid="ask-notes" (ngSubmit)="ask()">
+      <label for="notes-question">Ask your notes</label>
+              <input
+          id="notes-question"
+          name="question"
+          type="text"
+          maxlength="2000"
+          autocomplete="off"
+          placeholder="What will the mine cost?"
+          aria-describedby="notes-question-help"
+          data-testid="notes-question"
+          [(ngModel)]="question"
+        />
+        <p id="notes-question-help" class="small">
+          The answer uses your notes only. Each sentence opens the place it comes from.
+        </p>
+        <button
+          type="submit"
+          class="button main"
+          data-testid="ask-notes-send"
+          [attr.aria-disabled]="!question.trim()"
+        >
+          Ask
+        </button>
+    </form>
       </div>
     </div>
   }

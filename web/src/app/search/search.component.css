@@ -2,8 +2,42 @@
   flex-basis: 260px;
 }
 
-.title {
-  margin-bottom: 20px;
+/* The search, the filters and the list are in one box, as in the library of the reference site. */
+.box {
+  border: 1px solid var(--aia-line);
+}
+
+.part {
+  padding: 16px 20px;
+}
+
+.part + .part {
+  border-top: 1px solid var(--aia-line);
+}
+
+.part .fields {
+  margin-bottom: 0;
+}
+
+.part form + :not(:empty) {
+  margin-top: 16px;
+}
+
+/* The list runs from edge to edge of the box. */
+.part .table-frame {
+  margin: 0 -20px 12px;
+}
+
+.part tr > :first-child {
+  padding-left: 20px;
+}
+
+.part tr > :last-child {
+  padding-right: 20px;
+}
+
+.number {
+  text-align: right;
 }
 
 /* A field that is alone on the last row keeps the size of a field. */

@@ -5,7 +5,8 @@ artboards: [contracts.md](../contracts.md), section 8. Sessions: S7 and S8. Desi
 [architecture.md](../architecture.md), section 1a.
 
 The screens have two views, the classic view and the chat view. **The classic view is switched off
-since 28 December 2026: the user sees the chat view only.** The section
+since 28 December 2026: the user sees the chat view only.** Since 31 December 2026 only the ask
+screen of the chat view has the side bar, and every other screen has the header with the menu. The section
 [The two views](#the-two-views) at the end holds the chat view, the switch and what "switched off"
 means. The requirements before it describe the classic view, and what both views share.
 
@@ -110,8 +111,13 @@ screen of a window of 1180 by 720 pixels.
 ### Requirement: The shell shows who is signed in
 
 Every screen after sign-in SHALL show the navigation (Ask, Reports, Coverage and ratings, Results), the
-user's display name with the side, and a sign-out control. The classic view has them in the header.
-The chat view has them in the side bar.
+user's display name with the side, and a sign-out control. The chat screen has them in the side bar.
+Every other screen has them in the header, with "My notes" for an account that has notes, "AI agents
+and API", and a field that searches the reports by topic. That search opens the screen "Reports" with
+the answer to it. A reload or a step back does not send it again.
+
+Under the header each screen SHALL show where it is: "Home", then its place in the menu. On a detail
+page, such as one report, the second part is a link back to that screen.
 
 The ask screen of the classic view and the empty chat screen SHALL greet the user by the display
 name, above the title: "Good morning" from 05:00, "Good afternoon" from 12:00 and "Good evening"
@@ -1189,7 +1195,7 @@ same list. A link to a report gives that address as `back` in the state of the n
 #### Scenario: A coverage question
 
 - **WHEN** the user asks a question in the coverage box
-- **THEN** a turn is sent with the origin `coverage`, and the answer shows above the table
+- **THEN** a turn is sent with the origin `coverage`, and the answer shows under the question, below the table
 - **AND** the answer to a later question shows above the earlier ones, which stay
 
 #### Scenario: A user with no linked analyst
@@ -1605,7 +1611,7 @@ switch, and the tests of the switch run again. The end-to-end tests of the ask s
 #### Scenario: No switch shows
 
 - **WHEN** a user whose browser keeps `classic` opens the application
-- **THEN** `#/chat` opens, and no screen shows the header of the classic view or the switch
+- **THEN** `#/chat` opens with the side bar, and no screen shows the switch
 
 #### Scenario: An address of the classic view
 
@@ -1680,21 +1686,20 @@ Only "Delete" calls `deleteConversation`. The control is one shared part,
 
 ### Requirement: The chat view has a frame of its own
 
-In the chat view the shell SHALL NOT draw the header, the tabs and the footer. It SHALL draw a
+On the chat screen the shell SHALL NOT draw the header, the menu and the footer. It SHALL draw a
 side bar on the left with: the mark and the name of the product, "New conversation", links to the
 four screens, a link to the guides, the conversations of the user with title, date and time,
 newest first, the display name with the role and the side, and sign-out. The line of the open
 conversation is the current one: the address names it. A title takes up to two lines. With more than
 20 conversations a field "Find a conversation" stands above the list. It keeps the titles that hold
 the typed words, or says "No conversation has these words."
-The report search, the report screen and the coverage screen open in this frame, and their content
-does not change.
+Every other screen opens under the header, with no side bar.
 
 The side bar, and the panel of the chat screen, are side navs of Angular Material. Each has a
 toggle with `aria-expanded` and `aria-controls`, and the browser keeps each state.
 
-The first stop of the Tab key in the frame is a control that shows only while it has the focus:
-"Skip to the question box" on the chat screen, and "Skip to the screen" on the other screens.
+The first stop of the Tab key is a control that shows only while it has the focus: "Skip to the
+question box" on the chat screen, and "Skip to the screen" on the other screens.
 
 #### Scenario: The side bar closes to a rail
 
@@ -1706,11 +1711,12 @@ The first stop of the Tab key in the frame is a control that shows only while it
   the heading of the list
 - **AND** the side bar is still a rail after the page loads again
 
-#### Scenario: A screen in the chat frame
+#### Scenario: A screen from the side bar
 
 - **WHEN** the user chooses "Reports" in the side bar
-- **THEN** the report search shows beside the side bar, with no header, no tabs and no footer
-- **AND** the side bar marks "Reports" as the current screen
+- **THEN** the report search shows from its top, under the header, with no side bar
+- **AND** the menu marks "Reports" as the current screen
+- **AND** "Ask" in the menu leads back to the chat screen with its side bar
 
 #### Scenario: The guides open from the side bar
 
@@ -1903,10 +1909,10 @@ this table know that there are two views. All paths are under `web/src/app/`.
 
 | Belongs to | Files |
 |---|---|
-| The classic view | `ask/`. In `core/shell/`: the tabs, which are the `nav` with `links` |
+| The classic view | `ask/` |
 | The chat view | `chat/` and `core/chat-frame/`. In `core/shell/`: the element `aia-chat-frame` around `main`, and `full`. In `shared/answer/`: the content and the class `free` of `aia-turn`. In `core/turn-runner.service.ts`: `running` and `ended` |
-| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/kept.ts`, `core/credit.ts`, `core/credit.component.ts`, `core/read-keys.component.ts`, the header and the footer of the shell, and every other screen and shared part |
-| Both views exist | `core/classic-view.ts`, `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route and `#/ask`), `core/core.module.ts`, `core/shell/` (`frame` and the switch) and `report/report.component.ts` (the ask route of the view) |
+| Both views | `shared/answer/conversation.ts`, `core/conversation-list.service.ts`, `core/kept.ts`, `core/credit.ts`, `core/credit.component.ts`, `core/read-keys.component.ts`, the header, the menu and the footer of the shell, and every other screen and shared part |
+| Both views exist | `core/classic-view.ts`, `core/view.service.ts` and `core/view-switch.component.ts`. They are used in `app-routing.module.ts` (the start route and `#/ask`), `core/core.module.ts`, `core/shell/` (`askRoute` in the menu, and the switch) and `report/report.component.ts` (the ask route of the view) |
 
 To remove the chat view:
 
@@ -1924,11 +1930,9 @@ To remove the classic view:
 
 1. Delete `ask/` and the route `ask`. Keep its redirect to `chat` while people may hold an old
    address.
-2. In the shell, delete the tabs. The header and the footer stay: the sign-in screen uses them.
-3. Delete the files of the row "Both views exist" and each use of them. The start route is `chat`,
-   and `frame` is `chat` on every screen but sign-in.
-4. Delete the tests that wait: search for `CLASSIC_VIEW` in the tests.
-5. Move the requirements of the chat view up into the requirements of the ask screen.
+2. Delete the files of the row "Both views exist" and each use of them. The start route is `chat`.
+3. Delete the tests that wait: search for `CLASSIC_VIEW` in the tests.
+4. Move the requirements of the chat view up into the requirements of the ask screen.
 
 #### Scenario: A view does not use the other view
 

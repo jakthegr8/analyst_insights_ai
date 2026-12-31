@@ -1,34 +1,32 @@
-/* The question is what the notes are kept for, so it leads the page. */
+/* The question stands beside each of the lists. */
 .ask {
-  margin-bottom: 32px;
-  padding: 16px 24px;
+  padding: 20px 24px 24px;
+  border: 1px solid var(--aia-line);
   background: var(--aia-band);
 }
 
 .ask label {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
   font-size: 20px;
-  font-weight: 500;
-  line-height: 1.3;
-  color: var(--aia-ink-strong);
-}
-
-.ask-line {
-  display: flex;
-  gap: 12px;
+  line-height: 28px;
+  letter-spacing: var(--aia-caps-spacing);
+  text-transform: uppercase;
+  color: var(--aia-brand);
 }
 
 .ask input {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   height: 48px;
-  padding: 6px 16px;
-  font-size: 16px;
+  padding: 6px 12px;
 }
 
 .ask .small {
-  margin: 8px 0 0;
+  margin: 8px 0 16px;
+}
+
+.tabs {
+  margin-bottom: 20px;
 }
 
 input,
@@ -41,7 +39,7 @@ select {
 }
 
 .beside {
-  gap: 40px;
+  gap: 28px;
 }
 
 .beside > .narrow {
@@ -54,13 +52,7 @@ select {
   gap: 8px 12px;
   align-items: center;
   box-sizing: border-box;
-  min-height: 53px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--aia-ink);
-}
-
-.bar .part {
-  margin: 0;
 }
 
 .count {
@@ -117,17 +109,14 @@ select {
 .notes li,
 .made li {
   position: relative;
-  border-bottom: 1px solid var(--aia-card);
+  margin-bottom: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--aia-line);
 }
 
 .notes li {
   display: flex;
   gap: 24px;
-  padding: 16px 0;
-}
-
-.made li {
-  padding: 12px 0;
 }
 
 h3 {
@@ -139,7 +128,7 @@ h3 {
 }
 
 h3 a {
-  color: var(--aia-ink-strong);
+  color: var(--aia-brand);
   text-decoration: none;
 }
 
@@ -150,7 +139,6 @@ h3 a::after {
 }
 
 li:hover h3 a {
-  color: var(--aia-brand);
   text-decoration: underline;
 }
 
@@ -222,13 +210,9 @@ h3 a:focus-visible::after {
   margin: 12px 0;
 }
 
-.narrow .made + .made {
-  margin-top: 32px;
-}
-
-.add {
-  margin-left: auto;
-  font-weight: 500;
+/* The one button of the models. */
+.made .bar {
+  justify-content: flex-end;
 }
 
 .empty {
@@ -249,14 +233,6 @@ h3 a:focus-visible::after {
 .bin .icon {
   width: 18px;
   height: 18px;
-}
-
-tr > :first-child {
-  padding-left: 0;
-}
-
-tr > :last-child {
-  padding-right: 0;
 }
 
 .steps {

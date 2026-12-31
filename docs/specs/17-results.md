@@ -153,9 +153,11 @@ the reply names the restricted tickers of the user's list and nothing else of th
 ### Requirement: The season screen shows every company of a quarter
 
 The screen `#/results` SHALL open on the quarter that most of the reports of the newest 90 days
-are on. Its title is "Results" for every quarter. It shows a headline, the counts, up to four
-things to read first, the shared reasons, one list of filters with a count each, and one row for each
-company. Fixed rules in code choose what to read first: guidance that was lowered, the largest EPS
+are on. Its title is "Results" for every quarter. It shows the filters in one row, a headline, and
+tabs with a count each: "All companies", "Read first", "Guidance raised", "Guidance lowered" and
+"Shared reasons". A tab with nothing in it does not show, except the first one. The table has one row
+for each company. "Read first" holds up to four things to read first, and how EPS moved. The other
+filters stand in the list "Show". Fixed rules in code choose what to read first: guidance that was lowered, the largest EPS
 miss, and a report that disagrees with itself. A lower range for a cost does not lower guidance, and
 a higher one does not raise it.
 
@@ -167,7 +169,7 @@ The columns "Revenue against ours" and "EPS against ours" SHALL sort the table b
 percent of the estimate: the largest first, then the smallest first, then the order of the names. A
 company with no such percentage is last in both directions. A field finds a company by its name or
 ticker; it changes the table only, not the counts. The quarter, the list of companies, the sector,
-the filter, the order and the words of that field SHALL stand in the address.
+the filter, the open tab, the order and the words of that field SHALL stand in the address.
 
 A button SHALL save the rows that are shown as a CSV file, which Excel opens. The name of the file
 and the column "Quarter" name the quarter of the list that is loaded. While a list loads, and after

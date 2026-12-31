@@ -20,10 +20,10 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 93px;
+  min-height: 84px;
 }
 
-.brand svg {
+.brand-row > svg {
   fill: var(--aia-brand);
 }
 
@@ -49,15 +49,15 @@
   background: var(--aia-brand);
 }
 
-/* The text of the first tab stands in line with the page. */
+/* The open screen is a white tab: it runs into the page. */
 .navigation .page {
   display: flex;
-  padding-left: calc(var(--aia-page-padding) - 20px);
+  flex-wrap: wrap;
 }
 
 .navigation a,
 .navigation span {
-  padding: 14px 20px;
+  padding: 11px 18px;
   color: var(--aia-paper);
   font-size: 14px;
   font-weight: 500;
@@ -67,19 +67,137 @@
   text-transform: uppercase;
 }
 
-.navigation a.active,
+.navigation span {
+  padding-left: 0;
+}
+
 .navigation a:hover {
-  text-decoration: underline;
-  text-underline-offset: 6px;
+  background: var(--aia-brand-dark);
+}
+
+.navigation a.active {
+  background: var(--aia-paper);
+  color: var(--aia-brand);
 }
 
 .navigation a:focus-visible {
   outline-color: var(--aia-paper);
+  outline-offset: -4px;
+}
+
+.navigation a.active:focus-visible {
+  outline-color: var(--aia-brand);
+}
+
+/* A pill, as in the reference site: the one round field. */
+.search {
+  position: relative;
+  flex: 0 1 260px;
+  margin-left: auto;
+}
+
+.search input {
+  width: 100%;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 4px 40px 4px 18px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: 18px;
+  background: var(--aia-paper);
+  color: var(--aia-ink-strong);
+  font-size: 14px;
+}
+
+.search button {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--aia-brand);
+}
+
+.search svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.strip {
+  height: 88px;
+  padding-top: 44px;
+  box-sizing: border-box;
+  background: var(--aia-band);
+}
+
+.strip .page > div {
+  height: 44px;
+  background: var(--aia-paper);
+}
+
+.crumb {
+  position: absolute;
+  top: 20px;
+  right: calc(var(--aia-page-padding) + 24px);
+  display: flex;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: var(--aia-caps-spacing);
+  text-transform: uppercase;
+  color: var(--aia-brand);
+}
+
+.crumb a {
+  color: var(--aia-ink);
+  text-decoration: none;
+}
+
+.crumb a.here {
+  color: var(--aia-brand);
+}
+
+.crumb a:hover {
+  text-decoration: underline;
+}
+
+.skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  padding: 8px 16px;
+  border: 1px solid var(--aia-brand);
+  border-radius: var(--aia-radius-button);
+  background: var(--aia-paper);
+  color: var(--aia-brand);
+}
+
+.skip:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 main.page {
   padding-top: 32px;
   padding-bottom: 48px;
+}
+
+/* The white sheet: its text stands 24 pixels inside the edge of the header. */
+main.page.sheet {
+  position: relative;
+  padding: 8px calc(var(--aia-page-padding) + 24px) 48px;
 }
 
 /* The chat screen fills the frame of the chat view and scrolls in itself. */

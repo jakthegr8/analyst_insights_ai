@@ -258,7 +258,7 @@ test('A citation: the PDF stands in view, and under the text a control and Escap
   await citation.click(); // a second choice takes the mark away
 
   // Under the text.
-  await page.setViewportSize({ width: 1180, height: 720 });
+  await page.setViewportSize({ width: 960, height: 720 });
   for (const leave of [
     () => page.getByTestId('back-to-text').click(),
     () => page.keyboard.press('Escape'),

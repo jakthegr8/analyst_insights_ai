@@ -35,8 +35,29 @@
   height: 10px;
 }
 
-.list-heading {
-  flex: 1 1 100%;
+/* The question at the left, and what goes with the list at the right. */
+.two {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+  align-items: flex-start;
+}
+
+.two > .wide {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.two > .aside {
+  flex: 1 1 320px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 20px 24px 0;
+  border: 1px solid var(--aia-line);
+}
+
+.two > .aside .panel {
+  margin-bottom: 24px;
 }
 
 /* A field that is alone on the last row keeps the size of a field. */

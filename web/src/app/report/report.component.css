@@ -43,6 +43,7 @@
 .beside {
   position: sticky;
   top: 16px;
+  scroll-margin-top: 4px; /* the control over the PDF is not cut at the edge of the window */
 }
 
 .wide-report .reading {

@@ -1,7 +1,8 @@
 import { Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { MatAutocompleteTrigger } from '@angular/material/autocomplete';
+import { NavigationEnd, Router } from '@angular/router';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
-import { forkJoin, of, Subject, Subscription } from 'rxjs';
+import { filter, forkJoin, of, Subject, Subscription } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
 import { Block, CompanyOption, ReportFacets, ReportList, ResearchArea } from '../core/api.types';
@@ -53,6 +54,7 @@ export class SearchComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly loader = inject(NgxUiLoaderService);
   private readonly places = inject(SearchPlaceService);
+  private readonly router = inject(Router);
   // A browser that two people use keeps a list for each of them. The place is of one user only:
   // another user of the same page gets none, and the place is dropped.
   private readonly userKey = inject(SessionService).state?.user.user_key ?? '';
@@ -109,6 +111,8 @@ export class SearchComponent implements OnInit, OnDestroy {
   inUse = '';
   private page = 1;
   private loading = Subscription.EMPTY;
+  /** The search field of the header, while this screen is open. */
+  private navigation = Subscription.EMPTY;
   /** The topic search of the way back, until the server gave it or no longer has it. */
   private wanted: { turnId: string; hitPage: number } | null = null;
 
@@ -142,9 +146,24 @@ export class SearchComponent implements OnInit, OnDestroy {
       }
     }
     this.load();
+    this.takeTopic();
+    this.navigation = this.router.events
+      .pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe(() => this.takeTopic());
+  }
+
+  /** A topic of the search field in the header is searched once: a reload does not ask again. */
+  private takeTopic(): void {
+    const { topic, ...rest } = (history.state ?? {}) as { topic?: unknown };
+    if (typeof topic !== 'string') return;
+    history.replaceState(rest, '');
+    if (this.found.busy) return;
+    this.topic = topic;
+    this.searchTopic();
   }
 
   ngOnDestroy(): void {
+    this.navigation.unsubscribe();
     this.places.keep(this.userKey, {
       filters: this.filters,
       company: this.company,
