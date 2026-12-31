@@ -32,7 +32,7 @@ dl div {
   gap: 0 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--aia-card);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 dt {
@@ -73,9 +73,9 @@ dd.about {
 /* One box for a report. Its passages are rows of the box, not boxes of their own. */
 .report {
   margin-bottom: 12px;
-  padding: 14px 18px;
+  padding: 16px 16px;
   border: 1px solid var(--aia-card);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -91,8 +91,8 @@ dd.about {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  margin: 0 -10px;
-  padding: 10px;
+  margin: 0 -8px;
+  padding: 8px;
   border: 1px solid transparent;
   border-top-color: var(--aia-card);
 }
@@ -160,7 +160,7 @@ dd.about {
 
 .title {
   margin: 2px 0 8px;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.35;
 }
@@ -200,12 +200,12 @@ dd.about {
   display: flex;
   flex-wrap: wrap;
   gap: 0 12px;
-  margin-left: -10px;
+  margin-left: -8px;
 }
 
 .chips button {
   min-height: 40px;
-  padding: 8px 10px;
+  padding: 8px 8px;
   border: 0;
   border-radius: var(--aia-radius-button);
   background: none;
@@ -223,7 +223,7 @@ dd.about {
   display: inline-block;
   padding: 0 6px;
   border: 1px solid var(--aia-card);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 22px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -237,5 +237,5 @@ dd.about {
 }
 
 .tag + .title {
-  margin-top: 6px;
+  margin-top: 8px;
 }

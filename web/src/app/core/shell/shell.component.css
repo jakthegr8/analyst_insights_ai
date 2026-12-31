@@ -19,7 +19,7 @@
 .brand-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-height: 93px;
 }
 
@@ -115,7 +115,7 @@ footer .page {
 }
 
 .who button {
-  padding: 5px 8px;
+  padding: 4px 8px;
   border: 0;
   background: none;
   font: inherit;
@@ -143,9 +143,9 @@ footer {
 }
 
 footer .page {
-  padding-top: 22px;
-  padding-bottom: 22px;
-  font-size: 15px;
+  padding-top: 24px;
+  padding-bottom: 24px;
+  font-size: 14px;
 }
 
 /* The spinner of the loader is the only motion of the shell. */

@@ -10,9 +10,9 @@
 nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 16px;
+  gap: 16px 16px;
   align-items: center;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 button {
@@ -39,12 +39,12 @@ button[aria-disabled='true'] {
   gap: 8px;
   justify-content: space-between;
   margin-top: 8px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--aia-muted);
 }
 
 :host(.small) button {
   min-height: 32px;
-  padding: 0 10px;
-  font-size: 13px;
+  padding: 0 8px;
+  font-size: 14px;
 }

@@ -29,7 +29,7 @@
 
 .head p,
 .back {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 }
 
 .lead {
@@ -40,7 +40,7 @@
 }
 
 .line {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 18px;
   color: var(--aia-ink-strong);
 }
@@ -67,18 +67,18 @@
 }
 
 .lines li {
-  padding: 10px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--aia-card);
 }
 
 table.results {
-  font-size: 15px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 .results th,
 .results td {
-  padding: 9px 8px;
+  padding: 8px 8px;
   vertical-align: middle;
 }
 
@@ -97,6 +97,12 @@ table.results {
 
 .results td.number {
   white-space: nowrap;
+}
+
+/* A column of words after a column of numbers: the two meet in the middle without this room. */
+.results td.number + td:not(.number),
+.results th.number + th:not(.number) {
+  padding-left: 24px;
 }
 
 .results .reason {
@@ -128,12 +134,12 @@ table.results {
   vertical-align: -2px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.8;
 }
 
 .under {
   display: block;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--aia-muted);
 }
@@ -164,7 +170,7 @@ table.results {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .heading-line > .heading {
@@ -177,7 +183,7 @@ table.results {
   margin-left: 4px;
   padding: 0 6px;
   border: 1px solid var(--aia-card);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 22px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -198,7 +204,7 @@ table.results {
 
 .band {
   margin: 12px 0 0;
-  padding: 12px 14px;
+  padding: 12px 16px;
 }
 
 .with-source {
@@ -225,12 +231,12 @@ table.results {
   scroll-margin-top: 72px;
   box-sizing: border-box;
   margin-bottom: 36px;
-  padding: 18px;
+  padding: 16px;
   border: 1px solid var(--aia-line);
 }
 
 .source blockquote {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   padding-left: 16px;
   border-left: 3px solid var(--aia-line);
 }
@@ -242,7 +248,7 @@ table.results {
 
 .to-figures {
   display: block;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .charts {
@@ -266,7 +272,7 @@ table.results {
 }
 
 .chart-value {
-  font-size: 26px;
+  font-size: 28px;
   line-height: 34px;
   font-weight: 500;
   color: var(--aia-ink-strong);

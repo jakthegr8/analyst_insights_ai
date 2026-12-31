@@ -249,3 +249,12 @@ ngx-ui-loader .ngx-overlay.loading-foreground.foreground-closing {
     transition: none !important;
   }
 }
+
+/* An open list under a field: white and square, with a border and no shadow (DESIGN.md). */
+div.mat-mdc-autocomplete-panel.mdc-menu-surface {
+  box-sizing: border-box;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: 0;
+  background: var(--aia-paper);
+  box-shadow: none;
+}

@@ -34,7 +34,7 @@ import { CREDIT } from './credit';
       background: var(--aia-paper);
       box-shadow: var(--aia-float-shadow);
       color: var(--aia-brand);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 500;
       line-height: 16px;
       letter-spacing: var(--aia-caps-spacing);

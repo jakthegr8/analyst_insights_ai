@@ -15,38 +15,38 @@
           name="topic"
           maxlength="2000"
           data-testid="topic"
-          #topicField
           [matAutocomplete]="pastTopics"
           [(ngModel)]="topic"
         />
         <!-- The topics that this user searched in this browser, the newest first. -->
-        <mat-autocomplete #pastTopics="matAutocomplete" (optionSelected)="searchTopic()">
+        <mat-autocomplete #pastTopics="matAutocomplete" (optionSelected)="picked($event.option.id)">
           @for (past of matchingRecent; track past) {
             <mat-option [value]="past">{{ past }}</mat-option>
+          }
+          @if (matchingRecent.length) {
+            <!-- It keeps the typed text in the field. -->
+            <mat-option id="clear-recent" class="clear" data-testid="clear-recent" [value]="topic">
+              Clear recent searches
+            </mat-option>
           }
         </mat-autocomplete>
       </div>
       <aia-mic label="Speak the topic" (heard)="topic = $event"></aia-mic>
       <button
         type="submit"
-        class="button main"
+        class="topic-button"
+        aria-label="Search by topic"
+        title="Search by topic"
         data-testid="search-topic"
         [attr.aria-disabled]="found.busy || !topic.trim()"
         [attr.aria-busy]="found.busy"
       >
-        Search
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="M16 16l4.5 4.5" />
+        </svg>
       </button>
     </form>
-    @if (recent.length) {
-      <button
-        type="button"
-        class="text-button under"
-        data-testid="clear-recent"
-        (click)="clearRecent(); topicField.focus()"
-      >
-        Clear recent searches
-      </button>
-    }
 
     <div aria-live="polite" [aiaInView]="searches">
       @if (found.busy) {

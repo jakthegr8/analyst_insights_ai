@@ -63,6 +63,8 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
   line = '';
   first: FirstItem[] = [];
   shared: SharedReason[] = [];
+  /** The shared reasons that show all their companies. */
+  readonly opened = new Set<string>();
 
   /** The quarter and the list of companies that were asked of the server last. */
   private asked = '';
@@ -152,6 +154,10 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
     link.download = `results-${this.season?.quarter}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  toggle(reason: string): void {
+    if (!this.opened.delete(reason)) this.opened.add(reason);
   }
 
   private show(): void {

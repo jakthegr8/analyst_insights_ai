@@ -159,6 +159,10 @@ company. Fixed rules in code choose what to read first: guidance that was lowere
 miss, and a report that disagrees with itself. A lower range for a cost does not lower guidance, and
 a higher one does not raise it.
 
+A shared reason SHALL name its first five companies, and a button shows the rest. Where a source gives
+no estimate, no guidance or no price target, the cell SHALL show a dash, which a screen reader reads as
+"No estimate" or "None given".
+
 The columns "Revenue against ours" and "EPS against ours" SHALL sort the table by the difference in
 percent of the estimate: the largest first, then the smallest first, then the order of the names. A
 company with no such percentage is last in both directions. A field finds a company by its name or

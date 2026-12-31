@@ -108,7 +108,7 @@ ul {
 .text {
   min-height: 44px;
   margin-left: auto;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--aia-radius-button);
   background: none;
@@ -127,7 +127,7 @@ ul {
 
 .note,
 .about {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   color: var(--aia-muted);
 }
@@ -183,7 +183,7 @@ ul {
 }
 
 .thread .column {
-  gap: 30px;
+  gap: 32px;
   padding: 28px 0 20px;
 }
 
@@ -207,10 +207,10 @@ ul {
   align-self: flex-end;
   box-sizing: border-box;
   max-width: 82%;
-  padding: 11px 18px;
+  padding: 11px 16px;
   background: var(--aia-band);
   color: var(--aia-ink-strong);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -219,7 +219,7 @@ ul {
 .reply {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 16px;
 }
 
 .avatar {
@@ -246,7 +246,7 @@ aia-turn {
 
 aia-suggestions {
   display: block;
-  margin: 8px 0 0 46px;
+  margin: 8px 0 0 48px;
 }
 
 .plain {
@@ -273,7 +273,7 @@ a.plain {
 /* Beside the icons of an answer: text with no frame. */
 .quiet {
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-color: transparent;
 }
 
@@ -348,7 +348,7 @@ a.plain {
 .hello .text {
   align-self: flex-start;
   min-height: 48px;
-  margin: -12px 0 -12px -10px;
+  margin: -12px 0 -12px -8px;
 }
 
 /* A starter is a line of text with its mark, and no frame. */
@@ -356,7 +356,7 @@ a.plain {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  margin: -8px 0 0 -10px;
+  margin: -8px 0 0 -8px;
   padding: 0;
   list-style: none;
 }
@@ -366,7 +366,7 @@ a.plain {
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  padding: 8px 10px;
+  padding: 8px 8px;
   border: 0;
   border-radius: var(--aia-radius-button);
   background: none;
@@ -391,7 +391,7 @@ a.plain {
 
 .dock {
   flex: none;
-  padding: 8px 32px 14px;
+  padding: 8px 32px 16px;
 }
 
 /* What scrolls above the box ends at a rule, not at a cut. */
@@ -422,7 +422,7 @@ a.plain {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 14px;
 }
 
@@ -486,7 +486,7 @@ p.scope {
 .details {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   padding: 16px 32px 28px 20px;
 }
 
@@ -494,9 +494,9 @@ p.scope {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   background: var(--aia-band);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -511,7 +511,7 @@ p.scope {
 .numbers {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -519,7 +519,7 @@ p.scope {
 
 .numbers li {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: flex-start;
 }
 
@@ -543,7 +543,7 @@ p.scope {
   border: 0;
   background: none;
   color: var(--aia-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.4;
   text-align: left;
@@ -571,9 +571,9 @@ aia-checks:focus-visible {
 }
 
 .none {
-  padding: 12px 14px;
+  padding: 12px 16px;
   background: var(--aia-band);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -612,7 +612,7 @@ aia-checks:focus-visible {
 /* A laptop with a low window: the box takes less, and the answer gets it. */
 @media (max-height: 760px) {
   .dock {
-    padding-top: 6px;
+    padding-top: 8px;
     padding-bottom: 8px;
   }
 }
@@ -646,7 +646,7 @@ aia-checks:focus-visible {
   }
 
   .hello h1 {
-    font-size: 30px;
+    font-size: 32px;
   }
 
   .dock {

@@ -1,5 +1,5 @@
 .body {
-  padding: 22px 28px 24px;
+  padding: 24px 28px 24px;
   border: 1px solid var(--aia-card);
   border-top: 3px solid var(--aia-brand);
 }
@@ -11,7 +11,7 @@
 }
 
 p {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
 }
 
 .step-row {
@@ -19,7 +19,7 @@ p {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .step {
@@ -27,7 +27,7 @@ p {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .step span {
@@ -59,7 +59,7 @@ p {
 
 /* Whose words follow, in an answer from notes and reports. */
 .from {
-  margin: 22px 0 8px;
+  margin: 24px 0 8px;
   font-size: 18px;
   font-weight: 500;
   line-height: 1.4;
@@ -69,7 +69,7 @@ p {
 /* About 74 characters in a line: a longer line is hard to read. */
 .block {
   max-width: 31em;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   font-size: 18px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -103,7 +103,7 @@ mark {
 .citation,
 .tag,
 .block .meta {
-  margin-left: 6px;
+  margin-left: 8px;
 }
 
 /* The number and the tag are small and pale beside the sentence: the sentence is what the user
@@ -121,7 +121,7 @@ mark {
   display: inline-block;
   padding: 0 6px;
   border: 1px solid var(--aia-card);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 22px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -158,12 +158,12 @@ button.tag:hover {
   top: 100%;
   left: 0;
   max-width: 100%;
-  padding: 4px 10px;
+  padding: 4px 8px;
   border: 1px solid var(--aia-line-strong);
   background: var(--aia-paper);
   box-shadow: var(--aia-float-shadow);
   color: var(--aia-ink);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 18px;
   visibility: hidden;
   opacity: 0;
@@ -198,7 +198,7 @@ button.tag:hover {
   position: static;
   display: block;
   width: fit-content;
-  margin-top: 6px;
+  margin-top: 8px;
   animation: hint-intro 5s ease-in both;
 }
 
@@ -252,16 +252,16 @@ button.tag:hover {
 /* The value in force, under a sentence with an older value. */
 .block .now {
   margin-top: 8px;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-left: 3px solid var(--aia-ink);
   background: var(--aia-band);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.5;
 }
 
 .notice {
-  padding: 10px 16px;
+  padding: 8px 16px;
   border-left: 3px solid var(--aia-ink);
   background: var(--aia-band);
 }
@@ -271,7 +271,7 @@ button.tag:hover {
 }
 
 .notice .plain {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 /* The company that the user chose. */
@@ -300,14 +300,14 @@ button.tag:hover {
 }
 
 .searched {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--aia-muted);
 }
 
 .options {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .plain {
@@ -334,7 +334,7 @@ a.plain {
 /* A step beside the main one: text with no frame. */
 .quiet {
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-color: transparent;
 }
 
@@ -384,13 +384,13 @@ a.plain {
   gap: 4px;
   align-items: center;
   /* The first icon stands in line with the text. */
-  margin: 12px 0 0 -10px;
+  margin: 12px 0 0 -8px;
 }
 
 /* A line of its own, in line with the text. */
 .saved {
   flex-basis: 100%;
-  padding-left: 10px;
+  padding-left: 8px;
 }
 
 .problem {
@@ -406,7 +406,7 @@ a.plain {
 
 .reasons {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   max-width: 480px;
   margin-top: 16px;
 }
@@ -427,10 +427,10 @@ a.plain {
 }
 
 .reasons label {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
 }
 
 .reasons .options {
-  margin-top: 6px;
+  margin-top: 8px;
 }

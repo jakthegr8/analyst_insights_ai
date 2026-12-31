@@ -193,6 +193,12 @@ export class SearchComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** A recent topic is searched at once. The last line of the list clears it. */
+  picked(id: string): void {
+    if (id === 'clear-recent') this.clearRecent();
+    else this.searchTopic();
+  }
+
   clearRecent(): void {
     this.recent = [];
     keep(this.recentKey, '[]');

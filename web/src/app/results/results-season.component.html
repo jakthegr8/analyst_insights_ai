@@ -115,7 +115,19 @@
             @for (reason of shared; track reason.text) {
               <li data-testid="shared-reason">
                 <strong>{{ reason.text }}</strong>
-                {{ reason.names.length }} companies: {{ reason.names.join(', ') }}
+                {{ reason.names.length }} companies:
+                {{ (opened.has(reason.text) ? reason.names : reason.names.slice(0, 5)).join(', ') }}
+                @if (reason.names.length > 5) {
+                  <button
+                    type="button"
+                    class="page-button"
+                    data-testid="more-names"
+                    [attr.aria-expanded]="opened.has(reason.text)"
+                    (click)="toggle(reason.text)"
+                  >
+                    {{ opened.has(reason.text) ? 'Show fewer' : reason.names.length - 5 + ' more' }}
+                  </button>
+                }
               </li>
             }
           </ul>
@@ -217,7 +229,7 @@
                   <td class="date">
                     {{ row.published_at | aiaUtc }}
                     @if (row.release) {
-                      <span class="tag" data-testid="release">Company release</span>
+                      <span class="under" data-testid="release">Company release</span>
                     }
                   </td>
                   <td class="number">
@@ -230,10 +242,18 @@
                     }
                   </td>
                   <td class="number">
-                    <aia-gap [value]="row.revenue?.estimate ?? null" none="No estimate" />
+                    @if (row.revenue?.estimate; as gap) {
+                      <aia-gap [value]="gap" />
+                    } @else {
+                      <ng-container *ngTemplateOutlet="dash; context: { $implicit: 'No estimate' }" />
+                    }
                   </td>
                   <td class="number">
-                    <aia-gap [value]="row.eps?.estimate ?? null" none="No estimate" />
+                    @if (row.eps?.estimate; as gap) {
+                      <aia-gap [value]="gap" />
+                    } @else {
+                      <ng-container *ngTemplateOutlet="dash; context: { $implicit: 'No estimate' }" />
+                    }
                     <!-- The order of the column goes by it. -->
                     @if (row.eps_gap_percent) {
                       <span class="under">{{ row.eps_gap_percent | number: '1.1-1' }}%</span>
@@ -252,12 +272,12 @@
                         {{ guidance[row.guidance] }}
                       </span>
                     } @else {
-                      <span class="muted">None given</span>
+                      <ng-container *ngTemplateOutlet="dash; context: { $implicit: 'None given' }" />
                     }
                   </td>
                   <td>
                     @if (!row.price_target) {
-                      <span class="muted">None given</span>
+                      <ng-container *ngTemplateOutlet="dash; context: { $implicit: 'None given' }" />
                     } @else if (row.target_change === 'raised' || row.target_change === 'lowered') {
                       <span
                         [class.good]="row.target_change === 'raised'"
@@ -269,8 +289,7 @@
                           }}</span>
                           <span class="visually-hidden">{{ guidance[row.target_change] }}:</span>
                           {{ row.previous_price_target }}</span
-                        >
-                        <span class="date">to {{ row.price_target }}</span>
+                        >{{ ' ' }}<span class="date">to {{ row.price_target }}</span>
                       </span>
                     } @else {
                       {{ row.price_target }}{{ row.target_change === 'held' ? ', no change' : '' }}
@@ -291,7 +310,12 @@
         </table>
       </div>
       <p class="note">“Ours” is the estimate that the same report gives. A company release gives none, and no price
-        target.</p>
+        target. A dash marks what the source does not give.</p>
     </section>
   }
 </section>
+
+<!-- Most rows have some of these: a dash leaves the eye on the figures, and is read out in words. -->
+<ng-template #dash let-words>
+  <span class="muted" aria-hidden="true">–</span><span class="visually-hidden">{{ words }}</span>
+</ng-template>

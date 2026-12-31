@@ -13,7 +13,7 @@
   gap: 16px;
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .asked .page-button {
@@ -33,7 +33,7 @@
 
 .evidence-toggle {
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 
 /* The sources show. The fill is for the next step, and this one is done. */

@@ -1083,7 +1083,7 @@ the scroll position, drop such a value and show that text when users report one 
 - **WHEN** the user searched two topics, and opens the screen again
 - **THEN** the topic field offers both, the newest first, and each once
 - **AND** a topic that the user takes is searched at once
-- **AND** after "Clear recent searches" the field offers none
+- **AND** the last line of that list is "Clear recent searches", and after it the field offers none
 
 #### Scenario: By topic
 

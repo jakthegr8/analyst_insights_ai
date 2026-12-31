@@ -81,12 +81,10 @@ test('Recent topics: kept, offered and cleared', async ({ page }) => {
   await open(page, '/reports');
   await page.getByTestId('topic').fill('grain volumes');
   await page.getByTestId('search-topic').click();
-  await expect(page.getByTestId('clear-recent')).toBeVisible();
 
   await page.reload();
   await page.getByTestId('topic').click();
-  await expect(page.locator('mat-option')).toHaveText('grain volumes');
-  await page.keyboard.press('Escape');
+  await expect(page.locator('mat-option')).toHaveText(['grain volumes', 'Clear recent searches']);
   await page.getByTestId('clear-recent').click();
   await expect(page.getByTestId('clear-recent')).toHaveCount(0);
 });

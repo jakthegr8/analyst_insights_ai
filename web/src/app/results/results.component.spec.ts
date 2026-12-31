@@ -163,6 +163,20 @@ describe('the screens of the results', () => {
     expect(doubles.api.listResults).toHaveBeenCalledTimes(1);
   });
 
+  it('names five companies of a shared reason, and the rest on a press', async () => {
+    const reasons = [{ driver: 'demand', effect: 'helped', text: 'A cause.' }] as never;
+    const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((name) => row(name, { reasons }));
+    doubles.api.listResults.and.returnValue(of({ ...SEASON, rows }));
+    await open('/results');
+    const reason = () => all('shared-reason')[0].textContent!.replace(/\s+/g, ' ').trim();
+    expect(reason()).toContain('7 companies: A, B, C, D, E 2 more');
+    await press('more-names');
+    expect(reason()).toContain('A, B, C, D, E, F, G Show fewer');
+    expect(all('more-names')[0].getAttribute('aria-expanded')).toBe('true');
+    // A dash for the eye, and words for a screen reader.
+    expect(all('results-row')[0].querySelector('.visually-hidden')!.textContent).toBe('No estimate');
+  });
+
   it('opens with the choices of the address', async () => {
     await open('/results?quarter=2025-Q2&filter=lowered&sort=eps-ascending&find=zza');
     expect(names()).toEqual(['ZZA']);

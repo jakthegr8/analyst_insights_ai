@@ -28,15 +28,15 @@ dialog:modal {
 .head {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 16px;
+  gap: 8px 16px;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .controls {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
 .head .heading {

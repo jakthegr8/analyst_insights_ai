@@ -24,7 +24,7 @@ li {
 
 .chips {
   align-items: center;
-  gap: 10px 20px;
+  gap: 8px 20px;
   margin-top: 8px;
 }
 
@@ -46,7 +46,7 @@ li {
 
 /* The restricted names stand under the items. */
 .restricted {
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--aia-card);
 }
 

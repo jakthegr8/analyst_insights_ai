@@ -74,7 +74,7 @@ import { View, ViewService } from './view.service';
     @media (max-width: 600px) {
       button {
         padding: 8px 4px;
-        font-size: 10px;
+        font-size: 12px;
         line-height: 15px;
       }
     }

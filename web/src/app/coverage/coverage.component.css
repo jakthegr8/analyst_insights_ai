@@ -23,8 +23,8 @@
 .mix-names {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 18px;
-  margin: 10px 0 0;
+  gap: 4px 16px;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -72,7 +72,7 @@
 }
 
 .names-list {
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -83,7 +83,7 @@
   align-items: center;
   max-width: 460px;
   justify-content: space-between;
-  padding: 6px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--aia-card);
 }
 

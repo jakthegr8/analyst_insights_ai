@@ -337,7 +337,7 @@ describe('SearchComponent', () => {
       Array.from(document.querySelectorAll<HTMLElement>('mat-option')).map((option) =>
         option.textContent!.trim(),
       );
-    expect(offered()).toEqual(['wage talks']);
+    expect(offered()).toEqual(['wage talks', 'Clear recent searches']);
     doubles.runner.run.calls.reset();
     document.querySelector<HTMLElement>('mat-option')!.click();
     settle();
@@ -349,8 +349,11 @@ describe('SearchComponent', () => {
       suggestions: false,
     });
 
-    page(fixture).click('clear-recent');
+    type(topic, 'wage');
+    doubles.runner.run.calls.reset();
+    document.querySelector<HTMLElement>('#clear-recent')!.click();
     settle();
+    expect(doubles.runner.run).not.toHaveBeenCalled();
     expect(fixture.componentInstance.recent).toEqual([]);
     open();
     expect(page(fixture).has('clear-recent')).toBeFalse();

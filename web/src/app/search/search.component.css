@@ -47,7 +47,7 @@
 }
 
 .snippet {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
 }
 
 mark {
@@ -117,7 +117,39 @@ mark {
   cursor: not-allowed;
 }
 
-.under {
-  display: block;
-  margin: -8px 0 14px;
+/* The one framed button of the screen is under the filters. */
+.topic-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aia-radius-button);
+  background: none;
+  color: var(--aia-brand);
+}
+
+.topic-button:hover {
+  background: var(--aia-band);
+}
+
+.topic-button[aria-disabled='true'] {
+  color: var(--aia-muted);
+  cursor: not-allowed;
+}
+
+.topic-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.clear {
+  border-top: 1px solid var(--aia-card);
+  color: var(--aia-brand);
 }

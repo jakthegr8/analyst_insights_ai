@@ -49,7 +49,7 @@ mat-sidenav-container:not(.on) > mat-sidenav-content {
 .side {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   box-sizing: border-box;
   height: 100%;
   padding: 8px 16px 16px;
@@ -139,7 +139,7 @@ mat-sidenav-container:not(.on) > mat-sidenav-content {
 .screens a {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   box-sizing: border-box;
   min-height: 44px;
   font-size: 14px;
@@ -219,7 +219,7 @@ mat-sidenav-container:not(.on) > mat-sidenav-content {
 h2 {
   margin: 0;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
   line-height: 1.4;
@@ -260,7 +260,7 @@ ul {
   min-width: 0;
   display: block;
   /* The text starts in line with the heading of the list. */
-  padding: 7px 8px 7px 11px;
+  padding: 8px 8px 8px 11px;
   border: 1px solid transparent;
   color: var(--aia-ink);
   line-height: 1.4;
@@ -271,7 +271,7 @@ ul {
 .title {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 15px;
+  font-size: 14px;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -288,7 +288,7 @@ ul {
   background: var(--aia-paper);
   color: var(--aia-ink-strong);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .find::placeholder {
@@ -307,7 +307,7 @@ ul {
 
 .date {
   display: block;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 p {
@@ -316,15 +316,15 @@ p {
 }
 
 .conversations p {
-  padding: 6px 12px;
-  font-size: 15px;
+  padding: 8px 12px;
+  font-size: 14px;
 }
 
 .account {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 4px 0;
+  gap: 8px;
+  padding: 16px 4px 0;
   border-top: 1px solid var(--aia-line);
 }
 
@@ -352,7 +352,7 @@ p {
 .who button {
   min-height: 44px;
   margin-left: auto;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 0;
   background: none;
   border-radius: var(--aia-radius-button);
@@ -370,7 +370,7 @@ p {
 }
 
 .menu-who {
-  padding: 6px 16px 10px;
+  padding: 8px 16px 8px;
   border-bottom: 1px solid var(--aia-card);
 }
 
@@ -380,7 +380,7 @@ p {
   --mat-menu-container-color: var(--aia-paper);
   --mat-menu-container-elevation-shadow: none;
   --mat-menu-item-label-text-font: var(--aia-font);
-  --mat-menu-item-label-text-size: 15px;
+  --mat-menu-item-label-text-size: 14px;
   --mat-menu-item-label-text-line-height: 20px;
   --mat-menu-item-label-text-tracking: normal;
   --mat-menu-item-label-text-weight: 500;
@@ -406,7 +406,7 @@ p {
   left: 8px;
   z-index: 1000;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 16px;
   border: 1px solid var(--aia-brand);
   border-radius: var(--aia-radius-button);
   background: var(--aia-brand);
@@ -432,10 +432,10 @@ p {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   box-sizing: border-box;
   min-height: 56px;
-  padding: 0 6px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--aia-card);
   background: var(--aia-paper);
 }

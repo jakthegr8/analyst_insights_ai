@@ -1,7 +1,7 @@
 /* What the report, search and coverage screens and the viewer have in common. */
 
 .heading {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-size: 16px;
   font-weight: 500;
   letter-spacing: var(--aia-caps-spacing);
@@ -10,7 +10,7 @@
 }
 
 .title {
-  margin: 4px 0 10px;
+  margin: 4px 0 8px;
   font-size: 32px;
   font-weight: 400;
   line-height: 1.25;
@@ -21,13 +21,13 @@
 }
 
 .note {
-  font-size: 15px;
+  font-size: 14px;
   color: var(--aia-muted);
 }
 
 .band {
   background: var(--aia-band);
-  padding: 18px 20px;
+  padding: 16px 20px;
 }
 
 .button {
@@ -91,9 +91,9 @@ td .page-button {
 .fields {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 16px;
+  gap: 16px 16px;
   align-items: flex-end;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .field {
@@ -143,7 +143,7 @@ table {
 
 th,
 td {
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--aia-card);
   text-align: left;
   vertical-align: top;
@@ -152,7 +152,7 @@ td {
 thead th {
   border-bottom-color: var(--aia-ink);
   color: var(--aia-muted);
-  font-size: 13px;
+  font-size: 12px;
   letter-spacing: 1px;
   text-transform: uppercase;
 }
