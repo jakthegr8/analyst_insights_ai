@@ -421,6 +421,10 @@ class RequestEnvelope:
                 elif _HASH_IN_NAME.search(scope["path"]):
                     # A new build gives a new name, so the browser never asks for this one again.
                     extra.append((b"cache-control", b"public, max-age=31536000, immutable"))
+                elif scope["path"].startswith("/assets/"):
+                    # The small files of the report viewer, as its words. They change with the
+                    # library only, and asking for each one delays the first page of a report.
+                    extra.append((b"cache-control", b"public, max-age=86400"))
                 else:
                     # The page names the built files: the browser asks at each use if it changed.
                     extra.append((b"cache-control", b"no-cache"))

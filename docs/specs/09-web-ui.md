@@ -1422,6 +1422,31 @@ it when a user reports a click that does nothing.`
 - **WHEN** the page is open and the code of the application has not arrived
 - **THEN** the page shows the ring and "Loading…"
 
+### Requirement: The first data of a screen is asked for early
+
+A wait is mostly the way to the server and back. So a call SHALL NOT wait for another one that it
+does not need:
+
+- When the application starts, it asks for the session and for the first data of the screen of the
+  address at the same time. The screen still opens only with a session.
+- When the pointer rests on a link to a screen for 0.08 seconds, the application asks for the first
+  data of that screen. A screen that the user chose filters for asks by itself.
+- When the first screen has opened, the browser fetches the files of the report viewer ahead.
+
+The screen gets the reply that is on its way. A reply is used once. It is not used after 10 seconds,
+or after a call that changes something, sign-out included: a report can be withdrawn or restricted
+in between. A reply with an error is the error of the screen, and a line that failed is tried again.
+
+#### Scenario: The pointer rests on a link
+
+- **WHEN** the pointer rests on "Results", and the user clicks it
+- **THEN** the list is asked for once, before the click
+
+#### Scenario: A page loads again
+
+- **WHEN** a signed-in user loads `#/results` again
+- **THEN** the session and the list are asked for together, once each
+
 ### Requirement: The files of the front end arrive small and are kept
 
 The server SHALL send a file of the built front end with `Content-Encoding: gzip` and
@@ -1444,9 +1469,10 @@ for the code, for the style file, and for the fonts in `media/`. The server SHAL
 file with `Cache-Control: public, max-age=31536000, immutable`, so the browser keeps it and
 does not ask for it again. The code of the report viewer in `assets/` has the version of its
 library in its name (`viewer-6.5.1538.min.mjs`, and its worker). A new version has a new name,
-so the server SHALL send that code as it sends a file with a hash. Every other file of the
-front end SHALL carry `Cache-Control: no-cache`: the page, the icon, and the other files of the
-report viewer in `assets/`, which the build copies as they are. The browser then asks at each
+so the server SHALL send that code as it sends a file with a hash. The other files of the viewer
+in `assets/` change with the library only, and SHALL carry `Cache-Control: public, max-age=86400`:
+asking for each of them delayed the first page of a report. Every other file of the front end
+SHALL carry `Cache-Control: no-cache`: the page and the icon. The browser then asks at each
 use whether the file changed, so a new deployment shows at the next load. A reply with an error
 status carries `no-store`, as an API reply does
 ([03-accounts-and-sessions.md](03-accounts-and-sessions.md)).
@@ -1480,7 +1506,7 @@ with CSS: the engine is a file of its own, which comes only when a part asks for
 - **WHEN** the browser asks for `main-VHOQJW5Q.js` and for the page
 - **THEN** the file carries `Cache-Control: public, max-age=31536000, immutable`, and the
   page carries `Cache-Control: no-cache`
-- **AND** a file of the report viewer carries `no-cache`, also when its name looks like one
+- **AND** a file of the report viewer is kept for a day, also when its name looks like one
   with a hash, but its code with the version of the library in the name is kept as a built
   file is
 - **AND** a file of an older build, which is not there, gets 404 with `no-store`

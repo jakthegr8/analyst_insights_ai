@@ -393,8 +393,10 @@ def test_a_built_file_is_kept_the_page_is_not(built: TestClient) -> None:
         kept = built.get(path).headers["cache-control"]
         assert kept == "public, max-age=31536000, immutable", path
     # The build copies the files of the report viewer: such a name holds no hash of the content.
-    for path in ("/", "/index.html", "/favicon.svg", "/assets/viewer-ABCD1234.mjs"):
+    for path in ("/", "/index.html", "/favicon.svg"):
         assert built.get(path).headers["cache-control"] == "no-cache", path
+    small = built.get("/assets/viewer-ABCD1234.mjs").headers["cache-control"]
+    assert small == "public, max-age=86400"
     # The browser asks whether the page changed: the reply has no body, and the same rule.
     page = built.get("/")
     same = built.get("/", headers={"If-None-Match": page.headers["etag"]})

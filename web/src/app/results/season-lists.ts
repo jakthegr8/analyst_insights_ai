@@ -10,7 +10,7 @@ const guided = (row: ResultsRow, change: 'raised' | 'lowered') =>
   row.guidance === change || row.guidance === 'mixed';
 
 export const FILTERS: Filter[] = [
-  { key: 'all', label: 'All companies', test: () => true },
+  { key: 'all', label: 'All', test: () => true },
   { key: 'fell', label: 'EPS fell on the year', test: (r) => r.eps?.year_ago?.direction === 'below' },
   { key: 'above', label: 'EPS above our estimate', test: (r) => r.eps?.estimate?.direction === 'above' },
   { key: 'below', label: 'EPS below our estimate', test: (r) => r.eps?.estimate?.direction === 'below' },

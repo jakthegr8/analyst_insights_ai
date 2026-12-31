@@ -7,6 +7,7 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { RouterModule } from '@angular/router';
 import { NgxUiLoaderModule } from 'ngx-ui-loader';
 
+import { AheadInterceptor } from './ahead';
 import { ChatFrameComponent } from './chat-frame/chat-frame.component';
 import { CreditComponent } from './credit.component';
 import { DeleteConversationModule } from './delete-conversation.component';
@@ -45,7 +46,11 @@ import { ViewSwitchComponent } from './view-switch.component';
       hasProgressBar: false,
     }),
   ],
-  providers: [{ provide: HTTP_INTERCEPTORS, useClass: SessionInterceptor, multi: true }],
+  providers: [
+    { provide: HTTP_INTERCEPTORS, useClass: SessionInterceptor, multi: true },
+    // After the session: a 401 that came early ends the session too.
+    { provide: HTTP_INTERCEPTORS, useClass: AheadInterceptor, multi: true },
+  ],
   exports: [ShellComponent],
 })
 export class CoreModule {}
