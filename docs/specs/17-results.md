@@ -45,7 +45,9 @@ The model can take a value from the wrong column or row. So code SHALL read the 
 the earlier quarters itself from a table whose columns name the quarters, in the row that has the
 actual figure and the most words of the measure. Without such a table, an estimate, a consensus
 and a year-ago value SHALL stand in one row or paragraph with the actual figure. Revenue is an
-amount and EPS a value per share: another unit makes the measure `other`. Only a cost, a loss, a debt
+amount and EPS a value per share: another unit makes the measure `other`. A percentage that a line
+with the name of the measure prints as `4.3 times` or `4.3x` SHALL be a number in times, and so
+SHALL a ratio of debt to EBITDA, unless such a line prints it with a percent sign. Only a cost, a loss, a debt
 or a similar measure is better when it is lower. Guidance SHALL stand in
 one paragraph with a word such as guidance, outlook, target or expectations: the forecast table of
 the authors has none. One earlier figure against a new range is last year's figure, not a cut. A reason or a one-off item that
@@ -79,6 +81,13 @@ after each change of the prompt or of the model.`
 - **WHEN** the model gives the EPS of the quarter before as the year-ago EPS, and the table names its
   quarters
 - **THEN** the row holds the value from the column of the year-ago quarter
+
+#### Scenario: A ratio in times
+
+- **WHEN** the model gives a net debt-to-EBITDA ratio of 4.3 as a percentage, and the page says
+  "4.3 times" or prints a bare 4.3 in the row of the ratio
+- **THEN** the measure is 4.3 in times
+- **AND** an operating margin that the page prints as 4.3% stays a percentage
 
 #### Scenario: A quarter that the report does not name
 

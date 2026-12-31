@@ -71,6 +71,30 @@ async def test_a_figure_in_billions() -> None:
     assert (one.actual, one.unit_label, one.page) == (3.25, "$B", 3)
 
 
+@pytest.mark.parametrize(
+    ("name", "text", "unit"),
+    [
+        (
+            "Net debt-to-adjusted EBITDA ratio",
+            "Net debt-to-adjusted EBITDA ratio1 was 4.3 times",
+            "number",
+        ),
+        ("Net debt-to-adjusted EBITDA", "Net debt-to-adjusted EBITDA | 4.3 | 4.6", "number"),
+        ("Net debt to EBITDA", "Net debt to EBITDA | 4.3% | 4.6%", "percent"),
+        ("Interest coverage", "Interest coverage | 4.3x | 4.6x", "number"),
+        # The number of another measure, and a ratio that is a percentage.
+        ("Operating margin", "Operating margin | 4.3% | 4.6%\nInterest coverage | 4.3x", "percent"),
+        ("Operating margin", "Operating margin | 4.3 | 4.6\nInterest coverage | 4.3x", "percent"),
+        ("Debt to capital ratio", "Debt to capital ratio | 4.3 | 4.6", "percent"),
+    ],
+)
+async def test_a_ratio_in_times(name: str, text: str, unit: str) -> None:
+    """Scenario: A ratio in times."""
+    said = {"name": name, "kind": "other", "unit": "percent", "page": 3, "actual": 4.3}
+    (one,) = (await kept(f"{text}\nRevenue rose 4.3%", measures=[said])).measures
+    assert (one.unit, one.unit_label) == (unit, "times" if unit == "number" else None)
+
+
 async def test_guidance_under_a_heading() -> None:
     row = await kept(
         guidance=[

@@ -70,6 +70,7 @@ _CALL = re.compile(r"(?i)\b(?:conference call|webcast|earnings call|dial-?in|rep
 _BULLET = re.compile(r"\s*[•■▪●◦\-–—*]")
 _FOOTNOTE = re.compile(r"\(\w{1,2}\)")
 _UNITS = {"eps": "per_share", "revenue": "amount"}
+_DEBT_RATIO = re.compile(r"(?i)\bdebt\b.*\bto\b.*\bebitda")
 _PERIOD = re.compile(r"(?i)\b(?:months|weeks|quarter|year)\b")
 _LONGER = re.compile(
     r"(?i)\b(?:six|nine|twelve|6|9|12) months|\b(?:26|39|52|53) weeks|\byear[\s-]to[\s-]date|"
@@ -631,12 +632,32 @@ def _signed(one: ResultMeasure) -> ResultMeasure:
     return one.model_copy(update={**loss, "earlier": past})
 
 
+def _in_times(one: ResultMeasure, pages: dict[int, Page]) -> ResultMeasure:
+    """A ratio of `4.3 times` or `4.3x` that the model gives as 4.3%. A table can print the bare
+    number: debt to EBITDA is in times there too, unless the text prints it with a percent sign."""
+    if one.unit != "percent":
+        return one
+    names = re.findall(r"[a-z]{3,}", one.name.casefold())
+    named = "\n".join(
+        line
+        for page in pages.values()
+        for line in page.text.split("\n")
+        if all(re.search(rf"(?i)\b{word}", line) for word in names)
+    )
+    figure = rf"(?i)(?<![\d.,]){re.escape(f'{abs(one.actual):g}')}(?:\.0+|0*)\s?"
+    if re.search(rf"{figure}(?:%|per\s?cent)", named) or not (
+        _DEBT_RATIO.search(one.name) or re.search(rf"{figure}(?:times|x)\b", named)
+    ):
+        return one
+    return one.model_copy(update={"unit": "number", "unit_label": "times"})
+
+
 def _measures(
     said: Sequence[ResultMeasure], pages: dict[int, Page], now: tuple[int, int]
 ) -> list[ResultMeasure]:
     kept: list[ResultMeasure] = []
     taken: set[str] = set()
-    for one in map(_signed, said):
+    for one in (_in_times(_signed(each), pages) for each in said):
         page = pages.get(one.page)
         if page is None or not page.prints(one.actual) or not page.of_quarter(one.name, one.actual):
             continue
