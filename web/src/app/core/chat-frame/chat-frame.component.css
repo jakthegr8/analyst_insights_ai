@@ -247,6 +247,14 @@ ul {
   align-items: center;
 }
 
+/* The bin of a line shows with the pointer on the line, or with the focus in it. A device with no
+   pointer always shows it. */
+@media (hover: hover) {
+  .conversations li:not(:hover, :focus-within) aia-delete-conversation {
+    opacity: 0;
+  }
+}
+
 .conversations a {
   flex: 1 1 0;
   min-width: 0;

@@ -44,7 +44,7 @@
           </button>
         }
         @if (session.notes === 'own' && draft.status !== 'writing') {
-          <button type="button" class="button" data-testid="delete-draft" (click)="ask.open()">
+          <button type="button" class="button quiet" data-testid="delete-draft" (click)="ask.open()">
             Delete
           </button>
         }

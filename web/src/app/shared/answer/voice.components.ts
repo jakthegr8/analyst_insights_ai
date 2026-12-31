@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 
+import { ICONS } from '../../core/chat-frame/icons';
 import { SingleKeysService } from '../../core/single-keys.service';
 import { ListenProblem, SpeechService } from '../../core/speech.service';
 
@@ -216,11 +217,17 @@ export class MicComponent implements OnDestroy {
         class="voice"
         data-testid="read-aloud"
         aria-keyshortcuts="R"
-        title="Key: R"
+        [title]="small ? (reading ? 'Stop reading' : 'Read aloud') + ' (key: R)' : 'Key: R'"
         [class.on]="reading"
+        [class.tool]="small"
         (click)="toggle()"
       >
-        {{ reading ? 'Stop reading' : 'Read aloud' }}
+        @if (small) {
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path [attr.d]="reading ? 'M7 7h10v10H7z' : icons.sound" />
+          </svg>
+        }
+        <span [class.visually-hidden]="small">{{ reading ? 'Stop reading' : 'Read aloud' }}</span>
       </button>
       @if (noVoice) {
         <span class="said" role="status" data-testid="read-aloud-status">
@@ -233,7 +240,10 @@ export class MicComponent implements OnDestroy {
 })
 export class ReadAloudComponent implements OnDestroy {
   @Input() text = '';
+  /** An icon with no frame, for the foot of an answer. */
+  @Input() small = false;
 
+  readonly icons = ICONS;
   readonly speech = inject(SpeechService);
   noVoice = false;
   reading = false;

@@ -29,10 +29,12 @@ import { CURRENCIES, digitsOf, eachYear, inputText, shown, UNITS, valuesOf } fro
           <th scope="row">Diluted shares, million</th>
           <td>{{ shown(result.shares) }}</td>
         </tr>
-        <tr class="total">
-          <th scope="row">NAV per share, {{ money }}</th>
-          <td data-testid="nav-per-share">{{ shown(result.nav_per_share, 2) }}</td>
-        </tr>
+        @if (total) {
+          <tr class="total">
+            <th scope="row">NAV per share, {{ money }}</th>
+            <td>{{ shown(result.nav_per_share, 2) }}</td>
+          </tr>
+        }
       </tbody>
     </table>
   `,
@@ -41,6 +43,8 @@ import { CURRENCIES, digitsOf, eachYear, inputText, shown, UNITS, valuesOf } fro
 export class NavValueComponent implements OnChanges {
   @Input({ required: true }) model!: NavModel;
   @Input({ required: true }) result!: NavResult;
+  /** False where the page shows the NAV per share by itself. */
+  @Input() total = true;
   readonly shown = shown;
   money = '';
   digits = 0;

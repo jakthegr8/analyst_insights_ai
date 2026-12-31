@@ -11,7 +11,7 @@
   max-width: 760px;
   margin: 0;
   padding: 0;
-  font-size: 17px;
+  font-size: 18px;
   line-height: 28px;
   list-style: none;
 }
@@ -19,19 +19,19 @@
 .lines li {
   display: flex;
   gap: 16px;
-  padding: 8px;
+  padding: 8px 8px 8px 0;
 }
 
 .lines li.marked,
 .lines li.now {
   background: var(--aia-brand-tint);
+  box-shadow: -8px 0 0 var(--aia-brand-tint);
 }
 
 .no {
   flex: 0 0 24px;
   font-size: 14px;
   color: var(--aia-muted);
-  text-align: right;
 }
 
 .unused {

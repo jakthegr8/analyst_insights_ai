@@ -150,7 +150,7 @@ describe('The screens of the notes', () => {
         item({ note_id: 'n4' }),
       ];
       api.listNotes.and.returnValue(of(list({ items })));
-      const { texts, text } = await show(NotesListComponent);
+      const { has, texts, text } = await show(NotesListComponent);
       expect(texts('note-status').length).toBe(3);
       expect(texts('excerpt')[0]).toBe('First copper in the middle of 2028.');
       const [ready, failed, restricted] = texts('note-status');
@@ -158,10 +158,13 @@ describe('The screens of the notes', () => {
       expect(failed).toContain('No text found');
       expect(restricted).toContain('Only the note opens');
       expect(text('notes-count')).toBe('4 notes');
+      // Four notes are all in view: no list filters them.
+      expect(has('notes-kind-filter')).toBeFalse();
       query.next(convertToParamMap({ kind: 'call' }));
       await settle();
       expect(texts('note-row').length).toBe(1);
       expect(text('notes-count')).toBe('1 of 4 notes');
+      expect(has('notes-kind-filter')).toBeTrue();
       expect(api.listNotes).toHaveBeenCalledTimes(1);
       query.next(convertToParamMap({ words: 'copper' }));
       expect(api.listNotes).toHaveBeenCalledWith('copper');

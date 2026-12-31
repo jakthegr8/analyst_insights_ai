@@ -44,12 +44,12 @@
             >
           }
           @if (session.notes === 'own') {
-            <button type="button" class="button" data-testid="edit-note" (click)="edit()">
+            <button type="button" class="button quiet" data-testid="edit-note" (click)="edit()">
               {{
                 { typed: 'Edit', pdf: 'Edit details', recording: 'Correct the text' }[note.source]
               }}
             </button>
-            <button type="button" class="button" data-testid="delete-note" (click)="ask.open()">
+            <button type="button" class="button quiet" data-testid="delete-note" (click)="ask.open()">
               Delete
             </button>
           }

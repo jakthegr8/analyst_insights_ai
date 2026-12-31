@@ -331,41 +331,59 @@ a.plain {
   background: var(--aia-band);
 }
 
-.thumb {
-  padding: 0 12px;
+/* What the user can do with an answer: small icons with no frame, so the answer leads. */
+.tool {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aia-radius-button);
+  background: none;
+  color: var(--aia-muted);
 }
 
-.thumb svg {
+.tool svg {
   display: block;
-  fill: currentColor;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.thumb[aria-pressed='true'] {
+/* `open`: the form of this control is open. */
+.tool:hover,
+.tool.open {
+  background: var(--aia-band);
+  color: var(--aia-brand);
+}
+
+.tool[aria-pressed='true'] {
   background: var(--aia-brand);
   color: var(--aia-paper);
 }
 
-.thumb[aria-pressed='true']:hover {
+.tool[aria-pressed='true']:hover {
   background: var(--aia-brand-dark);
-}
-
-/* The form of this control is open. */
-.thumb.open {
-  background: var(--aia-band);
 }
 
 .foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 4px;
   align-items: center;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--aia-card);
+  /* The first icon stands in line with the text. */
+  margin: 12px 0 0 -10px;
 }
 
+/* A line of its own, in line with the text. */
 .saved {
-  margin-left: auto;
+  flex-basis: 100%;
+  padding-left: 10px;
 }
 
 .problem {

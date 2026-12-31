@@ -39,6 +39,47 @@
   fill: currentColor;
 }
 
+/* At the foot of an answer, beside the icons of turn.component.css. */
+.voice.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+}
+
+.voice.tool:not(.on) {
+  background: none;
+  color: var(--aia-muted);
+}
+
+.voice.tool:not(.on):hover {
+  background: var(--aia-band);
+  color: var(--aia-brand);
+}
+
+.voice.tool svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* In the box of the chat view the Ask button is the one with a frame. */
+:host-context(.composer) .icon:not(.on) {
+  border-color: transparent;
+}
+
+:host-context(.composer) .icon:not(.on):hover {
+  background: var(--aia-band);
+}
+
 /* A small note under the button, over what follows: the row keeps its height. It has a ground
    of its own, so it reads on the dark band and on white. */
 .said {

@@ -1,7 +1,7 @@
 /* The question is what the notes are kept for, so it leads the page. */
 .ask {
   margin-bottom: 32px;
-  padding: 18px 24px 16px;
+  padding: 16px 24px;
   background: var(--aia-band);
 }
 
@@ -24,7 +24,7 @@
   min-width: 0;
   height: 48px;
   padding: 6px 16px;
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .ask .small {
@@ -53,7 +53,8 @@ select {
   flex-wrap: wrap;
   gap: 8px 12px;
   align-items: center;
-  min-height: 40px;
+  box-sizing: border-box;
+  min-height: 53px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--aia-ink);
 }
@@ -77,7 +78,7 @@ select {
 .filters select,
 .filters input {
   height: 40px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .filters select {
@@ -121,17 +122,12 @@ select {
 
 .notes li {
   display: flex;
-  gap: 16px;
-  padding: 18px 12px 18px 0;
+  gap: 24px;
+  padding: 16px 0;
 }
 
 .made li {
-  padding: 14px 0;
-}
-
-.notes li:hover,
-.made li:hover {
-  background: var(--aia-band);
+  padding: 12px 0;
 }
 
 h3 {
@@ -140,10 +136,6 @@ h3 {
   font-weight: 500;
   line-height: 1.35;
   overflow-wrap: anywhere;
-}
-
-.made h3 {
-  font-size: 17px;
 }
 
 h3 a {
@@ -171,20 +163,6 @@ h3 a:focus-visible::after {
   outline-offset: 2px;
 }
 
-.mark {
-  display: flex;
-  flex: 0 0 44px;
-  align-items: center;
-  justify-content: center;
-  height: 44px;
-  background: var(--aia-band);
-  color: var(--aia-brand);
-}
-
-li:hover .mark {
-  background: var(--aia-card);
-}
-
 .body {
   flex: 1;
   min-width: 0;
@@ -197,8 +175,7 @@ li:hover .mark {
 
 .body .excerpt {
   display: -webkit-box;
-  max-width: 72ch;
-  margin: 4px 0 6px;
+  margin: 4px 0;
   overflow: hidden;
   overflow-wrap: anywhere;
   line-height: 24px;
@@ -207,8 +184,8 @@ li:hover .mark {
 }
 
 .about {
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--aia-muted);
 }
 
@@ -217,7 +194,7 @@ li:hover .mark {
 }
 
 .state {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 24px;
 }
 
@@ -229,24 +206,20 @@ li:hover .mark {
 
 .date {
   flex: none;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 24px;
   color: var(--aia-muted);
   white-space: nowrap;
 }
 
-td.date {
-  font-size: inherit;
-}
-
 .nav strong {
-  font-size: 22px;
-  line-height: 32px;
+  font-size: 20px;
+  line-height: 28px;
   font-variant-numeric: tabular-nums;
 }
 
 .made > p {
-  margin: 14px 0;
+  margin: 12px 0;
 }
 
 .narrow .made + .made {
@@ -268,7 +241,7 @@ td.date {
 
 .bin a {
   display: inline-flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
   min-height: 32px;
 }
@@ -289,9 +262,9 @@ tr > :last-child {
 .steps {
   max-width: 760px;
   margin: 0 0 20px;
-  padding-left: 22px;
+  padding-left: 24px;
 }
 
 .steps li {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }

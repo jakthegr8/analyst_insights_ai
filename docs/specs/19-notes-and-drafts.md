@@ -201,7 +201,7 @@ words, and its source says that the note was changed since.
 
 ### Requirement: The user chooses where an answer comes from
 
-The question box SHALL have a switch with "Reports", "My notes" and "Both". It starts at "Reports"
+The question box SHALL have a choice with "Reports", "My notes" and "Both". It starts at "Reports"
 in each new conversation, and `createTurn` sends the choice as `sources`. The turn SHALL read only
 the chosen sources. A question with "Reports" is answered exactly as before. The router does not
 change the choice. A question on one open report has no switch.
@@ -534,7 +534,8 @@ reader, and dates in UTC.
 
 - The box on top asks its question in the chat, of the notes only.
 - The list of notes shows the start of the text of each note, and a status only when a note is not
-  ready. It filters by company, kind and words, and then shows the text around the first word found.
+  ready. It filters by words, and with more than five notes by company
+  and kind too. With words, it shows the text around the first one found.
 - A note shows its text or its file, its company and people, and the models and drafts that use it.
 - A model shows each input with its state and source on one side, and the result and the sensitivity
   on the other. It says how many inputs still wait.

@@ -15,6 +15,8 @@ export const ICONS = {
   bars: 'M5 20V11M12 20V4M19 20v-6',
   note: 'M6 4h9l4 4v12H6zM15 4v4h4M9 12h7M9 16h5',
   file: 'M6 4h9l4 4v12H6zM15 4v4h4',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  sound: 'M4 9.5h4l5-4v13l-5-4H4zM16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a7.8 7.8 0 0 1 0 11',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   play: 'M8 5.5v13l10.5-6.5z',
   pause: 'M9 6v12M15 6v12',

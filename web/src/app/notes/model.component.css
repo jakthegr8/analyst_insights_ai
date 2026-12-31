@@ -6,7 +6,7 @@
   flex: 1 1 360px;
   min-width: 0;
   box-sizing: border-box;
-  padding: 20px 18px 22px;
+  padding: 20px;
   border: 1px solid var(--aia-line-strong);
 }
 
@@ -33,8 +33,8 @@
 
 .lead {
   margin: 0 0 8px;
-  font-size: 34px;
-  line-height: 42px;
+  font-size: 28px;
+  line-height: 36px;
   color: var(--aia-ink-strong);
   font-variant-numeric: tabular-nums;
 }
@@ -42,7 +42,7 @@
 .actions {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .inputs > thead th:first-child {
@@ -63,7 +63,6 @@
 }
 
 .value {
-  font-weight: 700;
   color: var(--aia-ink-strong);
 }
 
@@ -76,7 +75,7 @@
 .range {
   display: flex;
   flex-direction: column;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 20px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -103,12 +102,19 @@
 .inputs .button {
   min-height: 40px;
   margin-top: 8px;
-  padding: 6px 14px;
-  font-size: 15px;
+  padding: 6px 16px;
+  font-size: 14px;
 }
 
 .inputs .text-button {
-  font-size: 15px;
+  font-size: 14px;
+}
+
+/* What came from the user is quiet, so what the notes gave stands out. */
+.own {
+  margin-right: 8px;
+  font-size: 14px;
+  color: var(--aia-muted);
 }
 
 .ok {
@@ -136,12 +142,12 @@ legend {
 }
 
 .panel {
-  margin-top: 28px;
+  margin-top: 32px;
 }
 
 .choice {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   margin-top: 8px;
   cursor: pointer;
 }
@@ -153,7 +159,7 @@ legend {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 10px;
+  gap: 12px;
   margin: 0 0 8px;
 }
 

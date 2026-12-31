@@ -29,14 +29,14 @@
         <div class="row">
           <button
             type="button"
-            class="button"
+            class="button quiet"
             data-testid="look"
             [attr.aria-busy]="looking"
             (click)="look()"
           >
             {{ looking ? 'Looking in your notes…' : 'Look in my notes again' }}
           </button>
-          <button type="button" class="button" data-testid="delete-model" (click)="ask.open()">
+          <button type="button" class="button quiet" data-testid="delete-model" (click)="ask.open()">
             Delete
           </button>
         </div>
@@ -251,7 +251,7 @@
                         />
                       } @else {
                         @if (input.state === 'typed' && !input.values.includes(null)) {
-                          <span>Typed by you</span>&ngsp;
+                          <span class="own">Typed by you</span>
                         } @else if (input.state === 'typed') {
                           <span class="wrong">A value is empty. Type it.</span>&ngsp;
                         } @else {
@@ -345,8 +345,11 @@
           <section>
             <h2 class="part">NAV per share</h2>
             <div aria-live="polite">
-              <p class="lead">{{ money(model) }} {{ shown(result.nav_per_share, 2) }}</p>
-              <aia-nav-value [model]="model" [result]="result"></aia-nav-value>
+              <p class="lead">
+                {{ money(model) }}
+                <span data-testid="nav-per-share">{{ shown(result.nav_per_share, 2) }}</span>
+              </p>
+              <aia-nav-value [model]="model" [result]="result" [total]="false"></aia-nav-value>
             </div>
           </section>
           <section>

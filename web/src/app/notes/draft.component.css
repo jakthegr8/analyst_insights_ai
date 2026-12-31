@@ -13,7 +13,7 @@
   flex: 999 1 560px;
   min-width: 0;
   box-sizing: border-box;
-  padding: 28px;
+  padding: 24px;
   background: var(--aia-card);
 }
 
@@ -21,7 +21,7 @@
   max-width: 760px;
   margin: 0 auto;
   box-sizing: border-box;
-  padding: 36px 44px 48px;
+  padding: 32px 40px 48px;
   border: 1px solid var(--aia-line);
   background: var(--aia-paper);
 }
@@ -30,7 +30,7 @@
   display: flex;
   gap: 16px;
   justify-content: space-between;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--aia-ink);
   font-size: 14px;
   line-height: 20px;
@@ -51,11 +51,11 @@
 }
 
 .sheet h3 {
-  margin: 26px 0 8px;
+  margin: 24px 0 8px;
 }
 
 .sheet h4 {
-  margin: 14px 0 4px;
+  margin: 16px 0 4px;
   font-size: 16px;
   font-weight: 500;
   color: var(--aia-ink-strong);
@@ -66,7 +66,7 @@
 }
 
 .none {
-  padding: 10px 14px;
+  padding: 12px 16px;
   border: 1px dashed var(--aia-line-strong);
 }
 
@@ -78,7 +78,7 @@
 
 .fill > div {
   flex: 1 1 200px;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--aia-ink);
 }
 

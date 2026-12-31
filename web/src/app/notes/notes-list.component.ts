@@ -35,7 +35,6 @@ export class NotesListComponent implements OnInit, OnDestroy {
   readonly failedText = failedText;
   readonly counted = counted;
   readonly kindText = kindText;
-  readonly marks = { typed: ICONS.note, pdf: ICONS.file, recording: ICONS.mic };
   readonly pages = new Pages(10);
   readonly modelPages = new Pages(4);
   readonly draftPages = new Pages(4);
@@ -149,6 +148,11 @@ export class NotesListComponent implements OnInit, OnDestroy {
     this.words = '';
     this.company = this.kind = null;
     this.choose();
+  }
+
+  /** A few notes are all in view: the lists that filter them come with more. */
+  get many(): boolean {
+    return (this.list?.total ?? 0) > 5;
   }
 
   get filtered(): boolean {

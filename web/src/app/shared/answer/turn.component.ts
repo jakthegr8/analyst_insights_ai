@@ -12,6 +12,7 @@ import {
   ViewChild,
 } from '@angular/core';
 
+import { ICONS } from '../../core/chat-frame/icons';
 import { Block, FeedbackRequest, Source } from '../../core/api.types';
 import { ShownTurn, TurnStep } from '../../core/turn-runner.service';
 import { cells, pages } from './sources.component';
@@ -51,6 +52,7 @@ const READ = { notes: 'your notes', both: 'your notes and published reports' };
   styleUrls: ['./citation.css', './turn.component.css'],
 })
 export class TurnComponent implements OnChanges, OnDestroy {
+  readonly icons = ICONS;
   @Input({ required: true }) turn!: ShownTurn;
   /** The number (`no`) of the source that the screen shows as chosen: its sentences are marked. */
   @Input() active: number | null = null;

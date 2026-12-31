@@ -144,12 +144,14 @@ describe('ChatComponent', () => {
       .expectOne('/api/session')
       .flush({ ...session, user: { ...session.user, notes: 'own' } });
     await show();
-    expect(parts('from-reports')[0].getAttribute('aria-pressed')).toBe('true');
-    expect(text('scope')).toContain('Scope: all');
-    parts('from-both')[0].click();
-    fixture.detectChanges();
-    expect(parts('from-both')[0].getAttribute('aria-pressed')).toBe('true');
+    await settle();
+    const choice = parts('sources-of-answer')[0] as unknown as HTMLSelectElement;
+    expect(choice.value).toBe('reports');
+    // The choice says it: no second line beside it.
     expect(parts('scope').length).toBe(0);
+    choice.value = 'both';
+    choice.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
     expect(text('empty')).toContain('your notes and published reports');
   });
 

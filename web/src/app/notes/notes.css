@@ -10,8 +10,8 @@
 
 .icon {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -60,12 +60,12 @@
   justify-content: center;
   gap: 8px;
   box-sizing: border-box;
-  padding: 10px 18px;
+  padding: 10px 20px;
   text-decoration: none;
 }
 
 .button.main {
-  padding: 10px 26px;
+  padding: 10px 24px;
   letter-spacing: var(--aia-caps-spacing);
   text-transform: uppercase;
 }
@@ -78,6 +78,12 @@
 .button.main:not([aria-disabled='true']):hover {
   background: var(--aia-brand-dark);
   color: var(--aia-paper);
+}
+
+/* A step beside the main one: no frame. */
+.button.quiet {
+  padding: 10px 12px;
+  border-color: transparent;
 }
 
 /* A control in the line of a text. */
@@ -121,7 +127,7 @@ strong {
 .small {
   display: block;
   font-size: 14px;
-  line-height: 21px;
+  line-height: 20px;
   color: var(--aia-muted);
 }
 
@@ -136,8 +142,8 @@ strong {
 }
 
 .problem {
-  margin: 6px 0 0;
-  font-size: 15px;
+  margin: 8px 0 0;
+  font-size: 14px;
   font-weight: 500;
   color: var(--aia-brand);
 }
@@ -192,7 +198,7 @@ input[type='radio'] {
   flex: none;
   width: 20px;
   height: 20px;
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   accent-color: var(--aia-brand);
 }
 
@@ -208,7 +214,7 @@ input[type='radio'] {
   border: 1px solid var(--aia-brand);
   background: var(--aia-paper);
   color: var(--aia-brand);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -264,7 +270,7 @@ input[type='radio'] {
 }
 
 .narrow section + section {
-  margin-top: 28px;
+  margin-top: 32px;
 }
 
 th[scope='row'] {
@@ -273,19 +279,19 @@ th[scope='row'] {
 
 /* A table of figures. */
 table.figures {
-  font-size: 15px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 .figures th,
 .figures td {
-  padding: 8px 6px;
+  padding: 8px 4px;
   text-align: right;
   white-space: nowrap;
 }
 
 .figures thead th {
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -304,7 +310,7 @@ table.figures {
 dialog {
   width: min(600px, calc(100vw - 48px));
   box-sizing: border-box;
-  padding: 24px 28px;
+  padding: 24px;
   border: 1px solid var(--aia-line-strong);
   border-radius: 0;
   background: var(--aia-paper);

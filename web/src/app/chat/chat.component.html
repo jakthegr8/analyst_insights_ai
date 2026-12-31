@@ -165,7 +165,7 @@
                       <button
                         #control
                         type="button"
-                        class="plain"
+                        class="plain quiet"
                         data-testid="turn-panel"
                         aria-controls="aia-panel"
                         [attr.aria-expanded]="panelOpen && talk.selectedId === turn.turn_id"
@@ -174,8 +174,8 @@
                         {{ turn.sources.length ? 'Sources and checks' : 'Checks on this turn' }}
                       </button>
                       @if (givesFigures(turn)) {
-                        <a class="plain" href="#/notes/models/new" data-testid="to-model">
-                          Use these figures in a NAV model
+                        <a class="plain quiet" href="#/notes/models/new" data-testid="to-model">
+                          Build a NAV model
                         </a>
                       }
                     </aia-turn>
@@ -299,21 +299,14 @@
             >
               @if (session.notes !== 'off' && !talk.oneReport) {
                 <!-- A question on one report has no such choice. -->
-                <div class="scope" role="group" aria-label="Answer from" data-testid="answer-from">
-                  <span aria-hidden="true">Answer from</span>
-                  <div class="joined">
+                <label class="scope" data-testid="answer-from">
+                  <span>Answer from</span>
+                  <select data-testid="sources-of-answer" [(ngModel)]="talk.answerFrom">
                     @for (one of answerFrom; track one.value) {
-                      <button
-                        type="button"
-                        [attr.data-testid]="'from-' + one.value"
-                        [attr.aria-pressed]="talk.answerFrom === one.value"
-                        (click)="talk.answerFrom = one.value"
-                      >
-                        {{ one.text }}
-                      </button>
+                      <option [value]="one.value">{{ one.text }}</option>
                     }
-                  </div>
-                </div>
+                  </select>
+                </label>
               }
               @if (talk.answerFrom === 'reports') {
                 @if (talk.reportId; as id) {
@@ -343,7 +336,7 @@
                       This report · {{ reportName(id) }}
                     </button>
                   </div>
-                } @else {
+                } @else if (session.notes === 'off') {
                   <!-- One scope and no other to choose: a line, not a control. -->
                   <p class="scope" data-testid="scope">
                     Scope: all

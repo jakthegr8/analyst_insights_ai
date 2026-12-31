@@ -39,7 +39,7 @@ test('A typed note answers a question, and the source opens its paragraph', asyn
   // The question of the list goes to the chat, which asks it of the notes.
   await page.getByTestId('notes-question').fill('When does the new siding at Northfield open?');
   await page.getByTestId('notes-question').press('Enter');
-  await expect(page.getByTestId('from-notes')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('sources-of-answer')).toHaveValue('notes');
   await expect(page.getByTestId('answered-from').last()).toContainText('your notes');
   await page.locator('.turn').last().getByTestId('citation').first().click();
   await expect(page.getByTestId('source-label').first()).toHaveText('My note');

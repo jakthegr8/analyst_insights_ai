@@ -197,20 +197,28 @@
   @if (turn.status === 'answered' || turn.status === 'declined') {
     <div class="foot">
       @if (sentences.length) {
-        <button type="button" class="plain" data-testid="copy" (click)="copyAnswer()">
-          Copy answer
+        <button
+          type="button"
+          class="tool"
+          data-testid="copy"
+          aria-label="Copy answer"
+          title="Copy answer"
+          (click)="copyAnswer()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.copy" /></svg>
         </button>
-        <aia-read-aloud [text]="spoken"></aia-read-aloud>
+        <aia-read-aloud [small]="true" [text]="spoken"></aia-read-aloud>
       }
       <button
         type="button"
-        class="plain thumb"
+        class="tool"
         data-testid="thumbs-up"
         aria-label="Good answer"
+        title="Good answer"
         [attr.aria-pressed]="rated === 'up'"
         (click)="up()"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M2 10h4v11H2zM8 21h10l4-9V9h-8l1-6-2-1-5 8z" />
         </svg>
       </button>
@@ -218,15 +226,16 @@
       <button
         #poor
         type="button"
-        class="plain thumb"
+        class="tool"
         data-testid="thumbs-down"
         aria-label="Poor answer"
+        title="Poor answer"
         [class.open]="asking"
         [attr.aria-pressed]="asking ? null : rated === 'down'"
         [attr.aria-expanded]="asking"
         (click)="poorAnswer()"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
           <path transform="rotate(180 12 12)" d="M2 10h4v11H2zM8 21h10l4-9V9h-8l1-6-2-1-5 8z" />
         </svg>
       </button>

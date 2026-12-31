@@ -20,10 +20,7 @@
     </div>
     @if (session.notes === 'own' && list && !first && !deletedOnly) {
       <div class="row">
-        <a class="button" routerLink="/notes/new" [queryParams]="{ add: 'pdf' }" data-testid="new-pdf">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.file" /></svg>
-          Add a PDF
-        </a>
+        <!-- The next page has the choice between a text and a PDF. -->
         <a class="button main" routerLink="/notes/new" data-testid="new-note">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.plus" /></svg>
           New note
@@ -149,7 +146,7 @@
             {{ filtered ? rows.length + ' of ' : '' }}{{ counted(list.total, 'note') }}
           </span>
           <div class="filters">
-            @if (companies.size > 1 || company) {
+            @if (company || (many && companies.size > 1)) {
               <select
                 aria-label="Company"
                 data-testid="notes-company-filter"
@@ -162,17 +159,19 @@
                 }
               </select>
             }
-            <select
-              aria-label="Kind"
-              data-testid="notes-kind-filter"
-              [(ngModel)]="kind"
-              (ngModelChange)="choose()"
-            >
-              <option [ngValue]="null">All kinds</option>
-              @for (one of kinds; track one.value) {
-                <option [ngValue]="one.value">{{ one.text }}</option>
-              }
-            </select>
+            @if (kind || many) {
+              <select
+                aria-label="Kind"
+                data-testid="notes-kind-filter"
+                [(ngModel)]="kind"
+                (ngModelChange)="choose()"
+              >
+                <option [ngValue]="null">All kinds</option>
+                @for (one of kinds; track one.value) {
+                  <option [ngValue]="one.value">{{ one.text }}</option>
+                }
+              </select>
+            }
             <span class="find">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path [attr.d]="icons.search" />
@@ -194,9 +193,6 @@
           <ul class="notes" data-testid="notes">
             @for (note of pages.of(rows); track note.note_id) {
               <li data-testid="note-row">
-                <span class="mark" aria-hidden="true">
-                  <svg class="icon" viewBox="0 0 24 24"><path [attr.d]="marks[note.source]" /></svg>
-                </span>
                 <div class="body">
                   <h3>
                     <a [routerLink]="['/notes', note.note_id]">{{ note.title }}</a>

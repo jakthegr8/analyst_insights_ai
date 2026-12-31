@@ -1753,12 +1753,18 @@ the thread, and a panel on the right with the sources and the checks of one turn
 is one box. It holds the text, the scope, the counter and the Ask button, in this order. The
 counter shows from 1,600 characters. With no report to choose, the scope is the line "Scope: all
 208 reports that you can read". With a report it is two buttons, and the report shows by its
-title.
+title. An account with notes has the choice "Answer from" in place of the line.
+
+The Ask button is the one framed control of the box. Under an answer, copy, "Read aloud" and the
+two thumbs are icons with no frame, each with its name for a screen reader and in a hint. The
+control of the panel and "Build a NAV model" are text with no frame. In the side bar the bin of a
+conversation shows with the pointer or the focus on its line, and always on a device with no
+pointer.
 It SHALL use the
 shared parts and the conversation logic of `#/ask`, and keep the conversation in the address as
 `#/ask` does. Each ended turn SHALL have a control that opens the panel for this turn: "Sources and
 checks", or "Checks on this turn" when the turn has no source. The empty screen shows the large
-mark, the title and the starter questions, each with the look of a follow-up chip, and the control
+mark, the title and the starter questions, each a line of text with its mark and no frame, and the control
 "What can I ask?", which opens the text of the help there.
 
 A question that was typed and not sent SHALL stay in the box when the user opens another screen and
