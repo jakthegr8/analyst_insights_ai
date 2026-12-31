@@ -75,6 +75,14 @@ def test_a_deleted_file_and_an_application_that_does_not_answer() -> None:
     assert re.search(r'health_check_path\s*=\s*"/healthz"', app)
 
 
+def test_an_erased_note_is_gone() -> None:
+    """The account of the notes keeps no version and no deleted file, and is there on request."""
+    notes = _resource("azurerm_storage_account", "notes")
+    assert _off("versioning_enabled", notes) and _off("shared_access_key_enabled", notes)
+    assert "retention_policy" not in notes
+    assert re.search(r"count\s*=\s*var\.private_notes \? 1 : 0", notes)
+
+
 def test_the_model_deployments_stay_in_the_region() -> None:
     variables = (AZURE / "terraform" / "variables.tf").read_text()
     start = variables.index('variable "model_deployments"')

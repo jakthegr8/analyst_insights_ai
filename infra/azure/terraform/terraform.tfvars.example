@@ -26,4 +26,5 @@ model_prices_usd_per_token = {
 # location     = "swedencentral"
 # models_location = "canadaeast" # only when `location` does not have the models
 # app_size     = "B1"
+# private_notes = true # a second storage account, for the private notes of analysts
 # app_settings = { AIA_COST_CAP_USD_PER_DAY = "10" }

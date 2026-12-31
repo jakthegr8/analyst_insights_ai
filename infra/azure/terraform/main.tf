@@ -52,6 +52,8 @@ locals {
     models       = ["Cognitive Services OpenAI User", azurerm_cognitive_account.ai.id]
     }, {
     for account in azurerm_cognitive_account.parser : "parser" => ["Cognitive Services User", account.id]
+    }, {
+    for account in azurerm_storage_account.notes : "notes" => ["Storage Blob Data Contributor", account.id]
   })
 
   # The settings of the application. No secret: every sign-in is Microsoft Entra ID.
@@ -67,6 +69,11 @@ locals {
     }, {
     for account in azurerm_cognitive_account.parser :
     "AIA_AZURE_PARSER_URL" => "https://${account.custom_subdomain_name}.cognitiveservices.azure.com"
+    }, {
+    for account in azurerm_storage_account.notes :
+    "AIA_AZURE_NOTES_BLOB_URL" => trimsuffix(account.primary_blob_endpoint, "/")
+    }, {
+    for account in azurerm_storage_account.notes : "AIA_AZURE_NOTES_INDEX" => "internal"
   })
 
   # A price value that is left out is null here, and the application refuses a null.
@@ -112,6 +119,34 @@ resource "azurerm_storage_container" "area" {
   for_each           = toset(["raw", "passages", "facts", "records"])
   name               = each.key
   storage_account_id = azurerm_storage_account.main.id
+}
+
+# The private notes (docs/specs/19-notes-and-drafts.md). An erased note must be gone, so this
+# account keeps no earlier version and no deleted file, which is what the account above is for.
+# The application makes the index `internal` on the search service itself.
+resource "azurerm_storage_account" "notes" {
+  count                           = var.private_notes ? 1 : 0
+  name                            = "${replace(var.name, "-", "")}n${local.suffix}"
+  resource_group_name             = local.group
+  location                        = local.place
+  account_tier                    = "Standard"
+  account_replication_type        = "LRS"
+  allow_nested_items_to_be_public = false
+  shared_access_key_enabled       = false
+
+  blob_properties {
+    versioning_enabled = false
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "azurerm_storage_container" "notes" {
+  count              = var.private_notes ? 1 : 0
+  name               = "notes"
+  storage_account_id = azurerm_storage_account.notes[0].id
 }
 
 # A live test writes under `test/` and cannot remove an earlier version of a blob: a rule does.

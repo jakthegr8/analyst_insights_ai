@@ -86,6 +86,12 @@ variable "deployment_of_role" {
   }
 }
 
+variable "private_notes" {
+  description = "Whether analysts can keep private notes. True makes a second storage account for them. A later false is refused by Terraform, because it would erase the notes."
+  type        = bool
+  default     = false
+}
+
 variable "app_settings" {
   description = "More settings of the web application: a value of app/settings.py as AIA_<NAME>. Never a secret."
   type        = map(string)
