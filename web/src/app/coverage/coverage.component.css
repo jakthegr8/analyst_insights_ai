@@ -120,3 +120,8 @@
   color: var(--aia-muted);
   cursor: not-allowed;
 }
+
+/* The place of the list while it loads: the blocks under it do not jump when it arrives. */
+.hold {
+  min-height: 60vh;
+}

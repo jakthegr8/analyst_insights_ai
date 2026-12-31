@@ -30,6 +30,8 @@ test('The first data is asked for before the click, and next to the session, onc
   await page.reload({ waitUntil: 'commit' });
   await expect.poll(() => [...asked].sort()).toEqual(['/api/results', '/api/session']);
   await expect(page.getByTestId('results-row')).toHaveCount(0);
+  // "A screen does not jump while it loads": the header does not wait for the session.
+  await expect(page.getByTestId('crumb')).toBeVisible();
   reply();
   await expect(page.getByTestId('results-row').first()).toBeVisible();
   expect(asked).toHaveLength(2);

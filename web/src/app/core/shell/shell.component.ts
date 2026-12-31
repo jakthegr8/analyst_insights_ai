@@ -76,15 +76,17 @@ export class ShellComponent {
   /**
    * The frame around the screen: the side bar for the chat screen, the header for the others.
    * `null`: the first screen of the chat view is not open yet, so no frame shows and none flashes.
+   * A screen with the header shows it at once: a header that comes later moves the screen down.
    */
   get frame(): 'page' | 'chat' | null {
     if (this.view.view !== 'chat') return 'page';
-    if (!this.router.navigated) return this.path === '/sign-in' ? 'page' : null;
+    if (!this.router.navigated) return this.path === '/sign-in' || this.section ? 'page' : null;
     return this.path === '/chat' ? 'chat' : 'page';
   }
 
+  /** The router knows no address before the first screen opens: the address bar has it. */
   private get path(): string {
-    return this.router.url.split('?')[0];
+    return (this.router.navigated ? this.router.url : location.hash.slice(1)).split('?')[0];
   }
 
   /** The screen of the menu that the open address belongs to: the breadcrumb names it. */

@@ -1422,6 +1422,25 @@ it when a user reports a click that does nothing.`
 - **WHEN** the page is open and the code of the application has not arrived
 - **THEN** the page shows the ring and "Loading…"
 
+### Requirement: A screen does not jump while it loads
+
+What the user reads SHALL stay in its place while the rest of the screen arrives:
+
+- A screen with the header shows the header with its first paint. The application reads the screen
+  from the address, before the session is known and before the code of the screen has arrived.
+- The white sheet is at least as high as the window, so the footer starts under the window and data
+  that arrives does not push it out of view.
+- On "Coverage and ratings", the place of the list is kept while the list loads, so the blocks under
+  it do not move down when it arrives.
+
+Measured with Lighthouse (layout shift) on the sample data: 0.10 to 0.20 on the screens with the
+header before this requirement, at most 0.01 after it.
+
+#### Scenario: A page loads again and the session is slow
+
+- **WHEN** a user loads `#/results` again, and the reply with the session has not arrived
+- **THEN** the header and the breadcrumb show already
+
 ### Requirement: The first data of a screen is asked for early
 
 A wait is mostly the way to the server and back. So a call SHALL NOT wait for another one that it

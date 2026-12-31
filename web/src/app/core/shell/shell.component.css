@@ -197,6 +197,8 @@ main.page {
 /* The white sheet: its text stands 24 pixels inside the edge of the header. */
 main.page.sheet {
   position: relative;
+  /* The footer starts under the window: data that arrives does not push it out of view. */
+  min-height: 100vh;
   padding: 8px calc(var(--aia-page-padding) + 24px) 48px;
 }
 
