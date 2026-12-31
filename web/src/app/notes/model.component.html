@@ -131,7 +131,7 @@
                         >
                           Save
                         </button>
-                        <button type="button" class="button" (click)="close(name)">Cancel</button>
+                        <button type="button" class="button quiet" (click)="close(name)">Cancel</button>
                         @if (wayOf(name) === 'either') {
                           <button
                             type="button"
@@ -373,7 +373,7 @@
             }
             <button
               type="button"
-              class="button"
+              class="button quiet"
               data-testid="workbook"
               [attr.aria-busy]="fetching"
               (click)="download()"

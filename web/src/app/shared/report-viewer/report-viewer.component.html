@@ -74,7 +74,7 @@
     <div class="pages">
       <button
         type="button"
-        class="button"
+        class="button quiet"
         data-testid="viewer-previous"
         [attr.aria-disabled]="!pageCount || page <= 1"
         (click)="show(page - 1)"
@@ -83,7 +83,7 @@
       </button>
       <button
         type="button"
-        class="button"
+        class="button quiet"
         data-testid="viewer-next"
         [attr.aria-disabled]="page >= pageCount"
         (click)="show(page + 1)"

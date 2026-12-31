@@ -63,7 +63,7 @@
         @if (turn.sources.length || turn.checks) {
           <button
             type="button"
-            class="button evidence-toggle"
+            class="button quiet evidence-toggle"
             data-testid="asked-evidence"
             [attr.aria-controls]="'evidence-' + turn.turn_id"
             [attr.aria-expanded]="evidence.has(turn.turn_id)"

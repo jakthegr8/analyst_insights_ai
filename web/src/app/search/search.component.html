@@ -178,113 +178,6 @@
           }
         </select>
       </div>
-      <!-- Only a publishing record states a reason: a store with none shows no empty list. -->
-      @if (facets?.report_reasons?.length) {
-        <div class="field">
-          <label for="filter-reason">Report reason</label>
-          <select
-            id="filter-reason"
-            name="report_reason"
-            data-testid="filter-reason"
-            [(ngModel)]="filters.report_reason"
-          >
-            <option [ngValue]="undefined">All reasons</option>
-            @for (value of facets?.report_reasons; track value) {
-              <option [ngValue]="value">{{ value }}</option>
-            }
-          </select>
-        </div>
-      }
-      <div class="field">
-        <label for="filter-area">Research area</label>
-        <select
-          id="filter-area"
-          name="research_area"
-          data-testid="filter-area"
-          [(ngModel)]="filters.research_area"
-        >
-          <option [ngValue]="undefined">All areas</option>
-          @for (value of facets?.research_areas; track value) {
-            <option [ngValue]="value">{{ areaNames[value] }}</option>
-          }
-        </select>
-      </div>
-      <div class="field">
-        <label for="filter-sector">Sector</label>
-        <select
-          id="filter-sector"
-          name="sector"
-          data-testid="filter-sector"
-          [(ngModel)]="filters.sector"
-        >
-          <option [ngValue]="undefined">All sectors</option>
-          @for (value of facets?.sectors; track value) {
-            <option [ngValue]="value">{{ value }}</option>
-          }
-        </select>
-      </div>
-      @if (facets?.industries?.length) {
-        <div class="field">
-          <label for="filter-industry">Industry</label>
-          <select
-            id="filter-industry"
-            name="industry"
-            data-testid="filter-industry"
-            [(ngModel)]="filters.industry"
-          >
-            <option [ngValue]="undefined">All industries</option>
-            @for (value of facets?.industries; track value) {
-              <option [ngValue]="value">{{ value }}</option>
-            }
-          </select>
-        </div>
-      }
-      @for (field of statedFields; track field.name) {
-        @if (facets?.[field.values]?.length) {
-          <div class="field">
-            <label [for]="'filter-' + field.name">{{ field.label }}</label>
-            <select
-              [id]="'filter-' + field.name"
-              [name]="field.name"
-              [attr.data-testid]="'filter-' + field.name"
-              [(ngModel)]="filters[field.name]"
-            >
-              <option [ngValue]="undefined">{{ field.all }}</option>
-              @for (value of facets?.[field.values]; track value) {
-                <option [ngValue]="value">{{ value }}</option>
-              }
-            </select>
-          </div>
-        }
-      }
-      <div class="field">
-        <label for="filter-region">Region</label>
-        <select
-          id="filter-region"
-          name="region"
-          data-testid="filter-region"
-          [(ngModel)]="filters.region"
-        >
-          <option [ngValue]="undefined">All regions</option>
-          @for (value of facets?.regions; track value) {
-            <option [ngValue]="value">{{ value }}</option>
-          }
-        </select>
-      </div>
-      <div class="field">
-        <label for="filter-analyst">Analyst</label>
-        <select
-          id="filter-analyst"
-          name="analyst"
-          data-testid="filter-analyst"
-          [(ngModel)]="filters.analyst"
-        >
-          <option [ngValue]="undefined">All analysts</option>
-          @for (analyst of facets?.analysts; track analyst.analyst_key) {
-            <option [ngValue]="analyst.analyst_key">{{ analyst.name }}</option>
-          }
-        </select>
-      </div>
       <div class="dates">
         @if (problem?.at === 'dates') {
           <p id="dates-problem" class="problem" role="alert" data-testid="dates-problem">
@@ -319,6 +212,115 @@
           />
         </div>
       </div>
+      <div class="more fields" id="more-filters" [hidden]="!more">
+        <!-- Only a publishing record states a reason: a store with none shows no empty list. -->
+        @if (facets?.report_reasons?.length) {
+          <div class="field">
+            <label for="filter-reason">Report reason</label>
+            <select
+              id="filter-reason"
+              name="report_reason"
+              data-testid="filter-reason"
+              [(ngModel)]="filters.report_reason"
+            >
+              <option [ngValue]="undefined">All reasons</option>
+              @for (value of facets?.report_reasons; track value) {
+                <option [ngValue]="value">{{ value }}</option>
+              }
+            </select>
+          </div>
+        }
+        <div class="field">
+          <label for="filter-area">Research area</label>
+          <select
+            id="filter-area"
+            name="research_area"
+            data-testid="filter-area"
+            [(ngModel)]="filters.research_area"
+          >
+            <option [ngValue]="undefined">All areas</option>
+            @for (value of facets?.research_areas; track value) {
+              <option [ngValue]="value">{{ areaNames[value] }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-sector">Sector</label>
+          <select
+            id="filter-sector"
+            name="sector"
+            data-testid="filter-sector"
+            [(ngModel)]="filters.sector"
+          >
+            <option [ngValue]="undefined">All sectors</option>
+            @for (value of facets?.sectors; track value) {
+              <option [ngValue]="value">{{ value }}</option>
+            }
+          </select>
+        </div>
+        @if (facets?.industries?.length) {
+          <div class="field">
+            <label for="filter-industry">Industry</label>
+            <select
+              id="filter-industry"
+              name="industry"
+              data-testid="filter-industry"
+              [(ngModel)]="filters.industry"
+            >
+              <option [ngValue]="undefined">All industries</option>
+              @for (value of facets?.industries; track value) {
+                <option [ngValue]="value">{{ value }}</option>
+              }
+            </select>
+          </div>
+        }
+        @for (field of statedFields; track field.name) {
+          @if (facets?.[field.values]?.length) {
+            <div class="field">
+              <label [for]="'filter-' + field.name">{{ field.label }}</label>
+              <select
+                [id]="'filter-' + field.name"
+                [name]="field.name"
+                [attr.data-testid]="'filter-' + field.name"
+                [(ngModel)]="filters[field.name]"
+              >
+                <option [ngValue]="undefined">{{ field.all }}</option>
+                @for (value of facets?.[field.values]; track value) {
+                  <option [ngValue]="value">{{ value }}</option>
+                }
+              </select>
+            </div>
+          }
+        }
+        <div class="field">
+          <label for="filter-region">Region</label>
+          <select
+            id="filter-region"
+            name="region"
+            data-testid="filter-region"
+            [(ngModel)]="filters.region"
+          >
+            <option [ngValue]="undefined">All regions</option>
+            @for (value of facets?.regions; track value) {
+              <option [ngValue]="value">{{ value }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-analyst">Analyst</label>
+          <select
+            id="filter-analyst"
+            name="analyst"
+            data-testid="filter-analyst"
+            [(ngModel)]="filters.analyst"
+          >
+            <option [ngValue]="undefined">All analysts</option>
+            @for (analyst of facets?.analysts; track analyst.analyst_key) {
+              <option [ngValue]="analyst.analyst_key">{{ analyst.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
       <div class="actions">
         <button
           type="submit"
@@ -328,6 +330,16 @@
           [attr.aria-busy]="busy || !looking.closed"
         >
           Search
+        </button>
+        <button
+          type="button"
+          class="text-button"
+          data-testid="more-filters"
+          aria-controls="more-filters"
+          [attr.aria-expanded]="more"
+          (click)="more = !more"
+        >
+          {{ more ? 'Fewer filters' : 'More filters' }}
         </button>
         <button
           type="button"

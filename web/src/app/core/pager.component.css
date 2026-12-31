@@ -17,17 +17,19 @@ nav {
 
 button {
   min-height: 48px;
-  padding: 10px 30px;
-  border: 1px solid var(--aia-brand);
+  padding: 10px 12px;
+  border: 0;
   border-radius: var(--aia-radius-button);
-  background: var(--aia-paper);
+  background: none;
   color: var(--aia-brand);
   font-weight: 500;
 }
 
+button:hover:not([aria-disabled='true']) {
+  background: var(--aia-card);
+}
+
 button[aria-disabled='true'] {
-  border-color: var(--aia-line);
-  background: var(--aia-band);
   color: var(--aia-muted);
   cursor: not-allowed;
 }

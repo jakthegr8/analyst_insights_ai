@@ -70,6 +70,7 @@ test('By attributes: a part of the title or of the file name', async ({ page }) 
 
   // A reason and an industry: the industry comes from the coverage list.
   await page.getByLabel('Title or file name').fill('');
+  await page.getByTestId('more-filters').click();
   await page.getByLabel('Report reason').selectOption('Company update');
   await page.getByLabel('Industry').selectOption('Railways');
   await page.getByTestId('search').click();
@@ -149,6 +150,7 @@ test.describe('14 hours ahead of UTC', () => {
 
 test('Only FICC reports: the filter lists a report with no company', async ({ page }) => {
   await open(page, '/reports');
+  await page.getByTestId('more-filters').click();
   await page.getByLabel('Research area').selectOption('FICC');
   await page.getByTestId('search').click();
   await expect(page.getByTestId('report-row')).toHaveCount(1);
@@ -159,6 +161,7 @@ test('Only FICC reports: the filter lists a report with no company', async ({ pa
 test('No result: the filters stay', async ({ page }) => {
   await open(page, '/reports');
   await page.getByLabel('Report type').selectOption('Rates note');
+  await page.getByTestId('more-filters').click();
   await page.getByLabel('Research area').selectOption('Equity');
   await page.getByTestId('search').click();
   await expect(page.getByTestId('count')).toHaveText(

@@ -154,7 +154,7 @@ the reply names the restricted tickers of the user's list and nothing else of th
 
 The screen `#/results` SHALL open on the quarter that most of the reports of the newest 90 days
 are on. Its title is "Results" for every quarter. It shows a headline, the counts, up to four
-things to read first, the shared reasons, the filters with a count each, and one row for each
+things to read first, the shared reasons, one list of filters with a count each, and one row for each
 company. Fixed rules in code choose what to read first: guidance that was lowered, the largest EPS
 miss, and a report that disagrees with itself. A lower range for a cost does not lower guidance, and
 a higher one does not raise it.

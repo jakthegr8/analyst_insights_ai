@@ -989,7 +989,8 @@ question on, when users miss them there.`
 ### Requirement: The search screen finds reports in two ways
 
 "By topic" and its results SHALL stand first on the screen, and "By attributes" with its table
-after them. "By attributes" SHALL call `listReports` with the chosen company, the words of a title or a
+after them. "By attributes" shows the company, the title, the type and the dates. "More filters" shows the
+others, and they show at once when the user comes back to a list that uses one. It SHALL call `listReports` with the chosen company, the words of a title or a
 file name, type, reason, research area, sector, industry, region, analyst and dates. "By topic"
 SHALL send a turn with the action `topic_search`.
 

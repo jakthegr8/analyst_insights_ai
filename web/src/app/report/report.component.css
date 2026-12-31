@@ -76,3 +76,15 @@
   white-space: pre-line;
   font-size: 18px;
 }
+
+/* The choice of the length: the line under the word shows which one is open. */
+.length[aria-pressed='true'] {
+  border-radius: 0;
+  border-bottom: 2px solid var(--aia-brand);
+  color: var(--aia-ink-strong);
+}
+
+/* The icon stands in line with the text. */
+#summary-body > aia-read-aloud {
+  margin: 0 0 8px -10px;
+}

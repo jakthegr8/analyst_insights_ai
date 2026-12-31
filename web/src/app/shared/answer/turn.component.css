@@ -331,6 +331,13 @@ a.plain {
   background: var(--aia-band);
 }
 
+/* A step beside the main one: text with no frame. */
+.quiet {
+  min-height: 40px;
+  padding: 0 10px;
+  border-color: transparent;
+}
+
 /* What the user can do with an answer: small icons with no frame, so the answer leads. */
 .tool {
   flex: none;

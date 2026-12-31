@@ -130,11 +130,6 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
     });
   }
 
-  pick(filter: Filter): void {
-    this.filter = filter;
-    this.choose();
-  }
-
   /** The largest first, then the smallest first, then the order of the names again. */
   sortBy(column: SortColumn): void {
     const way = this.wayOf(column);

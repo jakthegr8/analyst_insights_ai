@@ -71,12 +71,12 @@
   stroke-linejoin: round;
 }
 
-/* In the box of the chat view the Ask button is the one with a frame. */
-:host-context(.composer) .icon:not(.on) {
+/* The button beside it, Ask or Search, is the one with a frame. */
+.icon:not(.on) {
   border-color: transparent;
 }
 
-:host-context(.composer) .icon:not(.on):hover {
+.icon:not(.on):hover {
   background: var(--aia-band);
 }
 

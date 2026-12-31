@@ -82,6 +82,7 @@ export class StubMicComponent {
 
 @Component({ selector: 'aia-read-aloud', standalone: false, template: '' })
 export class StubReadAloudComponent {
+  @Input() small = false;
   @Input() text = '';
 }
 

@@ -183,7 +183,7 @@
           <button type="submit" class="button main" data-testid="save-note" [attr.aria-busy]="saving">
             {{ saving && source !== 'typed' ? 'Sending the file…' : 'Save note' }}
           </button>
-          <a class="button" routerLink="/notes">Cancel</a>
+          <a class="button quiet" routerLink="/notes">Cancel</a>
         </div>
         <p class="small">Only you can see it.</p>
       </div>

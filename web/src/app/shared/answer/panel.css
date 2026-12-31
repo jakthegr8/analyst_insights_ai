@@ -195,24 +195,27 @@ dd.about {
   color: var(--aia-brand-dark);
 }
 
+/* A suggested question is a line of text with its mark, and no frame. */
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 0 12px;
+  margin-left: -10px;
 }
 
 .chips button {
-  min-height: 48px;
-  padding: 8px 16px;
-  border: 1px solid var(--aia-line-strong);
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
   border-radius: var(--aia-radius-button);
-  background: var(--aia-paper);
+  background: none;
   color: var(--aia-ink);
   text-align: left;
 }
 
 .chips button:hover {
-  border-color: var(--aia-brand);
+  background: var(--aia-band);
+  color: var(--aia-brand);
 }
 
 /* Where a source comes from, as the tag of an answer (turn.component.css). */

@@ -41,7 +41,7 @@
       </select>
     </div>
     @if (shown.length && !busy && !failed) {
-      <button type="button" class="button download" data-testid="download" (click)="download()">
+      <button type="button" class="button quiet download" data-testid="download" (click)="download()">
         Download for Excel
       </button>
     }
@@ -137,18 +137,18 @@
             (ngModelChange)="choose()"
           />
         </div>
-        <div role="group" aria-label="Filter the table" class="filters">
-          @for (one of counts; track one.filter.key) {
-            <button
-              type="button"
-              class="filter"
-              data-testid="results-filter"
-              [attr.aria-pressed]="one.filter === filter"
-              (click)="pick(one.filter)"
-            >
-              {{ one.filter.label }} {{ one.count }}
-            </button>
-          }
+        <div class="field short show">
+          <label for="results-filter">Show</label>
+          <select
+            id="results-filter"
+            data-testid="results-filter"
+            [(ngModel)]="filter"
+            (ngModelChange)="choose()"
+          >
+            @for (one of counts; track one.filter.key) {
+              <option [ngValue]="one.filter">{{ one.filter.label }} ({{ one.count }})</option>
+            }
+          </select>
         </div>
       </div>
       @if (!shown.length) {

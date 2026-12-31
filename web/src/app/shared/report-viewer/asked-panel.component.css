@@ -32,7 +32,8 @@
 }
 
 .evidence-toggle {
-  padding: 0 20px;
+  min-height: 40px;
+  padding: 0 10px;
 }
 
 /* The sources show. The fill is for the next step, and this one is done. */

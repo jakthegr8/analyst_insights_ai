@@ -148,8 +148,10 @@ describe('the screens of the results', () => {
     await press('sort-eps');
     expect(names()).toEqual(['ZZA', 'ZZB', 'ZZC']);
     expect(root().querySelector('[aria-sort]')?.getAttribute('aria-sort')).toBe('ascending');
-    const lowered = all('results-filter').findIndex((one) => /lowered/.test(one.textContent ?? ''));
-    await press('results-filter', lowered);
+    const show = all('results-filter')[0] as unknown as HTMLSelectElement;
+    show.selectedIndex = [...show.options].findIndex(({ text }) => /lowered/.test(text));
+    show.dispatchEvent(new Event('change'));
+    await settle();
     const find = all('results-find')[0] as HTMLInputElement;
     find.value = 'zzc';
     find.dispatchEvent(new Event('input'));

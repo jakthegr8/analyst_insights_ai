@@ -79,6 +79,16 @@ mark {
   font-weight: 500;
 }
 
+/* The filters that are used less, on rows of their own. */
+.more {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.more[hidden] {
+  display: none;
+}
+
 .actions {
   display: flex;
   gap: 16px;

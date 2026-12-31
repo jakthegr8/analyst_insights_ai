@@ -4,6 +4,11 @@
   flex: 0 1 190px;
 }
 
+/* Room for the longest filter with its count. */
+.field.show {
+  flex-basis: 260px;
+}
+
 .download {
   min-height: 40px;
   margin-left: auto;
@@ -64,34 +69,6 @@
 .lines li {
   padding: 10px 0;
   border-top: 1px solid var(--aia-card);
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  flex: 1 1 420px;
-  gap: 8px;
-}
-
-.filter {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--aia-line);
-  border-radius: var(--aia-radius-button);
-  background: var(--aia-paper);
-  color: var(--aia-ink);
-  font-size: 15px;
-}
-
-.filter:hover {
-  border-color: var(--aia-brand);
-}
-
-.filter[aria-pressed='true'] {
-  border-color: var(--aia-brand);
-  background: var(--aia-brand-tint);
-  color: var(--aia-ink-strong);
-  font-weight: 500;
 }
 
 table.results {

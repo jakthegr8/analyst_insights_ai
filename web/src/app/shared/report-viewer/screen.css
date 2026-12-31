@@ -58,16 +58,34 @@
   cursor: not-allowed;
 }
 
+/* A step beside the main one: text with no frame. */
+.button.quiet {
+  padding: 10px 12px;
+  border-color: transparent;
+  background: none;
+}
+
+.button.quiet:hover,
+.page-button:hover {
+  background: var(--aia-band);
+}
+
+/* A small step in a line of the page. */
 .page-button {
   min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--aia-brand);
+  padding: 0 8px;
+  border: 1px solid transparent;
   border-radius: var(--aia-radius-button);
-  background: var(--aia-paper);
+  background: none;
   color: var(--aia-brand);
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+/* In a table the word stands on the line of the row, under the head of its column. */
+td .page-button {
+  margin: -5px 0 -5px -9px;
 }
 
 .fields {

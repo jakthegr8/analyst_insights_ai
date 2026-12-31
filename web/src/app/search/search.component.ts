@@ -40,6 +40,9 @@ const FILTER_NAMES: Record<keyof Applied, string> = {
 const lastPage = (list: ReportList) => Math.max(1, Math.ceil(list.total / list.page_size));
 
 /** The report search: by attributes from the catalogue, by topic with a turn. */
+/** The filters that always show. The others come with "More filters". */
+const FIRST = new Set(['name', 'doc_kind', 'published_from', 'published_to']);
+
 @Component({
   selector: 'aia-search',
   standalone: false,
@@ -70,6 +73,8 @@ export class SearchComponent implements OnInit, OnDestroy {
 
   /** What the filter fields hold. */
   filters: Filters = {};
+  /** The filters that are used less show. */
+  more = false;
   /** The company that is chosen, or the text of a user who chose none yet. */
   company: CompanyOption | string | null = null;
   /** Why the filters were not searched, and at which field. */
@@ -117,6 +122,7 @@ export class SearchComponent implements OnInit, OnDestroy {
     const place = this.places.take(this.userKey);
     if (place) {
       this.filters = place.filters;
+      this.more = Object.entries(place.filters).some(([name, value]) => value && !FIRST.has(name));
       this.company = place.company;
       this.applied = place.applied;
       this.inUse = place.inUse;

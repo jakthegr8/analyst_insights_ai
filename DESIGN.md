@@ -98,8 +98,8 @@ components:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
     rounded: "{rounded.button}"
-    padding: "8px 16px"
-    height: "48px"
+    padding: "8px 10px"
+    height: "40px"
   input:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink-black}"
@@ -196,7 +196,7 @@ One deep red on white paper, held in place by greys.
 - **Ink Black** (#000000): text that a person types into a field.
 - **Muted Ink** (#555555): metadata, counters, placeholders, tags.
 - **Rule** (#bbbcbc): the hairline around a quiet box, a citation number and an outline button that is not active, and the rule beside a quoted passage.
-- **Strong Rule** (#707070): the border of a field, a chip, an open list, a floating note and the number of a whole-report summary. It is darker than Rule so that a control is seen as a control.
+- **Strong Rule** (#707070): the border of a field, an open list, a floating note and the number of a whole-report summary. It is darker than Rule so that a control is seen as a control.
 - **Band Grey** (#f5f5f5): the header band, the side bar, a notice, a decline, a question in the chat thread, and an outline button that is not active.
 - **Card Grey** (#e4e4e4): a filled tile, the hairline of an answer card, a source card and a tag, a row divider, a primary button that is not active, a search hit mark, the number of a whole-report summary.
 - **Paper** (#ffffff): the page, every field, every card.
@@ -273,10 +273,10 @@ Borders do the work that corners do elsewhere. A quiet box has a 1-pixel hairlin
 Plain and certain: capitals on a block of colour.
 - **Shape:** small corner (4px), 1-pixel Claret border, 48px high.
 - **Primary:** Claret fill, Paper text, Button style, padding 0 30px. One per form: Ask, Sign in. The main button of the search screen has the fill in sentence case. "New conversation" in the side bar is a primary button in Label style, 44px high.
-- **Outline:** Paper fill, Claret text and border, medium weight, sentence case, padding 0 20px beside an answer and 10px 30px on the report, search and coverage screens. For an option of an answer, feedback, a second action. A pressed toggle fills with Claret: a thumb, the scope. The control of a turn whose panel is open fills with Band Grey, because an open panel is no choice. On the dark band, where Claret does not stand out, the pressed scope fills with Paper.
-- **Under the pointer:** Band Grey under an outline button, Deep Claret under a filled one, a Claret border on a chip.
+- **Outline:** Paper fill, Claret text and border, medium weight, sentence case, padding 0 20px beside an answer and 10px 30px on the report, search and coverage screens. For an option of an answer, to send feedback, to try again. A pressed toggle fills with Claret: a thumb, the scope. The control of a turn whose panel is open fills with Band Grey, because an open panel is no choice. On the dark band, where Claret does not stand out, the pressed scope fills with Paper.
+- **Under the pointer:** Band Grey under an outline button, Deep Claret under a filled one.
 - **Text:** no border and no fill, Claret, medium weight, underlined at rest or under the pointer. For "open the report", sign out.
-- **Small:** the outline button at 32px, with 13px or 14px text and padding 0 10px or 0 12px.
+- **Small:** a quiet button at 32px, with 13px or 14px text and padding 0 8px: a page number, "Full window", "Remove". The open one of two lengths of a summary has a 2-pixel Claret line under it.
 - **Quiet:** a step beside the main one, such as Edit, Delete, or the panel of an answer: Claret text in medium weight with no frame, Band Grey under the pointer. A view has one framed main action, and the rest are quiet.
 - **Tool:** under an answer, a 40px square with a 20px line icon in Muted Ink and no frame. Under the pointer it is Claret on Band Grey. Its name shows as a hint.
 - **Icon:** a 44px square with a 4px corner and no border. Under the pointer it is one step darker than its ground: Card Grey on the side bar, Band Grey on Paper.
@@ -287,9 +287,9 @@ Plain and certain: capitals on a block of colour.
 - **Focus:** a 2-pixel Claret outline, 2px away from the edge. On the Claret bar the outline is Paper. A whole part of the screen, as the chat thread, shows it only for a user who moves with Tab, not after a click or the key R.
 
 ### Chips
-A suggested question is a button that looks like a line of text in a box.
-- **Style:** two small sparkles in Claret (20px, decoration with no name), then the text. Paper fill, Strong Rule border, 4px corner, Ink text in sentence case, left-aligned, padding 8px 16px, at least 48px high, at most 320px wide on the empty chat screen. The text wraps; the chip grows.
-- **Use:** up to three follow-ups. The starter questions of the chat view and the question of an item of the brief have the same mark and text, with no frame. A chip is never a filter toggle and has no selected state. The follow-ups start off, and the switch "Suggestions" turns them on.
+A suggested question is a button that looks like a line of text, with no frame.
+- **Style:** two small sparkles in Claret (20px, decoration with no name), then the text. No fill and no border, 4px corner, Ink text in sentence case, left-aligned, padding 8px 10px, at least 40px high. The text wraps; the chip grows. Under the pointer: Claret on Band Grey.
+- **Use:** starter questions, up to three follow-ups, and the question of an item of the brief. A chip is never a filter toggle and has no selected state. The follow-ups start off, and the switch "Suggestions" turns them on.
 
 ### Cards
 - **Answer card:** Paper, a Card Grey hairline, a 3-pixel Claret rule on top, padding 22px 28px 24px. In the chat thread the same content has no frame at all.
@@ -324,7 +324,7 @@ The place where a question is written. In the classic view it is a square text a
 ### Voice
 - **Microphone:** a 48px square outline button with a filled icon, left of the Ask button and beside the topic field. While it listens it fills with Claret and shows a square: it is then the stop button. A browser that cannot listen shows no button and no gap.
 - **Sound wave:** while the microphone listens, the placeholder reads "Listening…" and a row of 3-pixel Claret bars moves on the second line of the question box. With text in the box the bars go back to 25%. They are decoration and take no room.
-- **Read aloud:** an icon at the foot of an answer, and an outline button beside the summary of a report. It fills with Claret while it reads.
+- **Read aloud:** an icon at the foot of an answer and under the summary of a report. It fills with Claret while it reads.
 
 ### Citation (signature)
 A numbered circle after a sentence: small and pale (24px, a Rule border, a Claret number in medium 12px), because the sentence is what the person reads. Under the pointer the border is Claret and the fill Band Grey. When its source is chosen, it fills with Claret, and the sentences it supports take a Claret Wash background that extends 8px past the text on each side. It is a button: it opens the source, and a second press takes the choice away. It stays on the line of the last word. The number of a source in the panel does the same, and is larger there (30px, a Claret border, 14px), because it leads its row. The number of a source that is the summary of the whole report is grey in both places: Card Grey fill, Strong Rule border, Ink number. No passage of the file stands behind it, so nothing is marked on the page of the report.

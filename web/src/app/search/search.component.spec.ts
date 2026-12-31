@@ -601,6 +601,8 @@ describe('SearchComponent', () => {
       expect(field('filter-company').value).toBe('Sample Rail Co.');
       expect(chosen('filter-sector')).toBe('Transportation');
       expect(chosen('filter-region')).toBe('Region A');
+      const more = page(fixture).all('more-filters')[0];
+      expect(more.getAttribute('aria-expanded')).withContext('a filter in use is in view').toBe('true');
       // The topic search is read again by its number: no turn is sent, and no model runs.
       expect(doubles.api.getTurn).toHaveBeenCalledOnceWith(TURN.turn_id);
       expect(doubles.runner.run).not.toHaveBeenCalled();

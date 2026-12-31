@@ -364,8 +364,8 @@ textarea::placeholder {
 .starters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin: 12px 0 0;
+  gap: 0 12px;
+  margin: 8px 0 0 -10px;
   padding: 0;
   list-style: none;
 }
@@ -380,9 +380,9 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
-  padding: 4px 16px;
-  border: 1px solid var(--aia-line-strong);
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 0;
   border-radius: var(--aia-radius-button);
   background: var(--aia-paper);
   color: var(--aia-ink);
@@ -390,7 +390,8 @@ textarea::placeholder {
 }
 
 .starters button:hover {
-  border-color: var(--aia-brand);
+  background: var(--aia-band);
+  color: var(--aia-brand);
 }
 
 /* A white ring around the brand colour: visible on the dark band and on white. */

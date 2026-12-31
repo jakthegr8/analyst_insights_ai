@@ -126,7 +126,7 @@
               Ask again
             </button>
             @if (edit.observed) {
-              <button type="button" class="plain" data-testid="edit" (click)="edit.emit()">
+              <button type="button" class="plain quiet" data-testid="edit" (click)="edit.emit()">
                 Edit the question
               </button>
             }
@@ -176,8 +176,8 @@
         @if (hasNextSteps) {
           <!-- No offer of the server: the two screens that answer without a question. -->
           <div class="options" data-testid="next-steps">
-            <a class="plain" href="#/reports">Find a report</a>
-            <a class="plain" href="#/coverage">Coverage and ratings</a>
+            <a class="plain quiet" href="#/reports">Find a report</a>
+            <a class="plain quiet" href="#/coverage">Coverage and ratings</a>
           </div>
         }
       </div>
@@ -275,7 +275,7 @@
         ></textarea>
         <div class="options">
           <button type="submit" class="plain" data-testid="send-feedback">Send</button>
-          <button type="button" class="plain" data-testid="cancel-feedback" (click)="cancel()">
+          <button type="button" class="plain quiet" data-testid="cancel-feedback" (click)="cancel()">
             Cancel
           </button>
         </div>

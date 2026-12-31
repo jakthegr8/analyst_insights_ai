@@ -63,5 +63,6 @@ ngx-extended-pdf-viewer {
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
-  margin-top: 14px;
+  /* The first word stands in line with the page. */
+  margin: 14px 0 0 -13px;
 }
