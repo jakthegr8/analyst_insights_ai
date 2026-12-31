@@ -3,6 +3,7 @@
 Rules: docs/specs/08-turns-and-records.md, "A user sees only their own history".
 """
 
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
@@ -38,10 +39,19 @@ def _report_titles(user: User) -> dict[str, str]:
 async def list_conversations(user: User = Depends(require_user)) -> ConversationList:
     items = []
     reports_by_id = _report_titles(user)
-    for turns in store.conversations_of(user.user_key):
-        first = next((turn for turn in turns if turn.question or turn.notes_file), None)
+    conversations = [
+        (turns, next((turn for turn in turns if turn.question or turn.notes_file), None))
+        for turns in store.conversations_of(user.user_key)
+    ]
+    # The question of a turn on the notes is in a file of its own. All are read at the same time:
+    # one after the other, the first list after a start waited for each file.
+    files = [first.notes_file for _, first in conversations if first and first.notes_file]
+    questions = dict(
+        zip(files, await asyncio.gather(*map(note_turns.question, files)), strict=True)
+    )
+    for turns, first in conversations:
         if first and first.notes_file:
-            title = await note_turns.question(first.notes_file) or "A question on your notes"
+            title = questions[first.notes_file] or "A question on your notes"
         elif first:
             title = f"Search: {first.question}" if first.searched else first.question or ""
         else:  # only summaries: the report stands for them
