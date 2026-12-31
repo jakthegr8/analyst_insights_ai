@@ -6,7 +6,9 @@ from typing import Any
 import pytest
 
 from app import texts
-from app.answer import checks
+from app.answer import checks, pipeline
+from app.notes import samples
+from app.notes.places import nearest
 from app.ports import Ports
 from app.records import store as records_store
 from app.turns import runner
@@ -37,6 +39,47 @@ def test_an_answer_from_notes(web: NotesWeb, note_ports: Ports) -> None:
     assert source.quote == "The unit cost will be near $2.25 a pound."
     assert not turn.suggestions
     assert "private notes" in note_ports.models.systems[0]  # type: ignore[attr-defined]
+
+
+def test_one_sentence_from_two_notes_with_two_views(web: NotesWeb, note_ports: Ports) -> None:
+    """The words of the management in one note, and those of nobody named in the other."""
+    web.add("The building plan has a contingency of 12%.", title="Visit")
+    web.add("Management said that the building plan has a contingency of 12%.", title="Call")
+    writes(note_ports, [("The building plan has a contingency of 12%.", (0, 1))])
+    turn = web.ask_and_wait("What is the contingency of the building plan?", sources="notes")
+    assert len(sentences(turn)) == 1 and len(turn.sources) == 2
+
+
+def test_what_the_router_takes_for_small_talk(
+    web: NotesWeb, note_ports: Ports, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real router did so with "Summarise the call with management."."""
+    ask_router = pipeline._ask_router
+
+    async def small_talk(*args: Any) -> Any:
+        router = await ask_router(*args)
+        assert router
+        return router.model_copy(update={"type": "small_talk"})
+
+    monkeypatch.setattr(pipeline, "_ask_router", small_talk)
+    web.add(CALL)
+    writes(note_ports, [("The unit cost will be near $2.25 a pound.", 0)])
+    assert web.ask_and_wait("What is the unit cost?", sources="notes").path == "J"
+    assert web.ask_and_wait("What is the unit cost?").path == "H"
+
+
+@pytest.mark.parametrize(
+    ("number", "sentence", "line"),
+    [
+        (2, "The capital plan of the call with management has a contingency of 12%.", 3),
+        (3, "The note of the call with the head of permits of Sample Copper Co. states that a "
+            "delay could move the first copper.", 3),
+    ],
+)  # fmt: skip
+def test_the_line_that_a_sentence_rests_on(number: int, sentence: str, line: int) -> None:
+    note = samples.notes(b"")[number - 1]
+    found = nearest(note, 1, 5, sentence)
+    assert found and found[0] == line
 
 
 def test_nothing_in_the_notes(web: NotesWeb) -> None:

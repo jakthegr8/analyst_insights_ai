@@ -223,11 +223,20 @@ def _plain(text: str) -> str:
     return " ".join(text.split())
 
 
+def _statement(quote: str) -> str:
+    """The words that state the value. The model often gives a row together with the header of its
+    table: then the row alone, and the header is read from the passage."""
+    lines = [line for line in quote.splitlines() if line.strip()]
+    if len(lines) == 2 and all("|" in line for line in lines):
+        return _plain(lines[1])
+    return _plain(quote)
+
+
 def read_statement(
     found: _Found, text: str, model: NavModel
 ) -> list[float | None] | str | None:
     """The values of a statement, the reason why it is refused, or None when it does not hold."""
-    quote = _plain(found.quote)
+    quote = _statement(found.quote)
     if not quote or quote not in _plain(text) or not _WORDS[found.input].search(text):
         return None
     cells = _cells(quote)
@@ -379,7 +388,7 @@ def _source(held: Shelf, passage: Any, quote: str) -> NoteQuote:
         title=note.title,
         event_date=note.event_date,
         place=place(note, page_from, page_to),
-        quote=_plain(quote),
+        quote=_statement(quote),
     )
 
 

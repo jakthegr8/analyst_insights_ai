@@ -278,7 +278,9 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
     if router and router.type == "sensitive":
         a.shown.path = "H"
         raise declined("out_of_scope")
-    if router and router.type == "small_talk":
+    # Code has answered the greetings. With the switch on the notes, what the router still takes for
+    # small talk ("Summarise the call with management") asks about a note.
+    if router and router.type == "small_talk" and request.sources == "reports":
         a.shown.path = "H"
         _check_path_is_on(a)
         await a.release("notice", texts.text("reply.small_talk"))

@@ -206,6 +206,9 @@ in each new conversation, and `createTurn` sends the choice as `sources`. The tu
 the chosen sources. A question with "Reports" is answered exactly as before. The router does not
 change the choice. A question on one open report has no switch.
 
+With "My notes" or "Both", only the greetings that code knows get the reply to small talk. The router
+takes "Summarise the call with management" for small talk, and there it is a question on a note.
+
 A turn on notes SHALL run a search and the writer. Every check of a sentence of
 [06-answering.md](06-answering.md) holds, with these rules for a passage of a note:
 

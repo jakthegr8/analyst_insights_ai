@@ -222,7 +222,12 @@ def _report_line(a: Answer, passage: Passage) -> str:
     The company stands here because a table often does not name the company that it is on. All
     the headings: under "Risks > Key data" the last one alone does not say that it is on risks."""
     if is_of_note(passage):
-        return f'[Note "{passage["title"]}" of {values.day(passage["report_date"])}]'
+        # A note writes "the company": the owner said which one when saving it.
+        on = ", ".join(map(a.reader.company_name, passage["company_keys"]))
+        return (
+            f'[Note "{passage["title"]}" of {values.day(passage["report_date"])}'
+            + (f", on {on}]" if on else "]")
+        )
     currency = passage["report_currency"]
     heading = headings(passage)
     row = a.reader.live_report(passage["document_id"])
@@ -271,10 +276,12 @@ def _fact_line(a: Answer, fact: Fact) -> str:
 async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
     """Check 4. Raises `Unavailable` when the support model cannot answer."""
     views = {passage["view"] for passage in v.passages}
-    if len(views) == 1 and views < {"management", "third_party"} and v.passages[0:1] and is_of_note(
-        v.passages[0]
-    ):
-        [claim.view] = views  # code gave it to the note: the writer often takes it for the firm
+    if v.passages and all(map(is_of_note, v.passages)):
+        # Code gave its view to each part of a note, and the writer often takes a note for the firm.
+        # Two notes with the same words can have two views: then the sentence is no one's alone.
+        told = views - {"mixed"}
+        claim.view = "management" if told == {"management"} else "third_party"
+        views &= {"mixed", claim.view}
     if claim.view == "third_party" and "firm" in views and views <= {"firm", "mixed"}:
         # The writer takes a report that argues against a company for a third party. The passages
         # say who speaks: the report itself.

@@ -225,6 +225,15 @@ def test_a_value_is_what_the_note_prints(
     assert read_statement(found, text, model) == expected
 
 
+def test_a_row_with_the_header_of_its_table() -> None:
+    """The real model quotes the two lines together."""
+    model = samples.model().model_copy(update={"years": 2})
+    text = "Year | 2027 | 2028\nPayable copper, million pounds | 5 | 40"
+    given = [_Amount(number="5", year=2027), _Amount(number="40", year=2028)]
+    found = _Found(input="output", passage_id="p1", quote=text, amounts=given)
+    assert read_statement(found, text, model) == [5, 40]
+
+
 def test_a_row_of_a_table() -> None:
     model = samples.model().model_copy(update={"years": 2})
     text = "Year | 2027 | 2028\nPayable copper, million pounds | 5 | 40"

@@ -83,18 +83,19 @@ class NotesWeb(Web):
         return found
 
 
-def writes(ports: Ports, *replies: list[tuple[str, int]]) -> None:
-    """The writer gives these sentences, each with the place of its passage in the prompt."""
+def writes(ports: Ports, *replies: list[tuple[str, int | tuple[int, ...]]]) -> None:
+    """The writer gives these sentences, each with the place of its passages in the prompt."""
     left = list(replies)
     models: Any = ports.models
 
     async def stream(role: Any, system: str, user: str, schema: Any) -> Any:
         passages = json.loads(user)["passages"]
         models.systems = [*getattr(models, "systems", []), system]
-        for text, place in left.pop(0):
-            key = passages[place]["passage_id"]
+        for text, places in left.pop(0):
+            held = (places,) if isinstance(places, int) else places
+            keys = [passages[place]["passage_id"] for place in held]
             yield StreamItem(
-                data={"text": text, "passage_ids": [key], "fact_ids": [], "view": "firm"}
+                data={"text": text, "passage_ids": keys, "fact_ids": [], "view": "firm"}
             )
         yield StreamItem(data=None, usage=models._usage("", "", ""))
 

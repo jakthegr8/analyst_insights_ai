@@ -28,18 +28,25 @@ def _words(text: str) -> set[str]:
 
 
 def nearest(note: Note, page_from: int, page_to: int, wanted: str) -> tuple[int, str] | None:
-    """The line of a passage that has most words of a sentence, with its number: a passage often
-    holds a whole short note. None for a PDF, whose place is the page.
+    """The line of a passage that has most numbers of a sentence, then most of its words, with its
+    number: a passage often holds a whole short note. None for a PDF, whose place is the page.
 
     shortcut: one line. A sentence that rests on two lines names the closer one.
     """
     if note.source == "pdf":
         return None
     asked = _words(wanted)
+    # "The note of the call with the CFO says": these words lead to the line that names the call.
+    about = _words(f"{note.title} {note.people} {note.company.name if note.company else ''}")
     held = list(enumerate(lines(note), start=1))[page_from - 1 : page_to]
     if not held:
         return None
-    return max(held, key=lambda one: len(asked & _words(one[1])))
+
+    def shared(one: tuple[int, str]) -> tuple[int, int, int]:
+        same = asked & _words(one[1])
+        return sum(word[0].isdigit() for word in same), len(same - about), len(same)
+
+    return max(held, key=shared)
 
 
 def clock_time(seconds: float) -> str:
