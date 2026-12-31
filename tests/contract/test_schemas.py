@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from app.models import acceptance, answer, api, input, loading, records
+from app.models import acceptance, answer, api, input, loading, notes, records
 from app.models.base import Model
 from tests.contract.schemas import SCHEMA_FILES, api_description, check, check_api, schema_file
 
@@ -74,6 +74,25 @@ MODELS: dict[str, dict[str, type[Model] | None]] = {
         "acceptance_case": acceptance.AcceptanceCase,
         "acceptance_result": acceptance.AcceptanceResult,
     },
+    "notes": {
+        "company": api.CompanyOption,
+        "note": notes.Note,
+        "part": notes.Part,
+        "note_passage": notes.NotePassage,
+        "note_passages": notes.NotePassages,
+        "note_quote": notes.NoteQuote,
+        "proposal": notes.Proposal,
+        "refused_value": notes.RefusedValue,
+        "input_name": None,
+        "model_input": notes.ModelInput,
+        "nav_model": notes.NavModel,
+        "nav_result": notes.NavResult,
+        "draft_section": notes.DraftSection,
+        "draft_sentence": notes.DraftSentence,
+        "draft_source": notes.DraftSource,
+        "draft": notes.Draft,
+        "note_turn": notes.NoteTurn,
+    },
 }
 
 # Schema of the API description to its model. `StreamEvent` has none: an event of the
@@ -121,6 +140,22 @@ API_MODELS: dict[str, type[Model] | None] = {
     "ResultsPoint": api.ResultsPoint,
     "ResultsHistory": api.ResultsHistory,
     "ResultsDetail": api.ResultsDetail,
+    "NoteSummary": notes.NoteSummary,
+    "NoteLimits": notes.NoteLimits,
+    "NoteList": notes.NoteList,
+    "NoteUse": notes.NoteUse,
+    "NoteDetail": notes.NoteDetail,
+    "NoteChange": notes.NoteChange,
+    "ModelSummary": notes.ModelSummary,
+    "ModelList": notes.ModelList,
+    "ModelRequest": notes.ModelRequest,
+    "InputChange": notes.InputChange,
+    "ModelChange": notes.ModelChange,
+    "ModelDetail": notes.ModelDetail,
+    "DraftRequest": notes.DraftRequest,
+    "DraftSummary": notes.DraftSummary,
+    "DraftList": notes.DraftList,
+    "DraftDetail": notes.DraftDetail,
     "StreamEvent": None,
 }
 

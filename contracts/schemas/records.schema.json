@@ -121,7 +121,9 @@
         },
         "timings_ms": { "description": "Step name to milliseconds. Always holds `total`.", "type": "object", "required": ["total"] },
         "tokens": { "description": "Role to its tokens: `input`, `output` and `cached`, the part of `input` that the model service read from its prompt cache. An earlier record holds no `cached`.", "type": "object" },
-        "cost_usd": { "type": "number", "minimum": 0 }
+        "cost_usd": { "type": "number", "minimum": 0 },
+        "notes_file": { "description": "Set for a turn that read private notes: the file of the area `notes` with its question and its answer. This record then holds no word of them: `question` is null, `blocks` and `sources` are empty, and the text of a claim is its SHA-256.", "type": ["string", "null"] },
+        "notes_hash": { "description": "The SHA-256 of that file when the turn ended. An erased note changes the file later.", "type": ["string", "null"] }
       },
       "examples": [
         {
@@ -215,7 +217,8 @@
               "created_at": { "$ref": "input.schema.json#/$defs/date_time" },
               "question": { "description": "As the record holds it: personal data is already replaced.", "type": ["string", "null"] },
               "document_id": { "description": "The report of the scope.", "type": ["string", "null"] },
-              "searched": { "description": "The turn is a topic search. An index file from before this field does not have it.", "type": "boolean" }
+              "searched": { "description": "The turn is a topic search. An index file from before this field does not have it.", "type": "boolean" },
+              "notes_file": { "description": "As in the turn record.", "type": ["string", "null"] }
             }
           }
         }
@@ -279,10 +282,10 @@
         "event_id": { "type": "string", "pattern": "^[0-9a-f\\-]{36}$" },
         "at": { "$ref": "input.schema.json#/$defs/date_time" },
         "by": { "description": "The name given with `--by`. Not verified.", "type": "string", "minLength": 1, "maxLength": 100 },
-        "action": { "enum": ["account_create", "account_lock", "account_unlock", "account_remove", "account_reset", "account_set_role", "agent_token_create", "agent_token_revoke", "turn_read"] },
+        "action": { "enum": ["account_create", "account_lock", "account_unlock", "account_remove", "account_reset", "account_set_role", "account_set_notes", "agent_token_create", "agent_token_revoke", "turn_read"] },
         "user_key": { "description": "The account that was changed, or the user of the turn that was read.", "type": "string" },
         "turn_id": { "description": "Set for turn_read.", "type": ["string", "null"] },
-        "detail": { "description": "For account_create and account_set_role: `before` and `after`, each with the role, the side and the analyst key. Otherwise empty.", "type": "object" }
+        "detail": { "description": "For account_create and account_set_role: `before` and `after`, each with the role, the side and the analyst key. For account_set_notes: `before` and `after`. Otherwise empty.", "type": "object" }
       },
       "examples": [
         { "record_version": 1, "event_id": "2a4c6e80-1b3d-4f5a-8c7e-9d0b1a2c3e4f", "at": "2025-09-26T08:00:00Z", "by": "Engineer A", "action": "account_set_role", "user_key": "u_3f9a2c7d1b", "turn_id": null, "detail": { "before": { "role": "analyst", "side": "sell", "analyst_key": null }, "after": { "role": "sales", "side": "none", "analyst_key": null } } },

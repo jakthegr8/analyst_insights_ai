@@ -1,0 +1,652 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notes.schema.json",
+  "title": "Private notes, NAV models and drafts",
+  "description": "The files of the area `notes`. Every path starts with the `user_key` of the owner. Rules: docs/specs/19-notes-and-drafts.md.",
+  "$defs": {
+    "company": {
+      "description": "A company of the company list, as it was when the owner chose it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["company_key", "name", "ticker"],
+      "properties": { "company_key": {"$ref": "input.schema.json#/$defs/company_key"}, "name": {"type": "string"}, "ticker": {"type": "string"} },
+      "examples": [{"company_key": "ZZ:XZZA", "name": "Sample Zinc Co.", "ticker": "ZZ"}]
+    },
+    "note": {
+      "description": "One private note: notes/<user_key>/notes/<note_id>.json. The file of a PDF or a recording lies beside it, in notes/<user_key>/files/<note_id>.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "note_id",
+        "version",
+        "source",
+        "title",
+        "kind",
+        "event_date",
+        "company",
+        "people",
+        "text",
+        "parts",
+        "speakers",
+        "media_type",
+        "file_hash",
+        "page_count",
+        "seconds",
+        "status",
+        "reason",
+        "left_out",
+        "created_at",
+        "changed_at",
+        "deleted_at"
+      ],
+      "properties": {
+        "note_id": { "type": "string", "pattern": "^N[0-9a-f]{32}$" },
+        "version": { "description": "Counts each change of what its passages hold.", "type": "integer", "minimum": 1 },
+        "source": { "enum": ["typed", "pdf", "recording"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "kind": { "enum": ["meeting", "call", "document", "other"] },
+        "event_date": { "$ref": "input.schema.json#/$defs/date" },
+        "company": { "oneOf": [{"type": "null"}, {"$ref": "#/$defs/company"}] },
+        "people": { "description": "The names or the functions of the people, as typed. Empty when not given.", "type": "string", "maxLength": 200 },
+        "text": { "description": "Of a typed note.", "type": ["string", "null"] },
+        "parts": { "description": "Of a recording: what was said, in the order of the time.", "type": ["array", "null"], "items": {"$ref": "#/$defs/part"} },
+        "speakers": {
+          "description": "Of a recording: the name of speaker 1, 2 and so on. Empty: no name was given.",
+          "type": "array",
+          "items": { "type": "string", "maxLength": 100 },
+          "maxItems": 36
+        },
+        "media_type": { "type": ["string", "null"] },
+        "file_hash": { "type": ["string", "null"] },
+        "page_count": { "type": ["integer", "null"], "minimum": 1 },
+        "seconds": { "description": "The length of a recording.", "type": ["number", "null"], "minimum": 0 },
+        "status": { "enum": ["reading", "ready", "failed"] },
+        "reason": { "description": "Why the reading failed.", "enum": ["no_text", "too_long", "not_readable", null] },
+        "left_out": { "description": "Passages that the check for an instruction to the model kept out.", "type": "integer", "minimum": 0 },
+        "created_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "changed_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "deleted_at": { "oneOf": [{"type": "null"}, {"$ref": "input.schema.json#/$defs/date_time"}] }
+      },
+      "examples": [
+        {
+          "note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d",
+          "version": 1,
+          "source": "typed",
+          "title": "Site visit",
+          "kind": "meeting",
+          "event_date": "2025-09-12",
+          "company": { "company_key": "ZZ:XZZA", "name": "Sample Zinc Co.", "ticker": "ZZ" },
+          "people": "Head of mine planning",
+          "text": "The pit opens in 2026.\nNet debt is $150 million.",
+          "parts": null,
+          "speakers": [],
+          "media_type": null,
+          "file_hash": null,
+          "page_count": null,
+          "seconds": null,
+          "status": "ready",
+          "reason": null,
+          "left_out": 0,
+          "created_at": "2025-09-26T09:00:00Z",
+          "changed_at": "2025-09-26T09:00:00Z",
+          "deleted_at": null
+        }
+      ]
+    },
+    "part": {
+      "description": "What one speaker of a recording said without a break.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "speaker", "text"],
+      "properties": {
+        "start": { "description": "Seconds from the start of the sound.", "type": "number", "minimum": 0 },
+        "end": { "type": "number", "minimum": 0 },
+        "speaker": { "type": "integer", "minimum": 1 },
+        "text": { "type": "string" }
+      },
+      "examples": [{"start": 261, "end": 279, "speaker": 2, "text": "The pit starts in harder rock."}]
+    },
+    "note_passage": {
+      "description": "One passage of a private note, in the index `internal` and in notes/<user_key>/passages/<note_id>.json. The fields are those of a passage of a report.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passage_id",
+        "document_id",
+        "version",
+        "load_job_id",
+        "collection",
+        "content_type",
+        "company_keys",
+        "research_area",
+        "sector",
+        "region",
+        "doc_kind",
+        "language",
+        "author_ids",
+        "tickers",
+        "published_at",
+        "as_of",
+        "report_date",
+        "report_currency",
+        "title",
+        "text",
+        "text_exact",
+        "answer_text",
+        "page_from",
+        "page_to",
+        "draft",
+        "number_source",
+        "view"
+      ],
+      "properties": {
+        "passage_id": { "description": "`<note_id>_v<version>_<4 digits>`.", "type": "string", "pattern": "^N[0-9a-f]{32}_v[0-9]+_[0-9]{4}$" },
+        "document_id": { "description": "The `note_id`.", "type": "string", "pattern": "^N[0-9a-f]{32}$" },
+        "version": { "description": "Filter.", "type": "integer", "minimum": 1 },
+        "load_job_id": { "description": "Filter.", "type": "string" },
+        "collection": { "const": "internal" },
+        "content_type": { "description": "Filter.", "enum": ["prose", "table", "chart", "key_points", "doc_summary", "disclosure", "transcript"] },
+        "company_keys": {
+          "description": "Filter, list. The companies of the report, plus every company that the matching rule of docs/specs/06-answering.md finds in the passage's `title` and `answer_text`. The restricted filter works on this field, so a passage that only mentions a restricted company is also held back.",
+          "type": "array",
+          "items": { "$ref": "input.schema.json#/$defs/company_key" }
+        },
+        "research_area": {
+          "description": "Filter. Null when no publishing record and no ticker gives it; then no role may read the report.",
+          "oneOf": [{"type": "null"}, {"$ref": "input.schema.json#/$defs/research_area"}]
+        },
+        "sector": { "description": "Filter.", "type": ["string", "null"] },
+        "region": { "description": "Filter.", "type": ["string", "null"] },
+        "doc_kind": { "description": "Filter.", "type": "string" },
+        "language": { "description": "Filter.", "type": "string" },
+        "author_ids": {
+          "description": "The `user_key` of the owner, and nothing else. Every query on the index `internal` has a clause on it.",
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "tickers": {
+          "description": "Keyword search with exact match, lower case. Also a filter, list.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9.\\-]{1,12}$" }
+        },
+        "published_at": { "description": "Filter and sort.", "$ref": "input.schema.json#/$defs/date_time" },
+        "as_of": {
+          "description": "Filter. The date the passage's facts refer to. Equal to the report date unless the passage states another.",
+          "$ref": "input.schema.json#/$defs/date"
+        },
+        "report_date": { "description": "The date printed on the report. Relative dates in the text are read against it.", "$ref": "input.schema.json#/$defs/date" },
+        "report_currency": { "description": "From the report's currency note. The currency of a bare amount in the text.", "type": ["string", "null"] },
+        "title": { "description": "Keyword search.", "type": "string" },
+        "text": {
+          "description": "Keyword search with the language analyser. The search text: the header that code writes, then the prose, or the description of a table or chart.",
+          "type": "string",
+          "minLength": 1
+        },
+        "text_exact": { "description": "Keyword search with no stemming. Same content as `text`.", "type": "string", "minLength": 1 },
+        "answer_text": {
+          "description": "Stored only. What the writer reads and what a citation quotes: the prose, or the table as text (one line per row, cells joined by ` | `, header rows first). Empty for a chart.",
+          "type": "string"
+        },
+        "page_from": { "description": "The page of a PDF, the paragraph of a typed text or the part of a recording. From 1.", "type": "integer", "minimum": 1 },
+        "page_to": { "type": "integer", "minimum": 1 },
+        "draft": { "description": "Filter. Always false in the first release.", "type": "boolean" },
+        "number_source": { "description": "Filter. False for a chart description and for a generated summary: no number may be cited from them.", "type": "boolean" },
+        "view": {
+          "description": "Filter. Whose words the passage holds, set by code at load: firm (the default), management, third_party, or mixed when it holds more than one. The support check compares it with the view of a claim.",
+          "enum": ["firm", "management", "third_party", "mixed"]
+        },
+        "vector": { "description": "1,024 numbers. The embedding of `text`.", "type": "array", "items": {"type": "number"}, "minItems": 1024, "maxItems": 1024 }
+      },
+      "examples": [
+        {
+          "passage_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d_v1_0001",
+          "document_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d",
+          "version": 1,
+          "load_job_id": "note",
+          "collection": "internal",
+          "content_type": "prose",
+          "company_keys": ["ZZ:XZZA"],
+          "research_area": null,
+          "sector": null,
+          "region": null,
+          "doc_kind": "meeting",
+          "language": "en",
+          "author_ids": ["u_3f9a2c7d1b"],
+          "tickers": ["zz"],
+          "published_at": "2025-09-12T00:00:00Z",
+          "as_of": "2025-09-12",
+          "report_date": "2025-09-12",
+          "report_currency": null,
+          "title": "Site visit",
+          "text": "Sample Zinc Co. (ZZ) | Site visit | 2025-09-12 | meeting\nNet debt is $150 million.",
+          "text_exact": "Sample Zinc Co. (ZZ) | Site visit | 2025-09-12 | meeting\nNet debt is $150 million.",
+          "answer_text": "Net debt is $150 million.",
+          "page_from": 2,
+          "page_to": 2,
+          "draft": false,
+          "number_source": true,
+          "view": "firm"
+        }
+      ]
+    },
+    "note_passages": {
+      "description": "notes/<user_key>/passages/<note_id>.json: the passages of one note, which a restored note puts back in the index.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["note_id", "version", "passages"],
+      "properties": {
+        "note_id": { "type": "string", "pattern": "^N[0-9a-f]{32}$" },
+        "version": { "type": "integer", "minimum": 1 },
+        "passages": { "type": "array", "items": {"$ref": "#/$defs/note_passage"} }
+      },
+      "examples": [
+        {
+          "note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d",
+          "version": 1,
+          "passages": [
+            {
+              "passage_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d_v1_0001",
+              "document_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d",
+              "version": 1,
+              "load_job_id": "note",
+              "collection": "internal",
+              "content_type": "prose",
+              "company_keys": ["ZZ:XZZA"],
+              "research_area": null,
+              "sector": null,
+              "region": null,
+              "doc_kind": "meeting",
+              "language": "en",
+              "author_ids": ["u_3f9a2c7d1b"],
+              "tickers": ["zz"],
+              "published_at": "2025-09-12T00:00:00Z",
+              "as_of": "2025-09-12",
+              "report_date": "2025-09-12",
+              "report_currency": null,
+              "title": "Site visit",
+              "text": "Sample Zinc Co. (ZZ) | Site visit | 2025-09-12 | meeting\nNet debt is $150 million.",
+              "text_exact": "Sample Zinc Co. (ZZ) | Site visit | 2025-09-12 | meeting\nNet debt is $150 million.",
+              "answer_text": "Net debt is $150 million.",
+              "page_from": 2,
+              "page_to": 2,
+              "draft": false,
+              "number_source": true,
+              "view": "firm"
+            }
+          ]
+        }
+      ]
+    },
+    "note_quote": {
+      "description": "The words of a note that a value or a sentence rests on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["note_id", "title", "event_date", "place", "quote"],
+      "properties": {
+        "note_id": { "type": "string", "pattern": "^N[0-9a-f]{32}$" },
+        "title": { "type": "string" },
+        "event_date": { "$ref": "input.schema.json#/$defs/date" },
+        "place": { "type": "string" },
+        "quote": { "type": "string" }
+      },
+      "examples": [{"note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d", "title": "Site visit", "event_date": "2025-09-12", "place": "Paragraph 2", "quote": "Net debt is $150 million."}]
+    },
+    "proposal": {
+      "description": "A value that a note prints for an input. Code has found each number in the quote.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["values", "source"],
+      "properties": {
+        "values": {
+          "description": "One value, or one for each year. Null: the note gives none for that year.",
+          "type": "array",
+          "items": { "type": ["number", "null"] },
+          "minItems": 1,
+          "maxItems": 40
+        },
+        "source": { "$ref": "#/$defs/note_quote" }
+      },
+      "examples": [
+        {
+          "values": [150],
+          "source": {
+            "note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d",
+            "title": "Site visit",
+            "event_date": "2025-09-12",
+            "place": "Paragraph 2",
+            "quote": "Net debt is $150 million."
+          }
+        }
+      ]
+    },
+    "refused_value": {
+      "description": "A value of a note that the model cannot take. Nothing is converted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "reason", "source"],
+      "properties": { "name": {"$ref": "#/$defs/input_name"}, "reason": {"enum": ["unit", "currency"]}, "source": {"$ref": "#/$defs/note_quote"} },
+      "examples": [
+        {
+          "name": "price",
+          "reason": "unit",
+          "source": { "note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d", "title": "Site visit", "event_date": "2025-09-12", "place": "Paragraph 2", "quote": "a price of $90 a gram" }
+        }
+      ]
+    },
+    "input_name": {
+      "description": "output: million units of the metal, each year. price and unit_cost: the currency for one unit, each year or one for all. capital_spending: millions of the currency, each year. tax_rate and discount_rate: percent. net_debt: millions of the currency, negative for net cash. shares: millions, diluted.",
+      "enum": ["output", "price", "unit_cost", "capital_spending", "tax_rate", "discount_rate", "net_debt", "shares"]
+    },
+    "model_input": {
+      "description": "One input of a model.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "values", "state", "source", "proposals"],
+      "properties": {
+        "name": { "$ref": "#/$defs/input_name" },
+        "values": {
+          "description": "One value for all years, or one for each year. Null: blank.",
+          "type": "array",
+          "items": { "type": ["number", "null"] },
+          "minItems": 1,
+          "maxItems": 40
+        },
+        "state": {
+          "description": "proposed: a note gives a value and the owner has not approved it. The result needs every input to be approved or typed.",
+          "enum": ["blank", "proposed", "approved", "typed"]
+        },
+        "source": { "description": "Of an approved value.", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/note_quote"}] },
+        "proposals": { "description": "What the notes give, the newest note first. Empty once the owner approved or typed a value.", "type": "array", "items": {"$ref": "#/$defs/proposal"} }
+      },
+      "examples": [
+        {
+          "name": "net_debt",
+          "values": [null],
+          "state": "proposed",
+          "source": null,
+          "proposals": [
+            {
+              "values": [150],
+              "source": {
+                "note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d",
+                "title": "Site visit",
+                "event_date": "2025-09-12",
+                "place": "Paragraph 2",
+                "quote": "Net debt is $150 million."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "nav_model": {
+      "description": "One NAV model of one mine and one metal: notes/<user_key>/models/<model_id>.json.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_id", "version", "name", "company", "currency", "metal", "unit", "first_year", "years", "inputs", "refused", "created_at", "changed_at"],
+      "properties": {
+        "model_id": { "type": "string", "pattern": "^M[0-9a-f]{32}$" },
+        "version": { "description": "Counts each change.", "type": "integer", "minimum": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "company": { "$ref": "#/$defs/company" },
+        "currency": { "enum": ["USD", "CAD", "AUD", "GBP", "EUR"] },
+        "metal": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "unit": { "enum": ["lb", "oz", "t", "kg"] },
+        "first_year": { "type": "integer", "minimum": 2000, "maximum": 2100 },
+        "years": { "type": "integer", "minimum": 1, "maximum": 40 },
+        "inputs": { "description": "The 8 inputs, in the order of `input_name`.", "type": "array", "items": {"$ref": "#/$defs/model_input"}, "minItems": 8, "maxItems": 8 },
+        "refused": { "type": "array", "items": {"$ref": "#/$defs/refused_value"} },
+        "created_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "changed_at": { "$ref": "input.schema.json#/$defs/date_time" }
+      },
+      "examples": [
+        {
+          "model_id": "M1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+          "version": 3,
+          "name": "NAV of the sample mine",
+          "company": { "company_key": "ZZ:XZZA", "name": "Sample Zinc Co.", "ticker": "ZZ" },
+          "currency": "USD",
+          "metal": "Zinc",
+          "unit": "lb",
+          "first_year": 2026,
+          "years": 2,
+          "inputs": [
+            { "name": "output", "values": [0, 100], "state": "typed", "source": null, "proposals": [] },
+            { "name": "price", "values": [50], "state": "typed", "source": null, "proposals": [] },
+            { "name": "unit_cost", "values": [20], "state": "typed", "source": null, "proposals": [] },
+            { "name": "capital_spending", "values": [1000, 0], "state": "typed", "source": null, "proposals": [] },
+            { "name": "tax_rate", "values": [25], "state": "typed", "source": null, "proposals": [] },
+            { "name": "discount_rate", "values": [10], "state": "typed", "source": null, "proposals": [] },
+            {
+              "name": "net_debt",
+              "values": [100],
+              "state": "approved",
+              "source": {
+                "note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d",
+                "title": "Site visit",
+                "event_date": "2025-09-12",
+                "place": "Paragraph 2",
+                "quote": "Net debt is $150 million."
+              },
+              "proposals": []
+            },
+            { "name": "shares", "values": [10], "state": "typed", "source": null, "proposals": [] }
+          ],
+          "refused": [],
+          "created_at": "2025-09-26T09:00:00Z",
+          "changed_at": "2025-09-26T09:10:00Z"
+        }
+      ]
+    },
+    "nav_result": {
+      "description": "What code calculated from the inputs of a model. Money is in millions of the currency.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revenue",
+        "operating_cost",
+        "capital_spending",
+        "before_tax",
+        "tax",
+        "cash_flow",
+        "nav_mine",
+        "net_debt",
+        "nav_company",
+        "shares",
+        "nav_per_share",
+        "price_changes",
+        "rates",
+        "sensitivity"
+      ],
+      "properties": {
+        "revenue": { "type": "array", "items": {"type": "number"} },
+        "operating_cost": { "type": "array", "items": {"type": "number"} },
+        "capital_spending": { "type": "array", "items": {"type": "number"} },
+        "before_tax": { "type": "array", "items": {"type": "number"} },
+        "tax": { "type": "array", "items": {"type": "number"} },
+        "cash_flow": { "type": "array", "items": {"type": "number"} },
+        "nav_mine": { "type": "number" },
+        "net_debt": { "type": "number" },
+        "nav_company": { "type": "number" },
+        "shares": { "type": "number" },
+        "nav_per_share": { "type": "number" },
+        "price_changes": { "description": "Percent, across.", "type": "array", "items": {"type": "number"} },
+        "rates": { "description": "Discount rates in percent, down.", "type": "array", "items": {"type": "number"} },
+        "sensitivity": {
+          "description": "The NAV per share for each rate and each change of the price. Null for a rate of zero or less.",
+          "type": "array",
+          "items": { "type": "array", "items": {"type": ["number", "null"]} }
+        }
+      },
+      "examples": [
+        {
+          "revenue": [0, 5000],
+          "operating_cost": [0, 2000],
+          "capital_spending": [1000, 0],
+          "before_tax": [-1000, 3000],
+          "tax": [0, 500],
+          "cash_flow": [-1000, 2500],
+          "nav_mine": 1157.02,
+          "net_debt": 100,
+          "nav_company": 1057.02,
+          "shares": 10,
+          "nav_per_share": 105.7,
+          "price_changes": [-20, -10, 0, 10, 20],
+          "rates": [8, 9, 10, 11, 12],
+          "sensitivity": [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]
+        }
+      ]
+    },
+    "draft_section": {
+      "description": "One section of a draft. Its heading is a fixed text for its key.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "state", "sentences"],
+      "properties": {
+        "key": { "enum": ["summary", "rating_and_target", "company", "industry", "management", "mine", "financial_position", "valuation", "risks", "missing", "sources"] },
+        "state": { "description": "written: it has its content. no_source: no note says anything on it. blank: the analyst fills it.", "enum": ["written", "no_source", "blank"] },
+        "sentences": { "type": "array", "items": {"$ref": "#/$defs/draft_sentence"} }
+      },
+      "examples": [{"key": "industry", "state": "no_source", "sentences": []}]
+    },
+    "draft_sentence": {
+      "description": "One sentence with the numbers of its sources. None: it gives a value of the model.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "citations"],
+      "properties": { "text": {"type": "string"}, "citations": {"type": "array", "items": {"type": "integer", "minimum": 1}} },
+      "examples": [{"text": "Net debt is $150 million.", "citations": [1]}]
+    },
+    "draft_source": {
+      "description": "One note that a draft cites, with each place.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["no", "note_id", "title", "event_date", "places"],
+      "properties": {
+        "no": { "type": "integer", "minimum": 1 },
+        "note_id": { "type": "string", "pattern": "^N[0-9a-f]{32}$" },
+        "title": { "type": "string" },
+        "event_date": { "$ref": "input.schema.json#/$defs/date" },
+        "places": { "type": "array", "items": {"type": "string"} }
+      },
+      "examples": [{"no": 1, "note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d", "title": "Site visit", "event_date": "2025-09-12", "places": ["Paragraph 2"]}]
+    },
+    "draft": {
+      "description": "One written draft: notes/<user_key>/drafts/<draft_id>.json, with its Word file beside it. It stays as it was written.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["draft_id", "created_at", "status", "model", "result", "sections", "sources"],
+      "properties": {
+        "draft_id": { "type": "string", "pattern": "^D[0-9a-f]{32}$" },
+        "created_at": { "$ref": "input.schema.json#/$defs/date_time" },
+        "status": { "enum": ["writing", "ready", "failed"] },
+        "model": { "description": "The model as it was then.", "$ref": "#/$defs/nav_model" },
+        "result": { "$ref": "#/$defs/nav_result" },
+        "sections": { "type": "array", "items": {"$ref": "#/$defs/draft_section"} },
+        "sources": { "type": "array", "items": {"$ref": "#/$defs/draft_source"} }
+      },
+      "examples": [
+        {
+          "draft_id": "D2a3b4c5d2a3b4c5d2a3b4c5d2a3b4c5d",
+          "created_at": "2025-09-26T09:20:00Z",
+          "status": "ready",
+          "model": {
+            "model_id": "M1a2b3c4d1a2b3c4d1a2b3c4d1a2b3c4d",
+            "version": 3,
+            "name": "NAV of the sample mine",
+            "company": { "company_key": "ZZ:XZZA", "name": "Sample Zinc Co.", "ticker": "ZZ" },
+            "currency": "USD",
+            "metal": "Zinc",
+            "unit": "lb",
+            "first_year": 2026,
+            "years": 2,
+            "inputs": [
+              { "name": "output", "values": [0, 100], "state": "typed", "source": null, "proposals": [] },
+              { "name": "price", "values": [50], "state": "typed", "source": null, "proposals": [] },
+              { "name": "unit_cost", "values": [20], "state": "typed", "source": null, "proposals": [] },
+              { "name": "capital_spending", "values": [1000, 0], "state": "typed", "source": null, "proposals": [] },
+              { "name": "tax_rate", "values": [25], "state": "typed", "source": null, "proposals": [] },
+              { "name": "discount_rate", "values": [10], "state": "typed", "source": null, "proposals": [] },
+              {
+                "name": "net_debt",
+                "values": [100],
+                "state": "approved",
+                "source": {
+                  "note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d",
+                  "title": "Site visit",
+                  "event_date": "2025-09-12",
+                  "place": "Paragraph 2",
+                  "quote": "Net debt is $150 million."
+                },
+                "proposals": []
+              },
+              { "name": "shares", "values": [10], "state": "typed", "source": null, "proposals": [] }
+            ],
+            "refused": [],
+            "created_at": "2025-09-26T09:00:00Z",
+            "changed_at": "2025-09-26T09:10:00Z"
+          },
+          "result": {
+            "revenue": [0, 5000],
+            "operating_cost": [0, 2000],
+            "capital_spending": [1000, 0],
+            "before_tax": [-1000, 3000],
+            "tax": [0, 500],
+            "cash_flow": [-1000, 2500],
+            "nav_mine": 1157.02,
+            "net_debt": 100,
+            "nav_company": 1057.02,
+            "shares": 10,
+            "nav_per_share": 105.7,
+            "price_changes": [-20, -10, 0, 10, 20],
+            "rates": [8, 9, 10, 11, 12],
+            "sensitivity": [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]
+          },
+          "sections": [
+            { "key": "financial_position", "state": "written", "sentences": [{"text": "Net debt is $150 million.", "citations": [1]}] },
+            { "key": "industry", "state": "no_source", "sentences": [] }
+          ],
+          "sources": [{"no": 1, "note_id": "N0a1b2c3d0a1b2c3d0a1b2c3d0a1b2c3d", "title": "Site visit", "event_date": "2025-09-12", "places": ["Paragraph 2"]}]
+        }
+      ]
+    },
+    "note_turn": {
+      "description": "A turn that read notes, with its words: notes/<user_key>/turns/<turn_id>.json. The turn record names this file.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["turn", "note_ids"],
+      "properties": {
+        "turn": { "$ref": "answer.schema.json#/$defs/turn" },
+        "note_ids": { "description": "The notes that the answer cites.", "type": "array", "items": {"type": "string", "pattern": "^N[0-9a-f]{32}$"} }
+      },
+      "examples": [
+        {
+          "turn": {
+            "turn_id": "0b6f1c1e-2f0a-4c57-9d58-1f6f3f0c2a11",
+            "conversation_id": "5a0d7c44-93a1-4f0e-8f65-0c6b2f8d9e20",
+            "created_at": "2025-09-26T09:14:02Z",
+            "origin": "ask",
+            "question": "Is Sample Bank Co. a buy?",
+            "action": null,
+            "scope": null,
+            "status": "declined",
+            "path": null,
+            "label": "AI-generated summary, not a research report. Verify against the source.",
+            "source_line": null,
+            "blocks": [],
+            "sources": [],
+            "facts": [],
+            "decline": { "reason": "restricted", "text": "Restricted: ZZBK. No rating, target or opinion is shown for a company on the restricted list.", "offer": null },
+            "checks": { "prompt_attack": "passed", "personal_data": "passed", "restricted_list": "blocked", "evidence_gate": null, "sentences": {"released": 0, "removed": 0} },
+            "suggestions": [],
+            "record_saved_at": "2025-09-26T09:14:02Z",
+            "evidence_from": "notes"
+          },
+          "note_ids": []
+        }
+      ]
+    }
+  }
+}

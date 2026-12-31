@@ -5,7 +5,7 @@ A route raises `ApiError(status, code)`. The declarations below are the
 `contracts/openapi.yaml` into the API description of the application.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -49,12 +49,28 @@ RATE_LIMITED: Responses = {
 UNAVAILABLE: Responses = {
     503: {"model": Error, "description": "A service did not answer. Code `service_problem`."}
 }
+NOTES_CLOSED: Responses = {
+    403: {
+        "model": Error,
+        "description": "Code `notes_read_only`, `company_restricted`, `xsrf_failed` or "
+        "`password_change_required`.",
+    }
+}
+CONFLICT: Responses = {
+    409: {"model": Error, "description": "Code `changed_meanwhile` or `inputs_wait`."}
+}
 
 
 def error_response(
-    status: int, code: ErrorCode, headers: Mapping[str, str] | None = None
+    status: int,
+    code: ErrorCode,
+    headers: Mapping[str, str] | None = None,
+    inputs: Sequence[str] | None = None,
 ) -> JSONResponse:
-    body = Error(error=ErrorDetail(code=code, message=texts.ERROR_MESSAGES[code]))
+    waiting = None if inputs is None else list(inputs)
+    body = Error(
+        error=ErrorDetail(code=code, message=texts.ERROR_MESSAGES[code], inputs=waiting)
+    )
     return JSONResponse(body.as_json(), status_code=status, headers=headers)
 
 
@@ -68,7 +84,7 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, error: ApiError) -> JSONResponse:
-        return error_response(error.status, error.code, error.headers)
+        return error_response(error.status, error.code, error.headers, error.inputs)
 
     @app.exception_handler(RequestValidationError)
     async def _invalid(request: Request, error: RequestValidationError) -> JSONResponse:

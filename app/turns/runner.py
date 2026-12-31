@@ -20,6 +20,7 @@ from app.log import log, log_fault
 from app.models.answer import Decline, Suggestion, Turn
 from app.models.api import Error, ErrorDetail, TurnRequest, User
 from app.models.records import Control, TurnRecord, Versions
+from app.notes import turns as note_turns
 from app.policy.snapshot import SnapshotStale, current_lists
 from app.ports import ports
 from app.records import history, store
@@ -175,6 +176,7 @@ def start(user: User, request: TurnRequest) -> RunningTurn:
         suggestions=[],
         record_saved_at=None,
         company_key=request.company_key,
+        evidence_from=request.sources,
     )
     turn = RunningTurn(user.user_key, shown.conversation_id, shown)
     _turns[shown.turn_id] = turn
@@ -197,7 +199,9 @@ async def _run(turn: RunningTurn, context: TurnContext, created_at: datetime) ->
         outcome = await _answer(context)
         began = clock.now()
         # The user can turn them off: then no call is made. The starters under small talk need none.
-        if context.request.suggestions or shown.path == "H":
+        # None after an answer from notes: a suggestion holds words of what it rests on.
+        of_notes = shown.evidence_from != "reports"
+        if not of_notes and (context.request.suggestions or shown.path == "H"):
             shown.suggestions = await engine.suggest(context, outcome)
         outcome.timings_ms["suggestions"] = _ms(began)
         if shown.suggestions:
@@ -205,7 +209,11 @@ async def _run(turn: RunningTurn, context: TurnContext, created_at: datetime) ->
         cost = cost_usd(outcome)
         limits.add_cost(created_at, cost)
         shown.record_saved_at = clock.to_text(clock.now())
-        await store.save_turn_record(_record(context, outcome, created_at, cost))
+        record = _record(context, outcome, created_at, cost)
+        if of_notes:  # a record is never erased, so it holds no word of a note
+            path, file_hash = await note_turns.save(turn.user_key, shown)
+            record = note_turns.without_words(record, path, file_hash)
+        await store.save_turn_record(record)
         result: str = outcome.decline_reason or "answered"
         last, data = "done", shown.as_json()
     except Exception as fault:
@@ -231,6 +239,8 @@ async def _run(turn: RunningTurn, context: TurnContext, created_at: datetime) ->
 
 async def _add_history(context: TurnContext) -> None:
     earlier = store.conversation(context.turn.shown.conversation_id)
+    if context.request.sources == "reports":  # no word of a note reaches an answer from reports
+        earlier = [entry for entry in earlier if not entry.notes_file]
     if not earlier:
         return
     try:
@@ -271,6 +281,8 @@ async def suggest_later(user: User, entry: store.Entry) -> list[Suggestion]:
     the turn that it starts. The passages are read from the sources of the turn: a quote is
     shorter than the text that the suggester reads in a running turn.
     """
+    if entry.notes_file:
+        return []
     record = await store.read_record(entry.path)
     shown = history.screen(record.shown, record.router)
     if shown.suggestions or limits.spent_today() >= settings.cost_cap_usd_per_day:

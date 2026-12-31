@@ -15,7 +15,7 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-Path_ = Literal["A", "B", "C1", "C2", "D", "E", "F", "G", "H", "I"]
+Path_ = Literal["A", "B", "C1", "C2", "D", "E", "F", "G", "H", "I", "J"]
 
 # Pattern lists (docs/contracts.md, section 7). They are data: matched as whole
 # words with letter case ignored. The per-rating forms of `OWN_VIEW_PATTERNS`
@@ -73,7 +73,8 @@ THIRD_PARTY_TERMS: tuple[str, ...] = (
 # Starting value of docs/specs/03-accounts-and-sessions.md. S7 and S8 tighten it.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; "
+    "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; "
+    "connect-src 'self'; worker-src 'self' blob:; "
     "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
 
@@ -103,6 +104,10 @@ class Settings(BaseSettings):
     azure_blob_url: str = ""  # https://<account>.blob.core.windows.net
     azure_search_url: str = ""  # https://<service>.search.windows.net
     azure_search_index: str = "passages-v1"  # a change of a field is a new index
+    # The private notes: a storage account of their own, with no versions and no soft delete, and
+    # an index of their own. The notes are off until both are set.
+    azure_notes_blob_url: str = ""
+    azure_notes_index: str = ""
     azure_ai_url: str = ""  # the Foundry resource: https://<name>.cognitiveservices.azure.com
     # The Foundry resource of the parser, when it is not the one of the models: not every
     # region has both. Empty: the parser uses `azure_ai_url`.
@@ -200,9 +205,27 @@ class Settings(BaseSettings):
     # Azure Speech in Canada Central, 2026-12-26. A voice of the kind HD costs 22.
     speech_usd_per_million_chars: float = 15.0
     transcription_usd_per_hour: float = 0.36
+    parser_usd_per_page: float = 0.005  # Content Understanding, measured on 2026-12-27
     records_retention_years: int = 7
     turn_events_kept_s: int = 10 * 60
     stream_quiet_comment_s: int = 15
+
+    # --- Private notes, for each account (docs/specs/19-notes-and-drafts.md) ---
+    notes_typed_max_chars: int = 20_000
+    notes_typed_per_day: int = 50
+    notes_pdf_max_pages: int = 50
+    notes_pdf_max_bytes: int = 20 * 1024 * 1024
+    notes_pdf_per_day: int = 5
+    notes_proposals_per_day: int = 20
+    notes_drafts_per_day: int = 10
+    # Off until the product owner has read the test of the speakers on sample recordings.
+    notes_recording: bool = False
+    notes_recording_max_s: int = 60 * 60
+    notes_recording_max_bytes: int = 60 * 1024 * 1024  # one hour at 128 kbit/s
+    notes_recordings_per_day: int = 3
+    notes_erased_after_days: int = 30
+    notes_retry_every_s: int = 60  # a note that waits for a service or for the next UTC day
+    notes_passages_for_inputs: int = 12
 
     # --- Lookups -----------------------------------------------------------
     reports_page_size: int = 25

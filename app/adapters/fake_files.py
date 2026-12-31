@@ -4,9 +4,10 @@ Rules: docs/specs/02-interfaces-and-fakes.md.
 """
 
 import hashlib
+from typing import Literal
 
 from app import clock
-from app.adapters._paths import check_path, check_prefix
+from app.adapters._paths import check_erasable, check_path, check_prefix
 from contracts.ports import Area, FileChanged, FileExists, FileInfo, FileMissing
 
 
@@ -60,3 +61,8 @@ class MemoryFileStore:
             if in_area == area and path.startswith(prefix)
         ]
         return sorted(found, key=lambda info: info.path)
+
+    async def delete(self, area: Literal["notes"], path: str) -> None:
+        check_erasable(area)
+        check_path(path)
+        self._files.pop((area, path), None)

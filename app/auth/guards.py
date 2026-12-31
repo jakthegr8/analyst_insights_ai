@@ -114,6 +114,7 @@ async def user_of(account: Account) -> User:
         role=account.role,
         side=account.side,
         analyst_key=account.analyst_key,
+        notes=account.notes if ports().internal else "off",
     )
 
 

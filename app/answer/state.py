@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Literal, NoReturn
 
 from app import clock, texts
 from app.answer.facts_card import FactsCard
-from app.answer.reader import Passage, Reader
+from app.answer.reader import Passage, Reader, is_of_note
 from app.answer.words import plain, quote
 from app.facts import lookups, values
 from app.log import log
@@ -30,6 +30,7 @@ from app.models.answer import (
     View,
 )
 from app.models.loading import CatalogDocument, PassageFile, ReviewItem
+from app.notes import places
 from app.policy import snapshot as policy
 from app.ports import ports
 from app.turns import release
@@ -199,6 +200,8 @@ class Answer:
         A source does not change after it is sent, so a passage that is cited with and without
         the label `stale_number` is two sources.
         """
+        if is_of_note(passage):
+            return await self._cite_note(passage, wanted)
         key = (passage["passage_id"], stale)
         if key in self._sources:
             return self._sources[key]
@@ -233,6 +236,42 @@ class Answer:
                 newer_report=self._newer_report(document_id),
                 label=None,
                 whole_report=is_generated(passage),
+            ),
+        )
+
+    async def _cite_note(self, passage: Passage, wanted: str) -> int:
+        """Two sentences on two paragraphs of one passage have two sources: each opens its place."""
+        note = self.reader.note(passage)
+        page_from, page_to, text = passage["page_from"], passage["page_to"], passage["answer_text"]
+        if note and (line := places.nearest(note, page_from, page_to, wanted)):
+            page_from = page_to = line[0]
+            text = line[1]
+        key = (f"{passage['passage_id']} {page_from}", False)
+        if key in self._sources:
+            return self._sources[key]
+        return await self._send_source(
+            key,
+            Source(
+                no=len(self.shown.sources) + 1,
+                kind="note",
+                passage_id=passage["passage_id"],
+                fact_id=None,
+                document_id=None,
+                version=passage["version"],
+                title=self.screened(passage["title"]),
+                doc_kind=passage["doc_kind"],
+                published_at=passage["published_at"],
+                page_from=page_from,
+                page_to=page_to,
+                quote=self.screened(quote(text, wanted)),
+                analyst_name=None,
+                stated=None,
+                current=None,
+                newer_report=None,
+                label=None,
+                note_id=passage["document_id"],
+                place=places.place(note, page_from, page_to) if note else None,
+                seconds=places.seconds(note, page_from) if note else None,
             ),
         )
 

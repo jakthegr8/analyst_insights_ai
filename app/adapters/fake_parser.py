@@ -17,11 +17,14 @@ class FakeParser:
         self.parsed_dir = parsed_dir
 
     async def parse(self, pdf: bytes) -> ParsedDocument:
-        file = self.parsed_dir / f"{hashlib.sha256(pdf).hexdigest()}.json"
-        try:
-            stored = json.loads(await asyncio.to_thread(file.read_bytes))
-        except FileNotFoundError as fault:
-            raise Unavailable(f"No parsed elements are stored: {file.name}") from fault
+        name = f"{hashlib.sha256(pdf).hexdigest()}.json"
+        # The folder `notes` holds a file that is no report: the handout of the sample notes.
+        for file in (self.parsed_dir / name, self.parsed_dir / "notes" / name):
+            if file.is_file():
+                stored = json.loads(await asyncio.to_thread(file.read_bytes))
+                break
+        else:
+            raise Unavailable(f"No parsed elements are stored: {name}")
         elements = tuple(
             ParsedElement(**{**element, "rows": rows and tuple(tuple(row) for row in rows)})
             for element in stored["elements"]

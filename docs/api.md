@@ -116,6 +116,17 @@ Show the `label` of the turn, the sources and the dates with each answer.
 | `/api/results/{document_id}` | `GET` | The results that one report states, each with its place in the report |
 | `/api/brief` | `GET` | What is new on the companies of the person |
 | `/api/my-list` | `GET`, `PUT` | The companies that the person follows |
+| `/api/notes` | `GET`, `POST` | The own notes, and a new one: a text, a PDF or a recording, as a form |
+| `/api/notes/{note_id}` | `GET`, `PUT`, `DELETE` | One own note. A deleted note is erased after 30 days |
+| `/api/notes/{note_id}/restore` | `POST` | Bring a deleted note back |
+| `/api/notes/{note_id}/file` | `GET` | The PDF or the sound of a note |
+| `/api/models` | `GET`, `POST` | The own NAV models of a mine, and a new one |
+| `/api/models/{model_id}` | `GET`, `PUT`, `DELETE` | One own model with its result, and the inputs that wait |
+| `/api/models/{model_id}/proposals` | `POST` | Look for the inputs in the own notes. Nothing is approved by it |
+| `/api/models/{model_id}/workbook` | `GET` | The model as an Excel file with its formulas |
+| `/api/drafts` | `GET`, `POST` | The own report drafts, and a new one from a model |
+| `/api/drafts/{draft_id}` | `GET`, `DELETE` | One own draft |
+| `/api/drafts/{draft_id}/file` | `GET` | The draft as a Word file |
 | `/api/speech` | `POST` | Read a text aloud |
 | `/api/speech/transcription` | `POST` | The words of a recording |
 

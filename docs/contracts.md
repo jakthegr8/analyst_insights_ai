@@ -55,7 +55,7 @@ Rules for the team:
 | D-19 | The users are staff in three groups: research analysts; editorial and compliance; sales, marketing and trading. The role of an account decides which reports its user may read. `facts/entitlements.jsonl` holds, for each role, the research areas and, optionally, the report types. A role with no row reads nothing ([specs/13-users-and-entitlements.md](specs/13-users-and-entitlements.md)) | Product owner, 23 December 2026. D1 and D2 of [../intent.md](../intent.md), sections 4a and 5, say the same. Access is two clauses on the query and one function for everything else, with no new service |
 | D-20 | A report has one research area: equity, economics or FICC. Economics and FICC reports use the same loader, index and answer paths. They have no first-page box and no coverage facts ([specs/14-economics-and-ficc.md](specs/14-economics-and-ficc.md)) | Product owner, 23 December 2026 |
 | D-21 | A results release that a company filed with the SEC is a second source, on the results screens only ([specs/18-releases.md](specs/18-releases.md)). It is marked as the company's own. A report on the same quarter comes first. No answer, search or rating uses a release | Product owner, 30 December 2026. Ratings, estimates and price targets still come from the reports only |
-| D-22 | An analyst can keep private notes, ask questions on them, and build a NAV model and a Word draft from them ([specs/19-notes-and-drafts.md](specs/19-notes-and-drafts.md)). Only the owner reaches them. They lie in an area and an index of their own, and can be erased. No answer on reports reads a note. Specified and not built | Product owner, 31 December 2026. Invented notes only until compliance approves real ones |
+| D-22 | An analyst can keep private notes, ask questions on them, and build a NAV model and a Word draft from them ([specs/19-notes-and-drafts.md](specs/19-notes-and-drafts.md)). Only the owner reaches them. They lie in an area and an index of their own, and can be erased. No answer on reports reads a note. Built, and off on Azure until its storage and index are set | Product owner, 31 December 2026. Invented notes only until compliance approves real ones |
 
 ## 3. Repository layout
 
@@ -235,6 +235,8 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `decline.no_evidence` | The published research that you can read does not hold an answer to this question. |
 | `decline.no_evidence_report` | This report does not cover that. No answer is shown from outside the report. |
 | `decline.no_evidence_named` | No report that the question names covers that. No answer is shown from other reports. |
+| `decline.no_evidence_notes` | Your notes do not hold an answer to this question. |
+| `decline.no_evidence_both` | Your notes and the published research that you can read do not hold an answer to this question. |
 | `decline.out_of_scope` | The assistant reports what was published. It gives no advice beyond the research. |
 | `decline.personal_data` | The question holds an identity, bank or card number. Remove it and ask again. |
 | `decline.needs_clarification` | The question is not clear enough to answer. Name the company or the report. |
@@ -250,6 +252,9 @@ The gate values belong to the ranker scale. They are set again for each search a
 | `reply.goodbye` | Goodbye. Your conversations stay in the list for your next visit. |
 | `notice.sentence_removed` | One sentence was removed because it did not pass the checks. |
 | `notice.answer_stopped` | The answer stops here because a part of it did not pass the checks. |
+| `notice.no_notes` | Your notes say nothing on this question. |
+| `notice.no_reports` | The published reports that you can read say nothing on this question. |
+| `notes.deleted` | This note was deleted. |
 | `notice.older_evidence` | No report of the last 12 months that you can read covers this. The sources below are older. |
 | `reply.no_reason` | No report that you can read gives the reason for the current rating of {company}. |
 | `reply.no_report_by` | No report by {publisher} on {company} is in the research that you can read. The values below are our own. |
@@ -484,8 +489,8 @@ as 0.
 - An admin application. An engineer replaces a list file; the account tool manages accounts.
 - A database and a ledger. Section 2, D-04 and D-07, name the seams.
 - The history of the estimates, drafts of the firm, external content, transcripts and every
-  collection other than `published`. Private notes are specified in
-  [specs/19-notes-and-drafts.md](specs/19-notes-and-drafts.md) and not built.
+  collection other than `published` and the private notes of
+  [specs/19-notes-and-drafts.md](specs/19-notes-and-drafts.md).
 - Export of an answer. No screen has it. Copy is recorded.
 - A synonym map for the search. It is set per search adapter.
 - Per-user learning for suggestions. Only counts per kind and template are kept.

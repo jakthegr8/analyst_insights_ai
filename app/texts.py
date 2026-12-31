@@ -42,6 +42,15 @@ TEXTS: Final[dict[str, str]] = {
     "decline.out_of_scope": (
         "The assistant reports what was published. It gives no advice beyond the research."
     ),
+    "decline.no_evidence_notes": (
+        "Your notes do not hold an answer to this question."
+    ),
+    "decline.no_evidence_both": (
+        "Your notes and the published research that you can read do not hold an answer to this question."
+    ),
+    "notice.no_notes": "Your notes say nothing on this question.",
+    "notice.no_reports": "The published reports that you can read say nothing on this question.",
+    "notes.deleted": "This note was deleted.",
     "decline.personal_data": (
         "The question holds an identity, bank or card number. Remove it and ask again."
     ),
@@ -124,6 +133,18 @@ ERROR_MESSAGES: Final[dict[str, str]] = {
     "rate_limited": "Too many requests. Try again later.",
     "invalid_request": "The request is not valid.",
     "service_problem": "The service cannot reply at the moment. Try again in a few minutes.",
+    "notes_read_only": "Saving needs a personal account. This account reads the samples only.",
+    "company_restricted": "This company is on the restricted list. Models and drafts are closed.",
+    "changed_meanwhile": "This was changed in another window. Reload the page and try again.",
+    "inputs_wait": "Approve or type every input first.",
+    "day_limit": "The limit of today is reached. Try again after 00:00 UTC.",
+    "text_too_long": "The text is over the limit of 20,000 characters.",
+    "file_too_large": "The file is over the limit: 20 MB for a PDF, 60 MB for a recording.",
+    "too_many_pages": "The PDF has more than 50 pages. That is the limit.",
+    "encrypted": "The PDF is protected by a password. Save it without one and add it again.",
+    "not_a_pdf": "This file is no PDF that can be read.",
+    "not_a_recording": "This file is no sound file that can be read.",
+    "not_agreed": "Confirm first that the people in the recording agreed to it.",
 }
 
 

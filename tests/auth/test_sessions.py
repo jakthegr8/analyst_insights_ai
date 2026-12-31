@@ -51,6 +51,7 @@ def test_a_correct_sign_in(
             "role": "analyst",
             "side": "sell",
             "analyst_key": "an_01",
+            "notes": "off",
         },
         "must_change_password": False,
         "expires_at": "2025-09-26T17:00:00Z",

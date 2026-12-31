@@ -9,7 +9,7 @@ blob too: `stat` and `list` would return it. Leave the folders out when such an 
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from azure.core import MatchConditions
 from azure.core.exceptions import (
@@ -23,7 +23,7 @@ from azure.storage.blob.aio import BlobClient, BlobServiceClient, LinearRetry
 
 from app import clock
 from app.adapters._azure import credential, unavailable
-from app.adapters._paths import check_path, check_prefix
+from app.adapters._paths import check_erasable, check_path, check_prefix
 from contracts.ports import Area, FileChanged, FileExists, FileInfo, FileMissing
 
 _SERVICE = "The file store"
@@ -58,7 +58,7 @@ def _missing(error: AzureError) -> bool:
 
 
 class AzureBlobFileStore:
-    def __init__(self, blob_url: str, prefix: str = "") -> None:
+    def __init__(self, blob_url: str, prefix: str = "", *, notes_url: str = "") -> None:
         check_prefix(prefix)
         if prefix and not prefix.endswith("/"):
             # `run-1` would also take the blobs of `run-10`.
@@ -66,14 +66,23 @@ class AzureBlobFileStore:
         self._prefix = prefix
         # The library waits 18 seconds and more between its tries, also when no sign-in
         # exists: too long for a question. Here: 3 more tries, about one second apart.
-        self._service = BlobServiceClient(
-            blob_url,
-            credential=credential(),
-            retry_policy=LinearRetry(backoff=1, random_jitter_range=1),
-        )
+        def client(url: str) -> BlobServiceClient:
+            retries = LinearRetry(backoff=1, random_jitter_range=1)
+            return BlobServiceClient(url, credential=credential(), retry_policy=retries)
+
+        self._service = client(blob_url)
+        # An account of its own, with no versions and no soft delete: an erased note is gone.
+        self._notes = client(notes_url) if notes_url else None
+
+    def _account(self, area: Area) -> BlobServiceClient:
+        if area != "notes":
+            return self._service
+        if self._notes is None:
+            raise unavailable(_SERVICE, RuntimeError("no storage account for the area notes"))
+        return self._notes
 
     def _blob(self, area: Area, path: str) -> BlobClient:
-        return self._service.get_blob_client(area, self._prefix + path)
+        return self._account(area).get_blob_client(area, self._prefix + path)
 
     async def get(self, area: Area, path: str) -> bytes:
         check_path(path)
@@ -129,7 +138,7 @@ class AzureBlobFileStore:
 
     async def list(self, area: Area, prefix: str = "") -> list[FileInfo]:
         check_prefix(prefix)
-        blobs = self._service.get_container_client(area).list_blobs(
+        blobs = self._account(area).get_container_client(area).list_blobs(
             name_starts_with=(self._prefix + prefix) or None, **_READ_WAIT
         )
         try:
@@ -147,5 +156,16 @@ class AzureBlobFileStore:
             raise unavailable(_SERVICE, error) from None
         return sorted(found, key=lambda info: info.path)
 
+    async def delete(self, area: Literal["notes"], path: str) -> None:
+        check_erasable(area)
+        check_path(path)
+        try:
+            await self._blob(area, path).delete_blob()
+        except AzureError as error:
+            if not _missing(error):
+                raise unavailable(_SERVICE, error) from None
+
     async def aclose(self) -> None:
         await self._service.close()
+        if self._notes:
+            await self._notes.close()

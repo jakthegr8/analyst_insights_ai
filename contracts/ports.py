@@ -54,13 +54,14 @@ class FileChanged(PortError):
 # 1. Files
 # --------------------------------------------------------------------------
 
-Area = Literal["raw", "passages", "facts", "records"]
-"""The four storage areas.
+Area = Literal["raw", "passages", "facts", "records", "notes"]
+"""The five storage areas.
 
 raw       source files as received: PDF, saved web page, publishing metadata
 passages  one passage file per document version; under `parsed/`, the parser result of each file
 facts     list files, reference data and loader outputs
 records   one file per turn and one per later event; written once
+notes     private notes, models and drafts of the users; the only area with a delete
 """
 
 
@@ -75,7 +76,8 @@ class FileInfo:
 
 @runtime_checkable
 class FileStore(Protocol):
-    """Byte storage. There is no delete: the core never deletes a file."""
+    """Byte storage. Only the area `notes` has a delete: a note is erased 30 days after its owner
+    deleted it. The core never deletes a file of another area."""
 
     async def get(self, area: Area, path: str) -> bytes:
         """Return the content. Raise `FileMissing` if the path does not exist."""
@@ -108,6 +110,13 @@ class FileStore(Protocol):
 
     async def list(self, area: Area, prefix: str = "") -> list[FileInfo]:
         """Return every file whose path starts with `prefix`, sorted by path."""
+        ...
+
+    async def delete(self, area: Literal["notes"], path: str) -> None:
+        """Erase the file. A path that does not exist is not an error.
+
+        Raise `ValueError` for every area but `notes`.
+        """
         ...
 
 
@@ -350,6 +359,22 @@ class Heard:
     seconds: float  # the length of the sound: the service bills by it
 
 
+@dataclass(frozen=True)
+class SpokenPart:
+    """What one speaker said without a break."""
+
+    start: float  # seconds from the start of the sound
+    end: float
+    speaker: int  # from 1
+    text: str
+
+
+@dataclass(frozen=True)
+class Transcript:
+    parts: tuple[SpokenPart, ...]  # in the order of the time; empty when nobody speaks
+    seconds: float
+
+
 @runtime_checkable
 class Speech(Protocol):
     """A voice that reads a text, and a recogniser that writes a spoken one.
@@ -366,4 +391,8 @@ class Speech(Protocol):
 
         `phrases` are names that the recogniser is to expect.
         """
+        ...
+
+    async def transcribe(self, audio: bytes, phrases: Sequence[str] = ()) -> Transcript:
+        """Write down a recording of up to one hour, with the time and the speaker of each part."""
         ...

@@ -93,7 +93,7 @@ def _clauses(
     return clauses
 
 
-async def _vector(a: Answer, text: str) -> list[float] | None:
+async def embedding(a: Answer, text: str) -> list[float] | None:
     """The embedding of a text, which a turn asks for once. A fault is not kept: the queries of
     this search run on the words only, and the next search of the turn asks again."""
     if text not in a.vectors:
@@ -110,7 +110,7 @@ async def _send(
     clauses: Sequence[Clause],
     content_types: Sequence[str] = (),
 ) -> list[SearchHit]:
-    """One hybrid query, as the index gets it. It leaves no trace in the turn: `_read` does."""
+    """One hybrid query, as the index gets it. It leaves no trace in the turn: `read` does."""
     return await ports().search.query(
         SearchQuery(
             text=question,
@@ -136,11 +136,11 @@ async def query(
     clauses = _clauses(a, company_keys, disclosure=False, document_id=None, published_from=None)
     await a.status("searching")
     with a.timed("search"):
-        vector = await _vector(a, question)
-    return await _read(a, _send(question, vector, clauses, content_types), clauses, content_types)
+        vector = await embedding(a, question)
+    return await read(a, _send(question, vector, clauses, content_types), clauses, content_types)
 
 
-async def _read(
+async def read(
     a: Answer,
     reply: Awaitable[list[SearchHit]],
     clauses: Sequence[Clause],
@@ -289,7 +289,7 @@ async def evidence(
     ]
     await a.status("searching")
     with a.timed("search"):
-        vector = await _vector(a, question)
+        vector = await embedding(a, question)
     sent = [asyncio.create_task(_send(question, vector, clauses)) for clauses in filters]
     try:
         for published_from, clauses, reply in zip(windows, filters, sent, strict=True):
@@ -297,7 +297,7 @@ async def evidence(
                 await a.status("searching")
             older = older_only or (current and published_from is None)
             try:
-                hits, found = await _read(a, reply, clauses)
+                hits, found = await read(a, reply, clauses)
             except RankerDown as down:
                 if older:
                     # Its hits are shown as passages, and no score says which one is good. The

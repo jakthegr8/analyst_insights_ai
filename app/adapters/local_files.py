@@ -7,6 +7,7 @@ one file. Use another store when such paths are needed.
 """
 
 import asyncio
+import contextlib
 import fcntl
 import os
 import tempfile
@@ -14,9 +15,10 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 from app import clock
-from app.adapters._paths import check_path, check_prefix
+from app.adapters._paths import check_erasable, check_path, check_prefix
 from contracts.ports import Area, FileChanged, FileExists, FileInfo, FileMissing, Unavailable
 
 # What the system raises for a path that names no file: nothing there, a file in the
@@ -121,6 +123,16 @@ class LocalFolderFileStore:
             return sorted(found, key=lambda info: info.path)
 
         return await _in_thread(look)
+
+    async def delete(self, area: Literal["notes"], path: str) -> None:
+        check_erasable(area)
+        check_path(path)
+
+        def erase() -> None:
+            with contextlib.suppress(*_NO_FILE):
+                (self.root / area / path).unlink()
+
+        await _in_thread(erase)
 
     def _info(self, area: Area, file: Path) -> FileInfo:
         stat = file.stat()

@@ -11,7 +11,7 @@ CONTRACT = Path(__file__).resolve().parents[2] / "docs" / "contracts.md"
 
 def _texts_of_the_contract() -> dict[str, str]:
     section = CONTRACT.read_text().split("\n## 7.")[1].split("\n## 8.")[0]
-    keys = r"(?:label|decline|reply|notice|follow_up)[a-z_.]*"
+    keys = r"(?:label|decline|reply|notice|follow_up|notes)[a-z_.]*"
     rows = re.findall(rf"^\| `({keys})` \| (.+?) \|$", section, re.M)
     return dict(rows)
 

@@ -4,7 +4,10 @@ An analyst keeps notes of meetings, documents and recordings, asks questions on 
 answers with their evidence. From the notes the analyst builds a NAV model of a mine, and from both
 a Word draft of an initiation report. Decision: [contracts.md](../contracts.md), D-22.
 
-This specification is written before the build. No part of it is built yet.
+Both steps are built and run on the fakes. On Azure the notes are off until the settings
+`AIA_AZURE_NOTES_BLOB_URL` and `AIA_AZURE_NOTES_INDEX` are set: the variable `private_notes` of the
+[deployment](16-azure-deployment.md) makes the storage account and sets both. Recordings have a
+switch of their own, `AIA_NOTES_RECORDING`, which is off until the test of the open points is done.
 
 | Step | What it brings |
 |---|---|
@@ -24,11 +27,11 @@ is the same for both: what changes is who gets an account that may save.
 | Owner | The account that saved the note, the model or the draft |
 | Sample note | A ready-made note with invented text that comes with the application |
 | Model | The inputs and the result of one NAV calculation |
-| Draft | One Word file that the application wrote from notes and one model |
+| Draft | The sections that the application wrote from notes and one model. The Word file is made from them at each download |
 
 ## Contract changes
 
-The technical lead changes these before the build starts.
+The technical lead changed these before the build.
 
 | File | Change |
 |---|---|
@@ -45,7 +48,7 @@ The technical lead changes these before the build starts.
 | `listModels`, `getModel`, `createModel`, `updateModel`, `deleteModel` | The NAV models of the user |
 | `proposeInputs` | Reads the notes and proposes inputs for a model |
 | `getModelWorkbook` | The Excel file of a model |
-| `listDrafts`, `createDraft`, `getDraftFile`, `deleteDraft` | The Word drafts of the user |
+| `listDrafts`, `getDraft`, `createDraft`, `getDraftFile`, `deleteDraft` | The Word drafts of the user |
 
 ## Limits
 
@@ -548,9 +551,9 @@ plays the sound from there.
 A sentence of an answer that gives the words of a speaker names the speaker as the note does. It
 never guesses who a speaker is.
 
-Before the build, the text and the speakers are tested on sample recordings: one voice, two voices,
-and a room with several people. The product owner reads the result and decides whether speakers are
-shown.
+Before recordings are switched on, the text and the speakers are tested on sample recordings: one
+voice, two voices, and a room with several people. The product owner reads the result and decides
+whether speakers are shown.
 
 `shortcut: a recording in the browser is sent when it stops, so a closed tab loses it. Send it in
 parts when that happens to a user.`
@@ -577,4 +580,4 @@ parts when that happens to a user.`
 | Real notes | Compliance | Invented text only |
 | May an engineer read the answer of a turn on notes for a compliance officer? | Compliance | No: the records tool shows the record, which has no words of a note |
 | Do records of meetings have to be kept for years? The firm may need them, which goes against the erasure after 30 days | Compliance and legal | Erased after 30 days |
-| The cost of long recordings and the quality of speakers | A test before step 2 | Step 2 does not start |
+| The cost of long recordings and the quality of speakers | A test on Azure Speech, then the product owner | `AIA_NOTES_RECORDING` stays off |

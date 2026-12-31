@@ -9,7 +9,7 @@ import pytest
 from app.adapters import azure_speech
 from app.adapters._azure import Reply
 from app.adapters.azure_speech import AzureSpeech
-from contracts.ports import Heard, Unavailable
+from contracts.ports import Heard, SpokenPart, Transcript, Unavailable
 
 
 def serve(monkeypatch: pytest.MonkeyPatch, reply: Reply) -> tuple[AzureSpeech, list[Any]]:
@@ -51,6 +51,33 @@ async def test_a_recording_is_written_down(monkeypatch: pytest.MonkeyPatch) -> N
 
     silent = Reply(200, {}, {"durationMilliseconds": 900, "combinedPhrases": [{"text": ""}]}, b"")
     assert await serve(monkeypatch, silent)[0].hear(b"x") == Heard("", 0.9)
+
+
+async def test_the_speakers_of_a_recording(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The parts come in the order of the time, and the speakers count from 1."""
+
+    def phrase(start: int, text: str, speaker: int) -> dict[str, Any]:
+        return {
+            "offsetMilliseconds": start,
+            "durationMilliseconds": 500,
+            "text": text,
+            "speaker": speaker,
+        }
+
+    phrases = [phrase(2000, "Yes.", 5), phrase(1000, "Is it?", 2), phrase(3000, " ", 7)]
+    body = {"durationMilliseconds": 4400, "phrases": phrases}
+    speech, calls = serve(monkeypatch, Reply(200, {}, body, b""))
+    heard = await speech.transcribe(b"sound", ["ZZRL"])
+    assert heard == Transcript(
+        (SpokenPart(1, 1.5, 1, "Is it?"), SpokenPart(2, 2.5, 2, "Yes.")), 4.4
+    )
+    options = calls[0][2]
+    assert b'"diarization": {"enabled": true, "maxSpeakers": 10}' in options["content"]
+    assert not options["reads"]  # a second try would pay for the hour twice
+
+    unknown = Reply(200, {}, {"durationMilliseconds": 1}, b"")
+    with pytest.raises(Unavailable):
+        await serve(monkeypatch, unknown)[0].transcribe(b"x")
 
 
 WAV = b"RIFF" + bytes(64_000 - 4)

@@ -16,7 +16,7 @@ from app.answer.numbers import (
     with_column_names,
     with_upsides,
 )
-from app.answer.reader import Passage
+from app.answer.reader import Passage, is_of_note
 from app.answer.state import Answer, Labels, headings, section
 from app.answer.words import phrase, plain
 from app.facts import companies as matching
@@ -186,11 +186,43 @@ async def _find_stale(a: Answer, text: str, v: Verdict) -> None:
     )
 
 
+# A rating, a target or an estimate that a sentence gives as that of the firm.
+_OF_THE_FIRM = re.compile(
+    r"\b(?:our|we|the (?:firm|bank)(?:'s|\u2019s)?)\b[^.;]*"
+    r"\b(?:rat(?:e|es|ed|ing|ings)|price targets?|target prices?|estimates?|forecasts?)\b",
+    re.IGNORECASE,
+)
+_SAYS_NOTE = re.compile(r"\b(?:notes?|handout|transcript|recording)\b", re.IGNORECASE)
+
+
+def _note_fault(text: str, v: Verdict) -> str | None:
+    """The rules for a sentence that cites a note: it cites no report beside it, and it gives no
+    rating, target or estimate as one of the firm. These come from the reports."""
+    of_notes = [is_of_note(passage) for passage in v.passages]
+    if not any(of_notes):
+        return None
+    if not all(of_notes) or v.facts:
+        return "note and report"
+    return "value of the firm" if _OF_THE_FIRM.search(text) else None
+
+
+def _from_note(v: Verdict) -> str:
+    """A sentence with a number of a note says that the number comes from the note."""
+    if not v.passages or not is_of_note(v.passages[0]):
+        return v.text
+    if not find_numbers(v.text) or _SAYS_NOTE.search(v.text):
+        return v.text
+    days = dict.fromkeys(values.day(passage["report_date"]) for passage in v.passages)
+    return f"The note{'s' * (len(days) > 1)} of {' and '.join(days)}: {v.text}"
+
+
 def _report_line(a: Answer, passage: Passage) -> str:
     """What is known of the report of a passage, as the first line of the evidence.
 
     The company stands here because a table often does not name the company that it is on. All
     the headings: under "Risks > Key data" the last one alone does not say that it is on risks."""
+    if is_of_note(passage):
+        return f'[Note "{passage["title"]}" of {values.day(passage["report_date"])}]'
     currency = passage["report_currency"]
     heading = headings(passage)
     row = a.reader.live_report(passage["document_id"])
@@ -239,6 +271,10 @@ def _fact_line(a: Answer, fact: Fact) -> str:
 async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
     """Check 4. Raises `Unavailable` when the support model cannot answer."""
     views = {passage["view"] for passage in v.passages}
+    if len(views) == 1 and views < {"management", "third_party"} and v.passages[0:1] and is_of_note(
+        v.passages[0]
+    ):
+        [claim.view] = views  # code gave it to the note: the writer often takes it for the firm
     if claim.view == "third_party" and "firm" in views and views <= {"firm", "mixed"}:
         # The writer takes a report that argues against a company for a third party. The passages
         # say who speaks: the report itself.
@@ -349,7 +385,7 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     card = {fact.fact_id: fact for fact in a.shown.facts}
     passage_ids = list(dict.fromkeys(claim.passage_ids))
     fact_ids = list(dict.fromkeys([*SLOT.findall(written), *claim.fact_ids]))
-    if not fact_ids:
+    if not fact_ids and not any(is_of_note(sent[key]) for key in passage_ids if key in sent):
         written = _not_called_current(written, [sent[key] for key in passage_ids if key in sent])
     # A calculation rests on its inputs: the sentence cites them as well, as path F does.
     inputs = [key for one in fact_ids if one in card for key in card[one].source.input_fact_ids]
@@ -374,6 +410,7 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     unknown = [key for key in passage_ids if key not in sent]
     unknown += [key for key in fact_ids if key not in card]
     fault = _citation_fault(v.text, unknown, v)
+    fault = fault or _note_fault(v.text, v)
     v.note("citation", fault, failed=fault is not None)
     fault = _value_fault(text, v)
     v.note("number", fault, failed=fault is not None)
@@ -392,6 +429,7 @@ async def check_claim(a: Answer, claim: Claim, sent: Mapping[str, Passage]) -> V
     v.note("draft", None, failed=any(passage["draft"] for passage in v.passages))
     v.note("output", None, failed=not v.text or "[[" in v.text)  # a slot that code cannot fill
 
+    v.text = _from_note(v)
     if any(fact.type == "upside" for fact in v.facts):
         v.labels.append("calculated")
     if a.older_than and any(p["published_at"] < a.older_than for p in v.passages):

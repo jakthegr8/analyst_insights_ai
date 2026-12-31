@@ -13,6 +13,7 @@ from app.facts import lookups
 from app.facts.companies import strong_keys
 from app.facts.index import index
 from app.models.answer import Decline, DeclineReason, RouterOutput, Turn
+from app.notes import turns as note_turns
 from app.policy.snapshot import Snapshot, current_snapshot
 from app.records import store
 
@@ -104,5 +105,11 @@ async def read_turns(entries: list[store.Entry]) -> list[Turn]:
     # The files are read at the same time: one after the other, a long conversation opens slowly.
     # shortcut: all of them at once, and a failed read does not stop the others. Read
     # `store.START_READS` at a time when a conversation has some hundreds of turns.
-    records = await asyncio.gather(*(store.read_record(entry.path) for entry in entries))
-    return [screen(record.shown, record.router) for record in records]
+    return list(await asyncio.gather(*(_read_turn(entry) for entry in entries)))
+
+
+async def _read_turn(entry: store.Entry) -> Turn:
+    if entry.notes_file and (turn := await note_turns.read(entry.notes_file)):
+        return screen(turn)
+    record = await store.read_record(entry.path)
+    return screen(record.shown, record.router)

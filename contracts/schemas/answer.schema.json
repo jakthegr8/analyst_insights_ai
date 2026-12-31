@@ -194,7 +194,7 @@
       "required": ["no", "kind", "passage_id", "fact_id", "document_id", "version", "title", "doc_kind", "published_at", "page_from", "page_to", "quote", "analyst_name", "stated", "current", "newer_report", "label"],
       "properties": {
         "no": { "type": "integer", "minimum": 1 },
-        "kind": { "enum": ["passage", "fact"] },
+        "kind": { "description": "`note`: a passage of a private note of the user.", "enum": ["passage", "fact", "note"] },
         "passage_id": { "type": ["string", "null"] },
         "fact_id": { "type": ["string", "null"] },
         "document_id": { "type": ["string", "null"] },
@@ -234,6 +234,10 @@
           "description": "False when this user could not open the report at the time of the answer: another passage of it names a restricted company. The screen then shows no link to the report. Left out in a turn made before this field existed: read as true.",
           "type": "boolean"
         },
+        "note_id": { "description": "For a note.", "type": ["string", "null"] },
+        "place": { "description": "For a note: `Page 14`, `Paragraph 2` or the time `0:04:21`.", "type": ["string", "null"] },
+        "seconds": { "description": "For a recording: where the sound of the passage starts.", "type": ["number", "null"] },
+        "note_state": { "description": "What happened to the note since the answer was given.", "enum": ["changed", "deleted", null] },
         "whole_report": {
           "description": "True when the source is the stored summary of the whole report that a model wrote: its quote is no text of the file, so no passage can be marked. Left out in a turn made before this field existed: read as false.",
           "type": "boolean"
@@ -330,7 +334,7 @@
               "type": "object",
               "additionalProperties": false,
               "required": ["kind", "options"],
-              "properties": { "kind": { "enum": ["ask_all_reports", "clarify"] }, "options": { "description": "For clarify: the choices, written by code from the company list. A click sends the question again with the option's `company_key`. Empty for ask_all_reports.", "type": "array", "maxItems": 10, "items": { "type": "object", "additionalProperties": false, "required": ["label", "company_key"], "properties": { "label": { "description": "Name, ticker and exchange.", "type": "string" }, "company_key": { "$ref": "input.schema.json#/$defs/company_key" } } } } }
+              "properties": { "kind": { "description": "ask_reports: the notes hold no answer, and the same question can go to the reports.", "enum": ["ask_all_reports", "ask_reports", "clarify"] }, "options": { "description": "For clarify: the choices, written by code from the company list. A click sends the question again with the option's `company_key`. Empty for ask_all_reports.", "type": "array", "maxItems": 10, "items": { "type": "object", "additionalProperties": false, "required": ["label", "company_key"], "properties": { "label": { "description": "Name, ticker and exchange.", "type": "string" }, "company_key": { "$ref": "input.schema.json#/$defs/company_key" } } } } }
             }
           ]
         }
@@ -384,7 +388,7 @@
         "action": { "enum": ["summary_short", "summary_long", "topic_search", null] },
         "scope": { "oneOf": [{ "type": "null" }, { "type": "object", "additionalProperties": false, "required": ["document_id"], "properties": { "document_id": { "type": "string", "pattern": "^[A-Za-z0-9_\\-]{1,64}$" } } }] },
         "status": { "enum": ["running", "answered", "declined", "failed"] },
-        "path": { "enum": ["A", "B", "C1", "C2", "D", "E", "F", "G", "H", "I", null] },
+        "path": { "enum": ["A", "B", "C1", "C2", "D", "E", "F", "G", "H", "I", "J", null] },
         "label": { "const": "AI-generated summary, not a research report. Verify against the source." },
         "source_line": { "description": "The first line of an answer, written by code before any sentence: which reports the answer draws on.", "type": ["string", "null"] },
         "blocks": { "type": "array", "items": { "$ref": "#/$defs/block" } },
@@ -394,6 +398,7 @@
         "checks": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/checks" }] },
         "suggestions": { "type": "array", "items": { "$ref": "#/$defs/suggestion" }, "maxItems": 3 },
         "record_saved_at": { "description": "Set when the turn record is stored.", "type": ["string", "null"] },
+        "evidence_from": { "description": "What the user chose to ask. Left out in a turn made before this field existed: read as `reports`.", "enum": ["reports", "notes", "both"] },
         "company_key": { "description": "The company that the user chose in a clarification. Left out in a turn made before this field existed: read as null.", "oneOf": [{ "type": "null" }, { "$ref": "input.schema.json#/$defs/company_key" }] }
       },
       "examples": [

@@ -21,6 +21,7 @@ class Ports:
     # `versions.adapters` of a record and the `start` line of the log.
     adapters: Mapping[str, str]
     speech: Speech | None = None  # None: the browser reads and listens
+    internal: Search | None = None  # the index of the private notes. None: the notes are off
 
 
 _ports: Ports | None = None

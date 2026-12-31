@@ -21,6 +21,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import Request
 from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -37,9 +38,12 @@ from app.api import (
     conversations,
     coverage,
     dev_login,
+    drafts,
     errors,
     health,
     my_list,
+    nav_models,
+    notes,
     reports,
     results,
     session,
@@ -47,9 +51,12 @@ from app.api import (
     starters,
     turns,
 )
-from app.auth import guards
+from app.auth import guards, sessions
 from app.loading import load
 from app.log import configure, log, log_fault
+from app.notes import drafts as note_drafts
+from app.notes import reading, samples
+from app.notes import store as notes_store
 from app.policy import snapshot
 from app.ports import Ports, set_ports
 from app.ports import ports as current_ports
@@ -83,7 +90,8 @@ def _azure_setting(name: str) -> str:
 def _azure_files() -> FileStore:
     from app.adapters.azure_files import AzureBlobFileStore
 
-    return AzureBlobFileStore(_azure_setting("azure_blob_url"))
+    notes_url = _azure_setting("azure_notes_blob_url") if settings.azure_notes_blob_url else ""
+    return AzureBlobFileStore(_azure_setting("azure_blob_url"), notes_url=notes_url)
 
 
 def _azure_parser() -> Parser:
@@ -97,6 +105,15 @@ def _azure_search() -> Search:
     from app.adapters.azure_search import AzureSearch
 
     return AzureSearch(_azure_setting("azure_search_url"), _azure_setting("azure_search_index"))
+
+
+def _azure_internal() -> Search | None:
+    """The index of the private notes. None: the notes are off until both settings are set."""
+    if not (settings.azure_notes_index and settings.azure_notes_blob_url):
+        return None
+    from app.adapters.azure_search import AzureSearch
+
+    return AzureSearch(_azure_setting("azure_search_url"), settings.azure_notes_index)
 
 
 def _azure_models() -> Models:
@@ -133,6 +150,11 @@ _SEARCHES: dict[str, Callable[[], Search]] = {
     "fake": lambda: FakeSearch(),
     "azure": _azure_search,
 }
+# The index of the private notes is of the same kind as that of the reports, and another one.
+_INTERNAL: dict[str, Callable[[], Search | None]] = {
+    "fake": lambda: FakeSearch(),
+    "azure": _azure_internal,
+}
 _MODELS: dict[str, Callable[[], Models]] = {
     "fake": lambda: FakeModels(settings.fixtures_dir / "models"),
     "azure": _azure_models,
@@ -160,6 +182,7 @@ def build_ports() -> Ports:
         search=build("search", _SEARCHES),
         models=build("models", _MODELS),
         speech=build("speech", _SPEECH),
+        internal=build("search", _INTERNAL),
         adapters=dict(names),
     )
 
@@ -171,7 +194,7 @@ async def close_adapters(ports: Ports) -> None:
     has ended, and its own error must reach the caller.
     """
     closes = [getattr(a, "aclose", None) for a in (ports.files, ports.parser, ports.search)]
-    closes += [getattr(a, "aclose", None) for a in (ports.models, ports.speech)]
+    closes += [getattr(a, "aclose", None) for a in (ports.models, ports.speech, ports.internal)]
     if "azure" in ports.adapters.values():
         from app.adapters._azure import close_credential
 
@@ -199,9 +222,23 @@ _MAX_BODY_BYTES = 64 * 1024
 _MAX_SOUND_BYTES = 1024 * 1024
 
 
+def _body_limit(scope: Scope) -> int:
+    if scope["path"] == speech.SOUND_PATH:
+        return _MAX_SOUND_BYTES
+    if scope["path"] == notes.NOTES_PATH and scope["method"] == "POST":
+        # A file of this size goes in the memory: only for somebody who is signed in.
+        token = Request(scope).cookies.get(guards.SESSION_COOKIE)
+        if token and sessions.find(token):
+            largest = settings.notes_pdf_max_bytes
+            if settings.notes_recording:
+                largest = max(largest, settings.notes_recording_max_bytes)
+            return largest + _MAX_BODY_BYTES
+    return _MAX_BODY_BYTES
+
+
 async def _read_body(scope: Scope, receive: Receive) -> bytes | None:
     """The whole body of the request. None when it is over the limit: it is then not read on."""
-    limit = _MAX_SOUND_BYTES if scope["path"] == speech.SOUND_PATH else _MAX_BODY_BYTES
+    limit = _body_limit(scope)
     declared = dict(scope["headers"]).get(b"content-length", b"0")
     if declared.isdigit() and int(declared) > limit:
         return None
@@ -412,7 +449,8 @@ class RequestEnvelope:
             # Read before any route, and before the session check: a body cannot fill the memory.
             body = await _read_body(scope, receive)
             if body is None:
-                await reply(413, "invalid_request")
+                is_note = scope["path"] == notes.NOTES_PATH
+                await reply(413, "file_too_large" if is_note else "invalid_request")
             else:
                 await self.app(scope, _replay(body, receive), send_with_headers)
         except Exception as fault:
@@ -448,6 +486,13 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         await snapshot.startup()
         await guards.startup()
         await runner.startup()
+        await notes_store.startup()
+        await note_drafts.startup()
+        await reading.startup()
+        if ports.internal is not None:
+            if ports.adapters["search"] == "fake":
+                await reading.fill_index()  # as below: the index is in the memory
+            await samples.install()
         if ports.adapters["search"] == "fake" and ports.adapters["files"] != "fake":
             # The fake index is in the memory of this process: fill it from the passage files.
             await load.run(rebuild_index=True)
@@ -462,6 +507,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         await warm.shutdown()
         await runner.wait_for_all()  # every turn gets its record
+        await note_drafts.shutdown()
+        await reading.shutdown()
         await guards.shutdown()
         await snapshot.shutdown()
         await close_adapters(ports)
@@ -514,6 +561,9 @@ def create_app() -> FastAPI:
         brief,
         results,
         speech,
+        notes,
+        nav_models,
+        drafts,
     ):
         app.include_router(module.router)
     # One for each application: its session manager runs only once.

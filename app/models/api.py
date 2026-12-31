@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
-from app.models.answer import Action, Origin, Scope, Suggestion, Turn
+from app.models.answer import Action, EvidenceFrom, Origin, Scope, Suggestion, Turn
 from app.models.base import CompanyKey, Model, ResearchArea, Role, Side
 
 ErrorCode = Literal[
@@ -18,12 +18,25 @@ ErrorCode = Literal[
     "rate_limited",
     "invalid_request",
     "service_problem",
+    "notes_read_only",
+    "company_restricted",
+    "changed_meanwhile",
+    "inputs_wait",
+    "day_limit",
+    "text_too_long",
+    "file_too_large",
+    "too_many_pages",
+    "encrypted",
+    "not_a_pdf",
+    "not_a_recording",
+    "not_agreed",
 ]
 
 
 class ErrorDetail(Model):
     code: ErrorCode
     message: str
+    inputs: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Error(Model):
@@ -52,6 +65,7 @@ class User(Model):
     role: Role
     side: Side
     analyst_key: str | None
+    notes: Literal["own", "samples", "off"] = "off"
 
 
 class SessionState(Model):
@@ -79,6 +93,7 @@ class TurnRequest(Model):
     company_key: CompanyKey | None = None
     suggestion_id: str | None = None
     suggestions: bool = True  # false: the user turned the follow-up suggestions off
+    sources: EvidenceFrom = "reports"
 
 
 class TurnAccepted(Model):

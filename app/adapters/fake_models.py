@@ -13,7 +13,8 @@ may hold more:
     writer      passages: [{passage_id, answer_text, view}], best first
     suggester   companies: [{name}], passages: [{passage_id}]
     describer   a table: rows, header_rows. A chart: caption. The first pages: sectors, text
-    summariser  text. The results of a report: pages
+    summariser  text. The results of a report: pages. The inputs of a model: inputs,
+                passages: [{passage_id, text}]
 
 The replies are `router_output`, `plan` and `claim` of contracts/schemas/answer.schema.json,
 `{"candidates": [suggestion_candidate]}` for the suggester, and `{"text": "..."}` for the
@@ -170,7 +171,59 @@ def _describer(prompt: Mapping[str, Any]) -> dict[str, Any]:
     return {"text": text.strip()}
 
 
+# For each input of a NAV model: a word that the line has, and the form of its amounts. The group
+# `year` is there when the line names the year of the amount.
+_AMOUNTS = (
+    ("output", "payable", r"(?P<number>\d+) million pounds(?: in (?P<year>\d{4}))?"),
+    ("price", "price", r"\$(?P<number>[\d.]*\d) a pound"),
+    ("unit_cost", "cost", r"\$(?P<number>[\d.]*\d) a pound"),
+    (
+        "capital_spending",
+        "capital",
+        r"\$(?P<number>\d+) million (?:a year|in (?P<year>\d{4}))",
+    ),
+    ("tax_rate", "tax", r"(?P<number>\d+)%"),
+    ("discount_rate", "discount", r"(?P<number>\d+)%"),
+    ("net_debt", "net debt", r"\$(?P<number>\d+) million"),
+    ("shares", "shares", r"(?P<number>\d+) million shares"),
+)
+
+
+def _statements(passage: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The values of the inputs of a model that a passage states."""
+    found, years = [], []
+    for line in passage["text"].splitlines():
+        cells = line.split(" | ")
+        if len(cells) > 2 and all(re.fullmatch(r"\d{4}", cell) for cell in cells[1:]):
+            years = cells[1:]
+        for name, word, form in _AMOUNTS:
+            if word not in line.lower():
+                continue
+            amounts = [
+                {"number": m["number"], "year": int(year) if year else None}
+                for m in re.finditer(form, line)
+                for year in [m.groupdict().get("year")]
+            ]
+            if years and len(years) == len(cells) - 1:
+                amounts = [
+                    {"number": number, "year": int(year)}
+                    for number, year in zip(cells[1:], years, strict=True)
+                ]
+            if amounts:
+                found.append(
+                    {
+                        "input": name,
+                        "passage_id": passage["passage_id"],
+                        "quote": line,
+                        "amounts": amounts,
+                    }
+                )
+    return found
+
+
 def _summariser(prompt: Mapping[str, Any]) -> dict[str, Any]:
+    if "inputs" in prompt:  # the inputs of a NAV model
+        return {"found": [f for p in prompt["passages"] for f in _statements(p)]}
     if "pages" in prompt:  # the results of a report: the fake states nothing
         return {}
     summary = ""

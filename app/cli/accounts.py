@@ -29,7 +29,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     commands.add_parser("list", help="show every account")
     for name in (
         *("create", "lock", "unlock", "remove", "reset", "set-role"),
-        *("agent-token", "agent-token-revoke"),
+        *("set-notes", "agent-token", "agent-token-revoke"),
     ):
         command = commands.add_parser(name)
         command.add_argument("sign_in_name")
@@ -40,6 +40,10 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
                 "--side", default="none", choices=get_args(Side), help="buy or sell for an analyst"
             )
             command.add_argument("--analyst-key", help="the analyst that 'my names' follows")
+        if name == "set-notes":
+            command.add_argument(
+                "notes", choices=("samples", "own"), help="own: the account may save private notes"
+            )
     return parser.parse_args(argv)
 
 
@@ -60,6 +64,8 @@ async def _run(arguments: argparse.Namespace) -> None:
         )
     elif command == "set-role":
         await accounts.set_role(by, name, arguments.role, arguments.side, arguments.analyst_key)
+    elif command == "set-notes":
+        await accounts.set_notes(by, name, arguments.notes)
     elif command == "reset":
         password = await accounts.reset(by, name)
     elif command == "agent-token":

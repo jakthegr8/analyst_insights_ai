@@ -209,6 +209,17 @@ def test_a_sign_in_after_a_reset_is_not_ended(
     assert [each.get("/api/session").status_code for each in (old, new)] == [401, 200]
 
 
+def test_an_account_may_save_notes(p01: Store) -> None:
+    """Scenario: An administrator lets an account save."""
+    before = p01.account("p01")
+    assert main(["set-notes", "p01", *BY, "own"]) == 0
+    assert p01.account("p01") == {**before, "notes": "own"}
+    ((_, event),) = p01.events()
+    check("records", "admin_event", event)
+    assert event["action"] == "account_set_notes"
+    assert event["detail"] == {"before": before.get("notes", "samples"), "after": "own"}
+
+
 def test_a_person_changes_role(
     p01: Store, browser: Browser, password: str, clock: TestClock
 ) -> None:

@@ -83,6 +83,7 @@ class Account(Model):
     creator_id: str
     created_at: DateTime
     last_sign_in_at: str | None
+    notes: Literal["samples", "own"] = "samples"
 
 
 class AccountsFile(Model):

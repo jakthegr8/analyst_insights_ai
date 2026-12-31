@@ -23,7 +23,8 @@ DeclineReason = Literal[
 ]
 Origin = Literal["ask", "report", "search", "coverage"]
 Action = Literal["summary_short", "summary_long", "topic_search"]
-PathName = Literal["A", "B", "C1", "C2", "D", "E", "F", "G", "H", "I"]
+PathName = Literal["A", "B", "C1", "C2", "D", "E", "F", "G", "H", "I", "J"]
+EvidenceFrom = Literal["reports", "notes", "both"]
 SuggestionKind = Literal["deepen", "compare", "quantify", "challenge"]
 
 
@@ -165,7 +166,7 @@ class NewerReportRef(Model):
 
 class Source(Model):
     no: int = Field(ge=1)
-    kind: Literal["passage", "fact"]
+    kind: Literal["passage", "fact", "note"]
     passage_id: str | None
     fact_id: str | None
     document_id: str | None
@@ -183,6 +184,10 @@ class Source(Model):
     label: str | None
     can_open: bool = True  # False: the report names a restricted company and does not open
     whole_report: bool = False  # True: a stored summary that a model wrote, no words of the file
+    note_id: str | None = None
+    place: str | None = None  # of a note: `Page 14`, `Paragraph 2` or a time
+    seconds: float | None = None  # of a recording: where the sound of the passage starts
+    note_state: Literal["changed", "deleted"] | None = None  # since the answer was given
 
 
 class Snippet(Model):
@@ -231,7 +236,7 @@ class OfferOption(Model):
 
 
 class Offer(Model):
-    kind: Literal["ask_all_reports", "clarify"]
+    kind: Literal["ask_all_reports", "ask_reports", "clarify"]
     options: list[OfferOption] = Field(max_length=10)
 
 
@@ -285,6 +290,7 @@ class Turn(Model):
     suggestions: list[Suggestion] = Field(max_length=3)
     record_saved_at: str | None
     company_key: CompanyKey | None = None  # the company that the user chose in a clarification
+    evidence_from: EvidenceFrom = "reports"
 
     @field_validator("label")
     @classmethod

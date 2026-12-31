@@ -138,6 +138,7 @@ async def sweep(max_age_s: float = 0) -> None:
             or account.password_hash not in session.password_hashes
             or (account.role, account.side, account.analyst_key)
             != (session.user.role, session.user.side, session.user.analyst_key)
+            or session.user.notes not in ("off", account.notes)
         ):
             end(session, "lock")
 

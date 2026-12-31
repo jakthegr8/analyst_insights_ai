@@ -19,6 +19,7 @@ from app.facts.companies import find_companies
 from app.models.answer import Turn
 from app.models.api import FeedbackRequest, StarterList, TurnAccepted, TurnRequest, User
 from app.models.records import EventRecord, Feedback
+from app.notes import store as notes_store
 from app.policy.snapshot import current_snapshot
 from app.ports import ports
 from app.records import history, store
@@ -35,6 +36,8 @@ TurnId = Annotated[str, Path(pattern=r"^[0-9a-f\-]{36}$")]
 def _is_valid(body: TurnRequest) -> bool:
     """The rules of the schema `TurnRequest` that no single field can hold."""
     has_question = bool(body.question and body.question.strip())
+    if body.sources != "reports" and (body.scope or body.action):
+        return False  # an open report and a topic search are on reports
     if body.question is not None and not has_question:
         return False
     if body.action == "topic_search":
@@ -72,6 +75,9 @@ async def _save_event(turn_id: str, user: User, body: FeedbackRequest | None) ->
     feedback = None
     if body:
         comment = await _without_personal_data(body.comment) if body.comment else body.comment
+        entry, held = store.entry(turn_id), runner.find(turn_id)
+        if (entry and entry.notes_file) or (held and held.shown.evidence_from != "reports"):
+            comment = None  # it may hold words of a note, and an event record is never erased
         feedback = Feedback(rating=body.rating, reason=body.reason, comment=comment)
     await store.save_event(
         EventRecord(
@@ -106,7 +112,9 @@ async def _own_turn(turn_id: str, user: User) -> Turn:
     responses={**NOT_SIGNED_IN, **FORBIDDEN, **NOT_FOUND, **INVALID, **RATE_LIMITED},
 )
 async def create_turn(body: TurnRequest, user: User = Depends(require_user)) -> TurnAccepted:
-    if not _is_valid(body):
+    if not _is_valid(body) or (
+        body.sources != "reports" and notes_store.owner_of(user) is None
+    ):
         raise ApiError(422, "invalid_request")
     if body.conversation_id is not None and not runner.owns_conversation(
         user.user_key, body.conversation_id

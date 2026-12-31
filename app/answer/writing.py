@@ -117,6 +117,7 @@ async def write(
     only: str | None = None,
     said: Sequence[str] | None = None,
     stopped: str | None = None,
+    of_notes: bool = False,
 ) -> bool:
     """Write the answer, sentence by sentence. False when the writer or the support check is not
     there: the caller then shows passages. Raises `Declined` when no sentence was released.
@@ -125,7 +126,8 @@ async def write(
     of the question, and no facts: with them it gives the values again and stops there.
     `said`: the sentences that it must not give again, else all of the answer so far.
     `stopped`: for one part of an answer, the notice of a stop for removed sentences. That stop
-    then ends this call and not the turn, and a part with no sentence raises nothing."""
+    then ends this call and not the turn, and a part with no sentence raises nothing.
+    `of_notes`: the passages are of private notes, and the prompt says so."""
     if said is None:
         said = [block.text for block in a.shown.blocks if block.kind == "sentence"]
     if settings.passage_only:
@@ -142,6 +144,9 @@ async def write(
     await a.status("reading")
     version, system = system_prompt("writer")
     a.outcome.prompts["writer"] = version
+    if of_notes:
+        a.outcome.prompts["writer_private"], more = system_prompt("writer_private")
+        system = f"{system}\n\n{more}"
     await a.status("writing")
     stream = ports().models.stream_items(
         "writer", system, _prompt(a, task, passages, names, only, said), Claim.model_json_schema()
@@ -160,7 +165,8 @@ async def write(
             close = getattr(stream, "aclose", None)
             if close:
                 await close()
-    if a.released and task == "answer" and only is None and asks_cause(a.question):
+    asked = task == "answer" and only is None and not of_notes  # the text below names reports
+    if a.released and asked and asks_cause(a.question):
         # The writer makes up a cause that no passage states, and the checks remove it. Without a
         # word on it, the figure alone reads as the answer.
         if not any(gives_cause(b.text) for b in a.shown.blocks if b.kind == "sentence"):

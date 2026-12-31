@@ -158,7 +158,8 @@
         "locked_until": { "type": ["string", "null"] },
         "creator_id": { "type": "string" },
         "created_at": { "$ref": "#/$defs/date_time" },
-        "last_sign_in_at": { "type": ["string", "null"] }
+        "last_sign_in_at": { "type": ["string", "null"] },
+        "notes": { "description": "`own`: the account keeps private notes. `samples`: it reads the sample notes and saves nothing. Left out: `samples`.", "enum": ["samples", "own"] }
       },
       "examples": [
         {

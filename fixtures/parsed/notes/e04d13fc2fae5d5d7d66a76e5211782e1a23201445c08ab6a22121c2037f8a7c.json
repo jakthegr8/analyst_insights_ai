@@ -1,0 +1,244 @@
+{
+ "page_count": 5,
+ "parser_name": "fixture",
+ "parser_version": "1",
+ "elements": [
+  {
+   "kind": "title",
+   "page": 1,
+   "order": 0,
+   "text": "North Pit mine",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 1,
+   "text": "Handout for visitors of the North Pit mine.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 1,
+   "order": 2,
+   "text": "Sample Copper Co. is building the North Pit mine. The first copper is planned for the middle of 2028.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "page_footer",
+   "page": 1,
+   "order": 3,
+   "text": "North Pit mine | Page 1 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "heading",
+   "page": 2,
+   "order": 4,
+   "text": "The company",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 5,
+   "text": "The company has 210 million shares, fully diluted.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 2,
+   "order": 6,
+   "text": "It owns all of the North Pit mine and has no partner in it.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "page_footer",
+   "page": 2,
+   "order": 7,
+   "text": "North Pit mine | Page 2 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "heading",
+   "page": 3,
+   "order": 8,
+   "text": "Mine plan",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 3,
+   "order": 9,
+   "text": "Payable copper by year",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "table",
+   "page": 3,
+   "order": 10,
+   "text": "",
+   "level": null,
+   "rows": [
+    [
+     "Year",
+     "2027",
+     "2028",
+     "2029",
+     "2030",
+     "2031",
+     "2032",
+     "2033",
+     "2034",
+     "2035",
+     "2036"
+    ],
+    [
+     "Payable copper, million pounds",
+     "0",
+     "40",
+     "110",
+     "120",
+     "120",
+     "120",
+     "115",
+     "110",
+     "95",
+     "60"
+    ]
+   ],
+   "header_rows": 1,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 3,
+   "order": 11,
+   "text": "Mining starts in the south of the pit and reaches the main zone in the third year.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "page_footer",
+   "page": 3,
+   "order": 12,
+   "text": "North Pit mine | Page 3 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "heading",
+   "page": 4,
+   "order": 13,
+   "text": "Capital plan and cost",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 4,
+   "order": 14,
+   "text": "Building the mine takes $420 million in 2027 and $180 million in 2028. After that, sustaining capital is $45 million a year, and $15 million in 2036.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 4,
+   "order": 15,
+   "text": "We plan for a cash cost of $2.10 a pound over the life of the mine.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "page_footer",
+   "page": 4,
+   "order": 16,
+   "text": "North Pit mine | Page 4 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "heading",
+   "page": 5,
+   "order": 17,
+   "text": "Power and water",
+   "level": 1,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 5,
+   "order": 18,
+   "text": "Power comes from the grid line that is finished in early 2028. A diesel plant of 20 megawatts stays as a reserve.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "paragraph",
+   "page": 5,
+   "order": 19,
+   "text": "The water permit is the last one that the mine still needs.",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  },
+  {
+   "kind": "page_footer",
+   "page": 5,
+   "order": 20,
+   "text": "North Pit mine | Page 5 of 5",
+   "level": null,
+   "rows": null,
+   "header_rows": 0,
+   "image": null
+  }
+ ]
+}

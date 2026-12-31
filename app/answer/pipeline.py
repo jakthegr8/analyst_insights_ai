@@ -20,7 +20,7 @@ from weakref import WeakKeyDictionary
 from pydantic import ValidationError
 
 from app import clock, texts
-from app.answer import coverage, small_talk, templates
+from app.answer import coverage, notes, small_talk, templates
 from app.answer.numbers import Period, periods, with_column_names, without_periods
 from app.answer.reader import Passage
 from app.answer.search import NAME, RankerDown, evidence, gate, query
@@ -284,6 +284,11 @@ async def _answer(a: Answer, history: Sequence[Turn]) -> None:
         await a.release("notice", texts.text("reply.small_talk"))
         return
 
+    if request.sources != "reports":
+        a.shown.path = "J"
+        _check_path_is_on(a)
+        await notes.answer(a)
+        return
     if request.scope:
         await _answer_on_report(a, router, request.scope.document_id)
         return

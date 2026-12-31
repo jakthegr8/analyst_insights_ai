@@ -44,6 +44,7 @@ AccountAction = Literal[
     "account_set_role",
     "agent_token_create",
     "agent_token_revoke",
+    "account_set_notes",
 ]
 
 _hasher = PasswordHasher()
@@ -384,6 +385,17 @@ async def set_role(
         sign_in_name,
         {"role": role, "side": side, "analyst_key": analyst_key},
         lambda before, after: {"before": _access(before), "after": _access(after)},
+    )
+
+
+async def set_notes(by: str, sign_in_name: str, notes: Literal["samples", "own"]) -> None:
+    """Whether the account reads the sample notes or keeps notes of its own."""
+    await _change(
+        by,
+        "account_set_notes",
+        sign_in_name,
+        {"notes": notes},
+        lambda before, after: {"before": before.notes, "after": after.notes},
     )
 
 

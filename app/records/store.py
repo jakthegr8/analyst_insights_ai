@@ -42,6 +42,7 @@ class Entry:
     question: str | None  # as recorded: personal data is already replaced
     document_id: str | None  # the report of the scope
     searched: bool  # a topic search, not a question
+    notes_file: str | None = None  # of a turn on notes: where its question and answer are stored
 
 
 _entries: dict[str, Entry] = {}
@@ -128,6 +129,7 @@ def _indexed(record: TurnRecord) -> IndexedTurn:
         question=record.shown.question,
         document_id=record.shown.scope.document_id if record.shown.scope else None,
         searched=record.shown.action == "topic_search",
+        notes_file=record.notes_file,
     )
 
 
@@ -141,6 +143,7 @@ def _add(turn: IndexedTurn, path: str) -> None:
         question=turn.question,
         document_id=turn.document_id,
         searched=turn.searched,
+        notes_file=turn.notes_file,
     )
     _entries[entry.turn_id] = entry
     turns = _conversations.setdefault(entry.conversation_id, [])

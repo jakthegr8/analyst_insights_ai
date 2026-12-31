@@ -19,7 +19,7 @@ from referencing.jsonschema import DRAFT202012
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 # The contract files refer to each other by relative paths. This base makes them absolute.
 BASE = "https://contracts.invalid/"
-SCHEMA_FILES = ("input", "answer", "loading", "records", "acceptance")
+SCHEMA_FILES = ("input", "answer", "loading", "records", "acceptance", "notes")
 
 
 @cache

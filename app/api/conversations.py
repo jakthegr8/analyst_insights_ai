@@ -13,6 +13,7 @@ from app.auth.guards import require_user
 from app.errors import ApiError
 from app.facts import lookups
 from app.models.api import Conversation, ConversationList, ConversationSummary, User
+from app.notes import turns as note_turns
 from app.policy.snapshot import SnapshotStale, current_snapshot
 from app.records import history, store
 from app.turns import runner
@@ -38,8 +39,10 @@ async def list_conversations(user: User = Depends(require_user)) -> Conversation
     items = []
     reports_by_id = _report_titles(user)
     for turns in store.conversations_of(user.user_key):
-        first = next((turn for turn in turns if turn.question), None)
-        if first:
+        first = next((turn for turn in turns if turn.question or turn.notes_file), None)
+        if first and first.notes_file:
+            title = await note_turns.question(first.notes_file) or "A question on your notes"
+        elif first:
             title = f"Search: {first.question}" if first.searched else first.question or ""
         else:  # only summaries: the report stands for them
             number = turns[0].document_id or ""

@@ -5,6 +5,10 @@
 #   PORT=9000 ./run_fakes.sh       another port
 #   FRESH=1 ./run_fakes.sh         starts from a new copy of fixtures/store
 #
+# The sign-in p01 keeps private notes, and the others read the sample notes. A recording as a note
+# needs the fake voice, which writes down the same invented meeting each time:
+#   AIA_NOTES_RECORDING=true AIA_ADAPTERS='{"files":"local","parser":"fake","search":"fake","models":"fake","speech":"fake"}' ./run_fakes.sh
+#
 # The tools for AI agents are at http://127.0.0.1:8000/mcp?as=p01 (docs/mcp.md).
 #
 # The front end is served from web/dist when it is built: (cd web && npm run build).

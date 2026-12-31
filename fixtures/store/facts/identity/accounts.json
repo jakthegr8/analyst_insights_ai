@@ -13,7 +13,8 @@
       "locked_until": null,
       "creator_id": "fixture",
       "created_at": "2025-09-01T00:00:00Z",
-      "last_sign_in_at": null
+      "last_sign_in_at": null,
+      "notes": "own"
     },
     {
       "user_key": "u_sample0p02",

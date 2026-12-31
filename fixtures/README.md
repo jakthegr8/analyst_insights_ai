@@ -20,6 +20,7 @@ A later session does not edit this folder: it asks the lead for a change.
 | `store/raw/reports/` | Ten PDFs and nine saved web pages (`RPT000201` as `.mhtml`) | By the builder |
 | `store/raw/metadata/publishing.jsonl` | A row for each report but `RPT000401` | By the builder |
 | `parsed/<sha256 of the PDF>.json` | What the fake parser returns for each PDF | By the builder |
+| `parsed/notes/<sha256 of the PDF>.json` | The same for the handout of the sample notes | `uv run python -m fixtures.notes` |
 | `models/<role>.jsonl` | Canned replies of the fake models | By hand |
 | `models/attack_phrases.txt`, `models/personal_patterns.txt` | The pattern files of the fake `shield` and `personal_data` | By hand |
 | `bad/` | A text file with the ending of a PDF, an encrypted PDF, a restricted list with an invalid row | By hand; the encrypted PDF once, by the builder |

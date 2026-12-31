@@ -141,9 +141,9 @@ def _parsed_path(file_hash: str) -> str:
     return f"parsed/{file_hash}.json"
 
 
-async def read_parsed(file_hash: str) -> ParsedDocument:
-    """The stored result of the parser. `FileMissing` when none is stored."""
-    stored = json.loads(await ports().files.get("passages", _parsed_path(file_hash)))
+def parsed_from(content: bytes) -> ParsedDocument:
+    """The result of the parser from the bytes of `parsed_bytes`."""
+    stored = json.loads(content)
     return ParsedDocument(
         **{
             **stored,
@@ -161,6 +161,19 @@ async def read_parsed(file_hash: str) -> ParsedDocument:
     )
 
 
+def parsed_bytes(parsed: ParsedDocument) -> bytes:
+    elements = [
+        {**asdict(element), "image": element.image and b64encode(element.image).decode()}
+        for element in parsed.elements
+    ]
+    return json.dumps({**asdict(replace(parsed, elements=())), "elements": elements}).encode()
+
+
+async def read_parsed(file_hash: str) -> ParsedDocument:
+    """The stored result of the parser. `FileMissing` when none is stored."""
+    return parsed_from(await ports().files.get("passages", _parsed_path(file_hash)))
+
+
 async def _parse(file_hash: str, data: bytes) -> ParsedDocument:
     """The elements of a report: the stored result of the parser, or a new one, which is stored.
 
@@ -174,24 +187,23 @@ async def _parse(file_hash: str, data: bytes) -> ParsedDocument:
         return await read_parsed(file_hash)
     except FileMissing:
         parsed = await ports().parser.parse(data)
-        elements = [
-            {**asdict(element), "image": element.image and b64encode(element.image).decode()}
-            for element in parsed.elements
-        ]
-        body = json.dumps({**asdict(replace(parsed, elements=())), "elements": elements})
-        await ports().files.put("passages", _parsed_path(file_hash), body.encode(), overwrite=True)
+        body = parsed_bytes(parsed)
+        await ports().files.put("passages", _parsed_path(file_hash), body, overwrite=True)
         return parsed
 
 
-def check_pdf(data: bytes) -> str | None:
-    """Why the parser may not get the file, or None (step 3)."""
-    if len(data) > settings.upload_max_bytes:
+def check_pdf(
+    data: bytes, *, max_bytes: int | None = None, max_pages: int | None = None
+) -> str | None:
+    """Why the parser may not get the file, or None (step 3). The limits are those of a report
+    when none is given."""
+    if len(data) > (max_bytes or settings.upload_max_bytes):
         return "too_large"
     try:
         reader = PdfReader(BytesIO(data))
         if reader.is_encrypted:
             return "encrypted"
-        if len(reader.pages) > settings.upload_max_pages:
+        if len(reader.pages) > (max_pages or settings.upload_max_pages):
             return "too_many_pages"
     except PyPdfError:
         return "not_a_pdf"
@@ -497,7 +509,7 @@ class Loader:
             report_reason=tags.report_reason,
             industry=tags.industry,
             first_pages=tags.first_pages,
-            tickers=_tickers(tags.ticker, []),
+            tickers=tickers_of(tags.ticker, []),
             **hashes,
             status="loading",
             loader_version=self.loader_version,
@@ -629,7 +641,7 @@ class Loader:
         title = title or next(
             (e.text.strip() for e in body(parsed) if e.kind == "title"), source.document_id
         )
-        named = _named_companies([title, *_whole_text(parsed)])
+        named = named_companies([title, *_whole_text(parsed)])
         if not ticker:
             company = self._stated_company(said, named)
             ticker = company.ticker if company else said.ticker
@@ -698,7 +710,7 @@ class Loader:
     def _stated_company(self, said: FirstPages, named: Collection[str]) -> Company | None:
         """The one company of the list that the first pages state: by its name, or by its ticker
         when the report names it too. Two companies of two countries can have one ticker."""
-        by_name = _named_companies([said.company_name or ""])
+        by_name = named_companies([said.company_name or ""])
         found = [
             company
             for company in self.lists.companies
@@ -722,7 +734,7 @@ class Loader:
         description = descriptions.get(draft.source.order) if draft.source else None
         cells = texts_of(draft.source) if draft.source else []
         texts = [tags.title, *draft.section_path, description or "", draft.answer_text, *cells]
-        keys = list(dict.fromkeys(keys + _named_companies(texts, tags.named)))
+        keys = list(dict.fromkeys(keys + named_companies(texts, tags.named)))
 
         header = _header(tags, draft.section_path, draft.page_from, draft.page_to)
         # A description that repeats the caption is not written twice.
@@ -734,7 +746,7 @@ class Loader:
             passage_id=f"{shared['document_id']}_v{shared['version']}_{seq:04d}",
             content_type=draft.content_type,
             company_keys=keys,
-            tickers=_tickers(tags.ticker, keys),
+            tickers=tickers_of(tags.ticker, keys),
             report_currency=tags.currency,
             as_of=stated.pop() if len(stated) == 1 else shared["report_date"],
             title=tags.title,
@@ -865,7 +877,7 @@ class Loader:
                 setattr(passage, name, tags.shared[name])
             kept = [key for key in passage.company_keys if key not in gone]
             passage.company_keys = list(dict.fromkeys([*own, *kept]))
-            passage.tickers = _tickers(tags.ticker, passage.company_keys)
+            passage.tickers = tickers_of(tags.ticker, passage.company_keys)
             passage.title, passage.text, passage.text_exact = tags.title, text, text
         if moved:  # the header is a part of what the vector stands for
             vectors = await ports().models.embed([passage.text for passage in moved])
@@ -882,7 +894,7 @@ class Loader:
             "title": tags.title,
             "company_keys": own,
             "named_company_keys": list(dict.fromkeys(named)),
-            "tickers": _tickers(tags.ticker, []),
+            "tickers": tickers_of(tags.ticker, []),
             "report_reason": tags.report_reason,
             "industry": tags.industry,
             "first_pages": tags.first_pages,
@@ -958,7 +970,7 @@ def _header(tags: Tags, section_path: Sequence[str], page_from: int, page_to: in
     return " | ".join(filter(None, parts))
 
 
-def _tickers(ticker: str | None, company_keys: Sequence[str]) -> list[str]:
+def tickers_of(ticker: str | None, company_keys: Sequence[str]) -> list[str]:
     """In lower case: the ticker of the report, then those of the companies."""
     found = [ticker or "", *(key.split(":")[0] for key in company_keys)]
     return [t for t in dict.fromkeys(map(str.lower, found)) if _TICKER.fullmatch(t)]
@@ -974,7 +986,7 @@ def _whole_text(parsed: ParsedDocument) -> list[str]:
     return [text for element in parsed.elements for text in texts_of(element)]
 
 
-def _named_companies(texts: Sequence[str], report_names: Collection[str] = ()) -> list[str]:
+def named_companies(texts: Sequence[str], report_names: Collection[str] = ()) -> list[str]:
     """The companies with a strong match. The bar keeps a name from running over two texts.
 
     A row of a table may hold no more than the ticker. A ticker of 3 letters or more in capitals
@@ -1084,19 +1096,19 @@ async def _tag_again(job_id: str, counts: dict[str, int]) -> None:
             whole = [row.title, *(part["text"] for part in file["stored_parts"])]
             for entry in file["passages"]:
                 whole += _texts(entry)
-            named = _named_companies(whole)
+            named = named_companies(whole)
             if gone := {*row.named_company_keys} - {*named, *row.company_keys}:
                 try:
                     whole += _whole_text(await read_parsed(row.file_hash))
-                    named = _named_companies(whole)
+                    named = named_companies(whole)
                 except FileMissing:
                     named += gone
                 gone -= {*named}
             for entry in file["passages"]:
                 passage = entry["index_doc"]
                 keys = [key for key in passage["company_keys"] if key not in gone]
-                keys = list(dict.fromkeys(keys + _named_companies(_texts(entry), named)))
-                tickers = [*row.tickers, *_tickers(None, keys)]
+                keys = list(dict.fromkeys(keys + named_companies(_texts(entry), named)))
+                tickers = [*row.tickers, *tickers_of(None, keys)]
                 passage["tickers"] = list(dict.fromkeys(tickers))
                 passage |= {"company_keys": keys, "load_job_id": job_id}
                 named += keys

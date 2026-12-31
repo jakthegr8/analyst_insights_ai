@@ -119,6 +119,9 @@ class TurnRecord(Model):
     timings_ms: dict[str, Any]
     tokens: dict[str, Any]
     cost_usd: float = Field(ge=0)
+    # Of a turn that read notes: the file with its words, and the hash of it at the end of the turn.
+    notes_file: str | None = None
+    notes_hash: str | None = None
 
     @field_validator("timings_ms")
     @classmethod
@@ -138,6 +141,7 @@ class IndexedTurn(Model):
     question: str | None
     document_id: str | None
     searched: bool = False  # a topic search. An index file from before this field has none marked.
+    notes_file: str | None = None
 
 
 class TurnIndex(Model):
@@ -188,6 +192,7 @@ class AdminEvent(Model):
         "account_remove",
         "account_reset",
         "account_set_role",
+        "account_set_notes",
         "agent_token_create",
         "agent_token_revoke",
         "turn_read",

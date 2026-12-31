@@ -52,6 +52,9 @@ class Store:
             raise FileMissing(path)
         return self.files[area, path]
 
+    async def delete(self, area: Area, path: str) -> None:
+        self.files.pop((area, path), None)
+
     async def put(
         self,
         area: Area,

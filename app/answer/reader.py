@@ -10,15 +10,23 @@ from app.models.answer import Fact, StatedValues
 from app.models.api import User
 from app.models.input import Company
 from app.models.loading import CatalogDocument, ReportBox
+from app.models.notes import Note
+from app.notes import store as notes
 from app.policy import snapshot as policy
 
 Passage = Mapping[str, Any]
+
+
+def is_of_note(passage: Passage) -> bool:
+    """A passage of a private note, and not of a published report."""
+    return bool(passage["collection"] == "internal")
 
 
 class Reader:
     def __init__(self, user: User) -> None:
         self.user = user
         self._current: dict[str, StatedValues | None] = {}
+        self.notes_owner = notes.owner_of(user)  # whose notes the user reads
 
     @property
     def snapshot(self) -> policy.Snapshot:
@@ -109,10 +117,21 @@ class Reader:
 
     def passage_is_live(self, passage: Passage) -> bool:
         """Check 8 for a passage."""
+        if is_of_note(passage):
+            return self.note(passage) is not None
         snapshot = self.snapshot
         return snapshot.is_live(passage["document_id"], passage["version"]) and snapshot.may_read(
             self.user.role, passage["research_area"], passage["doc_kind"]
         )
+
+    def note(self, passage: Passage) -> Note | None:
+        """The note of a passage, when it is of this owner, not deleted and not changed since."""
+        owner = self.notes_owner
+        if owner is None or passage["author_ids"] != [owner]:
+            return None
+        note = notes.shelf(owner).notes.get(passage["document_id"])
+        same = note and not note.deleted_at and note.version == passage["version"]
+        return note if same else None
 
     def can_open(self, document_id: str) -> bool:
         """Whether `getReport` gives the report. One that names a restricted company may be cited,

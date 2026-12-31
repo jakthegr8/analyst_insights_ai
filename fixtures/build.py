@@ -606,6 +606,7 @@ def write_secrets() -> None:
                 "creator_id": "fixture",
                 "created_at": "2025-09-01T00:00:00Z",
                 "last_sign_in_at": None,
+                "notes": "own" if name == "p01" else "samples",
             }
             for name, role, side, analyst in accounts
         ]
