@@ -98,6 +98,7 @@ _BEFORE = re.compile(r"(US\$|C\$|A\$|USD|CAD|AUD|GBP|EUR|\$|£|€)\s?-?\(?$", r
 _AFTER = re.compile(r"\s?-?([A-Za-z%¢]+)")
 _PER = re.compile(r"\s?(?:/|per\b|an?\b|for (?:each|one)\b)\s?([A-Za-z]+)", re.I)
 _PERCENT = re.compile(r"\s?(?:%|per ?cent\b|percent\b)", re.I)
+_EACH_YEAR = re.compile(r"\b(?:an?|per|each|every) year\b|\b(?:annual|yearly)", re.I)
 _CENTS = re.compile(r"\s?(?:¢|cents?\b)", re.I)
 
 
@@ -243,6 +244,7 @@ def read_statement(
     label = _of_label(cells[0]) if len(cells) > 1 else None
     years: dict[int, float] = {}
     rest: float | None = None
+    spread: float | None = None
     for amount in found.amounts:
         number = printed(quote, amount.number)
         if number and label:
@@ -264,9 +266,12 @@ def read_statement(
                 return None  # two values for the same years
             rest = value
         elif model.first_year <= amount.year < model.first_year + model.years:
-            # The year stands in the text too: the header of a table, or the sentence.
+            # The year stands in the text too: the header of a table, or the sentence. Or the
+            # model wrote out "$45 million a year" for each year: then that is one value.
             if str(amount.year) not in text:
-                return None
+                if label or not _EACH_YEAR.search(quote) or spread not in (None, value):
+                    return None
+                spread = value
             years[amount.year] = value
     values: list[float | None] | None
     if not years:

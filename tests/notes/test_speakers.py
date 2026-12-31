@@ -39,6 +39,9 @@ Speaker 2: The contingency is 12%. We do not see a need for new shares."""
         (PARTS, "Speaker 2 mentioned that there is no need for new shares.", None),
         (PARTS, "Speaker 1 stated that the contingency is 12%.",
          "The note says that the contingency is 12%."),
+        # Live on 2026-12-31: "Net debt" was taken for a speaker, and the subject was lost.
+        (_CALL, "Net debt reported to be $150 million at the end of September.", None),
+        (_CALL, "The capital plan indicates a contingency of 12%.", None),
         ("CFO: The permit is expected in spring.", "The CFO said that the permit is expected in "
          "spring.", None),
     ],

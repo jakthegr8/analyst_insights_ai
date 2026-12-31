@@ -11,6 +11,7 @@ from app.notes import samples
 from app.notes.places import nearest
 from app.ports import Ports
 from app.records import store as records_store
+from app.settings import settings
 from app.turns import runner
 from tests.contract.schemas import check
 from tests.notes.conftest import NotesWeb, writes
@@ -217,3 +218,17 @@ def test_a_verdict_at_the_end_of_a_sentence(
     writes(note_ports, [(written, 0)])
     turn = web.ask_and_wait("Is a date set for the second track?", sources="notes")
     assert sentences(turn) == ([shown] if shown else [])
+
+
+def test_the_gate_of_the_notes(
+    web: NotesWeb, note_ports: Ports, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The ranker gives a note less than a report, so a note needs less to pass."""
+    web.add(CALL)
+    monkeypatch.setattr(settings, "gate_pass", 99.0)
+    monkeypatch.setattr(settings, "gate_drop", 99.0)
+    writes(note_ports, [("The unit cost will be near $2.25 a pound.", 0)])
+    assert len(sentences(web.ask_and_wait("What is the unit cost?", sources="notes"))) == 1
+    monkeypatch.setattr(settings, "gate_notes", 99.0)
+    turn = web.ask_and_wait("What is the unit cost?", sources="notes")
+    assert turn.decline and turn.decline.reason == "no_evidence"

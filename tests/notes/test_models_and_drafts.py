@@ -234,6 +234,26 @@ def test_a_row_with_the_header_of_its_table() -> None:
     assert read_statement(found, text, model) == [5, 40]
 
 
+def test_a_value_for_each_year_that_is_written_out() -> None:
+    """On Azure the model gave "$45 million a year" once for each year, and code dropped it all."""
+    model = samples.model().model_copy(update={"years": 5})
+    text = (
+        "The mine takes $420 million in 2027. After that, $45 million a year, and $15 million "
+        "in 2031."
+    )
+
+    def read(quote: str, *amounts: tuple[str, int]) -> Any:
+        given = [_Amount(number=n, year=y) for n, y in amounts]
+        found = _Found(input="capital_spending", passage_id="p1", quote=quote, amounts=given)
+        return read_statement(found, f"Capital spending\n{quote}", model)
+
+    every = [("420", 2027), ("45", 2028), ("45", 2029), ("45", 2030), ("15", 2031)]
+    assert read(text, *every) == [420, 45, 45, 45, 15]
+    # Two values for years that the note does not name, and no word on each year: a guess.
+    assert read(text, ("420", 2027), ("45", 2028), ("15", 2029)) is None
+    assert read("The mine takes $420 million in 2027 and $45 million.", *every[:2]) is None
+
+
 def test_a_row_of_a_table() -> None:
     model = samples.model().model_copy(update={"years": 2})
     text = "Year | 2027 | 2028\nPayable copper, million pounds | 5 | 40"
@@ -310,8 +330,7 @@ def test_the_runs_of_a_day(web: NotesWeb, monkeypatch: pytest.MonkeyPatch) -> No
 @pytest.fixture
 def open_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """The fake ranker counts shared words, and the question of a section has many others."""
-    monkeypatch.setattr(settings, "gate_pass", 0.3)
-    monkeypatch.setattr(settings, "gate_drop", 0.3)
+    monkeypatch.setattr(settings, "gate_notes", 0.3)
 
 
 # --- The draft ---------------------------------------------------------------------------------

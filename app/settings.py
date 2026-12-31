@@ -128,6 +128,9 @@ class Settings(BaseSettings):
     writer_passages_plan_step: int = 20
     gate_pass: float = 2.0  # the gate passes with one passage at this score or more
     gate_drop: float = 1.5  # a passage under this score is dropped
+    # The ranker gives the short lines of a note less: right ones got 1.5 to 1.9 on Azure, and
+    # questions on other subjects 0.8 to 1.1. The writer and the checks decide on the rest.
+    gate_notes: float = 1.2
     current_view_months: int = 12
     support_pass: float = 0.8
     dropped_sentences_stop: int = 2

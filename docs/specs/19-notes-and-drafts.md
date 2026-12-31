@@ -216,6 +216,9 @@ rest: code then writes "The note says". A view ("The CFO expects") with no such 
 A sentence that fails the support check only for a verdict at its end (", which could affect
 profits", ", posing a risk") is checked once more without it, and shown so when it passes.
 
+The evidence gate of the notes has a mark of its own, `gate_notes`. The ranker gives the short lines
+of a note less than a page of a report.
+
 A turn on notes SHALL run a search and the writer. Every check of a sentence of
 [06-answering.md](06-answering.md) holds, with these rules for a passage of a note:
 

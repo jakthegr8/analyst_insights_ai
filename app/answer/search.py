@@ -193,11 +193,19 @@ async def read(
     return kept, len(hits)
 
 
-def gate(a: Answer, hits: Sequence[SearchHit], found: int, *, drop_under: float) -> list[SearchHit]:
+def gate(
+    a: Answer,
+    hits: Sequence[SearchHit],
+    found: int,
+    *,
+    drop_under: float,
+    pass_at: float | None = None,
+) -> list[SearchHit]:
     """The evidence gate: the hits to use, or none when no hit is good enough."""
+    pass_at = settings.gate_pass if pass_at is None else pass_at
     scores = [hit.ranker_score or 0.0 for hit in hits]
     kept = [hit for hit, score in zip(hits, scores, strict=True) if score >= drop_under]
-    if not any(score >= settings.gate_pass for score in scores):
+    if not any(score >= pass_at for score in scores):
         kept = []
     _record_gate(a, found, kept, max(scores, default=None))
     return kept

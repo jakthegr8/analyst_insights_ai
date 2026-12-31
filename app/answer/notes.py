@@ -30,7 +30,7 @@ async def passages_on(a: Answer, question: str, company_keys: Sequence[str]) -> 
             if not hit.passage["company_keys"]
             or not set(company_keys).isdisjoint(hit.passage["company_keys"])
         ]
-    kept = gate(a, hits, found, drop_under=settings.gate_drop)
+    kept = gate(a, hits, found, drop_under=settings.gate_notes, pass_at=settings.gate_notes)
     return [hit.passage for hit in kept[: settings.writer_passages_report_question]]
 
 

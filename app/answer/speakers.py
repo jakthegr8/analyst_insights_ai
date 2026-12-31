@@ -73,6 +73,8 @@ def named_by_the_note(text: str, passages: Sequence[str]) -> str:
         who = found["who"].strip()
         if _THE_NOTE.match(who) or _is_named(who, text[found.end() :], told):
             return found[0]
+        if not found["that"] and not _PERSON.search(who):
+            return found[0]  # "Net debt reported to be $150 million": no one speaks here
         before = text[: found.start()]
         if found["that"] and before.endswith("that ") and _THE_NOTE.match(before):
             return ""  # "The note mentions that the CFO stated that": the note is enough
