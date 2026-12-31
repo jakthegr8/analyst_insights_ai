@@ -65,6 +65,7 @@
             <aia-sources
               [sources]="turn.sources"
               [active]="talk.activeSource"
+              [labels]="(turn.evidence_from ?? 'reports') !== 'reports'"
               (openReport)="talk.openReport($event)"
               (choose)="chooseSource(turn, $event)"
               (leave)="backToSentence(turn, $event)"
@@ -156,6 +157,7 @@
                       (again)="talk.askAgain(turn)"
                       (edit)="talk.edit(turn)"
                       (askAllReports)="talk.askAll(turn)"
+                      (askReports)="talk.askReports(turn)"
                       (chooseOption)="talk.chooseCompany(turn, $event)"
                       (feedback)="talk.sendFeedback(turn, $event)"
                       (copy)="talk.recordCopy(turn)"
@@ -171,6 +173,11 @@
                       >
                         {{ turn.sources.length ? 'Sources and checks' : 'Checks on this turn' }}
                       </button>
+                      @if (givesFigures(turn)) {
+                        <a class="plain" href="#/notes/models/new" data-testid="to-model">
+                          Use these figures in a NAV model
+                        </a>
+                      }
                     </aia-turn>
                   </div>
                   @if ($last) {
@@ -208,7 +215,14 @@
               </label>
               <p class="greeting" data-testid="greeting">{{ session.greeting }}</p>
               <h1>Ask the research</h1>
-              <p>Answers come only from published reports. Every fact carries its source.</p>
+              <p>
+                Answers come only from
+                {{
+                  { reports: 'published reports', notes: 'your notes', both: 'your notes and published reports' }[
+                    talk.answerFrom
+                  ]
+                }}. Every fact carries its source.
+              </p>
               <button
                 type="button"
                 class="text"
@@ -283,46 +297,71 @@
               [held]="talk.held"
               (ask)="talk.ask($event)"
             >
-              @if (talk.reportId; as id) {
-                <div
-                  class="scope"
-                  role="group"
-                  aria-label="Scope of the next question"
-                  data-testid="scope"
-                >
-                  <span aria-hidden="true">Scope</span>
-                  <button
-                    type="button"
-                    [attr.aria-pressed]="!talk.oneReport"
-                    (click)="talk.oneReport = false"
-                  >
-                    All reports
-                    @if (session.reportCount !== null) {
-                      · {{ session.reportCount | number }}
+              @if (session.notes !== 'off' && !talk.oneReport) {
+                <!-- A question on one report has no such choice. -->
+                <div class="scope" role="group" aria-label="Answer from" data-testid="answer-from">
+                  <span aria-hidden="true">Answer from</span>
+                  <div class="joined">
+                    @for (one of answerFrom; track one.value) {
+                      <button
+                        type="button"
+                        [attr.data-testid]="'from-' + one.value"
+                        [attr.aria-pressed]="talk.answerFrom === one.value"
+                        (click)="talk.answerFrom = one.value"
+                      >
+                        {{ one.text }}
+                      </button>
                     }
-                  </button>
-                  <button
-                    type="button"
-                    [attr.aria-pressed]="talk.oneReport"
-                    [attr.title]="id"
-                    (click)="talk.oneReport = true"
-                  >
-                    This report · {{ reportName(id) }}
-                  </button>
+                  </div>
                 </div>
-              } @else {
-                <!-- One scope and no other to choose: a line, not a control. -->
-                <p class="scope" data-testid="scope">
-                  Scope: all
-                  @if (session.reportCount !== null) {
-                    {{ session.reportCount | number }}
-                  }
-                  reports that you can read
-                </p>
+              }
+              @if (talk.answerFrom === 'reports') {
+                @if (talk.reportId; as id) {
+                  <div
+                    class="scope"
+                    role="group"
+                    aria-label="Scope of the next question"
+                    data-testid="scope"
+                  >
+                    <span aria-hidden="true">Scope</span>
+                    <button
+                      type="button"
+                      [attr.aria-pressed]="!talk.oneReport"
+                      (click)="talk.oneReport = false"
+                    >
+                      All reports
+                      @if (session.reportCount !== null) {
+                        · {{ session.reportCount | number }}
+                      }
+                    </button>
+                    <button
+                      type="button"
+                      [attr.aria-pressed]="talk.oneReport"
+                      [attr.title]="id"
+                      (click)="talk.oneReport = true"
+                    >
+                      This report · {{ reportName(id) }}
+                    </button>
+                  </div>
+                } @else {
+                  <!-- One scope and no other to choose: a line, not a control. -->
+                  <p class="scope" data-testid="scope">
+                    Scope: all
+                    @if (session.reportCount !== null) {
+                      {{ session.reportCount | number }}
+                    }
+                    reports that you can read
+                  </p>
+                }
               }
             </aia-ask-box>
             <p class="note">
-              The assistant reports what was published. It gives no advice beyond the research.
+              @if (talk.answerFrom === 'reports') {
+                The assistant reports what was published. It gives no advice beyond the research.
+              } @else {
+                Published reports and your own notes stay apart: each sentence comes from one or the
+                other.
+              }
             </p>
           </div>
         </div>
@@ -360,6 +399,12 @@
       >
     </li>
   </ul>
+  @if (session.notes !== 'off') {
+    <p data-testid="help-notes">
+      <strong>Answer from.</strong> The switch in the question box chooses the published reports,
+      your own notes, or both. Only you can see your notes.
+    </p>
+  }
   <p>
     <strong>The view.</strong> A sentence gives the firm view, unless a tag says
     “Management view” (what the company said) or “Third-party view” (what another

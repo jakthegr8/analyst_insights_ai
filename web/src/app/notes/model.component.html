@@ -1,0 +1,451 @@
+<section data-screen="model">
+  <a class="back" routerLink="/notes" [queryParams]="{ tab: 'models' }" data-testid="back">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.back" /></svg>
+    NAV models
+  </a>
+
+  @if (problem) {
+    <div role="alert" data-testid="load-failed">
+      <h1 class="title">NAV model</h1>
+      <p>{{ problem }}</p>
+      @if (!gone) {
+        <button type="button" class="button" (click)="load()">Try again</button>
+      }
+    </div>
+  } @else if (!detail) {
+    <p class="aia-wait" role="status">Loading…</p>
+  } @else {
+    @let model = detail.model;
+    <div class="head">
+      <div>
+        <h1 class="title" data-testid="title">{{ model.name }}</h1>
+        <p>
+          {{ model.company.name }} ({{ model.company.ticker }}). One mine, one metal,
+          {{ model.first_year }} to {{ model.first_year + model.years - 1 }}, in
+          {{ money(model) }}. Inputs come from your notes or from you.
+        </p>
+      </div>
+      @if (mayChange) {
+        <div class="row">
+          <button
+            type="button"
+            class="button"
+            data-testid="look"
+            [attr.aria-busy]="looking"
+            (click)="look()"
+          >
+            {{ looking ? 'Looking in your notes…' : 'Look in my notes again' }}
+          </button>
+          <button type="button" class="button" data-testid="delete-model" (click)="ask.open()">
+            Delete
+          </button>
+        </div>
+      }
+    </div>
+    <p role="status" data-testid="model-said">
+      {{ looking ? 'The app looks for the inputs in your notes. You can type meanwhile.' : said }}
+    </p>
+    @if (lookProblem) {
+      <p class="problem" role="alert" data-testid="look-problem">{{ lookProblem }}</p>
+    }
+
+    <div class="beside">
+      <section class="wide" aria-label="Inputs">
+        <div class="table-frame" role="region" aria-label="Inputs of the model" tabindex="0">
+          <table class="inputs" data-testid="inputs">
+            <thead>
+              <tr>
+                <th scope="col">Input</th>
+                <th scope="col">Value</th>
+                <th scope="col">Where it comes from</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (input of model.inputs; track input.name) {
+                @let name = input.name;
+                @let words = text(model, name);
+                @let fields = open.get(name);
+                @let proposal = input.proposals.length === 1 ? input.proposals[0] : null;
+                <tr
+                  [id]="'input-' + name"
+                  [attr.data-testid]="'input-' + name"
+                  [attr.aria-busy]="saving === name"
+                >
+                  <th scope="row">
+                    <span class="name">{{ words.label }}</span>
+                    <span class="small"
+                      >{{ words.unit
+                      }}{{
+                        wayOf(name) === 'either' && input.values.length === 1 && !fields?.each
+                          ? ', every year'
+                          : ''
+                      }}</span
+                    >
+                  </th>
+                  <td>
+                    @if (hasField(input)) {
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        [attr.data-testid]="'value-' + name"
+                        [attr.aria-label]="words.label + ', ' + words.unit"
+                        [attr.aria-invalid]="problems.has(name) ? true : null"
+                        [attr.aria-describedby]="problems.has(name) ? 'problem-' + name : null"
+                        [ngModel]="fieldText(input)"
+                        (ngModelChange)="texts.set(name, $event)"
+                        (change)="commit(input)"
+                      />
+                    } @else if (fields && !fields.each) {
+                      <span [id]="'fields-' + name">
+                        <input
+                          type="text"
+                          inputmode="decimal"
+                          autocomplete="off"
+                          [attr.data-testid]="'value-' + name"
+                          [attr.aria-label]="words.label + ', ' + words.unit"
+                          [attr.aria-invalid]="problems.has(name) ? true : null"
+                          [attr.aria-describedby]="problems.has(name) ? 'problem-' + name : null"
+                          [(ngModel)]="fields.texts[0]"
+                          (keydown.enter)="saveFields(name)"
+                          (keydown.escape)="close(name)"
+                        />
+                      </span>
+                    } @else if (!fields) {
+                      <ng-container
+                        *ngTemplateOutlet="
+                          values;
+                          context: { $implicit: proposal?.values ?? input.values }
+                        "
+                      />
+                    }
+                  </td>
+                  <td [attr.data-testid]="'state-' + name">
+                    @if (fields) {
+                      <div class="row">
+                        <button
+                          type="button"
+                          class="button"
+                          [attr.data-testid]="'save-' + name"
+                          (click)="saveFields(name)"
+                        >
+                          Save
+                        </button>
+                        <button type="button" class="button" (click)="close(name)">Cancel</button>
+                        @if (wayOf(name) === 'either') {
+                          <button
+                            type="button"
+                            class="text-button"
+                            [attr.data-testid]="'way-' + name"
+                            (click)="change(input, !fields.each)"
+                          >
+                            {{ fields.each ? 'One value for every year' : 'A value for each year' }}
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      @if (input.proposals.length > 1) {
+                        <fieldset [disabled]="!mayChange">
+                          <legend class="wrong">
+                            {{ input.proposals.length === 2 ? 'Two notes' : 'Your notes' }} differ.
+                            Choose one.
+                          </legend>
+                          @for (one of input.proposals; track $index) {
+                            <div class="choice">
+                              <input
+                                type="radio"
+                                data-testid="choice"
+                                [id]="'choice-' + name + '-' + $index"
+                                [name]="'choice-' + name"
+                                [value]="$index"
+                                [checked]="chosen.get(name) === $index"
+                                (change)="chosen.set(name, $index)"
+                              />
+                              <span>
+                                <label [for]="'choice-' + name + '-' + $index">
+                                  <ng-container
+                                    *ngTemplateOutlet="values; context: { $implicit: one.values }"
+                                  />
+                                </label>
+                                <ng-container
+                                  *ngTemplateOutlet="quote; context: { $implicit: one.source }"
+                                />
+                              </span>
+                            </div>
+                          }
+                        </fieldset>
+                        @if (mayChange) {
+                          <div class="row">
+                            @if (chosen.has(name)) {
+                              <button
+                                type="button"
+                                class="button"
+                                [attr.data-testid]="'approve-' + name"
+                                (click)="approve(input)"
+                              >
+                                Approve the chosen {{ words.label.toLowerCase() }}
+                              </button>
+                            }
+                            <button type="button" class="text-button" (click)="change(input)">
+                              Type another value
+                            </button>
+                          </div>
+                        }
+                      } @else if (proposal) {
+                        <span class="wrong">Found in your note. Check it.</span>
+                        <ng-container
+                          *ngTemplateOutlet="quote; context: { $implicit: proposal.source }"
+                        />
+                        @if (mayChange) {
+                          <div class="row">
+                            <button
+                              type="button"
+                              class="button"
+                              [attr.data-testid]="'approve-' + name"
+                              [attr.aria-label]="'Approve ' + words.label.toLowerCase()"
+                              (click)="approve(input)"
+                            >
+                              Approve
+                            </button>
+                            <button type="button" class="text-button" (click)="change(input)">
+                              Change
+                            </button>
+                          </div>
+                        }
+                      } @else if (lostSource(input)) {
+                        <span class="wrong"
+                          >The note of this value was deleted. Check the value.</span
+                        >
+                        @if (mayChange) {
+                          <div>
+                            <button
+                              type="button"
+                              class="button"
+                              [attr.data-testid]="'keep-' + name"
+                              (click)="hasField(input) ? commit(input, true) : change(input)"
+                            >
+                              {{ hasField(input) ? 'Use this value' : 'Check the values' }}
+                            </button>
+                          </div>
+                        }
+                      } @else if (input.state === 'approved') {
+                        <span class="ok">
+                          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path [attr.d]="icons.check" />
+                          </svg>
+                          Approved
+                        </span>
+                        @if (mayChange) {
+                          <button
+                            type="button"
+                            class="text-button"
+                            [attr.data-testid]="'change-' + name"
+                            [attr.aria-label]="'Change ' + words.label.toLowerCase()"
+                            (click)="change(input)"
+                          >
+                            Change
+                          </button>
+                        }
+                        <ng-container
+                          *ngTemplateOutlet="quote; context: { $implicit: input.source }"
+                        />
+                      } @else {
+                        @if (input.state === 'typed' && !input.values.includes(null)) {
+                          <span>Typed by you</span>&ngsp;
+                        } @else if (input.state === 'typed') {
+                          <span class="wrong">A value is empty. Type it.</span>&ngsp;
+                        } @else {
+                          <span class="wrong">Not in your notes. Type it.</span>&ngsp;
+                        }
+                        @if (mayChange) {
+                          @if (!hasField(input)) {
+                            <button
+                              type="button"
+                              class="text-button"
+                              [attr.data-testid]="'change-' + name"
+                              [attr.aria-label]="'Type ' + words.label.toLowerCase() + ' by year'"
+                              (click)="change(input)"
+                            >
+                              {{ input.state === 'typed' ? 'Change' : 'Type each year' }}
+                            </button>
+                          } @else if (wayOf(name) === 'either') {
+                            <button
+                              type="button"
+                              class="text-button"
+                              [attr.data-testid]="'way-' + name"
+                              [attr.aria-label]="
+                                'A value for each year for ' + words.label.toLowerCase()
+                              "
+                              (click)="change(input, true)"
+                            >
+                              A value for each year
+                            </button>
+                          }
+                        }
+                      }
+                      @for (one of model.refused; track $index) {
+                        @if (one.name === name) {
+                          <div class="small" data-testid="refused">
+                            Your note gives it in another {{ one.reason }}, so it is not taken over.
+                            <ng-container
+                              *ngTemplateOutlet="quote; context: { $implicit: one.source }"
+                            />
+                          </div>
+                        }
+                      }
+                    }
+                    @if (problems.get(name); as wrong) {
+                      <p
+                        class="problem"
+                        role="alert"
+                        data-testid="input-problem"
+                        [id]="'problem-' + name"
+                      >
+                        {{ wrong }}
+                      </p>
+                    }
+                  </td>
+                </tr>
+                @if (fields?.each) {
+                  <tr>
+                    <td colspan="3">
+                      <div
+                        class="grid"
+                        role="group"
+                        [id]="'fields-' + name"
+                        [attr.aria-label]="words.label + ', ' + words.unit"
+                      >
+                        @for (year of years(model); track year) {
+                          <div>
+                            <label [for]="'year-' + name + '-' + year">{{ year }}</label>
+                            <input
+                              type="text"
+                              inputmode="decimal"
+                              autocomplete="off"
+                              data-testid="year"
+                              [id]="'year-' + name + '-' + year"
+                              [(ngModel)]="fields!.texts[$index]"
+                              (keydown.enter)="saveFields(name)"
+                              (keydown.escape)="close(name)"
+                            />
+                          </div>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="result" aria-label="Result" data-testid="result">
+        @if (detail.result; as result) {
+          <section>
+            <h2 class="part">Net asset value</h2>
+            <div aria-live="polite">
+              <aia-nav-value [model]="model" [result]="result"></aia-nav-value>
+            </div>
+          </section>
+          <section>
+            <h3 class="part">NAV per share if price or rate moves</h3>
+            <aia-nav-sensitivity [model]="model" [result]="result"></aia-nav-sensitivity>
+          </section>
+          <section class="actions">
+            @if (mayChange) {
+              <button
+                type="button"
+                class="button main"
+                data-testid="write-draft"
+                [attr.aria-busy]="drafting"
+                (click)="write()"
+              >
+                Write the draft
+              </button>
+              @if (draftProblem) {
+                <p class="problem" role="alert" data-testid="draft-problem">{{ draftProblem }}</p>
+              }
+            }
+            <button
+              type="button"
+              class="button"
+              data-testid="workbook"
+              [attr.aria-busy]="fetching"
+              (click)="download()"
+            >
+              Download Excel
+            </button>
+            @if (fetchProblem) {
+              <p class="problem" role="alert">{{ fetchProblem }}</p>
+            }
+          </section>
+        } @else {
+          <div aria-live="polite">
+            <h2 class="part" data-testid="waiting">
+              {{ waiting.length }} {{ waiting.length === 1 ? 'input waits' : 'inputs wait' }}
+              {{ mayChange ? 'for you' : '' }}
+            </h2>
+            <p>There is no NAV until you approve or type every input.</p>
+          </div>
+          <ul class="rows">
+            @for (input of waiting; track input.name) {
+              <li>
+                <button type="button" class="text-button" (click)="focus(input.name)">{{
+                  text(model, input.name).label
+                }}</button
+                >: {{ taskOf(input) }}
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2 class="part">Year by year</h2>
+      <aia-nav-years [model]="model" [result]="detail.result"></aia-nav-years>
+      <p class="note">
+        Code calculates every figure. Capital spending lowers tax in the year it is spent, and a loss
+        lowers the tax of later years. No royalty, depreciation or working capital. Cash flows are
+        discounted from the end of each year.
+      </p>
+    </section>
+
+    <aia-ask-delete
+      #ask
+      heading="Delete this NAV model?"
+      yes="Delete model"
+      [action]="delete"
+      (deleted)="toList()"
+    >
+      <p>It cannot be brought back. Your notes and the drafts of this model stay.</p>
+    </aia-ask-delete>
+
+    <ng-template #values let-values>
+      @if (values.length === 1) {
+        <span class="value">{{ shown(values[0]) }}</span>
+      } @else {
+        @for (range of ranges(model, values); track range.years) {
+          <span class="range"
+            ><span>{{ range.years }}</span
+            ><span class="value">{{ shown(range.value) }}</span></span
+          >
+        }
+      }
+    </ng-template>
+  }
+</section>
+
+<ng-template #quote let-source>
+  @if (source?.quote) {
+    <span class="small">
+      <a
+        [routerLink]="['/notes', source.note_id]"
+        [queryParams]="placeParams(source.place)"
+        [state]="{ highlight: source.quote, back: router.url }"
+        >{{ source.title }}, {{ source.event_date | aiaUtc }}, {{ source.place.toLowerCase() }}</a
+      >: “{{ source.quote }}”
+    </span>
+  }
+</ng-template>

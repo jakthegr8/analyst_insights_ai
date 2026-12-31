@@ -37,6 +37,8 @@ export type Transcription = Schemas['Transcription'];
 
 // Turns
 export type TurnRequest = Schemas['TurnRequest'];
+/** What a question reads: the published reports, the notes of the user, or both. */
+export type AnswerFrom = NonNullable<TurnRequest['sources']>;
 export type TurnAccepted = Schemas['TurnAccepted'];
 export type FeedbackRequest = Schemas['FeedbackRequest'];
 export type Turn = Schemas['turn'];
@@ -83,3 +85,27 @@ export type ResultsComparison = Schemas['ResultsComparison'];
 export type ResultsChange = Schemas['ResultsChange'];
 export type ResultsSource = Schemas['ResultsSource'];
 export type ResultsHistory = Schemas['ResultsHistory'];
+
+// Private notes, NAV models and drafts
+export type NoteList = Schemas['NoteList'];
+export type NoteSummary = Schemas['NoteSummary'];
+export type NoteDetail = Schemas['NoteDetail'];
+export type NoteLimits = Schemas['NoteLimits'];
+export type NoteChange = Schemas['NoteChange'];
+export type NoteUse = Schemas['NoteUse'];
+export type NotePart = Schemas['part'];
+export type ModelList = Schemas['ModelList'];
+export type ModelSummary = Schemas['ModelSummary'];
+export type ModelRequest = Schemas['ModelRequest'];
+export type ModelChange = Schemas['ModelChange'];
+export type ModelDetail = Schemas['ModelDetail'];
+export type InputChange = Schemas['InputChange'];
+export type NavModel = Schemas['nav_model'];
+export type NavInput = Schemas['model_input'];
+export type NavResult = Schemas['nav_result'];
+export type InputName = Schemas['input_name'];
+export type NoteQuote = Schemas['note_quote'];
+export type DraftList = Schemas['DraftList'];
+export type DraftSummary = Schemas['DraftSummary'];
+export type DraftDetail = Schemas['DraftDetail'];
+export type DraftSection = Schemas['draft_section'];

@@ -1,0 +1,196 @@
+<section data-screen="draft">
+  <a class="back" routerLink="/notes" [queryParams]="{ tab: 'drafts' }" data-testid="back">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.back" /></svg>
+    Drafts
+  </a>
+
+  @if (problem) {
+    <div role="alert" data-testid="load-failed">
+      <h1 class="title">Draft</h1>
+      <p>{{ problem }}</p>
+      @if (!gone) {
+        <button type="button" class="button" (click)="load()">Try again</button>
+      }
+    </div>
+  } @else if (!detail) {
+    <p class="aia-wait" role="status">Loading…</p>
+  } @else {
+    @let draft = detail.draft;
+    @let model = draft.model;
+    <div class="head">
+      <div>
+        <h1 class="title" data-testid="title">Draft: {{ model.company.name }}, initiation</h1>
+        <p>
+          @if (draft.status === 'ready') {
+            Written on {{ draft.created_at | aiaUtc }} from {{ counted(draft.sources.length, 'note') }}
+            of yours and
+          } @else {
+            Started on {{ draft.created_at | aiaUtc: 'time' }} from
+          }
+          the NAV model <a [routerLink]="['/notes/models', model.model_id]">{{ model.name }}</a
+          >. No published report was used.
+        </p>
+      </div>
+      <div class="row">
+        @if (draft.status === 'ready') {
+          <button
+            type="button"
+            class="button main"
+            data-testid="word"
+            [attr.aria-busy]="fetching"
+            (click)="download()"
+          >
+            Download Word
+          </button>
+        }
+        @if (session.notes === 'own' && draft.status !== 'writing') {
+          <button type="button" class="button" data-testid="delete-draft" (click)="ask.open()">
+            Delete
+          </button>
+        }
+      </div>
+    </div>
+    @if (fetchProblem) {
+      <p class="problem" role="alert">{{ fetchProblem }}</p>
+    }
+
+    @if (draft.status === 'writing') {
+      <p class="told" role="status" data-testid="writing">
+        <span class="aia-wait">The app writes the draft from your notes and the model…</span>
+        You can leave this page. The draft is then in the list.
+      </p>
+    } @else if (draft.status === 'failed') {
+      <p class="told" role="alert" data-testid="not-written">
+        <strong>The draft could not be written.</strong> Open the model and write it again.
+      </p>
+    } @else {
+      @if (detail.model_changed) {
+        <p class="told" data-testid="model-changed">
+          <strong>The model changed after this draft.</strong> This one stays as it is. Write a new
+          draft to use the new values.
+        </p>
+      }
+      <p class="told" data-testid="to-do">
+        @if (noSource.length) {
+          <strong
+            >{{ counted(noSource.length, 'section') }}
+            {{ noSource.length === 1 ? 'has' : 'have' }} no source, and 2 fields are yours to
+            fill.</strong
+          >
+          Add a note on what is missing, then write a new draft. This one stays as it is.
+        } @else {
+          <strong>2 fields are yours to fill:</strong> the rating and the price target.
+        }
+      </p>
+      <div class="beside">
+        <nav class="sections" aria-label="Sections of the draft">
+          <h2 class="part">Sections</h2>
+          <ul class="rows">
+            @for (section of draft.sections; track section.key) {
+              <li>
+                <button type="button" class="text-button" (click)="show(section.key)">
+                  {{ headings[section.key] }}
+                </button>
+                <span class="small">{{ stateOf(section) }}</span>
+              </li>
+            }
+          </ul>
+        </nav>
+        <div class="paper">
+          <article class="sheet" data-testid="sheet" aria-label="The draft">
+            <header>
+              <span class="word">Draft</span>
+              <span>AI-generated text. Not a research report.</span>
+            </header>
+            <h2>{{ model.company.name }} ({{ model.company.ticker }}): initiation of coverage</h2>
+            @for (section of draft.sections; track section.key) {
+              <section [attr.data-testid]="'section-' + section.key">
+                <h3 class="part" tabindex="-1" [id]="'section-' + section.key">
+                  {{ headings[section.key] }}
+                </h3>
+                @switch (section.key) {
+                  @case ('rating_and_target') {
+                    <div class="fill">
+                      <div><strong>Rating</strong><span class="small">To be set by the analyst</span></div>
+                      <div>
+                        <strong>Price target</strong
+                        ><span class="small">To be set by the analyst</span>
+                      </div>
+                    </div>
+                  }
+                  @case ('valuation') {
+                    <aia-nav-value [model]="model" [result]="draft.result"></aia-nav-value>
+                    <h4>NAV per share by price and discount rate</h4>
+                    <aia-nav-sensitivity
+                      [model]="model"
+                      [result]="draft.result"
+                    ></aia-nav-sensitivity>
+                    <h4>Cash flows by year</h4>
+                    <aia-nav-years [model]="model" [result]="draft.result"></aia-nav-years>
+                  }
+                  @case ('missing') {
+                    <ul>
+                      @for (text of missing; track $index) {
+                        <li>{{ text }}</li>
+                      }
+                    </ul>
+                  }
+                  @case ('sources') {
+                    <ol>
+                      @for (source of draft.sources; track source.no) {
+                        <li [value]="source.no">
+                          My note:
+                          <a
+                            [routerLink]="['/notes', source.note_id]"
+                            [state]="{ back: router.url }"
+                            >{{ source.title }}</a
+                          >, {{ source.event_date | aiaUtc }}, {{ placesText(source.places) }}
+                        </li>
+                      } @empty {
+                        <li>No note is cited.</li>
+                      }
+                    </ol>
+                  }
+                  @default {
+                    @if (section.sentences.length) {
+                      <p>
+                        @for (sentence of section.sentences; track $index) {
+                          {{ sentence.text }}
+                          @for (no of sentence.citations; track no) {
+                            @if (linkOf(no); as link) {
+                              <sup
+                                ><a
+                                  [routerLink]="['/notes', link.note]"
+                                  [queryParams]="link.query"
+                                  [state]="{ back: router.url }"
+                                  [attr.aria-label]="'Open source ' + no + ', ' + link.title"
+                                  >[{{ no }}]</a
+                                ></sup
+                              >
+                            }
+                          }
+                        }
+                      </p>
+                    } @else {
+                      <p class="none">No source found in your notes.</p>
+                    }
+                  }
+                }
+              </section>
+            }
+          </article>
+        </div>
+      </div>
+    }
+
+    <aia-ask-delete
+      #ask
+      heading="Delete this draft?"
+      yes="Delete draft"
+      [action]="delete"
+      (deleted)="toList()"
+    >
+      <p>It cannot be brought back. Your notes and the NAV model stay.</p>
+    </aia-ask-delete>
+  }
+</section>

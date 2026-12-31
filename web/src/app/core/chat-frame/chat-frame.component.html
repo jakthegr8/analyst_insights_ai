@@ -74,17 +74,19 @@
 
         <nav class="screens" aria-label="Screens" data-testid="navigation">
           @for (link of links; track link.route) {
-            <a
-              [routerLink]="link.route"
-              routerLinkActive="active"
-              ariaCurrentWhenActive="page"
-              [attr.title]="rail ? link.text : null"
-            >
-              <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
-                <path [attr.d]="link.icon" />
-              </svg>
-              <span [class.visually-hidden]="rail">{{ link.text }}</span>
-            </a>
+            @if (shows(link.route)) {
+              <a
+                [routerLink]="link.route"
+                routerLinkActive="active"
+                ariaCurrentWhenActive="page"
+                [attr.title]="rail ? link.text : null"
+              >
+                <svg class="line" viewBox="0 0 24 24" aria-hidden="true">
+                  <path [attr.d]="link.icon" />
+                </svg>
+                <span [class.visually-hidden]="rail">{{ link.text }}</span>
+              </a>
+            }
           }
           <!-- A page of its own, in a new tab: the conversation stays open. -->
           <a

@@ -32,6 +32,7 @@ export class StubTurnComponent {
   @Output() readonly stop = new EventEmitter<void>();
   @Output() readonly clearSource = new EventEmitter<void>();
   @Output() readonly again = new EventEmitter<void>();
+  @Output() readonly askReports = new EventEmitter<void>();
   @Output() readonly askAllReports = new EventEmitter<void>();
   @Output() readonly chooseOption = new EventEmitter<string>();
   @Output() readonly feedback = new EventEmitter<FeedbackRequest>();
@@ -50,6 +51,7 @@ export class StubTurnComponent {
 export class StubSourcesComponent {
   @Input() sources: Source[] = [];
   @Input() active: number | null = null;
+  @Input() labels = false;
   @Output() readonly openReport = new EventEmitter<Source>();
   @Output() readonly choose = new EventEmitter<Source | null>();
   @Output() readonly leave = new EventEmitter<Source>();

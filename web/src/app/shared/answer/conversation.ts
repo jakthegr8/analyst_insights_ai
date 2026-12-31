@@ -7,6 +7,7 @@ import { catchError, finalize, forkJoin, merge, of, Subscription } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import {
+  AnswerFrom,
   Brief,
   ConversationSummary,
   FeedbackRequest,
@@ -19,10 +20,15 @@ import { ConversationListService } from '../../core/conversation-list.service';
 import { rated, ShownTurn, TurnRunnerService } from '../../core/turn-runner.service';
 import { waitText } from '../../core/wait-text';
 import { AskBoxComponent, AskEvent } from './ask-box.component';
-import { textToMark } from './sources.component';
+import { placeParams, textToMark } from './sources.component';
 
 const COPY_PROBLEM =
   'The answer is on the clipboard, but the copy was not saved to the record. Copy it again.';
+
+/** The field of a request that reads notes. A question on reports is sent as it always was. */
+function readsNotes(from: AnswerFrom | undefined): Pick<TurnRequest, 'sources'> {
+  return from && from !== 'reports' ? { sources: from } : {};
+}
 
 /**
  * The conversation of an ask screen: its turns, its place in the address, the scope of the next
@@ -56,6 +62,8 @@ export class Conversation {
   reportId: string | null = null;
   /** The next question covers only `reportId`. */
   oneReport = false;
+  /** What the next question reads. Each new conversation starts at the reports. */
+  answerFrom: AnswerFrom = 'reports';
 
   busy = false;
   /** The server asked to wait after too many questions: no question goes out. */
@@ -108,7 +116,12 @@ export class Conversation {
       this.open(id);
     });
     // The report screen hands over a question for all reports. A reload does not ask it again.
-    const { question, ...rest } = history.state ?? {};
+    // A note hands over that the next question reads the notes.
+    const { question, answerFrom, ...rest } = history.state ?? {};
+    if (answerFrom) {
+      history.replaceState({ ...rest, ...(question && { question }) }, '');
+      this.answerFrom = answerFrom;
+    }
     if (typeof question === 'string') {
       history.replaceState(rest, '');
       this.send({ question });
@@ -144,10 +157,13 @@ export class Conversation {
     // A starter, a follow-up or a question of the brief: its button leaves the screen, so the
     // focus goes to the box.
     if (chip) this.box?.box.nativeElement.focus();
+    const scope = this.oneReport && this.reportId ? { document_id: this.reportId } : null;
     this.send({
       question: event.text,
       suggestion_id: event.suggestion_id,
-      scope: this.oneReport && this.reportId ? { document_id: this.reportId } : null,
+      scope,
+      // A question on one report reads that report only.
+      ...(!scope && readsNotes(this.answerFrom)),
     });
   }
 
@@ -158,12 +174,24 @@ export class Conversation {
     this.send({ question: turn.question });
   }
 
+  /** The offer of a question that the notes do not answer. */
+  askReports(turn: ShownTurn): void {
+    if (this.busy) return;
+    this.answerFrom = 'reports';
+    this.send({
+      question: turn.question,
+      sources: 'reports',
+      ...(turn.company_key && { company_key: turn.company_key }),
+    });
+  }
+
   /** The question of a failed turn, once more. */
   askAgain(turn: ShownTurn): void {
     this.send({
       question: turn.question,
       scope: turn.scope,
       ...(turn.company_key && { company_key: turn.company_key }),
+      ...readsNotes(turn.evidence_from),
     });
   }
 
@@ -171,6 +199,7 @@ export class Conversation {
   edit(turn: ShownTurn): void {
     if (!this.box) return;
     this.oneReport = !!turn.scope && turn.scope.document_id === this.reportId;
+    this.answerFrom = turn.evidence_from ?? 'reports';
     this.box.text = turn.question ?? '';
     this.box.box.nativeElement.focus();
   }
@@ -212,7 +241,12 @@ export class Conversation {
   }
 
   chooseCompany(turn: ShownTurn, companyKey: string): void {
-    this.send({ question: turn.question, scope: turn.scope, company_key: companyKey });
+    this.send({
+      question: turn.question,
+      scope: turn.scope,
+      company_key: companyKey,
+      ...readsNotes(turn.evidence_from),
+    });
   }
 
   newConversation(): void {
@@ -235,6 +269,7 @@ export class Conversation {
           this.backToPlace();
           this.reportId = turns.at(-1)?.scope?.document_id ?? null;
           this.oneReport = !!this.reportId;
+          this.answerFrom = turns.at(-1)?.evidence_from ?? 'reports';
           this.follow(turns.filter(({ status }) => status === 'running'));
         },
         error: ({ status }: HttpErrorResponse) => {
@@ -264,8 +299,9 @@ export class Conversation {
   openReport(source: Source): void {
     // Back from the report shows this turn and this source again.
     history.replaceState({ ...history.state, place: { turn: this.selectedId, source: source.no } }, '');
-    void this.router.navigate(['/reports', source.document_id], {
-      queryParams: { page: source.page_from },
+    const note = source.kind === 'note';
+    void this.router.navigate(note ? ['/notes', source.note_id] : ['/reports', source.document_id], {
+      queryParams: note ? placeParams(source.place) : { page: source.page_from },
       state: { highlight: textToMark(source), back: this.router.url },
     });
   }
@@ -391,6 +427,7 @@ export class Conversation {
     this.show(null, []);
     this.reportId = null;
     this.oneReport = false;
+    this.answerFrom = 'reports';
   }
 
   /** Sets the open conversation, here and in the address. */

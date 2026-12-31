@@ -1,0 +1,311 @@
+<section data-screen="note">
+  <a class="back" [href]="'#' + back.link" data-testid="note-back">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.back" /></svg>
+    {{ back.text }}
+  </a>
+
+  @if (problem) {
+    <div role="alert" data-testid="load-failed">
+      <h1 class="title">{{ gone ? 'No such note' : 'My notes' }}</h1>
+      <p>{{ problem }}</p>
+      @if (!gone) {
+        <button type="button" class="button" (click)="load()">Try again</button>
+      }
+    </div>
+  } @else if (!note) {
+    <p class="aia-wait" role="status">Loading…</p>
+  } @else {
+    <div class="head">
+      <div>
+        <h1 class="title" data-testid="title">{{ note.title }}</h1>
+        <p class="meta" data-testid="meta">
+          <span>{{ note.event_date | aiaUtc }}</span>
+          @if (note.company) {
+            <span>{{ companyText(note.company) }}</span>
+          }
+          @if (note.people) {
+            <span>{{ note.people }}</span>
+          }
+          <span>{{ sourceText(note) }}</span>
+        </p>
+      </div>
+      @if (!editing) {
+        <div class="row">
+          @if (note.status === 'ready' && !note.restricted) {
+            <a
+              class="button"
+              routerLink="/chat"
+              [state]="{ answerFrom: 'notes' }"
+              data-testid="ask-on-notes"
+              >Ask on my notes</a
+            >
+          }
+          @if (session.notes === 'own') {
+            <button type="button" class="button" data-testid="edit-note" (click)="edit()">
+              {{
+                { typed: 'Edit', pdf: 'Edit details', recording: 'Correct the text' }[note.source]
+              }}
+            </button>
+            <button type="button" class="button" data-testid="delete-note" (click)="ask.open()">
+              Delete
+            </button>
+          }
+        </div>
+      }
+    </div>
+    <p role="status" data-testid="note-said">{{ said }}</p>
+
+    @if (note.restricted) {
+      <p class="told" data-testid="restricted">
+        <strong>{{ note.company?.name ?? 'This company' }} is on the restricted list.</strong>
+        You can read, change and delete this note. Questions, models and drafts on this company are
+        closed until it leaves the list.
+      </p>
+    }
+    @if (note.status === 'reading') {
+      <p class="told" role="status" data-testid="reading">
+        <span class="aia-wait">Reading the {{ note.source === 'typed' ? 'note' : 'file' }}…</span>
+        It is not in your answers yet.
+      </p>
+    } @else if (note.status === 'failed') {
+      <p class="told" role="alert" data-testid="not-read">
+        <strong>{{ failedText(note).state }}.</strong> {{ failedText(note).help }} This note is not
+        in your answers.
+        @if (session.notes === 'own' && note.source !== 'typed') {
+          <a routerLink="/notes/new">Write it instead</a>
+        }
+      </p>
+    }
+
+    @if (editing) {
+      <form class="form" data-testid="edit-form" (ngSubmit)="save()">
+        <aia-note-fields [note]="note"></aia-note-fields>
+        @if (note.source === 'typed') {
+          <div class="field edit-part">
+            <label for="edit-text">Your note</label>
+            <textarea
+              id="edit-text"
+              name="text"
+              rows="12"
+              data-testid="edit-text"
+              [(ngModel)]="text"
+            ></textarea>
+            <p class="note">{{ text.length | number }} characters</p>
+          </div>
+        }
+        @for (part of note.parts; track $index) {
+          <div class="field edit-part">
+            <label [for]="'edit-part-' + $index"
+              >{{ clock(part.start) }}, {{ speakerName(part.speaker) }}</label
+            >
+            <textarea
+              rows="2"
+              data-testid="edit-part"
+              [id]="'edit-part-' + $index"
+              [name]="'part-' + $index"
+              [(ngModel)]="partTexts[$index]"
+            ></textarea>
+          </div>
+        }
+        @if (saveProblem) {
+          <p class="problem" role="alert" data-testid="save-problem">{{ saveProblem }}</p>
+          @if (stale) {
+            <p>
+              <button type="button" class="button" data-testid="take-newer" (click)="takeNewer()">
+                Leave my change and show the newer note
+              </button>
+            </p>
+          }
+        }
+        <div class="row">
+          <button
+            type="submit"
+            class="button main"
+            data-testid="save-change"
+            [attr.aria-busy]="saving"
+          >
+            Save
+          </button>
+          <button type="button" class="button" (click)="cancel()">Cancel</button>
+        </div>
+      </form>
+    } @else {
+      <div class="beside">
+        <div class="wide">
+          @switch (note.source) {
+            @case ('typed') {
+              <ol class="lines" data-testid="paragraphs">
+                @for (line of lines; track $index) {
+                  <li
+                    [class.marked]="$index + 1 === paragraph"
+                    [attr.tabindex]="$index + 1 === paragraph ? -1 : null"
+                  >
+                    <span class="no" aria-hidden="true">{{ $index + 1 }}</span>
+                    <span class="words">{{ line }}</span>
+                  </li>
+                }
+              </ol>
+            }
+            @case ('pdf') {
+              <aia-report-viewer
+                name="Your file"
+                [read]="readFile"
+                [document_id]="note.note_id"
+                [page]="page"
+                [highlight]="highlight"
+                (pageChange)="page = $event"
+              ></aia-report-viewer>
+            }
+            @case ('recording') {
+              <p class="told">
+                <strong>The app wrote this text from the sound.</strong> Play a line before you use a
+                figure from it.
+              </p>
+              <aia-sound
+                [noteId]="note.note_id"
+                [seconds]="note.seconds"
+                [start]="second ?? 0"
+              ></aia-sound>
+              @if (note.parts?.length) {
+                <h2 class="part">What was said</h2>
+                <ol class="lines" data-testid="parts">
+                  @for (part of note.parts; track $index) {
+                    <li
+                      data-testid="part"
+                      [class.now]="$index === this.part"
+                      [class.marked]="second !== null && $index === this.part"
+                      [attr.aria-current]="$index === this.part ? 'true' : null"
+                      [attr.tabindex]="$index === this.part ? -1 : null"
+                    >
+                      <span class="at">
+                        <button
+                          type="button"
+                          class="text-button"
+                          data-testid="play-part"
+                          [attr.aria-label]="'Play from ' + clock(part.start)"
+                          (click)="sound?.play(part.start)"
+                        >
+                          {{ clock(part.start) }}
+                        </button>
+                      </span>
+                      <span class="words"
+                        ><strong>{{ speakerName(part.speaker) }}</strong
+                        ><br />{{ part.text }}</span
+                      >
+                    </li>
+                  }
+                </ol>
+              }
+            }
+          }
+        </div>
+        <div class="narrow">
+          @if (note.source === 'recording' && names.length) {
+            <section class="names" data-testid="speakers">
+              <h2 class="part">Who spoke</h2>
+              @if (session.notes === 'own') {
+                <p>Name the speakers. An answer uses these names, and never guesses one.</p>
+                <form (ngSubmit)="saveNames()">
+                  @for (name of names; track $index) {
+                    <div class="field">
+                      <label [for]="'speaker-' + $index">Speaker {{ $index + 1 }}</label>
+                      <input
+                        type="text"
+                        maxlength="80"
+                        data-testid="speaker"
+                        [id]="'speaker-' + $index"
+                        [name]="'speaker-' + $index"
+                        [(ngModel)]="names[$index]"
+                      />
+                    </div>
+                  }
+                  <button
+                    type="submit"
+                    class="button"
+                    data-testid="save-names"
+                    [attr.aria-busy]="saving"
+                  >
+                    Save the names
+                  </button>
+                </form>
+                @if (namesProblem) {
+                  <p class="problem" role="alert">{{ namesProblem }}</p>
+                  @if (stale) {
+                    <button type="button" class="button" (click)="takeNewer()">
+                      Show the newer note
+                    </button>
+                  }
+                }
+              } @else {
+                <ul class="rows">
+                  @for (no of speakerNumbers; track no) {
+                    <li>{{ speakerName(no) }}</li>
+                  }
+                </ul>
+              }
+            </section>
+          }
+          @if (note.used_by.length) {
+            <section>
+              <h2 class="part">Used in</h2>
+              <ul class="rows" data-testid="used-by">
+                @for (use of note.used_by; track use.id) {
+                  <li>
+                    <a [routerLink]="[use.kind === 'model' ? '/notes/models' : '/notes/drafts', use.id]">{{
+                      use.name
+                    }}</a>
+                    <span class="small"
+                      >{{ use.kind === 'model' ? 'NAV model' : 'Draft' }},
+                      {{ use.created_at | aiaUtc }}</span
+                    >
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @if (note.left_out) {
+            <section data-testid="left-out">
+              <h2 class="part">Left out of your answers</h2>
+              <p>
+                {{ note.left_out }}
+                {{
+                  note.left_out === 1
+                    ? 'passage gives an instruction to the assistant. It is'
+                    : 'passages give an instruction to the assistant. They are'
+                }}
+                not used in answers, models or drafts.
+              </p>
+            </section>
+          }
+        </div>
+      </div>
+    }
+
+    <aia-ask-delete
+      #ask
+      heading="Delete this note?"
+      yes="Delete note"
+      [action]="delete"
+      (deleted)="toList()"
+    >
+      <p>
+        It leaves your answers now. You can bring it back for 30 days. After that it is erased for
+        good{{ note.used_by.length ? ', and this happens:' : '.' }}
+      </p>
+      @if (note.used_by.length) {
+        <ul data-testid="delete-uses">
+          @for (use of note.used_by; track use.id) {
+            <li>
+              @if (use.kind === 'model') {
+                In the NAV model <strong>{{ use.name }}</strong>, a value from this note loses its
+                approval now. It is emptied after the 30 days, unless you type it.
+              } @else {
+                The draft <strong>{{ use.name }}</strong> is erased with the note.
+              }
+            </li>
+          }
+        </ul>
+      }
+    </aia-ask-delete>
+  }
+</section>

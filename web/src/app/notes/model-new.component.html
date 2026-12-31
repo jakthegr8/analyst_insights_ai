@@ -1,0 +1,99 @@
+<section data-screen="model-new">
+  <a class="back" routerLink="/notes" [queryParams]="{ tab: 'models' }" data-testid="back">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.back" /></svg>
+    NAV models
+  </a>
+  <h1 class="title">New NAV model</h1>
+  @if (session.notes !== 'own') {
+    <p class="told form" data-testid="samples-only">
+      <strong>This account is shared, so it cannot save.</strong> To keep your own models, ask your
+      administrator for a personal account.
+    </p>
+  } @else {
+    <p class="form">
+      One mine, one metal, year by year. The app looks for the inputs in your notes on the company.
+      You approve each one, or type it.
+    </p>
+    <form class="form" (ngSubmit)="save()">
+      <div class="fields">
+        <div class="field wide">
+          <label for="model-name">Name</label>
+          <input
+            id="model-name"
+            name="name"
+            type="text"
+            maxlength="200"
+            data-testid="model-name"
+            [(ngModel)]="name"
+          />
+        </div>
+        <aia-company-field label="Company"></aia-company-field>
+      </div>
+      <div class="fields">
+        <div class="field">
+          <label for="model-metal">Metal</label>
+          <input
+            id="model-metal"
+            name="metal"
+            type="text"
+            maxlength="40"
+            data-testid="model-metal"
+            [(ngModel)]="metal"
+          />
+        </div>
+        <div class="field">
+          <label for="model-unit">Unit of the metal</label>
+          <select id="model-unit" name="unit" data-testid="model-unit" [(ngModel)]="unit">
+            @for (one of units; track one.value) {
+              <option [ngValue]="one.value">{{ one.text }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="model-currency">Currency</label>
+          <select id="model-currency" name="currency" data-testid="model-currency" [(ngModel)]="currency">
+            @for (one of currencies; track one[0]) {
+              <option [ngValue]="one[0]">{{ one[0] }} ({{ one[1] }})</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="fields">
+        <div class="field">
+          <label for="model-first">First year</label>
+          <input
+            id="model-first"
+            name="first"
+            type="number"
+            min="2000"
+            max="2100"
+            data-testid="model-first"
+            [(ngModel)]="firstYear"
+          />
+        </div>
+        <div class="field">
+          <label for="model-years">Number of years</label>
+          <input
+            id="model-years"
+            name="years"
+            type="number"
+            min="1"
+            max="40"
+            data-testid="model-years"
+            [(ngModel)]="years"
+          />
+        </div>
+      </div>
+      <p class="note">The company, the currency, the unit and the years cannot be changed later.</p>
+      @if (problem) {
+        <p class="problem" role="alert" data-testid="save-problem">{{ problem }}</p>
+      }
+      <div class="row">
+        <button type="submit" class="button main" data-testid="save-model" [attr.aria-busy]="busy">
+          Create the model
+        </button>
+        <a class="button" routerLink="/notes" [queryParams]="{ tab: 'models' }">Cancel</a>
+      </div>
+    </form>
+  }
+</section>

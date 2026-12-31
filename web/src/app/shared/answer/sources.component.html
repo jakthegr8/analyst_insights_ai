@@ -5,6 +5,11 @@
     <ol class="reports">
       @for (report of reports; track report.key) {
         <li class="report" data-testid="source-report">
+          @if (report.note) {
+            <span class="tag strong" data-testid="source-label">My note</span>
+          } @else if (labels && report.sources[0].kind === 'passage') {
+            <span class="tag" data-testid="source-label">Published report</span>
+          }
           <p class="title">{{ report.title }}</p>
           @if (report.meta) {
             <p class="meta">{{ report.meta }}</p>
@@ -53,7 +58,18 @@
                       <ng-container *ngTemplateOutlet="values; context: { $implicit: current }" />
                     </p>
                   }
-                  @if (source.can_open !== false && source.document_id) {
+                  @if (source.kind === 'note') {
+                    @if (source.note_id && source.note_state !== 'deleted') {
+                      <a
+                        class="open"
+                        data-testid="open-note"
+                        [href]="noteLink(source)"
+                        [attr.aria-label]="noteLinkText(source) + ', source ' + source.no"
+                        (click)="open($event, source)"
+                        >{{ noteLinkText(source) }}</a
+                      >
+                    }
+                  } @else if (source.can_open !== false && source.document_id) {
                     <!-- A link: it opens in a new tab too. A plain click keeps the marked passage. -->
                     <a
                       class="open"
@@ -72,6 +88,11 @@
             <p class="values" data-testid="stated">
               Stated in the report:
               <ng-container *ngTemplateOutlet="values; context: { $implicit: stated }" />
+            </p>
+          }
+          @if (report.state) {
+            <p class="values closed" data-testid="note-state">
+              {{ report.state === 'deleted' ? 'This note was deleted.' : 'The note was changed since.' }}
             </p>
           }
           @if (report.closed) {

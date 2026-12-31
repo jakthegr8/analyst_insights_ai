@@ -1,0 +1,328 @@
+<section data-screen="notes">
+  <div class="head">
+    <div>
+      <h1 class="title">My notes</h1>
+      <p>
+        @if (session.notes !== 'own') {
+          Sample notes with invented text. You can open them and ask questions on them.
+        } @else if (first) {
+          Only you can see what you keep here.
+        } @else {
+          Only you can see these. Ask questions on them, build a NAV model, then a report draft.
+        }
+      </p>
+    </div>
+    @if (session.notes === 'own' && list && !first) {
+      <a class="button main" routerLink="/notes/new" data-testid="new-note">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.plus" /></svg>
+        New note
+      </a>
+    }
+  </div>
+
+  @if (session.notes !== 'own') {
+    <p class="told" data-testid="samples-only">
+      <strong>This account is shared, so it cannot save.</strong> To keep your own notes, ask your
+      administrator for a personal account.
+    </p>
+  }
+
+  @if (failed) {
+    <div role="alert" data-testid="load-failed">
+      <p>This could not be loaded.</p>
+      <button type="button" class="button" (click)="load()">Try again</button>
+    </div>
+  } @else if (!list) {
+    <p class="aia-wait" role="status">Loading…</p>
+  } @else if (first) {
+    <p class="told form"><ng-container *ngTemplateOutlet="demo" /></p>
+    <div data-testid="first-visit">
+      <h2 class="part">You have no notes yet</h2>
+      <ol class="steps">
+        <li>
+          Keep a note of a meeting or a call, or add a PDF of up to {{ list.limits.pdf_pages }} pages.
+        </li>
+        <li>Ask a question on your notes. Each sentence of the answer opens the place it comes from.</li>
+        <li>For a mine, build a NAV model from your notes, then a report draft in Word.</li>
+      </ol>
+      <div class="row">
+        <a class="button main" routerLink="/notes/new" data-testid="new-note">Write a note</a>
+        <a class="button" routerLink="/notes/new" [queryParams]="{ add: 'pdf' }" data-testid="new-pdf">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.file" /></svg>
+          Add a PDF
+        </a>
+      </div>
+    </div>
+  } @else {
+    <div class="tabs" role="group" aria-label="What to show">
+      @for (one of tabs; track one.tab) {
+        <button
+          type="button"
+          [attr.data-testid]="'tab-' + one.tab"
+          [attr.aria-pressed]="one.tab === tab"
+          (click)="open(one.tab)"
+        >
+          {{ one.text }} ({{ one.count }})
+        </button>
+      }
+    </div>
+
+    @switch (tab) {
+      @case ('notes') {
+        <div class="fields">
+          <div class="field words">
+            <label for="notes-words">Words in the note</label>
+            <input
+              id="notes-words"
+              type="search"
+              maxlength="200"
+              data-testid="notes-words"
+              [(ngModel)]="words"
+              (ngModelChange)="typed.next()"
+            />
+          </div>
+          <div class="field company">
+            <label for="notes-company-filter">Company</label>
+            <select
+              id="notes-company-filter"
+              data-testid="notes-company-filter"
+              [(ngModel)]="company"
+              (ngModelChange)="choose()"
+            >
+              <option [ngValue]="null">All companies</option>
+              @for (one of companies; track one[0]) {
+                <option [ngValue]="one[0]">{{ one[1] }}</option>
+              }
+            </select>
+          </div>
+          <div class="field kind">
+            <label for="notes-kind-filter">Kind</label>
+            <select
+              id="notes-kind-filter"
+              data-testid="notes-kind-filter"
+              [(ngModel)]="kind"
+              (ngModelChange)="choose()"
+            >
+              <option [ngValue]="null">All kinds</option>
+              @for (one of kinds; track one.value) {
+                <option [ngValue]="one.value">{{ one.text }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        @if (rows.length) {
+          <div class="table-frame" role="region" aria-label="Notes" tabindex="0">
+            <table data-testid="notes">
+              <thead>
+                <tr>
+                  <th scope="col">Note</th>
+                  <th scope="col">Company</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">People</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (note of rows; track note.note_id) {
+                  <tr data-testid="note-row">
+                    <th scope="row">
+                      <a [routerLink]="['/notes', note.note_id]">{{ note.title }}</a>
+                      <span class="small">{{ sourceText(note) }}</span>
+                    </th>
+                    <td>{{ companyText(note.company) || 'No company' }}</td>
+                    <td class="date">{{ note.event_date | aiaUtc }}</td>
+                    <td>{{ note.people || 'Not given' }}</td>
+                    <td data-testid="note-status">
+                      @if (note.restricted) {
+                        <span class="tag">Restricted</span>
+                        <span class="small">Only the note opens</span>
+                      } @else if (note.status === 'reading') {
+                        Reading the {{ note.source === 'typed' ? 'note' : 'file' }}
+                        <span class="small">Not in your answers yet</span>
+                      } @else if (note.status === 'failed') {
+                        <span class="wrong">{{ failedText(note).state }}</span>
+                        <span class="small">
+                          {{ failedText(note).help }}
+                          @if (session.notes === 'own') {
+                            <a routerLink="/notes/new">Write it instead</a>
+                          }
+                        </span>
+                      } @else {
+                        <span class="good">Ready</span>
+                        @if (note.left_out) {
+                          <span class="small">
+                            {{ note.left_out }} {{ note.left_out === 1 ? 'passage' : 'passages' }} left
+                            out
+                          </span>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else if (list.total) {
+          <div class="row" role="status" data-testid="no-match">
+            <span>No note fits these filters.</span>
+            <button type="button" class="button" (click)="clear()">Clear the filters</button>
+          </div>
+        } @else {
+          <p role="status" data-testid="no-notes">You have no notes.</p>
+        }
+        <p class="note" role="status" [class.aia-wait]="busy" data-testid="notes-count">
+          {{ rows.length }} of {{ list.total }} {{ list.total === 1 ? 'note' : 'notes' }} shown.
+          @if (session.notes === 'own') {
+            {{ today }}
+          }
+        </p>
+      }
+      @case ('models') {
+        @if (session.notes === 'own') {
+          <p>
+            <a class="button" routerLink="/notes/models/new" data-testid="new-model">New NAV model</a>
+          </p>
+        }
+        @if (models.length) {
+          <div class="table-frame" role="region" aria-label="NAV models" tabindex="0">
+            <table data-testid="models">
+              <thead>
+                <tr>
+                  <th scope="col">Model</th>
+                  <th scope="col">Company</th>
+                  <th scope="col">Changed</th>
+                  <th scope="col">NAV per share</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (model of models; track model.model_id) {
+                  <tr data-testid="model-row">
+                    <th scope="row">
+                      <a [routerLink]="['/notes/models', model.model_id]">{{ model.name }}</a>
+                    </th>
+                    <td>{{ companyText(model.company) }}</td>
+                    <td class="date">{{ model.changed_at | aiaUtc }}</td>
+                    <td>
+                      @if (model.restricted) {
+                        <span class="tag">Restricted</span>
+                        <span class="small">Closed until the company leaves the list</span>
+                      } @else if (model.waiting) {
+                        {{ model.waiting }}
+                        {{ model.waiting === 1 ? 'input waits' : 'inputs wait' }} for you
+                      } @else {
+                        <span class="value">{{ navText(model) }}</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p role="status" data-testid="no-models">No NAV model yet.</p>
+        }
+      }
+      @case ('drafts') {
+        @if (drafts.length) {
+          <div class="table-frame" role="region" aria-label="Drafts" tabindex="0">
+            <table data-testid="drafts">
+              <thead>
+                <tr>
+                  <th scope="col">Draft</th>
+                  <th scope="col">Model</th>
+                  <th scope="col">Written</th>
+                  <th scope="col">State</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (draft of drafts; track draft.draft_id) {
+                  <tr data-testid="draft-row">
+                    <th scope="row">
+                      <a [routerLink]="['/notes/drafts', draft.draft_id]"
+                        >{{ draft.company.name }}, initiation</a
+                      >
+                    </th>
+                    <td>{{ draft.model_name }}</td>
+                    <td class="date">{{ draft.created_at | aiaUtc: 'time' }}</td>
+                    <td>
+                      @if (draft.restricted) {
+                        <span class="tag">Restricted</span>
+                        <span class="small">Closed until the company leaves the list</span>
+                      } @else if (draft.status === 'writing') {
+                        Being written
+                      } @else if (draft.status === 'failed') {
+                        <span class="wrong">Not written</span>
+                      } @else {
+                        <span class="good">Ready</span>
+                        @if (draft.model_changed) {
+                          <span class="small">The model changed after this draft</span>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p role="status" data-testid="no-drafts">
+            No draft yet. A NAV model with every input approved can write one.
+          </p>
+        }
+      }
+      @case ('deleted') {
+        <p role="status" data-testid="restored">{{ said }}</p>
+        @if (list.deleted.length) {
+          <div class="table-frame" role="region" aria-label="Deleted notes" tabindex="0">
+            <table data-testid="deleted">
+              <thead>
+                <tr>
+                  <th scope="col">Note</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Erased for good</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (note of list.deleted; track note.note_id) {
+                  <tr data-testid="deleted-row">
+                    <th scope="row">
+                      <strong>{{ note.title }}</strong>
+                      <span class="small"
+                        >{{ sourceText(note) }}. Hidden from answers and new drafts.</span
+                      >
+                    </th>
+                    <td class="date">{{ note.event_date | aiaUtc }}</td>
+                    <td class="date">{{ note.erased_on | aiaUtc }}</td>
+                    <td>
+                      <button
+                        type="button"
+                        class="button"
+                        data-testid="restore"
+                        [attr.aria-label]="'Bring back ' + note.title"
+                        [attr.aria-busy]="restoring === note.note_id"
+                        (click)="restore(note)"
+                      >
+                        Bring back
+                      </button>
+                      @if (problem?.id === note.note_id) {
+                        <p class="problem" role="alert">{{ problem?.text }}</p>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p data-testid="none-deleted">No deleted note. One stays here for 30 days.</p>
+        }
+      }
+    }
+  }
+</section>
+
+<ng-template #demo>
+  <strong>Demonstration: invented text only.</strong> Do not enter a real meeting, a client or inside
+  information.
+</ng-template>

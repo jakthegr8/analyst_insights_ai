@@ -65,6 +65,7 @@ export class TurnRunnerService {
           suggestions: [],
           record_saved_at: null,
           company_key: request.company_key ?? null,
+          ...(request.sources && { evidence_from: request.sources }),
         };
         return this.follow(started);
       }),

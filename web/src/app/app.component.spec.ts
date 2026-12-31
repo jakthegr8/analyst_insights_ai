@@ -39,6 +39,7 @@ describe('AppComponent', () => {
       'reports',
       'coverage',
       'results',
+      'notes',
       'chat',
     ]);
   });

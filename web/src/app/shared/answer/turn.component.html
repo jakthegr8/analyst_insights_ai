@@ -12,16 +12,22 @@
     @if (turn.source_line) {
       <p class="source-line" data-testid="source-line">{{ turn.source_line }}</p>
     }
+    @if (readFrom && sentences.length) {
+      <p class="source-line" data-testid="answered-from">Answered from: {{ readFrom }}. {{ turn.label }}</p>
+    }
     @if (firmView) {
       <!-- Whose words these are: a report says "we", and the assistant does not. -->
       <p class="source-line" data-testid="view-line">
-        Each sentence gives the firm view, as the cited report states it. A tag marks another view.
+        Each sentence{{ readFrom ? ' from a report' : '' }} gives the firm view, as the cited report states it. A tag marks another view.
       </p>
     }
     @for (block of turn.blocks; track block.seq) {
       @if (block.kind === 'notice') {
         <p class="notice aia-rise" data-testid="notice">{{ block.text }}</p>
       } @else {
+        @if (headings.get(block.seq); as heading) {
+          <h3 class="from" data-testid="from">{{ heading }}</h3>
+        }
         <div
           class="block aia-rise"
           [class.quoted]="block.kind === 'passage'"
@@ -66,12 +72,12 @@
                 {{ no }}
               </button></span>
           }
-          @if (block.view && block.view !== 'firm') {
+          @if (viewTag(block); as view) {
             <!-- The firm view is the rule, and one line of the answer says so. A tag marks the
                  other views. It is text: the number before it leads to the source. It takes the
                  focus for its hint. -->
             <span class="tag" tabindex="0" data-testid="view" [attr.aria-describedby]="hintId(block)">{{
-              views[block.view]
+              views[view]
             }}</span>
             <!-- What the tag means. It shows while the pointer is on the tag, and by itself for
                  a few seconds under the first tag of an answer, on a line of its own. -->
@@ -81,7 +87,7 @@
               data-testid="view-hint"
               [id]="hintId(block)"
               [class.intro]="block.seq === introSeq"
-              >{{ viewHints[block.view] }}</span
+              >{{ viewHints[view] }}</span
             >
           }
           @for (label of block.labels; track label) {
@@ -145,6 +151,11 @@
             (click)="askAllReports.emit()"
           >
             Ask all reports
+          </button>
+        }
+        @if (decline.offer?.kind === 'ask_reports') {
+          <button type="button" class="plain" data-testid="ask-reports" (click)="askReports.emit()">
+            Ask the reports
           </button>
         }
         @if (decline.offer?.kind === 'clarify') {

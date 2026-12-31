@@ -26,7 +26,13 @@ export default defineConfig({
     // A fresh copy of the fixture store for each run, apart from the store of `./run_fakes.sh`.
     command: './run_fakes.sh',
     cwd: '..',
-    env: { AIA_STORE_ROOT: 'data/e2e-store', FRESH: '1', PORT: String(port) },
+    // The tests share a few accounts, so together they ask more than one user may in a minute.
+    env: {
+      AIA_STORE_ROOT: 'data/e2e-store',
+      AIA_TURNS_PER_MINUTE: '60',
+      FRESH: '1',
+      PORT: String(port),
+    },
     url: `${origin}/healthz`,
     reuseExistingServer: false,
     stdout: 'ignore',

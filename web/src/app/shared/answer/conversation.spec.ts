@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
 
-import { StreamEvent } from '../../core/api.types';
+import { StreamEvent, Turn } from '../../core/api.types';
 import { ConversationListService } from '../../core/conversation-list.service';
 import { SessionService } from '../../core/session.service';
 import { TurnRunnerService } from '../../core/turn-runner.service';
@@ -129,6 +129,53 @@ describe('Conversation', () => {
     expect(talk.busy).toBeFalse();
     expect(talk.turns.map((shown) => shown.status)).toEqual(['answered']);
     expect(talk.selected?.turn_id).toBe(TURN_ID);
+  });
+
+  /** The end of the running turn. */
+  function end(ended: Turn): void {
+    eventsOf(ended).forEach((event) => stream.next(event));
+    stream.complete();
+    http.expectOne('/api/conversations').flush({ items: [conversation] });
+  }
+
+  it('asks the notes only when the switch says so, and starts at the reports again', () => {
+    show();
+    load();
+    expect(talk.answerFrom).toBe('reports');
+    talk.answerFrom = 'notes';
+    talk.ask({ text: QUESTION });
+    expect(accept()).toEqual(jasmine.objectContaining({ sources: 'notes' }));
+    end(turn({ evidence_from: 'notes' }));
+    expect(talk.answerFrom).withContext('the same conversation').toBe('notes');
+    talk.askReports(talk.turns[0]);
+    expect(accept(SECOND_ID)).toEqual(
+      jasmine.objectContaining({ question: QUESTION, sources: 'reports' }),
+    );
+    expect(talk.answerFrom).toBe('reports');
+    end(turn({ turn_id: SECOND_ID }));
+    talk.answerFrom = 'both';
+    talk['clear']();
+    expect(talk.answerFrom).toBe('reports');
+  });
+
+  it('asks a failed question of the same sources again, and a note can set the switch', () => {
+    history.replaceState({ answerFrom: 'notes' }, '');
+    show();
+    load();
+    expect(talk.answerFrom).toBe('notes');
+    expect(history.state.answerFrom).toBeUndefined();
+    talk.answerFrom = 'reports';
+    talk.askAgain({ ...turn({ evidence_from: 'both' }), status: 'failed' } as never);
+    expect(accept()).toEqual(jasmine.objectContaining({ sources: 'both' }));
+    end(turn({ evidence_from: 'both' }));
+  });
+
+  it('leads from a source to the place in the note', () => {
+    show();
+    load();
+    talk.openReport(source({ kind: 'note', note_id: 'n1', document_id: null, place: 'Page 14' }));
+    expect(went.calls.mostRecent().args[0]).toEqual(['/notes', 'n1']);
+    expect(went.calls.mostRecent().args[1].queryParams).toEqual({ page: 14 });
   });
 
   it('counts the running turns of every screen, and says when one ended', () => {

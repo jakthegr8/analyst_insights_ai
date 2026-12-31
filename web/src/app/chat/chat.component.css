@@ -259,6 +259,13 @@ aia-suggestions {
   font-weight: 500;
 }
 
+a.plain {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
 .plain:hover {
   background: var(--aia-band);
 }
@@ -439,6 +446,28 @@ p.scope {
 
 .scope button:hover {
   border-color: var(--aia-brand);
+}
+
+/* Three choices of one switch: one frame. */
+.joined {
+  display: flex;
+}
+
+.scope .joined button {
+  border-color: var(--aia-brand);
+  border-radius: 0;
+}
+
+.scope .joined button + button {
+  margin-left: -1px;
+}
+
+.scope .joined button:first-child {
+  border-radius: var(--aia-radius-button) 0 0 var(--aia-radius-button);
+}
+
+.scope .joined button:last-child {
+  border-radius: 0 var(--aia-radius-button) var(--aia-radius-button) 0;
 }
 
 /* A pressed control has the fill, here as in the head of a turn. */

@@ -31,6 +31,11 @@ export class SessionService {
     return this.current.value?.report_count ?? null;
   }
 
+  /** What the user may do with private notes: keep own ones, read the samples, or nothing. */
+  get notes(): 'own' | 'samples' | 'off' {
+    return this.current.value?.user.notes ?? 'off';
+  }
+
   /** "Good morning, Analyst A", by the clock of the user's own time zone. */
   get greeting(): string {
     const name = this.current.value?.user.display_name;

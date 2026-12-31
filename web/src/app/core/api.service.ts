@@ -9,10 +9,20 @@ import {
   ConversationList,
   CoverageList,
   CoverageQuery,
+  DraftDetail,
+  DraftList,
+  DraftSummary,
   FeedbackRequest,
   Health,
+  ModelChange,
+  ModelDetail,
+  ModelList,
+  ModelRequest,
   MyList,
   MyListRequest,
+  NoteChange,
+  NoteDetail,
+  NoteList,
   PasswordChangeRequest,
   ReportDetail,
   ReportFacets,
@@ -177,6 +187,92 @@ export class ApiService {
 
   putMyList(body: MyListRequest): Observable<MyList> {
     return this.http.put<MyList>('/api/my-list', body);
+  }
+
+  /** `words`: only the notes that hold each of these words. */
+  listNotes(words?: string): Observable<NoteList> {
+    return this.http.get<NoteList>('/api/notes', { params: given({ words: words || null }) });
+  }
+
+  /** The fields of the form, with `text` or `file`. */
+  createNote(form: FormData): Observable<NoteDetail> {
+    return this.http.post<NoteDetail>('/api/notes', form);
+  }
+
+  getNote(noteId: string): Observable<NoteDetail> {
+    return this.http.get<NoteDetail>(`/api/notes/${encodeURIComponent(noteId)}`);
+  }
+
+  updateNote(noteId: string, body: NoteChange): Observable<NoteDetail> {
+    return this.http.put<NoteDetail>(`/api/notes/${encodeURIComponent(noteId)}`, body);
+  }
+
+  deleteNote(noteId: string): Observable<void> {
+    return this.http.delete<void>(`/api/notes/${encodeURIComponent(noteId)}`);
+  }
+
+  restoreNote(noteId: string): Observable<NoteDetail> {
+    return this.http.post<NoteDetail>(`/api/notes/${encodeURIComponent(noteId)}/restore`, null);
+  }
+
+  /** The PDF or the sound of a note. */
+  getNoteFile(noteId: string): Observable<Blob> {
+    return this.file(`/api/notes/${encodeURIComponent(noteId)}/file`);
+  }
+
+  listModels(): Observable<ModelList> {
+    return this.http.get<ModelList>('/api/models');
+  }
+
+  createModel(body: ModelRequest): Observable<ModelDetail> {
+    return this.http.post<ModelDetail>('/api/models', body);
+  }
+
+  getModel(modelId: string): Observable<ModelDetail> {
+    return this.http.get<ModelDetail>(`/api/models/${encodeURIComponent(modelId)}`);
+  }
+
+  updateModel(modelId: string, body: ModelChange): Observable<ModelDetail> {
+    return this.http.put<ModelDetail>(`/api/models/${encodeURIComponent(modelId)}`, body);
+  }
+
+  deleteModel(modelId: string): Observable<void> {
+    return this.http.delete<void>(`/api/models/${encodeURIComponent(modelId)}`);
+  }
+
+  proposeInputs(modelId: string): Observable<ModelDetail> {
+    return this.http.post<ModelDetail>(
+      `/api/models/${encodeURIComponent(modelId)}/proposals`,
+      null,
+    );
+  }
+
+  getModelWorkbook(modelId: string): Observable<Blob> {
+    return this.file(`/api/models/${encodeURIComponent(modelId)}/workbook`);
+  }
+
+  listDrafts(): Observable<DraftList> {
+    return this.http.get<DraftList>('/api/drafts');
+  }
+
+  createDraft(modelId: string): Observable<DraftSummary> {
+    return this.http.post<DraftSummary>('/api/drafts', { model_id: modelId });
+  }
+
+  getDraft(draftId: string): Observable<DraftDetail> {
+    return this.http.get<DraftDetail>(`/api/drafts/${encodeURIComponent(draftId)}`);
+  }
+
+  deleteDraft(draftId: string): Observable<void> {
+    return this.http.delete<void>(`/api/drafts/${encodeURIComponent(draftId)}`);
+  }
+
+  getDraftFile(draftId: string): Observable<Blob> {
+    return this.file(`/api/drafts/${encodeURIComponent(draftId)}/file`);
+  }
+
+  private file(address: string): Observable<Blob> {
+    return this.http.get(address, { responseType: 'blob' });
   }
 
   /** The address of the development sign-in. The route exists only in a development build. */

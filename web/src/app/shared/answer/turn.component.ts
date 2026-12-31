@@ -27,9 +27,17 @@ const STEPS: Record<TurnStep, string> = {
   checking: 'Checking each sentence against its source…',
 };
 
+/** A sentence of a note gives no view of the firm, whatever the view of its passage. */
 export function givesFirmView(turn: ShownTurn): boolean {
-  return turn.blocks.some(({ view }) => view === 'firm');
+  return turn.blocks.some((block) => block.view === 'firm' && !citesNote(turn, block));
 }
+
+export function citesNote(turn: ShownTurn, block: Block): boolean {
+  return turn.sources.some(({ no, kind }) => kind === 'note' && block.citations.includes(no));
+}
+
+/** What a turn read, as the words after "Answered from:" and "Searched:". */
+const READ = { notes: 'your notes', both: 'your notes and published reports' };
 
 /**
  * One turn, running or ended: the status step, the label, the source line, blocks with
@@ -64,6 +72,8 @@ export class TurnComponent implements OnChanges, OnDestroy {
   @Output() readonly again = new EventEmitter<void>();
   /** The user changes the question of a stopped turn. The control shows only on a screen that listens. */
   @Output() readonly edit = new EventEmitter<void>();
+  /** The user takes the offer to ask the reports what the notes do not say. */
+  @Output() readonly askReports = new EventEmitter<void>();
   /** The user takes the offer to ask the same question of all reports. */
   @Output() readonly askAllReports = new EventEmitter<void>();
   /** The user chooses a company of a clarification: its `company_key`. */
@@ -118,7 +128,11 @@ export class TurnComponent implements OnChanges, OnDestroy {
   private readonly clipboard = inject(Clipboard);
   private copiedTimer?: ReturnType<typeof setTimeout>;
 
+  /** The heading over a sentence, by its `seq`, in an answer from notes and reports. */
+  headings = new Map<number, string>();
+
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['turn']) this.headings = headingsOf(this.turn);
     // "Copied" does not stand beside the text that says what failed.
     if (changes['problem'] && this.problem) this.copied = false;
     const before: ShownTurn | undefined = changes['turn']?.previousValue;
@@ -161,14 +175,27 @@ export class TurnComponent implements OnChanges, OnDestroy {
 
   /** The first sentence with a view tag: its hint shows by itself when the answer arrives. */
   get introSeq(): number | undefined {
-    return this.turn.blocks.find(({ view }) => view && view !== 'firm')?.seq;
+    return this.turn.blocks.find((block) => this.viewTag(block))?.seq;
+  }
+
+  /** The view that a tag marks. "Third party" says nothing on a note: its source is the user's. */
+  viewTag(block: Block): 'management' | 'third_party' | null {
+    if (!block.view || block.view === 'firm') return null;
+    return block.view === 'third_party' && citesNote(this.turn, block) ? null : block.view;
   }
 
   hintId(block: Block): string {
     return `view-hint-${this.turn.turn_id}-${block.seq}`;
   }
 
+  /** What the turn read, when it read notes. */
+  get readFrom(): string {
+    const from = this.turn.evidence_from ?? 'reports';
+    return from === 'reports' ? '' : READ[from];
+  }
+
   get stepText(): string {
+    if (this.turn.step === 'searching' && this.readFrom) return `Searching ${this.readFrom}…`;
     return this.turn.step ? STEPS[this.turn.step] : 'Sending the question…';
   }
 
@@ -196,6 +223,7 @@ export class TurnComponent implements OnChanges, OnDestroy {
    */
   get searched(): string {
     if (this.turn.decline?.reason !== 'no_evidence' || !this.turn.checks?.evidence_gate) return '';
+    if (this.readFrom) return `Searched: ${this.readFrom}. Too little evidence for an answer.`;
     if (this.turn.scope) return 'Searched: this report. Too little evidence for an answer.';
     const count = this.reportCount === null ? '' : `${this.reportCount.toLocaleString('en-GB')} `;
     return `Searched: the ${count}reports that you can read. Too little evidence for an answer.`;
@@ -263,9 +291,10 @@ export class TurnComponent implements OnChanges, OnDestroy {
       'Sources',
       ...this.turn.sources.map((source) => {
         const about = [
+          source.kind === 'note' && 'My note',
           source.title,
           source.label,
-          source.doc_kind,
+          source.kind !== 'note' && source.doc_kind,
           utc.transform(source.published_at),
           pages(source),
         ];
@@ -313,4 +342,18 @@ export class TurnComponent implements OnChanges, OnDestroy {
     this.sending = body.rating;
     this.feedback.emit(body);
   }
+}
+
+/** Each sentence cites notes or reports, never both: a heading stands where the kind changes. */
+export function headingsOf(turn: ShownTurn): Map<number, string> {
+  const headings = new Map<number, string>();
+  if (turn.evidence_from !== 'both') return headings;
+  let last = '';
+  for (const block of turn.blocks) {
+    if (block.kind === 'notice' || !block.citations.length) continue;
+    const heading = citesNote(turn, block) ? 'From your notes' : 'From published reports';
+    if (heading !== last) headings.set(block.seq, heading);
+    last = heading;
+  }
+  return headings;
 }

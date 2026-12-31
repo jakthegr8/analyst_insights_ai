@@ -1,0 +1,94 @@
+.sections {
+  flex: 1 1 200px;
+  max-width: 280px;
+  min-width: 0;
+}
+
+.sections .text-button {
+  display: block;
+  width: 100%;
+}
+
+.paper {
+  flex: 999 1 560px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 28px;
+  background: var(--aia-card);
+}
+
+.sheet {
+  max-width: 760px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 36px 44px 48px;
+  border: 1px solid var(--aia-line);
+  background: var(--aia-paper);
+}
+
+.sheet > header {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--aia-ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.word {
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--aia-ink-strong);
+}
+
+.sheet h2 {
+  margin: 20px 0 0;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.sheet h3 {
+  margin: 26px 0 8px;
+}
+
+.sheet h4 {
+  margin: 14px 0 4px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--aia-ink-strong);
+}
+
+.sheet p {
+  margin: 0;
+}
+
+.none {
+  padding: 10px 14px;
+  border: 1px dashed var(--aia-line-strong);
+}
+
+.fill {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.fill > div {
+  flex: 1 1 200px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--aia-ink);
+}
+
+sup {
+  font-size: 12px;
+  line-height: 0;
+}
+
+.sheet ol,
+.sheet ul {
+  margin: 0;
+  padding-left: 24px;
+}

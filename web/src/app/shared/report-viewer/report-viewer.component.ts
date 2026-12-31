@@ -102,6 +102,10 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
   @Input() highlight: string | null = null;
   /** The request that the screen started for this report. Without it the viewer asks itself. */
   @Input() startedFile: StartedFile | null = null;
+  /** What the heading says. */
+  @Input() name = 'Report view';
+  /** Reads the file of a PDF that is no report. */
+  @Input() read: ((id: string) => Observable<Blob>) | null = null;
   @Output() readonly pageChange = new EventEmitter<number>();
 
   file: Blob | null = null;
@@ -140,7 +144,8 @@ export class ReportViewerComponent implements OnChanges, OnDestroy {
     // A started request serves the first load of its report only: "Try again" and a load of
     // another report ask the server again, which decides each time that a file is shown.
     const reply =
-      this.startedFile?.take(this.document_id) ?? this.files.get(this.document_id);
+      this.startedFile?.take(this.document_id) ??
+      (this.read ?? ((id: string) => this.files.get(id)))(this.document_id);
     this.loading = reply.subscribe({
       next: (file) => (this.file = file),
       error: () => (this.failed = true),

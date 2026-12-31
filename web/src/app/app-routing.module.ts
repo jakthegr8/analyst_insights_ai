@@ -58,6 +58,12 @@ export const routes: Routes = [
     loadChildren: () => import('./results/results.module').then((m) => m.ResultsModule),
   },
   {
+    path: 'notes',
+    title: titled('My notes'),
+    canActivate: [sessionGuard],
+    loadChildren: () => import('./notes/notes.module').then((m) => m.NotesModule),
+  },
+  {
     path: 'chat',
     canActivate: [sessionGuard],
     loadChildren: () => import('./chat/chat.module').then((m) => m.ChatModule),

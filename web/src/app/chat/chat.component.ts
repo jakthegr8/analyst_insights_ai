@@ -14,7 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 
-import { Source } from '../core/api.types';
+import { AnswerFrom, Source } from '../core/api.types';
 import { ChatFrameService } from '../core/chat-frame/chat-frame.service';
 import { ICONS, MARK } from '../core/chat-frame/icons';
 import { DraftService } from '../core/draft.service';
@@ -25,7 +25,7 @@ import { AskBoxComponent } from '../shared/answer/ask-box.component';
 import { checkSummary } from '../shared/answer/checks.component';
 import { Conversation } from '../shared/answer/conversation';
 import { SourcesComponent } from '../shared/answer/sources.component';
-import { givesFirmView, TurnComponent } from '../shared/answer/turn.component';
+import { citesNote, givesFirmView, TurnComponent } from '../shared/answer/turn.component';
 
 /** The title of a tab with no conversation, as `index.html` has it. */
 const APPLICATION = 'Analyst Insights AI';
@@ -55,6 +55,11 @@ export class ChatComponent implements OnInit, AfterViewChecked {
   readonly mark = MARK;
   readonly icons = ICONS;
   readonly summary = checkSummary;
+  readonly answerFrom: { value: AnswerFrom; text: string }[] = [
+    { value: 'reports', text: 'Reports' },
+    { value: 'notes', text: 'My notes' },
+    { value: 'both', text: 'Both' },
+  ];
 
   /** The window is too narrow for the panel beside the thread: the panel lies over the thread. */
   over = false;
@@ -168,10 +173,18 @@ export class ChatComponent implements OnInit, AfterViewChecked {
     return documentId;
   }
 
+  /** The answer cites a note, and the user may keep a model of its figures. */
+  givesFigures(turn: ShownTurn): boolean {
+    return this.session.notes === 'own' && turn.blocks.some((block) => citesNote(turn, block));
+  }
+
   /** Why the panel lists no source: a list of reports, a search that found too little, or none. */
   noSources(turn: ShownTurn): string {
     if (turn.blocks.some((block) => block.report_hit)) {
       return 'The answer lists the reports themselves, so no source is listed.';
+    }
+    if (turn.checks?.evidence_gate && (turn.evidence_from ?? 'reports') !== 'reports') {
+      return 'Your notes were searched. Too little evidence was found, so no source is listed.';
     }
     return turn.checks?.evidence_gate
       ? 'The reports were searched. Too little evidence was found, so no source is listed.'

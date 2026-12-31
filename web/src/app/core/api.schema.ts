@@ -401,14 +401,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNotes"];
+        put?: never;
+        post: operations["createNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNote"];
+        put: operations["updateNote"];
+        post?: never;
+        delete: operations["deleteNote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/{note_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restoreNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notes/{note_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNoteFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listModels"];
+        put?: never;
+        post: operations["createModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModel"];
+        put: operations["updateModel"];
+        post?: never;
+        delete: operations["deleteModel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{model_id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["proposeInputs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{model_id}/workbook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getModelWorkbook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDrafts"];
+        put?: never;
+        post: operations["createDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDraft"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drafts/{draft_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDraftFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Error: {
             error: {
-                code: "sign_in_failed" | "not_signed_in" | "password_change_required" | "xsrf_failed" | "list_not_editable" | "not_found" | "restricted" | "rate_limited" | "invalid_request" | "service_problem";
+                code: "sign_in_failed" | "not_signed_in" | "password_change_required" | "xsrf_failed" | "list_not_editable" | "not_found" | "restricted" | "rate_limited" | "invalid_request" | "service_problem" | "notes_read_only" | "company_restricted" | "changed_meanwhile" | "inputs_wait" | "day_limit" | "text_too_long" | "file_too_large" | "too_many_pages" | "encrypted" | "not_a_pdf" | "not_a_recording" | "not_agreed";
                 message: string;
+                inputs?: components["schemas"]["input_name"][];
             };
         };
         SignInRequest: {
@@ -425,6 +602,7 @@ export interface components {
             role: "analyst" | "editorial" | "compliance_officer" | "sales" | "marketing" | "trading" | "administrator";
             side: "buy" | "sell" | "none";
             analyst_key: string | null;
+            notes?: "own" | "samples" | "off";
         };
         SessionState: {
             user: components["schemas"]["User"];
@@ -450,6 +628,139 @@ export interface components {
             company_key?: null | components["schemas"]["company_key"];
             suggestion_id?: string | null;
             suggestions?: boolean;
+            sources?: "reports" | "notes" | "both";
+        };
+        NoteSummary: {
+            note_id: string;
+            version: number;
+            source: "typed" | "pdf" | "recording";
+            title: string;
+            kind: "meeting" | "call" | "document" | "other";
+            event_date: string;
+            company: null | components["schemas"]["company"];
+            people: string;
+            page_count: number | null;
+            seconds: number | null;
+            status: "reading" | "ready" | "failed";
+            reason: "no_text" | "too_long" | "not_readable" | null;
+            left_out: number;
+            restricted: boolean;
+            erased_on: string | null;
+        };
+        NoteLimits: {
+            typed_chars: number;
+            typed_a_day: number;
+            typed_today: number;
+            pdf_pages: number;
+            pdf_mb: number;
+            pdf_a_day: number;
+            pdf_today: number;
+            recording_minutes: number;
+            recording_mb: number;
+            recordings_a_day: number;
+            recordings_today: number;
+        };
+        NoteList: {
+            items: components["schemas"]["NoteSummary"][];
+            deleted: components["schemas"]["NoteSummary"][];
+            total: number;
+            limits: components["schemas"]["NoteLimits"];
+        };
+        NoteUse: {
+            kind: "model" | "draft";
+            id: string;
+            name: string;
+            created_at: string;
+        };
+        NoteDetail: {
+            note_id: string;
+            version: number;
+            source: "typed" | "pdf" | "recording";
+            title: string;
+            kind: "meeting" | "call" | "document" | "other";
+            event_date: string;
+            company: null | components["schemas"]["company"];
+            people: string;
+            page_count: number | null;
+            seconds: number | null;
+            status: "reading" | "ready" | "failed";
+            reason: "no_text" | "too_long" | "not_readable" | null;
+            left_out: number;
+            restricted: boolean;
+            erased_on: string | null;
+            text: string | null;
+            parts: components["schemas"]["part"][] | null;
+            speakers: string[];
+            changed_at: string;
+            used_by: components["schemas"]["NoteUse"][];
+        };
+        NoteChange: {
+            version: number;
+            title: string;
+            kind: "meeting" | "call" | "document" | "other";
+            event_date: string;
+            company_key: string | null;
+            people: string;
+            text?: string | null;
+            part_texts?: string[] | null;
+            speakers?: string[] | null;
+        };
+        ModelSummary: {
+            model_id: string;
+            name: string;
+            company: components["schemas"]["company"];
+            currency: string;
+            changed_at: string;
+            waiting: number;
+            nav_per_share: number | null;
+            restricted: boolean;
+        };
+        ModelList: {
+            items: components["schemas"]["ModelSummary"][];
+        };
+        ModelRequest: {
+            name: string;
+            company_key: string;
+            currency: "USD" | "CAD" | "AUD" | "GBP" | "EUR";
+            metal: string;
+            unit: "lb" | "oz" | "t" | "kg";
+            first_year: number;
+            years: number;
+        };
+        InputChange: {
+            name: components["schemas"]["input_name"];
+            values?: (number | null)[] | null;
+            proposal?: number | null;
+        };
+        ModelChange: {
+            version: number;
+            name?: string | null;
+            inputs?: components["schemas"]["InputChange"][];
+        };
+        ModelDetail: {
+            model: components["schemas"]["nav_model"];
+            waiting: components["schemas"]["input_name"][];
+            result: null | components["schemas"]["nav_result"];
+        };
+        DraftRequest: {
+            model_id: string;
+        };
+        DraftSummary: {
+            draft_id: string;
+            model_id: string;
+            model_name: string;
+            company: components["schemas"]["company"];
+            created_at: string;
+            status: "writing" | "ready" | "failed";
+            model_changed: boolean;
+            restricted: boolean;
+        };
+        DraftList: {
+            items: components["schemas"]["DraftSummary"][];
+        };
+        DraftDetail: {
+            draft: components["schemas"]["draft"];
+            model_changed: boolean;
         };
         TurnAccepted: {
             turn_id: string;
@@ -777,6 +1088,7 @@ export interface components {
             event: "failed";
             data: components["schemas"]["Error"];
         };
+        input_name: "output" | "price" | "unit_cost" | "capital_spending" | "tax_rate" | "discount_rate" | "net_debt" | "shares";
         company_key: string;
         date_time: string;
         block: {
@@ -805,7 +1117,7 @@ export interface components {
         };
         source: {
             no: number;
-            kind: "passage" | "fact";
+            kind: "passage" | "fact" | "note";
             passage_id: string | null;
             fact_id: string | null;
             document_id: string | null;
@@ -830,6 +1142,10 @@ export interface components {
                 as_of: string;
             };
             can_open?: boolean;
+            note_id?: string | null;
+            place?: string | null;
+            seconds?: number | null;
+            note_state?: "changed" | "deleted" | null;
             whole_report?: boolean;
             newer_report: null | {
                 document_id: string;
@@ -861,7 +1177,7 @@ export interface components {
             reason: "no_evidence" | "restricted" | "out_of_scope" | "needs_clarification" | "service_problem";
             text: string;
             offer: null | {
-                kind: "ask_all_reports" | "clarify";
+                kind: "ask_all_reports" | "ask_reports" | "clarify";
                 options: {
                     label: string;
                     company_key: components["schemas"]["company_key"];
@@ -899,7 +1215,7 @@ export interface components {
                 document_id: string;
             };
             status: "running" | "answered" | "declined" | "failed";
-            path: "A" | "B" | "C1" | "C2" | "D" | "E" | "F" | "G" | "H" | "I" | null;
+            path: "A" | "B" | "C1" | "C2" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | null;
             label: "AI-generated summary, not a research report. Verify against the source.";
             source_line: string | null;
             blocks: components["schemas"]["block"][];
@@ -909,11 +1225,118 @@ export interface components {
             checks: null | components["schemas"]["checks"];
             suggestions: components["schemas"]["suggestion"][];
             record_saved_at: string | null;
+            evidence_from?: "reports" | "notes" | "both";
             company_key?: null | components["schemas"]["company_key"];
         };
         research_area: "equity" | "economics" | "ficc";
+        company: {
+            company_key: components["schemas"]["company_key"];
+            name: string;
+            ticker: string;
+        };
+        part: {
+            start: number;
+            end: number;
+            speaker: number;
+            text: string;
+        };
+        note_quote: {
+            note_id: string;
+            title: string;
+            event_date: components["schemas"]["date"];
+            place: string;
+            quote: string;
+        };
+        proposal: {
+            values: (number | null)[];
+            source: components["schemas"]["note_quote"];
+        };
+        model_input: {
+            name: components["schemas"]["input_name"];
+            values: (number | null)[];
+            state: "blank" | "proposed" | "approved" | "typed";
+            source: null | components["schemas"]["note_quote"];
+            proposals: components["schemas"]["proposal"][];
+        };
+        refused_value: {
+            name: components["schemas"]["input_name"];
+            reason: "unit" | "currency";
+            source: components["schemas"]["note_quote"];
+        };
+        nav_model: {
+            model_id: string;
+            version: number;
+            name: string;
+            company: components["schemas"]["company"];
+            currency: "USD" | "CAD" | "AUD" | "GBP" | "EUR";
+            metal: string;
+            unit: "lb" | "oz" | "t" | "kg";
+            first_year: number;
+            years: number;
+            inputs: components["schemas"]["model_input"][];
+            refused: components["schemas"]["refused_value"][];
+            created_at: components["schemas"]["date_time"];
+            changed_at: components["schemas"]["date_time"];
+        };
+        nav_result: {
+            revenue: number[];
+            operating_cost: number[];
+            capital_spending: number[];
+            before_tax: number[];
+            tax: number[];
+            cash_flow: number[];
+            nav_mine: number;
+            net_debt: number;
+            nav_company: number;
+            shares: number;
+            nav_per_share: number;
+            price_changes: number[];
+            rates: number[];
+            sensitivity: (number | null)[][];
+        };
+        draft_sentence: {
+            text: string;
+            citations: number[];
+        };
+        draft_section: {
+            key: "summary" | "rating_and_target" | "company" | "industry" | "management" | "mine" | "financial_position" | "valuation" | "risks" | "missing" | "sources";
+            state: "written" | "no_source" | "blank";
+            sentences: components["schemas"]["draft_sentence"][];
+        };
+        draft_source: {
+            no: number;
+            note_id: string;
+            title: string;
+            event_date: components["schemas"]["date"];
+            places: string[];
+        };
+        draft: {
+            draft_id: string;
+            created_at: components["schemas"]["date_time"];
+            status: "writing" | "ready" | "failed";
+            model: components["schemas"]["nav_model"];
+            result: components["schemas"]["nav_result"];
+            sections: components["schemas"]["draft_section"][];
+            sources: components["schemas"]["draft_source"][];
+        };
     };
     responses: {
+        NotesClosed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         NotSignedIn: {
             headers: {
                 [name: string]: unknown;
@@ -967,6 +1390,9 @@ export interface components {
     parameters: {
         TurnId: string;
         DocumentId: string;
+        NoteId: string;
+        ModelId: string;
+        DraftId: string;
     };
     requestBodies: never;
     headers: never;
@@ -1745,6 +2171,489 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listNotes: {
+        parameters: {
+            query?: {
+                words?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteList"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    title: string;
+                    kind: "meeting" | "call" | "document" | "other";
+                    event_date?: string | null;
+                    company_key?: string | null;
+                    people?: string;
+                    text?: string | null;
+                    file?: string | null;
+                    agreed?: boolean;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    deleteNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    restoreNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getNoteFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: components["parameters"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "audio/*": string;
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelList"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    deleteModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    proposeInputs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getModelWorkbook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftList"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftSummary"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftDetail"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getDraftFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotesClosed"];
             404: components["responses"]["NotFound"];
         };
     };

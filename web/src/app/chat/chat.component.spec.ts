@@ -134,6 +134,25 @@ describe('ChatComponent', () => {
   const second = (given: Partial<Turn> = {}) =>
     turn({ turn_id: SECOND_ID, question: SECOND_QUESTION, ...given });
 
+  it('The switch of the sources is there only for an account with notes', async () => {
+    await show();
+    expect(parts('answer-from').length).toBe(0);
+    expect(text('scope')).toContain('Scope: all');
+    fixture.destroy();
+    TestBed.inject(SessionService).load().subscribe();
+    http
+      .expectOne('/api/session')
+      .flush({ ...session, user: { ...session.user, notes: 'own' } });
+    await show();
+    expect(parts('from-reports')[0].getAttribute('aria-pressed')).toBe('true');
+    expect(text('scope')).toContain('Scope: all');
+    parts('from-both')[0].click();
+    fixture.detectChanges();
+    expect(parts('from-both')[0].getAttribute('aria-pressed')).toBe('true');
+    expect(parts('scope').length).toBe(0);
+    expect(text('empty')).toContain('your notes and published reports');
+  });
+
   it('A thread in the chat view: the answer shows under its question, at the end', async () => {
     await show();
     expect(parts('empty').length).toBe(1);

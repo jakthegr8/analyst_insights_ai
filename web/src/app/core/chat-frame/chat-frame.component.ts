@@ -70,7 +70,13 @@ export class ChatFrameComponent implements OnChanges {
     { route: '/reports', text: 'Reports', icon: ICONS.search },
     { route: '/coverage', text: 'Coverage and ratings', icon: ICONS.list },
     { route: '/results', text: 'Results', icon: ICONS.bars },
+    { route: '/notes', text: 'My notes', icon: ICONS.note },
   ];
+
+  /** With the notes off, the server has none and the menu does not name them. */
+  shows(route: string): boolean {
+    return route !== '/notes' || this.session.notes !== 'off';
+  }
 
   /** The window is narrow: the side bar lies over the screen and is closed at the start. */
   narrow = false;

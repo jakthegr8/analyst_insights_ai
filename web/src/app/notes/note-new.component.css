@@ -1,0 +1,37 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 24px 28px;
+  border: 1px solid var(--aia-line-strong);
+}
+
+.box p {
+  margin: 0;
+}
+
+.box.drop {
+  border-style: dashed;
+}
+
+.box.drop.over {
+  border-color: var(--aia-brand);
+  background: var(--aia-brand-tint);
+}
+
+.typed {
+  margin-bottom: 20px;
+}
+
+.check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}

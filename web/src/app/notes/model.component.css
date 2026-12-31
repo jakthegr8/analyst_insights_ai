@@ -1,0 +1,138 @@
+.beside > .wide {
+  flex-basis: 510px;
+}
+
+.result {
+  flex: 1 1 360px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 20px 18px 22px;
+  border: 1px solid var(--aia-line-strong);
+}
+
+.result > section + section {
+  margin-top: 20px;
+}
+
+.result .button {
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inputs > thead th:first-child {
+  width: 25%;
+}
+
+.inputs > thead th:nth-child(2) {
+  width: 20%;
+}
+
+.inputs tr > :first-child {
+  padding-left: 0;
+}
+
+.name {
+  font-weight: 500;
+  color: var(--aia-ink-strong);
+}
+
+.value {
+  font-weight: 700;
+  color: var(--aia-ink-strong);
+}
+
+.range {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  font-size: 15px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.inputs input[type='text'] {
+  width: 100%;
+  max-width: 110px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: 0;
+  background: var(--aia-paper);
+  color: var(--aia-ink-strong);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.inputs input[aria-invalid='true'] {
+  border-color: var(--aia-brand);
+}
+
+.inputs .button {
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 6px 14px;
+  font-size: 15px;
+}
+
+.inputs .text-button {
+  font-size: 15px;
+}
+
+.ok {
+  color: var(--aia-good);
+  font-weight: 500;
+}
+
+.ok .icon {
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.panel {
+  margin-top: 28px;
+}
+
+.choice {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.choice > span {
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+  margin: 0 0 8px;
+}
+
+.grid label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}

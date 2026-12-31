@@ -10,7 +10,7 @@
 >
   <div class="head">
     <h2 id="viewer-heading" class="heading">
-      Report view
+      {{ name }}
       @if (pageCount) {
         <span data-testid="viewer-page" aria-live="polite"
           >· page {{ page }} of {{ pageCount }}</span
@@ -38,7 +38,7 @@
     </div>
   } @else {
     @if (!pageCount) {
-      <p class="aia-wait" role="status">Loading the report…</p>
+      <p class="aia-wait" role="status">{{ read ? 'Loading the file…' : 'Loading the report…' }}</p>
     }
     <!-- The viewer is here before the file: its code loads while the file is on its way.
          Another report gets a new viewer: one that still reads a file would show it late, under

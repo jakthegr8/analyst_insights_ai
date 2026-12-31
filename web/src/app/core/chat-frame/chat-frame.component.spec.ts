@@ -81,10 +81,10 @@ describe('The frame of the chat view', () => {
   });
 
   /** Opens a screen as a signed-in user. The side bar reads the conversations. */
-  async function open(url: string, conversations = [conversation]): Promise<void> {
+  async function open(url: string, conversations = [conversation], state = session): Promise<void> {
     const opened = router.navigateByUrl(url);
     await new Promise((resolve) => setTimeout(resolve));
-    http.expectOne('/api/session').flush(session);
+    http.expectOne('/api/session').flush(state);
     await opened;
     await settle();
     http.expectOne('/api/conversations').flush({ items: conversations });
@@ -119,6 +119,12 @@ describe('The frame of the chat view', () => {
     expect(words(item ?? null)).toBe(`${conversation.title} 26 Sep 2025, 09:14 UTC`);
     expect(item?.getAttribute('title')).toBe(conversation.title);
     expect(item?.getAttribute('href')).toBe(`#/chat?conversation=${CONVERSATION_ID}`);
+  });
+
+  it('The menu names the notes only for an account that has them', async () => {
+    await open('/reports', [], { ...session, user: { ...session.user, notes: 'samples' } });
+    const link = page.querySelector('[data-testid="navigation"] a[href="#/notes"]');
+    expect(words(link)).toBe('My notes');
   });
 
   it('Many earlier conversations in the chat view: 20 a page in the side bar', async () => {

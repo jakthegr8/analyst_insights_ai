@@ -1,0 +1,56 @@
+.meta {
+  margin: 0;
+  color: var(--aia-muted);
+}
+
+.meta > span:not(:last-child)::after {
+  content: '. ';
+}
+
+.lines {
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--aia-ink);
+  list-style: none;
+}
+
+.lines li {
+  display: flex;
+  gap: 16px;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--aia-card);
+}
+
+.lines li.marked,
+.lines li.now {
+  background: var(--aia-brand-tint);
+}
+
+.no {
+  flex: 0 0 24px;
+  color: var(--aia-muted);
+  text-align: right;
+}
+
+.words {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.at {
+  flex: 0 0 auto;
+}
+
+.at .text-button {
+  font-variant-numeric: tabular-nums;
+}
+
+.names .field {
+  margin-bottom: 12px;
+}
+
+.edit-part {
+  margin-bottom: 16px;
+}

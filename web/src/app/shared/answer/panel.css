@@ -214,3 +214,25 @@ dd.about {
 .chips button:hover {
   border-color: var(--aia-brand);
 }
+
+/* Where a source comes from, as the tag of an answer (turn.component.css). */
+.tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--aia-card);
+  font-size: 10.5px;
+  line-height: 22px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--aia-muted);
+}
+
+.tag.strong {
+  border-color: var(--aia-ink);
+  color: var(--aia-ink);
+  font-weight: 500;
+}
+
+.tag + .title {
+  margin-top: 6px;
+}
