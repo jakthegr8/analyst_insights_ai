@@ -116,7 +116,7 @@ export class Conversation {
       this.open(id);
     });
     // The report screen hands over a question for all reports. A reload does not ask it again.
-    // A note hands over that the next question reads the notes.
+    // A note hands over that the next question reads the notes, and the list of notes hands over both.
     const { question, answerFrom, ...rest } = history.state ?? {};
     if (answerFrom) {
       history.replaceState({ ...rest, ...(question && { question }) }, '');
@@ -124,7 +124,7 @@ export class Conversation {
     }
     if (typeof question === 'string') {
       history.replaceState(rest, '');
-      this.send({ question });
+      this.send({ question, ...readsNotes(answerFrom) });
     }
   }
 

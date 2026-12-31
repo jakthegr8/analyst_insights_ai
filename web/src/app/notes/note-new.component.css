@@ -35,3 +35,7 @@
 .time {
   font-variant-numeric: tabular-nums;
 }
+
+.narrow .row {
+  margin-top: 20px;
+}

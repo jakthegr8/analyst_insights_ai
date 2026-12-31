@@ -9,7 +9,7 @@ import pytest
 from app import clock as app_clock
 from app.adapters.fake_speech import FakeSpeech
 from app.auth import sessions
-from app.notes import deletion, reading, store
+from app.notes import deletion, places, reading, store
 from app.ports import Ports
 from app.settings import settings
 from tests.contract.schemas import check, check_api
@@ -63,6 +63,16 @@ def test_the_filter_of_the_list(web: NotesWeb) -> None:
     assert [n["title"] for n in web.get("/api/notes").json()["items"]] == ["Bank", "Mine"]
     found = web.get("/api/notes", params={"words": "PERMIT spring"}).json()
     assert ([n["title"] for n in found["items"]], found["total"]) == (["Mine"], 2)
+
+
+def test_the_list_shows_the_words_that_were_looked_for() -> None:
+    text = "one two " * 40 + "the permit comes in spring " + "three four " * 40
+    assert places.excerpt("A short note.", [], 220) == "A short note."
+    start = places.excerpt(text, [], 60)
+    assert start.startswith("one two") and start.endswith(" …") and len(start) <= 62
+    found = places.excerpt(text, ["permit"], 60)
+    assert found.startswith("… ") and found.endswith(" …") and "the permit comes" in found
+    assert places.excerpt(text, ["missing"], 60) == start
 
 
 def test_a_pdf(web: NotesWeb, note_ports: Ports, handout: bytes) -> None:

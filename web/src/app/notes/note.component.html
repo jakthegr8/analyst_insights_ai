@@ -20,20 +20,23 @@
         <h1 class="title" data-testid="title">{{ note.title }}</h1>
         <p class="meta" data-testid="meta">
           <span>{{ note.event_date | aiaUtc }}</span>
+          <span>{{ kindText(note) }}</span>
           @if (note.company) {
             <span>{{ companyText(note.company) }}</span>
           }
           @if (note.people) {
             <span>{{ note.people }}</span>
           }
-          <span>{{ sourceText(note) }}</span>
+          @if (note.source !== 'typed') {
+            <span>{{ sourceText(note) }}</span>
+          }
         </p>
       </div>
       @if (!editing) {
         <div class="row">
           @if (note.status === 'ready' && !note.restricted) {
             <a
-              class="button"
+              class="button main"
               routerLink="/chat"
               [state]="{ answerFrom: 'notes' }"
               data-testid="ask-on-notes"
@@ -245,9 +248,9 @@
               }
             </section>
           }
-          @if (note.used_by.length) {
-            <section>
-              <h2 class="part">Used in</h2>
+          <section>
+            <h2 class="part">Used in</h2>
+            @if (note.used_by.length) {
               <ul class="rows" data-testid="used-by">
                 @for (use of note.used_by; track use.id) {
                   <li>
@@ -261,8 +264,10 @@
                   </li>
                 }
               </ul>
-            </section>
-          }
+            } @else {
+              <p class="unused">No NAV model or draft uses this note yet.</p>
+            }
+          </section>
           @if (note.left_out) {
             <section data-testid="left-out">
               <h2 class="part">Left out of your answers</h2>

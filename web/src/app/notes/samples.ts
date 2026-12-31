@@ -5,6 +5,7 @@ import {
   NavInput,
   NavResult,
   NoteDetail,
+  NoteItem,
   NoteLimits,
   NoteList,
   NoteSummary,
@@ -55,8 +56,14 @@ export const note = (given: Partial<NoteDetail> = {}): NoteDetail => ({
   ...given,
 });
 
+export const item = (given: Partial<NoteItem> = {}): NoteItem => ({
+  ...summary(),
+  excerpt: 'First copper in the middle of 2028.',
+  ...given,
+});
+
 export const list = (given: Partial<NoteList> = {}): NoteList => {
-  const items = given.items ?? [summary()];
+  const items = given.items ?? [item()];
   return { items, deleted: [], total: items.length, limits, ...given };
 };
 

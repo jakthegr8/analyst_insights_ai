@@ -158,6 +158,16 @@ describe('Conversation', () => {
     expect(talk.answerFrom).toBe('reports');
   });
 
+  it('asks the question of the list of notes of the notes only', () => {
+    history.replaceState({ question: 'What is the net debt?', answerFrom: 'notes' }, '');
+    show();
+    load();
+    expect(accept()).toEqual(
+      jasmine.objectContaining({ question: 'What is the net debt?', sources: 'notes' }),
+    );
+    expect(history.state.question).toBeUndefined();
+  });
+
   it('asks a failed question of the same sources again, and a note can set the switch', () => {
     history.replaceState({ answerFrom: 'notes' }, '');
     show();

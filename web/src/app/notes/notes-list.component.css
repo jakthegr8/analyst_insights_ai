@@ -1,40 +1,281 @@
-.tabs {
+/* The question is what the notes are kept for, so it leads the page. */
+.ask {
+  margin-bottom: 32px;
+  padding: 18px 24px 16px;
+  background: var(--aia-band);
+}
+
+.ask label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--aia-ink-strong);
+}
+
+.ask-line {
+  display: flex;
+  gap: 12px;
+}
+
+.ask input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 6px 16px;
+  font-size: 17px;
+}
+
+.ask .small {
+  margin: 8px 0 0;
+}
+
+input,
+select {
+  box-sizing: border-box;
+  border: 1px solid var(--aia-line-strong);
+  border-radius: 0;
+  background-color: var(--aia-paper);
+  color: var(--aia-ink-strong);
+}
+
+.beside {
+  gap: 40px;
+}
+
+.beside > .narrow {
+  flex: 1 1 300px;
+}
+
+.bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 28px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid var(--aia-line);
+  gap: 8px 12px;
+  align-items: center;
+  min-height: 40px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--aia-ink);
 }
 
-.tabs button {
-  min-height: 48px;
-  padding: 8px 2px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
-  color: var(--aia-ink);
+.bar .part {
+  margin: 0;
 }
 
-.tabs button:hover {
-  border-bottom-color: var(--aia-line);
+.count {
+  color: var(--aia-muted);
 }
 
-.tabs button[aria-pressed='true'] {
-  border-bottom-color: var(--aia-brand);
+.filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.filters select,
+.filters input {
+  height: 40px;
+  font-size: 15px;
+}
+
+.filters select {
+  max-width: 200px;
+  padding: 6px 36px 6px 12px;
+}
+
+.find {
+  position: relative;
+  flex: 0 1 250px;
+}
+
+.find .icon {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 20px;
+  height: 20px;
+  color: var(--aia-muted);
+  pointer-events: none;
+}
+
+.find input {
+  width: 100%;
+  padding: 6px 8px 6px 38px;
+}
+
+.notes,
+.made ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The whole row opens what its title names. */
+.notes li,
+.made li {
+  position: relative;
+  border-bottom: 1px solid var(--aia-card);
+}
+
+.notes li {
+  display: flex;
+  gap: 16px;
+  padding: 18px 12px 18px 0;
+}
+
+.made li {
+  padding: 14px 0;
+}
+
+.notes li:hover,
+.made li:hover {
+  background: var(--aia-band);
+}
+
+h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.made h3 {
+  font-size: 17px;
+}
+
+h3 a {
+  color: var(--aia-ink-strong);
+  text-decoration: none;
+}
+
+h3 a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+li:hover h3 a {
   color: var(--aia-brand);
+  text-decoration: underline;
+}
+
+h3 a:focus-visible {
+  outline: none;
+}
+
+h3 a:focus-visible::after {
+  outline: 2px solid var(--aia-brand);
+  outline-offset: 2px;
+}
+
+.mark {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  background: var(--aia-band);
+  color: var(--aia-brand);
+}
+
+li:hover .mark {
+  background: var(--aia-card);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.body p,
+.made li p {
+  margin: 0;
+}
+
+.body .excerpt {
+  display: -webkit-box;
+  max-width: 72ch;
+  margin: 4px 0 6px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 24px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.about {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--aia-muted);
+}
+
+.about > span:not(:last-child)::after {
+  content: ' · ';
+}
+
+.state {
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* A link in the row stays over the link of the whole row. */
+.state a {
+  position: relative;
+  z-index: 1;
+}
+
+.date {
+  flex: none;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--aia-muted);
+  white-space: nowrap;
+}
+
+td.date {
+  font-size: inherit;
+}
+
+.nav strong {
+  font-size: 22px;
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+
+.made > p {
+  margin: 14px 0;
+}
+
+.narrow .made + .made {
+  margin-top: 32px;
+}
+
+.add {
+  margin-left: auto;
   font-weight: 500;
 }
 
-.field.words {
-  flex: 2 1 260px;
+.empty {
+  margin: 20px 0;
 }
 
-.field.company {
-  flex: 1 1 220px;
+.bin {
+  margin: 20px 0 0;
 }
 
-.field.kind {
-  flex: 0 1 180px;
+.bin a {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 32px;
+}
+
+.bin .icon {
+  width: 18px;
+  height: 18px;
 }
 
 tr > :first-child {
@@ -43,19 +284,6 @@ tr > :first-child {
 
 tr > :last-child {
   padding-right: 0;
-}
-
-th a {
-  font-weight: 500;
-}
-
-.date {
-  white-space: nowrap;
-}
-
-.value {
-  font-weight: 700;
-  color: var(--aia-ink-strong);
 }
 
 .steps {

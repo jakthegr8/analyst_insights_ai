@@ -216,6 +216,7 @@ class Settings(BaseSettings):
     # --- Private notes, for each account (docs/specs/19-notes-and-drafts.md) ---
     notes_typed_max_chars: int = 20_000
     notes_typed_per_day: int = 50
+    notes_excerpt_chars: int = 220  # of each note in the list
     notes_pdf_max_pages: int = 50
     notes_pdf_max_bytes: int = 20 * 1024 * 1024
     notes_pdf_per_day: int = 5

@@ -5,14 +5,13 @@ import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { debounceTime, forkJoin, Subject, Subscription, timer } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
-import { DraftSummary, ModelSummary, NoteList, NoteSummary } from '../core/api.types';
+import { DraftSummary, ModelSummary, NoteItem, NoteList, NoteSummary } from '../core/api.types';
 import { ICONS } from '../core/chat-frame/icons';
+import { Pages } from '../core/pager.component';
 import { SessionService } from '../core/session.service';
 import { CURRENCIES, shown } from './model-values';
-import { companyText, failedText, KINDS, messageOf, sourceText } from './note-words';
+import { companyText, counted, failedText, KINDS, kindText, messageOf, sourceText } from './note-words';
 
-type Tab = 'notes' | 'models' | 'drafts' | 'deleted';
-const TABS: Tab[] = ['notes', 'models', 'drafts', 'deleted'];
 const AGAIN_MS = 2000;
 
 /** The notes of the user, their NAV models and drafts (docs/specs/19-notes-and-drafts.md). */
@@ -34,6 +33,12 @@ export class NotesListComponent implements OnInit, OnDestroy {
   readonly sourceText = sourceText;
   readonly companyText = companyText;
   readonly failedText = failedText;
+  readonly counted = counted;
+  readonly kindText = kindText;
+  readonly marks = { typed: ICONS.note, pdf: ICONS.file, recording: ICONS.mic };
+  readonly pages = new Pages(10);
+  readonly modelPages = new Pages(4);
+  readonly draftPages = new Pages(4);
 
   list: NoteList | null = null;
   models: ModelSummary[] = [];
@@ -43,12 +48,15 @@ export class NotesListComponent implements OnInit, OnDestroy {
   busy = false;
 
   /** Of the address, so that "back" from a note gives the same list. */
-  tab: Tab = 'notes';
+  deletedOnly = false;
   words = '';
   company: string | null = null;
   kind: NoteSummary['kind'] | null = null;
 
-  rows: NoteSummary[] = [];
+  /** What the user asks of the notes. */
+  question = '';
+
+  rows: NoteItem[] = [];
   /** Each company of a note that was listed, by its key. */
   readonly companies = new Map<string, string>();
 
@@ -68,7 +76,8 @@ export class NotesListComponent implements OnInit, OnDestroy {
     this.address.add(this.typed.pipe(debounceTime(300)).subscribe(() => this.choose()));
     this.address.add(
       this.route.queryParamMap.subscribe((query) => {
-        this.tab = TABS.find((tab) => tab === query.get('tab')) ?? 'notes';
+        // An account that only reads has deleted nothing.
+        this.deletedOnly = query.get('tab') === 'deleted' && this.session.notes === 'own';
         this.words = query.get('words') ?? '';
         this.company = query.get('company');
         this.kind = KINDS.find(({ value }) => value === query.get('kind'))?.value ?? null;
@@ -117,10 +126,10 @@ export class NotesListComponent implements OnInit, OnDestroy {
 
   /** A choice goes into the address, and the address shows the list. */
   choose(): void {
+    this.pages.go(1);
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        tab: this.tab === 'notes' ? null : this.tab,
         words: this.words || null,
         company: this.company,
         kind: this.kind,
@@ -129,10 +138,11 @@ export class NotesListComponent implements OnInit, OnDestroy {
     });
   }
 
-  open(tab: Tab): void {
-    this.tab = tab;
-    this.said = '';
-    this.choose();
+  /** The chat asks the question of the notes. */
+  ask(): void {
+    const question = this.question.trim();
+    if (!question) return;
+    void this.router.navigate(['/chat'], { state: { question, answerFrom: 'notes' } });
   }
 
   clear(): void {
@@ -141,33 +151,15 @@ export class NotesListComponent implements OnInit, OnDestroy {
     this.choose();
   }
 
-  get tabs(): { tab: Tab; text: string; count: number }[] {
-    const tabs = [
-      { tab: 'notes' as const, text: 'Notes', count: this.list?.total ?? 0 },
-      { tab: 'models' as const, text: 'NAV models', count: this.models.length },
-      { tab: 'drafts' as const, text: 'Drafts', count: this.drafts.length },
-      { tab: 'deleted' as const, text: 'Deleted', count: this.list?.deleted.length ?? 0 },
-    ];
-    // An account that only reads has deleted nothing.
-    return this.session.notes === 'own' ? tabs : tabs.slice(0, 3);
+  get filtered(): boolean {
+    return !!(this.words.trim() || this.company || this.kind);
   }
 
   /** The account may save and holds nothing yet: the page says how to start. */
   get first(): boolean {
-    return this.session.notes === 'own' && this.tabs.every(({ count }) => !count);
-  }
-
-  /** "Today: 1 of 5 PDF files, 0 of 50 typed notes." */
-  get today(): string {
-    const { limits } = this.list!;
-    const parts = [
-      `${limits.pdf_today} of ${limits.pdf_a_day} PDF files`,
-      `${limits.typed_today} of ${limits.typed_a_day} typed notes`,
-    ];
-    if (limits.recording_minutes) {
-      parts.push(`${limits.recordings_today} of ${limits.recordings_a_day} recordings`);
-    }
-    return `Today: ${parts.join(', ')}.`;
+    const { total, deleted } = this.list!;
+    const held = total + deleted.length + this.models.length + this.drafts.length;
+    return this.session.notes === 'own' && !held;
   }
 
   navText({ currency, nav_per_share }: ModelSummary): string {

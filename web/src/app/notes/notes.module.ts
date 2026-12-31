@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { RouterModule } from '@angular/router';
 
+import { PagerModule } from '../core/pager.component';
 import { AnswerModule } from '../shared/answer/answer.module';
 import { ReportViewerModule } from '../shared/report-viewer/report-viewer.module';
 import { AskDeleteComponent } from './ask-delete.component';
@@ -43,6 +44,7 @@ import { SoundComponent } from './sound.component';
     CommonModule,
     FormsModule,
     MatAutocompleteModule,
+    PagerModule,
     AnswerModule,
     ReportViewerModule,
     RouterModule.forChild([

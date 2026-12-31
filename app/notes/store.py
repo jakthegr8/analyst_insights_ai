@@ -39,7 +39,7 @@ class Shelf:
     notes: dict[str, Note] = field(default_factory=dict)
     models: dict[str, NavModel] = field(default_factory=dict)
     drafts: dict[str, Draft] = field(default_factory=dict)
-    words: dict[str, str] = field(default_factory=dict)  # by note: its text, for the filter
+    words: dict[str, str] = field(default_factory=dict)  # by note: its text, for the list
     # Around each change, so that two requests of one owner do not overwrite each other.
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -182,12 +182,12 @@ async def save_passages(owner: str, held: NotePassages) -> None:
 
 
 async def words_of(held: Shelf, note: Note) -> str:
-    """The words of a note in lower case, for the filter of the list."""
+    """The text of a note without its title, for the filter and the first lines of the list."""
     if note.note_id not in held.words:
-        texts = [note.title, note.people, note.text or "", *(p.text for p in note.parts or ())]
+        texts = [note.text or "", *(p.text for p in note.parts or ())]
         if note.source == "pdf" and (stored := await passages_of(held.owner, note.note_id)):
             texts += [passage.answer_text for passage in stored.passages]
-        held.words[note.note_id] = "\n".join(texts).lower()
+        held.words[note.note_id] = " ".join(" ".join(texts).split())
     return held.words[note.note_id]
 
 

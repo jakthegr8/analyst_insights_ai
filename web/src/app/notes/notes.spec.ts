@@ -17,7 +17,7 @@ import { clock, paragraphs, placesText } from './note-words';
 import { NoteComponent, wayBack } from './note.component';
 import { NotesListComponent } from './notes-list.component';
 import { NotesModule } from './notes.module';
-import { detail, draft, limits, list, note, quote, result, summary } from './samples';
+import { detail, draft, item, limits, list, note, quote, result, summary } from './samples';
 
 const refused = (status: number, code: string, message: string) =>
   throwError(() => new HttpErrorResponse({ status, error: { error: { code, message } } }));
@@ -142,22 +142,26 @@ describe('The screens of the notes', () => {
   }
 
   describe('the list', () => {
-    it('shows each status, the filters and the use of today', async () => {
+    it('shows the text of each note, the filters, and a status only where one matters', async () => {
       const items = [
-        summary({ left_out: 1 }),
-        summary({ note_id: 'n2', source: 'pdf', status: 'failed', reason: 'no_text', company: null }),
-        summary({ note_id: 'n3', restricted: true, kind: 'call' }),
+        item({ left_out: 1 }),
+        item({ note_id: 'n2', source: 'pdf', status: 'failed', reason: 'no_text', company: null }),
+        item({ note_id: 'n3', restricted: true, kind: 'call' }),
+        item({ note_id: 'n4' }),
       ];
       api.listNotes.and.returnValue(of(list({ items })));
       const { texts, text } = await show(NotesListComponent);
+      expect(texts('note-status').length).toBe(3);
+      expect(texts('excerpt')[0]).toBe('First copper in the middle of 2028.');
       const [ready, failed, restricted] = texts('note-status');
-      expect(ready).toContain('Ready 1 passage left out');
+      expect(ready).toContain('1 passage left out');
       expect(failed).toContain('No text found');
       expect(restricted).toContain('Only the note opens');
-      expect(text('notes-count')).toContain('3 of 3 notes shown. Today: 1 of 5 PDF files');
+      expect(text('notes-count')).toBe('4 notes');
       query.next(convertToParamMap({ kind: 'call' }));
       await settle();
       expect(texts('note-row').length).toBe(1);
+      expect(text('notes-count')).toBe('1 of 4 notes');
       expect(api.listNotes).toHaveBeenCalledTimes(1);
       query.next(convertToParamMap({ words: 'copper' }));
       expect(api.listNotes).toHaveBeenCalledWith('copper');
@@ -167,7 +171,7 @@ describe('The screens of the notes', () => {
       api.listNotes.and.returnValue(of(list({ items: [] })));
       const { has } = await show(NotesListComponent);
       expect(has('first-visit')).toBeTrue();
-      expect(has('tab-notes')).toBeFalse();
+      expect(has('ask-notes')).toBeFalse();
     });
 
     it('gives a shared account no control that saves', async () => {
@@ -176,7 +180,17 @@ describe('The screens of the notes', () => {
       expect(has('new-note')).toBeFalse();
       expect(has('tab-deleted')).toBeFalse();
       expect(has('samples-only')).toBeTrue();
-      expect(text('notes-count')).toBe('1 of 1 note shown.');
+      expect(text('notes-count')).toBe('1 note');
+    });
+
+    it('hands a question over to the chat, which asks it of the notes', async () => {
+      const { all, click } = await show(NotesListComponent);
+      click('ask-notes-send');
+      expect(went).not.toHaveBeenCalled();
+      type(all('notes-question')[0], ' What is the net debt? ');
+      click('ask-notes-send');
+      const state = { question: 'What is the net debt?', answerFrom: 'notes' };
+      expect(went).toHaveBeenCalledWith(['/chat'], { state });
     });
 
     it('brings a deleted note back', async () => {

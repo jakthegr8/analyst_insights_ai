@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 
 import { accessibilityFindings } from './ask/accessibility';
-import { ask, openAs } from './ask/server';
+import { openAs } from './ask/server';
 import { expect, test } from './support/app';
 
 // Private notes from end to end (docs/specs/19-notes-and-drafts.md): p01 has notes of its own,
@@ -32,12 +32,14 @@ test('A typed note answers a question, and the source opens its paragraph', asyn
   await expect(page.getByTestId('paragraphs').locator('li')).toHaveCount(2);
 
   await page.goto('/#/notes');
-  await expect(page.getByTestId('note-row').filter({ hasText: title })).toContainText('Ready');
+  const row = page.getByTestId('note-row').filter({ hasText: title });
+  await expect(row.getByTestId('excerpt')).toContainText('The visit took two hours.');
+  expect(await accessibilityFindings(page)).toEqual([]);
 
-  await page.goto('/#/chat');
-  await expect(page.getByTestId('from-reports')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('from-notes').click();
-  await ask(page, 'When does the new siding at Northfield open?');
+  // The question of the list goes to the chat, which asks it of the notes.
+  await page.getByTestId('notes-question').fill('When does the new siding at Northfield open?');
+  await page.getByTestId('notes-question').press('Enter');
+  await expect(page.getByTestId('from-notes')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('answered-from').last()).toContainText('your notes');
   await page.locator('.turn').last().getByTestId('citation').first().click();
   await expect(page.getByTestId('source-label').first()).toHaveText('My note');

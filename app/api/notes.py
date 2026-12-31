@@ -31,6 +31,7 @@ from app.models.notes import (
     Note,
     NoteChange,
     NoteDetail,
+    NoteItem,
     NoteKind,
     NoteLimits,
     NoteList,
@@ -200,14 +201,15 @@ async def list_notes(
     wanted = (words or "").lower().split()
     shown = []
     for note in notes:
-        text = await store.words_of(held, note) if wanted else ""
-        if all(word in text for word in wanted):
-            shown.append(note)
-    shown.sort(key=lambda note: (note.event_date, note.created_at), reverse=True)
+        text = await store.words_of(held, note)
+        words = f"{note.title} {note.people} {text}".lower()
+        if all(word in words for word in wanted):
+            shown.append((note, places.excerpt(text, wanted, settings.notes_excerpt_chars)))
+    shown.sort(key=lambda one: (one[0].event_date, one[0].created_at), reverse=True)
     deleted = [note for note in held.notes.values() if note.deleted_at]
     deleted.sort(key=lambda note: note.deleted_at or "", reverse=True)
     return NoteList(
-        items=[_summary(note) for note in shown],
+        items=[NoteItem(**_summary(note).model_dump(), excerpt=text) for note, text in shown],
         deleted=[_summary(note) for note in deleted],
         total=len(notes),
         limits=_limits(held),

@@ -647,6 +647,24 @@ export interface components {
             restricted: boolean;
             erased_on: string | null;
         };
+        NoteItem: {
+            note_id: string;
+            version: number;
+            source: "typed" | "pdf" | "recording";
+            title: string;
+            kind: "meeting" | "call" | "document" | "other";
+            event_date: string;
+            company: null | components["schemas"]["company"];
+            people: string;
+            page_count: number | null;
+            seconds: number | null;
+            status: "reading" | "ready" | "failed";
+            reason: "no_text" | "too_long" | "not_readable" | null;
+            left_out: number;
+            restricted: boolean;
+            erased_on: string | null;
+            excerpt: string;
+        };
         NoteLimits: {
             typed_chars: number;
             typed_a_day: number;
@@ -661,7 +679,7 @@ export interface components {
             recordings_today: number;
         };
         NoteList: {
-            items: components["schemas"]["NoteSummary"][];
+            items: components["schemas"]["NoteItem"][];
             deleted: components["schemas"]["NoteSummary"][];
             total: number;
             limits: components["schemas"]["NoteLimits"];

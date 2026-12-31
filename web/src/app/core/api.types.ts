@@ -88,6 +88,7 @@ export type ResultsHistory = Schemas['ResultsHistory'];
 
 // Private notes, NAV models and drafts
 export type NoteList = Schemas['NoteList'];
+export type NoteItem = Schemas['NoteItem'];
 export type NoteSummary = Schemas['NoteSummary'];
 export type NoteDetail = Schemas['NoteDetail'];
 export type NoteLimits = Schemas['NoteLimits'];

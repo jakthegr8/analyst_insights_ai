@@ -140,6 +140,7 @@ API_MODELS: dict[str, type[Model] | None] = {
     "ResultsPoint": api.ResultsPoint,
     "ResultsHistory": api.ResultsHistory,
     "ResultsDetail": api.ResultsDetail,
+    "NoteItem": notes.NoteItem,
     "NoteSummary": notes.NoteSummary,
     "NoteLimits": notes.NoteLimits,
     "NoteList": notes.NoteList,

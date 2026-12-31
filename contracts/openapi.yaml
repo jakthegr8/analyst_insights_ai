@@ -1293,6 +1293,28 @@ components:
         left_out: { type: integer, minimum: 0, description: Passages that hold an instruction to the model and were left out. }
         restricted: { type: boolean, description: "The company of the note is restricted now: only the note opens." }
         erased_on: { type: [string, "null"], description: "Of a deleted note: the day of its erasure." }
+    NoteItem:
+      type: object
+      description: A note in the list, with the start of its text.
+      additionalProperties: false
+      required: [note_id, version, source, title, kind, event_date, company, people, page_count, seconds, status, reason, left_out, restricted, erased_on, excerpt]
+      properties:
+        note_id: { type: string }
+        version: { type: integer, minimum: 1 }
+        source: { enum: [typed, pdf, recording] }
+        title: { type: string }
+        kind: { enum: [meeting, call, document, other] }
+        event_date: { type: string }
+        company: { oneOf: [ { type: "null" }, { $ref: "schemas/notes.schema.json#/$defs/company" } ] }
+        people: { type: string }
+        page_count: { type: [integer, "null"] }
+        seconds: { type: [number, "null"] }
+        status: { enum: [reading, ready, failed] }
+        reason: { enum: [no_text, too_long, not_readable, null] }
+        left_out: { type: integer, minimum: 0, description: Passages that hold an instruction to the model and were left out. }
+        restricted: { type: boolean, description: "The company of the note is restricted now: only the note opens." }
+        erased_on: { type: [string, "null"], description: "Of a deleted note: the day of its erasure." }
+        excerpt: { type: string, description: "The first words of the note, or those around the first word that was looked for. Empty before the note is read." }
     NoteLimits:
       type: object
       additionalProperties: false
@@ -1315,7 +1337,7 @@ components:
       additionalProperties: false
       required: [items, deleted, total, limits]
       properties:
-        items: { type: array, items: { $ref: "#/components/schemas/NoteSummary" } }
+        items: { type: array, items: { $ref: "#/components/schemas/NoteItem" } }
         deleted: { type: array, items: { $ref: "#/components/schemas/NoteSummary" } }
         total: { type: integer, minimum: 0, description: The notes without the filter on words. }
         limits: { $ref: "#/components/schemas/NoteLimits" }

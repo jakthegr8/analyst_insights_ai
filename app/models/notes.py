@@ -226,6 +226,10 @@ class NoteSummary(Model):
     erased_on: str | None
 
 
+class NoteItem(NoteSummary):
+    excerpt: str
+
+
 class NoteLimits(Model):
     typed_chars: int
     typed_a_day: int
@@ -241,7 +245,7 @@ class NoteLimits(Model):
 
 
 class NoteList(Model):
-    items: list[NoteSummary]
+    items: list[NoteItem]
     deleted: list[NoteSummary]
     total: int = Field(ge=0)
     limits: NoteLimits

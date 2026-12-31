@@ -527,11 +527,14 @@ UTC. A typed note can still be saved, and it is read after that time.
 
 ### Requirement: The notes have screens of their own
 
-The menu SHALL have the entry "My notes", with three lists: notes, models and drafts. The screens
+The menu SHALL have the entry "My notes": one page with a box that asks the notes, the list of the
+notes, and beside it the NAV models and the drafts. The screens
 follow [09-web-ui.md](09-web-ui.md): the empty, busy and failed state, the keyboard and the screen
 reader, and dates in UTC.
 
-- The list of notes filters by company, kind and words.
+- The box on top asks its question in the chat, of the notes only.
+- The list of notes shows the start of the text of each note, and a status only when a note is not
+  ready. It filters by company, kind and words, and then shows the text around the first word found.
 - A note shows its text or its file, its company and people, and the models and drafts that use it.
 - A model shows each input with its state and source on one side, and the result and the sensitivity
   on the other. It says how many inputs still wait.

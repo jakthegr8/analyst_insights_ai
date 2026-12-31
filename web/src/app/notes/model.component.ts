@@ -254,7 +254,7 @@ export class ModelComponent implements OnInit, OnDestroy {
   }
 
   toList(): void {
-    void this.router.navigateByUrl('/notes?tab=models');
+    void this.router.navigateByUrl('/notes');
   }
 
   private accepts(name: InputName, values: (number | null | undefined)[]): boolean {

@@ -14,6 +14,7 @@ import {
   codeOf,
   companyText,
   failedText,
+  kindText,
   messageOf,
   paragraphs,
   sourceText,
@@ -41,6 +42,7 @@ export class NoteComponent implements OnInit, OnDestroy {
   readonly clock = clock;
   readonly companyText = companyText;
   readonly sourceText = sourceText;
+  readonly kindText = kindText;
   readonly failedText = failedText;
   readonly readFile = (id: string) => this.api.getNoteFile(id);
   readonly delete = () => this.api.deleteNote(this.noteId);

@@ -9,6 +9,11 @@ export const KINDS: { value: NoteSummary['kind']; text: string }[] = [
   { value: 'other', text: 'Other' },
 ];
 
+/** "Meeting", "Call", "Document" or "Other". */
+export function kindText({ kind }: NoteSummary): string {
+  return KINDS.find(({ value }) => value === kind)!.text;
+}
+
 /** "2 notes", "1 note". */
 export function counted(count: number, one: string, more = `${one}s`): string {
   return `${count} ${count === 1 ? one : more}`;

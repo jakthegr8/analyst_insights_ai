@@ -10,12 +10,33 @@
   border: 1px solid var(--aia-line-strong);
 }
 
+/* The result stays in view while the user goes through the inputs. */
+@media (min-width: 1200px) and (min-height: 860px) {
+  .result {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.range > :first-child {
+  font-size: 14px;
+  color: var(--aia-muted);
+}
+
 .result > section + section {
   margin-top: 20px;
 }
 
 .result .button {
   width: 100%;
+}
+
+.lead {
+  margin: 0 0 8px;
+  font-size: 34px;
+  line-height: 42px;
+  color: var(--aia-ink-strong);
+  font-variant-numeric: tabular-nums;
 }
 
 .actions {
@@ -25,11 +46,11 @@
 }
 
 .inputs > thead th:first-child {
-  width: 25%;
+  width: 20%;
 }
 
 .inputs > thead th:nth-child(2) {
-  width: 20%;
+  width: 32%;
 }
 
 .inputs tr > :first-child {
@@ -46,12 +67,17 @@
   color: var(--aia-ink-strong);
 }
 
+.years {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+}
+
 .range {
   display: flex;
-  gap: 8px;
-  justify-content: space-between;
+  flex-direction: column;
   font-size: 15px;
-  line-height: 22px;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

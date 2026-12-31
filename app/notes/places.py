@@ -23,6 +23,18 @@ def lines(note: Note) -> list[str]:
     return [f"{speaker_name(note, part.speaker)}: {part.text}" for part in note.parts or ()]
 
 
+def excerpt(text: str, wanted: list[str], length: int) -> str:
+    """The first words of a text, or those around the first wanted word that it holds."""
+    found = [at for word in wanted if (at := text.lower().find(word)) >= 0]
+    start = max(0, min(found, default=0) - length // 4)
+    if start:
+        start = text.find(" ", start) + 1  # a whole word first
+    end = start + length
+    if end < len(text):
+        end = max(text.rfind(" ", start, end), start + length // 2)
+    return ("… " if start else "") + text[start:end] + (" …" if end < len(text) else "")
+
+
 def _words(text: str) -> set[str]:
     return set(re.findall(r"[a-z]{3,}|\d[\d.,]*\d|\d", text.lower()))
 

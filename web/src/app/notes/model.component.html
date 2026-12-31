@@ -1,7 +1,7 @@
 <section data-screen="model">
-  <a class="back" routerLink="/notes" [queryParams]="{ tab: 'models' }" data-testid="back">
+  <a class="back" routerLink="/notes" data-testid="back">
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.back" /></svg>
-    NAV models
+    My notes
   </a>
 
   @if (problem) {
@@ -343,8 +343,9 @@
       <section class="result" aria-label="Result" data-testid="result">
         @if (detail.result; as result) {
           <section>
-            <h2 class="part">Net asset value</h2>
+            <h2 class="part">NAV per share</h2>
             <div aria-live="polite">
+              <p class="lead">{{ money(model) }} {{ shown(result.nav_per_share, 2) }}</p>
               <aia-nav-value [model]="model" [result]="result"></aia-nav-value>
             </div>
           </section>
@@ -426,12 +427,14 @@
       @if (values.length === 1) {
         <span class="value">{{ shown(values[0]) }}</span>
       } @else {
-        @for (range of ranges(model, values); track range.years) {
-          <span class="range"
-            ><span>{{ range.years }}</span
-            ><span class="value">{{ shown(range.value) }}</span></span
-          >
-        }
+        <span class="years">
+          @for (range of ranges(model, values); track range.years) {
+            <span class="range"
+              ><span>{{ range.years }}</span
+              ><span class="value">{{ shown(range.value) }}</span></span
+            >
+          }
+        </span>
       }
     </ng-template>
   }

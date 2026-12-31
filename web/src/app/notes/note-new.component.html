@@ -17,7 +17,7 @@
   } @else if (!limits) {
     <p class="aia-wait" role="status">Loading…</p>
   } @else {
-    <p class="told form" data-testid="demonstration">
+    <p class="told" data-testid="demonstration">
       <strong>Demonstration: invented text only.</strong> Do not enter a real meeting, a client or
       inside information.
     </p>
@@ -35,152 +35,157 @@
       }
     </div>
 
-    <form class="form" (ngSubmit)="save()">
-      @switch (source) {
-        @case ('typed') {
-          <div class="field typed">
-            <label for="note-text">Your note</label>
-            <textarea
-              id="note-text"
-              name="text"
-              rows="8"
-              data-testid="note-text"
-              aria-describedby="note-count"
-              [(ngModel)]="text"
-            ></textarea>
-            <p id="note-count" class="note" [class.wrong]="text.length > limits.typed_chars">
-              {{ text.length | number }} of {{ limits.typed_chars | number }} characters
-            </p>
-          </div>
-        }
-        @case ('pdf') {
-          <div
-            class="box drop"
-            data-testid="pdf-box"
-            [class.over]="over"
-            (dragover)="$event.preventDefault(); over = true"
-            (dragleave)="over = false"
-            (drop)="drop($event)"
-          >
-            <input
-              #pdfField
-              type="file"
-              hidden
-              accept="application/pdf,.pdf"
-              data-testid="pdf-file"
-              (change)="pickPdf(pdfField.files?.[0])"
-            />
-            @if (files.pdf; as file) {
-              <div class="row">
-                <div>
-                  <strong data-testid="file-name">{{ file.name }}</strong>
-                  <span class="small">{{ size(file) }}</span>
+    <form class="beside" (ngSubmit)="save()">
+      <div class="wide">
+        @switch (source) {
+          @case ('typed') {
+            <div class="field typed">
+              <label for="note-text">Your note</label>
+              <textarea
+                id="note-text"
+                name="text"
+                rows="18"
+                data-testid="note-text"
+                aria-describedby="note-count"
+                [(ngModel)]="text"
+              ></textarea>
+              <p id="note-count" class="note" [class.wrong]="text.length > limits.typed_chars">
+                {{ text.length | number }} of {{ limits.typed_chars | number }} characters
+              </p>
+            </div>
+          }
+          @case ('pdf') {
+            <div
+              class="box drop"
+              data-testid="pdf-box"
+              [class.over]="over"
+              (dragover)="$event.preventDefault(); over = true"
+              (dragleave)="over = false"
+              (drop)="drop($event)"
+            >
+              <input
+                #pdfField
+                type="file"
+                hidden
+                accept="application/pdf,.pdf"
+                data-testid="pdf-file"
+                (change)="pickPdf(pdfField.files?.[0])"
+              />
+              @if (files.pdf; as file) {
+                <div class="row">
+                  <div>
+                    <strong data-testid="file-name">{{ file.name }}</strong>
+                    <span class="small">{{ size(file) }}</span>
+                  </div>
+                  <button type="button" class="button" (click)="remove()">Remove</button>
                 </div>
-                <button type="button" class="button" (click)="remove()">Remove</button>
-              </div>
-            } @else {
+              } @else {
+                @if (fileProblem) {
+                  <p class="problem" role="alert" data-testid="file-problem">{{ fileProblem }}</p>
+                }
+                <strong>Drop a PDF here, or choose one</strong>
+                <p>
+                  Up to {{ limits.pdf_pages }} pages and {{ limits.pdf_mb }} MB, not encrypted. A page
+                  that is only a picture cannot be read.
+                </p>
+                <button type="button" class="button" data-testid="choose-pdf" (click)="pdfField.click()">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path [attr.d]="icons.file" />
+                  </svg>
+                  Choose a PDF
+                </button>
+              }
+              <p class="small" data-testid="left">{{ leftText }}</p>
+            </div>
+          }
+          @case ('recording') {
+            <div class="box" data-testid="recording-box">
+              <p>Up to {{ length }}. The sound is kept with the note, so you can check each word.</p>
+              <label class="check">
+                <input
+                  type="checkbox"
+                  name="agreed"
+                  data-testid="agreed"
+                  [disabled]="!!recorder?.on"
+                  [(ngModel)]="agreed"
+                />
+                <span>The people in this meeting agreed to be recorded.</span>
+              </label>
+              <input
+                #soundField
+                type="file"
+                hidden
+                accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg"
+                data-testid="sound-file"
+                (change)="pickSound(soundField.files?.[0])"
+              />
+              @if (recorder?.on) {
+                <div class="row">
+                  <button type="button" class="button main" data-testid="stop" (click)="recorder?.stop()">
+                    Stop
+                  </button>
+                  <span class="time" data-testid="time"
+                    >Recording. {{ clock(recorder?.seconds ?? 0) }} of
+                    {{ clock(limits.recording_minutes * 60) }}</span
+                  >
+                </div>
+              } @else if (files.recording) {
+                @let file = files.recording;
+                <div class="row">
+                  <div>
+                    <strong data-testid="file-name">{{ file.name }}</strong>
+                    <span class="small"
+                      >{{ soundSeconds === null ? '' : clock(soundSeconds) + ', '
+                      }}{{ size(file) }}</span
+                    >
+                  </div>
+                  <button type="button" class="button" data-testid="remove" (click)="remove()">
+                    Remove
+                  </button>
+                </div>
+              } @else {
+                <div class="row">
+                  @if (recorderWorks) {
+                    <button
+                      type="button"
+                      class="button main"
+                      data-testid="record"
+                      [attr.aria-disabled]="!agreed"
+                      [attr.aria-busy]="asking"
+                      (click)="record()"
+                    >
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path [attr.d]="icons.mic" />
+                      </svg>
+                      Record
+                    </button>
+                  }
+                  <button type="button" class="button" data-testid="choose-sound" (click)="soundField.click()">
+                    Choose a sound file
+                  </button>
+                </div>
+              }
               @if (fileProblem) {
                 <p class="problem" role="alert" data-testid="file-problem">{{ fileProblem }}</p>
               }
-              <strong>Drop a PDF here, or choose one</strong>
-              <p>
-                Up to {{ limits.pdf_pages }} pages and {{ limits.pdf_mb }} MB, not encrypted. A page
-                that is only a picture cannot be read.
-              </p>
-              <button type="button" class="button" data-testid="choose-pdf" (click)="pdfField.click()">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path [attr.d]="icons.file" />
-                </svg>
-                Choose a PDF
-              </button>
-            }
-            <p class="small" data-testid="left">{{ leftText }}</p>
-          </div>
+              <p class="small" data-testid="left">{{ leftText }}</p>
+            </div>
+          }
         }
-        @case ('recording') {
-          <div class="box" data-testid="recording-box">
-            <p>Up to {{ length }}. The sound is kept with the note, so you can check each word.</p>
-            <label class="check">
-              <input
-                type="checkbox"
-                name="agreed"
-                data-testid="agreed"
-                [disabled]="!!recorder?.on"
-                [(ngModel)]="agreed"
-              />
-              <span>The people in this meeting agreed to be recorded.</span>
-            </label>
-            <input
-              #soundField
-              type="file"
-              hidden
-              accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg"
-              data-testid="sound-file"
-              (change)="pickSound(soundField.files?.[0])"
-            />
-            @if (recorder?.on) {
-              <div class="row">
-                <button type="button" class="button main" data-testid="stop" (click)="recorder?.stop()">
-                  Stop
-                </button>
-                <span class="time" data-testid="time"
-                  >Recording. {{ clock(recorder?.seconds ?? 0) }} of
-                  {{ clock(limits.recording_minutes * 60) }}</span
-                >
-              </div>
-            } @else if (files.recording) {
-              @let file = files.recording;
-              <div class="row">
-                <div>
-                  <strong data-testid="file-name">{{ file.name }}</strong>
-                  <span class="small"
-                    >{{ soundSeconds === null ? '' : clock(soundSeconds) + ', '
-                    }}{{ size(file) }}</span
-                  >
-                </div>
-                <button type="button" class="button" data-testid="remove" (click)="remove()">
-                  Remove
-                </button>
-              </div>
-            } @else {
-              <div class="row">
-                @if (recorderWorks) {
-                  <button
-                    type="button"
-                    class="button main"
-                    data-testid="record"
-                    [attr.aria-disabled]="!agreed"
-                    [attr.aria-busy]="asking"
-                    (click)="record()"
-                  >
-                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                      <path [attr.d]="icons.mic" />
-                    </svg>
-                    Record
-                  </button>
-                }
-                <button type="button" class="button" data-testid="choose-sound" (click)="soundField.click()">
-                  Choose a sound file
-                </button>
-              </div>
-            }
-            @if (fileProblem) {
-              <p class="problem" role="alert" data-testid="file-problem">{{ fileProblem }}</p>
-            }
-            <p class="small" data-testid="left">{{ leftText }}</p>
-          </div>
+      </div>
+      <div class="narrow">
+        <h2 class="part">About this note</h2>
+        <aia-note-fields></aia-note-fields>
+        @if (problem) {
+          <p class="problem" role="alert" data-testid="save-problem">{{ problem }}</p>
         }
-      }
-      <aia-note-fields></aia-note-fields>
-      @if (problem) {
-        <p class="problem" role="alert" data-testid="save-problem">{{ problem }}</p>
-      }
-      <div class="row">
-        <button type="submit" class="button main" data-testid="save-note" [attr.aria-busy]="saving">
-          {{ saving && source !== 'typed' ? 'Sending the file…' : 'Save note' }}
-        </button>
-        <a class="button" routerLink="/notes">Cancel</a>
-        <span class="small">Only you can see it.</span>
+        <div class="row">
+          <button type="submit" class="button main" data-testid="save-note" [attr.aria-busy]="saving">
+            {{ saving && source !== 'typed' ? 'Sending the file…' : 'Save note' }}
+          </button>
+          <a class="button" routerLink="/notes">Cancel</a>
+        </div>
+        <p class="small">Only you can see it.</p>
       </div>
     </form>
   }
