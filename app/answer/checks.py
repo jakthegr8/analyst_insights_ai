@@ -31,6 +31,11 @@ from app.settings import OWN_VIEW_PATTERNS, OWN_VIEW_RATING_FORMS, settings
 _CALLED_CURRENT = re.compile(
     r"\bcurrent\s+(?=(?:rating|(?:price )?target|(?:share |stock )?price)\b)", re.IGNORECASE
 )
+_VERDICT = re.compile(
+    r", (?:which (?:could|may|might|can|poses|is a risk)|(?:potentially|possibly|thus|thereby)"
+    r"|indicating|implying|suggesting|posing|making it a risk)\b[^.;]*(?:\.\d[^.;]*)*\.?$",
+    re.I,
+)
 _QUOTED = re.compile(r"[\"“”]([^\"“”]*)(?:[\"“”]|$)")
 
 CheckName = Literal[
@@ -318,6 +323,14 @@ async def _check_support(a: Answer, claim: Claim, v: Verdict) -> None:
         # On a wide table the model turns a few right sentences down, and mostly other ones when it
         # reads the table as printed: a second reading decides.
         score = max(score, await ports().models.support(v.text, [*printed, *facts, *sums]))
+    if score < settings.support_pass and v.passages and all(map(is_of_note, v.passages)):
+        # Asked for risks, the writer ends a right sentence with a verdict of its own. What is left
+        # without it has to pass the same check.
+        shorter = _VERDICT.sub(".", v.text)
+        if shorter != v.text:
+            again = await ports().models.support(shorter, [*printed, *facts])
+            if again >= settings.support_pass:
+                v.text, score = shorter, again
     v.note("support", score, failed=score < settings.support_pass)
 
 

@@ -186,3 +186,34 @@ def test_a_restricted_company(web: NotesWeb) -> None:
     assert turn.decline and turn.decline.reason == "restricted"
     turn = web.ask_and_wait("How many branches do they plan to open?", sources="notes")
     assert turn.status == "declined" and not turn.sources
+
+
+@pytest.mark.parametrize(
+    ("written", "shown"),
+    [
+        # What the real model wrote on 2026-12-31.
+        ("The pit starts in harder rock, which could be considered a financial risk.",
+         "The pit starts in harder rock."),
+        ("No date is set for the second track, potentially posing a logistical risk.",
+         "No date is set for the second track."),
+        ("No date is set for the second track, which could put the risk at $2.25 a pound.",
+         "No date is set for the second track."),
+        # A number that the note does not hold: the whole sentence goes, as before.
+        ("No date is set for the second track, indicating a margin of 1.5 points.", None),
+        # Nothing of a verdict in it: it stays out.
+        ("The permit will be refused.", None),
+    ],
+)  # fmt: skip
+def test_a_verdict_at_the_end_of_a_sentence(
+    web: NotesWeb, note_ports: Ports, monkeypatch: pytest.MonkeyPatch, written: str,
+    shown: str | None,
+) -> None:  # fmt: skip
+    async def support(claim: str, _: Any) -> float:
+        return 0.3 if any(w in claim for w in ("risk", "margin", "refused")) else 1.0
+
+    monkeypatch.setattr(note_ports.models, "support", support)
+    text = "The pit starts in harder rock. No date is set for the second track. $2.25 a pound."
+    web.add(text, event_date="2026-11-03")
+    writes(note_ports, [(written, 0)])
+    turn = web.ask_and_wait("Is a date set for the second track?", sources="notes")
+    assert sentences(turn) == ([shown] if shown else [])
