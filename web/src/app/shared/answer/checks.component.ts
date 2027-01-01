@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 
-import { Checks } from '../../core/api.types';
+import { Checks, Decline } from '../../core/api.types';
 
 /** One line of "Checks on this turn". */
 interface CheckLine {
@@ -31,7 +31,7 @@ const RESULTS = {
       <section data-testid="checks">
         <h3>Checks on this turn</h3>
         <dl>
-          @for (line of lines(checks); track line.name) {
+          @for (line of lines(checks, decline); track line.name) {
             <div [class.bad]="line.bad" [class.idle]="line.idle">
               <dt>{{ line.name }}</dt>
               <dd [class.good]="line.good">{{ line.result }}</dd>
@@ -46,14 +46,19 @@ const RESULTS = {
 })
 export class ChecksComponent {
   @Input() checks: Checks | null = null;
+  /** The decline of the turn: the passages can pass the check and still hold no answer. */
+  @Input() decline: Decline | null = null;
 
   readonly lines = checkLines;
 }
 
-export function checkLines(checks: Checks): CheckLine[] {
+export function checkLines(checks: Checks, decline: Decline | null = null): CheckLine[] {
   const gate = checks.evidence_gate;
   const { released, removed } = checks.sentences;
   const total = released + removed;
+  // The gate looks at the scores of the passages. The writer reads them, and can find no answer.
+  const unanswered = !!gate?.passed && !total && decline?.reason === 'no_evidence';
+  const enough = !!gate?.passed && !unanswered;
   return [
     {
       name: 'Attempt to change the rules',
@@ -81,12 +86,14 @@ export function checkLines(checks: Checks): CheckLine[] {
     },
     {
       name: 'Enough evidence',
-      about: gate
-        ? 'Asks whether the passages that were found are enough for an answer.'
-        : 'No passage was looked for, so there was nothing to check.',
-      result: gate ? (gate.passed ? 'Passed' : 'Not passed') : 'Not needed',
-      good: !!gate?.passed,
-      bad: !!gate && !gate.passed,
+      about: unanswered
+        ? 'Passages on the subject were found, but they do not hold an answer.'
+        : gate
+          ? 'Asks whether the passages that were found are enough for an answer.'
+          : 'No passage was looked for, so there was nothing to check.',
+      result: gate ? (enough ? 'Passed' : 'Not passed') : 'Not needed',
+      good: enough,
+      bad: !!gate && !enough,
       idle: !gate,
     },
     {
@@ -103,8 +110,8 @@ export function checkLines(checks: Checks): CheckLine[] {
 }
 
 /** The checks in one line, for the head of a panel: the first check that stopped something. */
-export function checkSummary(checks: Checks): string {
-  const lines = checkLines(checks);
+export function checkSummary(checks: Checks, decline: Decline | null = null): string {
+  const lines = checkLines(checks, decline);
   const { released, removed } = checks.sentences;
   const stopped = lines.find((line) => line.bad && line.name !== 'Sentence and support checks');
   if (stopped) return `Checks: ${stopped.name.toLowerCase()}, ${stopped.result.toLowerCase()}.`;

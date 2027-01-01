@@ -555,6 +555,13 @@ inside information goes into it. This line stays until compliance approves real 
 - **WHEN** an owner opens the screen for a new note
 - **THEN** the line on invented text stands above the fields
 
+#### Scenario: A message on a missing part goes away
+
+- **WHEN** an owner saves a note with no text, and then writes the text
+- **THEN** the message "Write the note first." goes away with the first character
+- **AND** the same holds for a file, for the agreement to a recording, for a change of a note and
+  for a new model
+
 ### Requirement: A recording becomes a note with speakers
 
 This is step 2. An owner SHALL be able to record in the browser or add a sound file of up to 1 hour.

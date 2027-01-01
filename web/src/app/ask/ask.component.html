@@ -94,7 +94,10 @@
         (openReport)="talk.openReport($event)"
         (choose)="talk.selected && chooseSource(talk.selected, $event)"
       ></aia-sources>
-      <aia-checks [checks]="talk.selected?.checks ?? null"></aia-checks>
+      <aia-checks
+        [checks]="talk.selected?.checks ?? null"
+        [decline]="talk.selected?.decline ?? null"
+      ></aia-checks>
 
       <h2>Your conversations</h2>
       <button

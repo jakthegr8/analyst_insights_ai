@@ -88,7 +88,7 @@
           ></aia-sources>
         }
         @if (turn.checks) {
-          <aia-checks [checks]="turn.checks"></aia-checks>
+          <aia-checks [checks]="turn.checks" [decline]="turn.decline"></aia-checks>
         }
       </div>
       @if ($first) {

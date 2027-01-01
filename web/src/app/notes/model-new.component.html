@@ -14,7 +14,7 @@
       One mine, one metal, year by year. The app looks for the inputs in your notes on the company.
       You approve each one, or type it.
     </p>
-    <form class="form" (ngSubmit)="save()">
+    <form class="form" (ngSubmit)="save()" (input)="problem = ''">
       <div class="fields">
         <div class="field wide">
           <label for="model-name">Name</label>

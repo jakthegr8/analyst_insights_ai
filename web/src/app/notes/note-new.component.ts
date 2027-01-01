@@ -129,7 +129,7 @@ export class NoteNewComponent implements OnInit, OnDestroy {
   pickPdf(file: File | null | undefined): void {
     this.over = false;
     if (!file || !this.limits) return;
-    this.fileProblem = '';
+    this.fileProblem = this.problem = '';
     if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
       this.fileProblem = `${file.name} is no PDF file.`;
     } else if (file.size > this.limits.pdf_mb * 1024 * 1024) {
@@ -147,7 +147,7 @@ export class NoteNewComponent implements OnInit, OnDestroy {
 
   private async keepSound(file: File, seconds: number | null): Promise<void> {
     const { recording_minutes: minutes, recording_mb: mb } = this.limits!;
-    this.fileProblem = '';
+    this.fileProblem = this.problem = '';
     if (file.size > mb * 1024 * 1024) {
       this.fileProblem = `The sound has ${this.size(file)}. The limit is ${mb} MB.`;
     } else if (seconds !== null && seconds > minutes * 60 + 1) {

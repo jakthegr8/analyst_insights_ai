@@ -654,6 +654,22 @@ describe('The parts of an answer', () => {
     );
   });
 
+  it('aia-checks: passages that hold no answer are not enough evidence', () => {
+    const empty = { ...checks, sentences: { released: 0, removed: 0 } };
+    const fixture = show(ChecksComponent, { checks: empty, decline: askAllReports });
+    const row = () => page.querySelectorAll('dl div')[3];
+    expect(row().className).toBe('bad');
+    expect(row().querySelector('dd')?.textContent).toBe('Not passed');
+    expect(row().querySelector('.about')?.textContent).toBe(
+      'Passages on the subject were found, but they do not hold an answer.',
+    );
+    expect(checkSummary(empty, askAllReports)).toBe('Checks: enough evidence, not passed.');
+    // Sentences were written and removed: the passages were enough, and another check failed.
+    fixture.componentRef.setInput('checks', { ...checks, sentences: { released: 0, removed: 2 } });
+    fixture.detectChanges();
+    expect(row().querySelector('dd')?.textContent).toBe('Passed');
+  });
+
   it('aia-suggestions gives the chosen follow-up', () => {
     localStorage.setItem('aia.suggestions', 'on'); // the start value is off
     const picked: unknown[] = [];

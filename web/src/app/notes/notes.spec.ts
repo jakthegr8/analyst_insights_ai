@@ -12,6 +12,7 @@ import { page } from '../shared/report-viewer/testing';
 import { DraftComponent } from './draft.component';
 import { ModelComponent } from './model.component';
 import { lostSource, numberOf, problemOf, yearRanges } from './model-values';
+import { ModelNewComponent } from './model-new.component';
 import { NoteNewComponent } from './note-new.component';
 import { clock, paragraphs, placesText } from './note-words';
 import { NoteComponent, wayBack } from './note.component';
@@ -136,7 +137,7 @@ describe('The screens of the notes', () => {
 
   function type(field: HTMLElement, value: string): void {
     (field as HTMLInputElement).value = value;
-    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event('input', { bubbles: true }));
     field.dispatchEvent(new Event('change'));
     fixture.detectChanges();
   }
@@ -210,10 +211,11 @@ describe('The screens of the notes', () => {
   describe('a new note', () => {
     it('sends the text with its title, and shows what the server refuses', async () => {
       api.createNote.and.returnValue(refused(429, 'day_limit', 'The limit of today is reached.'));
-      const { all, click, text, screen } = await show(NoteNewComponent);
+      const { all, click, text, has, screen } = await show(NoteNewComponent);
       click('save-note');
       expect(text('save-problem')).toBe('Write the note first.');
       type(all('note-text')[0], 'The mine opens in 2028.');
+      expect(has('save-problem')).withContext('the text is there now').toBeFalse();
       type(all('note-title')[0], 'Site visit');
       click('save-note');
       const form = api.createNote.calls.mostRecent().args[0];
@@ -244,12 +246,34 @@ describe('The screens of the notes', () => {
     });
 
     it('needs the agreement for a sound file too', async () => {
-      const { screen, click, text } = await show(NoteNewComponent);
+      const { screen, click, text, has } = await show(NoteNewComponent);
       click('source-recording');
       screen.files.recording = new File(['x'], 'call.m4a', { type: 'audio/mp4' });
+      await settle();
       click('save-note');
       expect(text('save-problem')).toContain('agreed to be recorded');
       expect(api.createNote).not.toHaveBeenCalled();
+      click('agreed');
+      await settle();
+      expect(has('save-problem')).toBeFalse();
+    });
+
+    it('takes the message away when a PDF is chosen', async () => {
+      const { screen, click, text, has } = await show(NoteNewComponent);
+      click('source-pdf');
+      click('save-note');
+      expect(text('save-problem')).toBe('Choose a PDF first.');
+      screen.pickPdf(new File(['x'], 'plan.pdf', { type: 'application/pdf' }));
+      await settle();
+      expect(has('save-problem')).toBeFalse();
+    });
+
+    it('takes the message away in a new model too', async () => {
+      const { all, click, text, has } = await show(ModelNewComponent);
+      click('save-model');
+      expect(text('save-problem')).toBe('Give the model a name.');
+      type(all('model-name')[0], 'North Pit');
+      expect(has('save-problem')).toBeFalse();
     });
 
     it('offers no recording when the server has no service for it', async () => {
@@ -310,11 +334,17 @@ describe('The screens of the notes', () => {
       const { all, click, text, has } = await show(NoteComponent);
       click('edit-note');
       await settle();
+      type(all('edit-text')[0], ' ');
+      click('save-change');
+      expect(text('save-problem')).toContain('The note needs a text.');
       type(all('edit-text')[0], 'My own words');
+      expect(has('save-problem')).toBeFalse();
       click('save-change');
       expect(text('save-problem')).toBe('Changed meanwhile.');
       expect((all('edit-text')[0] as HTMLTextAreaElement).value).toBe('My own words');
       expect(has('take-newer')).toBeTrue();
+      type(all('edit-text')[0], 'My own words, again');
+      expect(has('take-newer')).withContext('the newer note is still there').toBeTrue();
       expect(api.updateNote.calls.mostRecent().args[1].version).toBe(1);
     });
 

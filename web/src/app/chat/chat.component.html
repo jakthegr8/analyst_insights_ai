@@ -59,7 +59,7 @@
                 data-testid="checks-summary"
                 (click)="toChecks()"
               >
-                {{ summary(checks) }}
+                {{ summary(checks, turn.decline) }}
               </button>
             }
             <aia-sources
@@ -73,7 +73,7 @@
             @if (!turn.sources.length && turn.status !== 'running') {
               <p class="none" data-testid="no-sources">{{ noSources(turn) }}</p>
             }
-            <aia-checks tabindex="-1" [checks]="turn.checks"></aia-checks>
+            <aia-checks tabindex="-1" [checks]="turn.checks" [decline]="turn.decline"></aia-checks>
           </div>
         }
       </section>

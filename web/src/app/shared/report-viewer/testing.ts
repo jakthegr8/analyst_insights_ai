@@ -4,7 +4,7 @@ import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { NEVER } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
-import { Checks, FeedbackRequest, Source, Suggestion, Turn } from '../../core/api.types';
+import { Checks, Decline, FeedbackRequest, Source, Suggestion, Turn } from '../../core/api.types';
 import { ReportFilesService } from '../../core/report-files.service';
 import { TurnRunnerService } from '../../core/turn-runner.service';
 import { AskEvent } from '../answer/ask-box.component';
@@ -61,6 +61,7 @@ export class StubSourcesComponent {
 @Component({ selector: 'aia-checks', standalone: false, template: '' })
 export class StubChecksComponent {
   @Input() checks: Checks | null = null;
+  @Input() decline: Decline | null = null;
 }
 
 @Component({ selector: 'aia-suggestions', standalone: false, template: '' })

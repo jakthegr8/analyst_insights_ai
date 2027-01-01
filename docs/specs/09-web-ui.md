@@ -1857,6 +1857,8 @@ panel as it can scroll the thread.
 - **AND** the panel shows the checks, and why it lists no source: "The reports were searched. Too
   little evidence was found, so no source is listed." after a search, and else "No report was read
   for this question."
+- **AND** when passages were found but they hold no answer, the check "Enough evidence" says "Not
+  passed" and not "Passed"
 
 #### Scenario: A list of reports in the chat view
 
