@@ -165,6 +165,15 @@ mark {
   color: var(--aia-brand);
 }
 
+/* The two buttons are higher than the field: they stand on its middle. */
+.part aia-mic {
+  margin-bottom: -4px;
+}
+
+.topic-button {
+  margin-bottom: -2px;
+}
+
 .topic-button:hover {
   background: var(--aia-band);
 }

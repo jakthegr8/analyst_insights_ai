@@ -181,11 +181,23 @@ strong {
 }
 
 .field.kind {
-  flex: 0 1 150px;
+  flex: 1 1 200px;
 }
 
 .fields {
   align-items: flex-start;
+}
+
+/* The rows of a form that share their columns. */
+@media (min-width: 768px) {
+  .fields.thirds {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .thirds > .wide {
+    grid-column: span 2;
+  }
 }
 
 textarea {
@@ -261,7 +273,7 @@ input[type='radio'] {
 }
 
 .beside > .narrow {
-  flex: 1 1 280px;
+  flex: 1 1 320px;
   min-width: 0;
 }
 
@@ -304,8 +316,12 @@ table.figures {
   text-transform: none;
 }
 
+.figures tr > :last-child {
+  padding-right: 12px;
+}
+
 .figures tr > :first-child {
-  padding-left: 0;
+  padding-left: 12px;
   text-align: left;
   white-space: normal;
 }

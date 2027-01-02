@@ -12,7 +12,8 @@ nav {
   flex-wrap: wrap;
   gap: 16px 16px;
   align-items: center;
-  margin-top: 16px;
+  /* The word "Previous" starts in line with the page: the margin takes back its padding. */
+  margin: 16px 0 0 -12px;
 }
 
 button {
@@ -38,7 +39,7 @@ button[aria-disabled='true'] {
 :host(.small) nav {
   gap: 8px;
   justify-content: space-between;
-  margin-top: 8px;
+  margin: 8px 0 0;
   font-size: 14px;
   color: var(--aia-muted);
 }

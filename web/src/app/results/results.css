@@ -103,6 +103,15 @@ table.results {
   white-space: nowrap;
 }
 
+/* The text at the two edges stands as far in as in the other tables. */
+.results tr > :first-child {
+  padding-left: 12px;
+}
+
+.results tr > :last-child {
+  padding-right: 12px;
+}
+
 /* A column of words after a column of numbers: the two meet in the middle without this room. */
 .results td.number + td:not(.number),
 .results th.number + th:not(.number) {
@@ -196,6 +205,13 @@ table.results {
   white-space: nowrap;
 }
 
+/* In a table it has a line of its own, and starts in line with the text. */
+.results .tag {
+  display: block;
+  width: fit-content;
+  margin-left: 0;
+}
+
 a.tag {
   color: var(--aia-brand);
 }
@@ -218,21 +234,21 @@ a.tag {
 .with-source {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
+  gap: 0 32px;
   align-items: flex-start;
 }
 
-/* 500, 24 and 260 pixels fit beside the open side bar in a window of 1180. With less room the
+/* 440, 32 and 320 pixels fit beside the open side bar in a window of 1180. With less room the
    source goes under the figures, and a press on a number leads there. */
 .content {
-  flex: 999 1 500px;
+  flex: 999 1 440px;
   min-width: 0;
 }
 
 .source {
   position: sticky;
   top: 16px;
-  flex: 1 1 260px;
+  flex: 1 1 320px;
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   /* Under the bar of a narrow window. */

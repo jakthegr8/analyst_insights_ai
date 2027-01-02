@@ -23,7 +23,7 @@
 .columns {
   display: flex;
   flex-wrap: wrap;
-  gap: 32px 40px;
+  gap: 32px;
   align-items: flex-start;
 }
 

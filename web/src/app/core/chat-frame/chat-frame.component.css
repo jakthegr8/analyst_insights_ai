@@ -242,9 +242,17 @@ ul {
 }
 
 .conversations li {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+}
+
+/* The bin stands in the box of its line, so the box is as wide as those of the screens above. */
+.conversations aia-delete-conversation:not(.asks) {
+  position: absolute;
+  top: 4px;
+  right: 4px;
 }
 
 /* The bin of a line shows with the pointer on the line, or with the focus in it. A device with no
@@ -260,7 +268,7 @@ ul {
   min-width: 0;
   display: block;
   /* The text starts in line with the heading of the list. */
-  padding: 8px 8px 8px 11px;
+  padding: 8px 36px 8px 11px;
   border: 1px solid transparent;
   color: var(--aia-ink);
   line-height: 1.4;

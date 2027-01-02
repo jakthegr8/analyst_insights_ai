@@ -351,6 +351,23 @@
             </p>
           </section>
         }
+
+        @if (!results.url) {
+          <section class="panel" aria-labelledby="ask-heading" data-testid="results-ask">
+            <h2 id="ask-heading" class="heading">Ask about these results</h2>
+            <aia-asked-panel
+              placeholder="Ask a question about this report"
+              note="Question. Scope: this report"
+              [asked]="asked"
+              [(activeSource)]="activeSource"
+              (ask)="ask($event)"
+              (openSource)="openReport($event)"
+              (openReport)="openReport($event)"
+              (askAllReports)="askAllReports($event)"
+              (loadAgain)="loadAsked()"
+            ></aia-asked-panel>
+          </section>
+        }
       </div>
 
       @if (source; as shown) {
@@ -401,22 +418,5 @@
         </aside>
       }
     </div>
-
-    @if (!results.url) {
-      <section class="panel" aria-labelledby="ask-heading" data-testid="results-ask">
-        <h2 id="ask-heading" class="heading">Ask about these results</h2>
-        <aia-asked-panel
-          placeholder="Ask a question about this report"
-          note="Question. Scope: this report"
-          [asked]="asked"
-          [(activeSource)]="activeSource"
-          (ask)="ask($event)"
-          (openSource)="openReport($event)"
-          (openReport)="openReport($event)"
-          (askAllReports)="askAllReports($event)"
-          (loadAgain)="loadAsked()"
-        ></aia-asked-panel>
-      </section>
-    }
   }
 </section>

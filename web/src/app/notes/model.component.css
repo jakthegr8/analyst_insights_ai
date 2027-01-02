@@ -3,7 +3,7 @@
 }
 
 .result {
-  flex: 1 1 360px;
+  flex: 1 1 320px;
   min-width: 0;
   box-sizing: border-box;
   padding: 20px;
@@ -51,10 +51,6 @@
 
 .inputs > thead th:nth-child(2) {
   width: 32%;
-}
-
-.inputs tr > :first-child {
-  padding-left: 0;
 }
 
 .name {
