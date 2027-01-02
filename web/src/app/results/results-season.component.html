@@ -163,6 +163,7 @@
       }
       <div
         class="table-frame"
+        [aiaInView]="listMoves"
         role="region"
         aria-label="Results table"
         tabindex="0"
@@ -203,7 +204,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (row of shown; track row.company_key ?? row.company_name) {
+            @for (row of pages.of(shown); track row.company_key ?? row.company_name) {
               <tr data-testid="results-row">
                 <th scope="row">
                   @if (row.document_id) {
@@ -318,6 +319,13 @@
           </tbody>
         </table>
       </div>
+      <aia-pager
+        label="Pages of the results"
+        [page]="pages.page(shown)"
+        [pages]="pages.count(shown)"
+        [busy]="busy"
+        (pageChange)="turnTo($event)"
+      ></aia-pager>
       <p class="note">
         “Ours” is the estimate that the same report gives. A company release gives none, and no
         price target. A dash marks what the source does not give.

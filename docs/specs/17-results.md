@@ -170,7 +170,11 @@ The columns "Revenue against ours" and "EPS against ours" SHALL sort the table b
 percent of the estimate: the largest first, then the smallest first, then the order of the names. A
 company with no such percentage is last in both directions. A field finds a company by its name or
 ticker; it changes the table only, not the counts. The quarter, the list of companies, the sector,
-the filter, the open tab, the order and the words of that field SHALL stand in the address.
+the filter, the open tab, the order, the words of that field and the page SHALL stand in the address.
+
+The table SHALL show 25 companies a page, with the page buttons of the other lists under it. Another
+filter, order or word starts at the first page. The counts, the order and the CSV file are of the
+whole list, not of the page.
 
 A button SHALL save the rows that are shown as a CSV file, which Excel opens. The name of the file
 and the column "Quarter" name the quarter of the list that is loaded. While a list loads, and after

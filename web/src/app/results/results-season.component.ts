@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
 import { ResultsRow, ResultsSeason } from '../core/api.types';
+import { Pages } from '../core/pager.component';
 import {
   asCsv,
   epsLine,
@@ -61,6 +62,10 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
   rows: ResultsRow[] = [];
   /** The rows of the table: of the sector, the filter and the words, in the chosen order. */
   shown: ResultsRow[] = [];
+  /** The table shows 25 rows a page. The counts, the order and the file are of the whole list. */
+  readonly pages = new Pages(25);
+  /** How often the user turned the page: the view goes to the first row. */
+  listMoves = 0;
   /** The filters of the field "Show": those with a tab are not in it. */
   others: { filter: Filter; count: number }[] = [];
   /** The lists over the table, one open at a time. A list with nothing in it has no tab. */
@@ -88,6 +93,7 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
         this.filter = FILTERS.find(({ key }) => key === query.get('filter')) ?? FILTERS[0];
         this.sort = SORTS.find((one) => one === query.get('sort')) ?? null;
         this.find = query.get('find') ?? '';
+        this.pages.go(parseInt(query.get('page') ?? '', 10) || 1);
         const list = query.get('list');
         this.list = list === 'first' || list === 'shared' ? list : null;
         // Only the quarter and "My names" need the server. A list on its way shows itself.
@@ -126,8 +132,13 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** A choice goes into the address, and the address shows the list. */
-  choose(): void {
+  turnTo(page: number): void {
+    this.listMoves += 1;
+    this.choose(page);
+  }
+
+  /** A choice goes into the address, and the address shows the list, from its first page. */
+  choose(page = 1): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
@@ -138,6 +149,7 @@ export class ResultsSeasonComponent implements OnInit, OnDestroy {
         sort: this.sort,
         find: this.find || null,
         list: this.list,
+        page: page > 1 ? page : null,
       },
       replaceUrl: true,
     });

@@ -7,6 +7,7 @@ import { of, throwError } from 'rxjs';
 
 import { ResultsDetail, ResultsSeason } from '../core/api.types';
 import { InViewModule } from '../core/in-view.directive';
+import { PagerModule } from '../core/pager.component';
 import { ANSWER_STUBS, serviceDoubles } from '../shared/report-viewer/testing';
 import { GapComponent } from './gap.component';
 import { ResultsDetailComponent } from './results-detail.component';
@@ -105,7 +106,7 @@ describe('the screens of the results', () => {
     doubles.api.getResults.and.returnValue(of(DETAIL));
     TestBed.configureTestingModule({
       declarations: [ResultsSeasonComponent, ResultsDetailComponent, GapComponent, ...ANSWER_STUBS],
-      imports: [FormsModule, InViewModule, RouterModule],
+      imports: [FormsModule, InViewModule, PagerModule, RouterModule],
       providers: [
         ...doubles.providers,
         provideRouter([
@@ -160,6 +161,27 @@ describe('the screens of the results', () => {
       '/results?quarter=2025-Q2&filter=lowered&sort=eps-ascending&find=zzc',
     );
     expect(doubles.api.listResults).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows 25 companies a page, keeps the page in the address, and starts a new list at 1', async () => {
+    const rows = Array.from({ length: 30 }, (_, at) => row(`Z${String(at + 1).padStart(2, '0')}`, {}));
+    doubles.api.listResults.and.returnValue(of({ ...SEASON, rows }));
+    await open('/results');
+    expect(names().length).toBe(25);
+    await press('next-page');
+    expect(names()).toEqual(['Z26', 'Z27', 'Z28', 'Z29', 'Z30']);
+    expect(address()).toBe('/results?quarter=2025-Q2&page=2');
+    await press('sort-eps');
+    expect(names().length).toBe(25);
+    expect(address()).not.toContain('page=');
+  });
+
+  it('opens at the page of the address, or at the last one', async () => {
+    const rows = Array.from({ length: 30 }, (_, at) => row(`Z${at + 1}`, {}));
+    doubles.api.listResults.and.returnValue(of({ ...SEASON, rows }));
+    await open('/results?quarter=2025-Q2&page=9');
+    expect(names().length).toBe(5);
+    expect(all('page')[0].textContent).toBe('Page 2 of 2');
   });
 
   it('names five companies of a shared reason, and the rest on a press', async () => {
