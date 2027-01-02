@@ -159,7 +159,8 @@ tabs with a count each: "All companies", "Read first", "Guidance raised", "Guida
 for each company. "Read first" holds up to four things to read first, and how EPS moved. The other
 filters stand in the list "Show". Fixed rules in code choose what to read first: guidance that was lowered, the largest EPS
 miss, and a report that disagrees with itself. A lower range for a cost does not lower guidance, and
-a higher one does not raise it.
+a higher one does not raise it. The tag "Figures disagree" in the table SHALL lead to the lines of
+the detail screen that name the two figures.
 
 A shared reason SHALL name its first five companies, and a button shows the rest. Where a source gives
 no estimate, no guidance or no price target, the cell SHALL show a dash, which a screen reader reads as

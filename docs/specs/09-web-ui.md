@@ -998,7 +998,8 @@ question on, when users miss them there.`
 after them. "By attributes" shows the company, the title, the type and the dates. "More filters" shows the
 others, and they show at once when the user comes back to a list that uses one. It SHALL call `listReports` with the chosen company, the words of a title or a
 file name, type, reason, research area, sector, industry, region, analyst and dates. "By topic"
-SHALL send a turn with the action `topic_search`.
+SHALL send a turn with the action `topic_search`. It uses none of the filters, and a line under the
+topic says so.
 
 A search by attributes SHALL NOT drop a filter in silence. A text in "Company or ticker" that is
 the exact ticker of one company with a report is that company. With any other text, or with a start

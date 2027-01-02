@@ -311,7 +311,7 @@ A suggested question is a button that looks like a line of text, with no frame.
 - **Open list** (the company type-ahead): a square Paper box with a Strong Rule border, 4px below the field. In the chat view it stands above the question box, as wide as the box and 8px from it. The row under the pointer and the chosen row are Claret with Paper text.
 
 ### Tables and pages
-- **Table:** no frame. The head is 14px in sentence case over an Ink line. Every second row is Band Grey, and there is no line between rows. A link in a cell is Claret with no underline at rest.
+- **Table:** no frame. The head is 14px in sentence case over an Ink line. Every second row is Band Grey, and there is no line between rows. A link in a cell is Claret and underlined, as in the text.
 - **Wide table:** it scrolls sideways in its own frame, never with the page. The frame has a name and takes the focus, so the keyboard can scroll it.
 - **Page buttons:** "Previous", "Page 2 of 5", "Next" under a list: outline buttons, or small ones in the side bar. A list of one page shows none.
 

@@ -302,7 +302,14 @@
                       {{ row.reasons[0].text }}
                     }
                     @if (row.disagrees) {
-                      <span class="tag">Figures disagree</span>
+                      <a
+                        class="tag"
+                        data-testid="disagree"
+                        [routerLink]="['/results', row.document_id]"
+                        queryParamsHandling="preserve"
+                        [state]="{ back: router.url, at: 'conflict' }"
+                        >Figures disagree</a
+                      >
                     }
                   </td>
                 }

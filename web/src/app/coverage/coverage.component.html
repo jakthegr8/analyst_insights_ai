@@ -130,9 +130,9 @@
                   <th scope="col">Ticker</th>
                   <th scope="col">Sector</th>
                   <th scope="col">Rating</th>
-                  <th scope="col">Target</th>
-                  <th scope="col">Previous target</th>
-                  <th scope="col">Model score</th>
+                  <th scope="col" class="number">Target</th>
+                  <th scope="col" class="number">Previous target</th>
+                  <th scope="col" class="number">Model score</th>
                   <th scope="col">Last report</th>
                   <th scope="col">Analyst</th>
                 </tr>
@@ -145,18 +145,18 @@
                     <td>{{ row.sector }}</td>
                     @if (row.restricted) {
                       <td><strong>Restricted</strong></td>
-                      <td>Not shown</td>
-                      <td>Not shown</td>
-                      <td data-testid="model-score">Not shown</td>
+                      <td class="number">Not shown</td>
+                      <td class="number">Not shown</td>
+                      <td class="number" data-testid="model-score">Not shown</td>
                       <td>Not shown</td>
                       <td>Not shown</td>
                     } @else {
                       <td>
                         <strong>{{ row.rating_name }}</strong>
                       </td>
-                      <td class="date">{{ money(row.price_target, row.currency) }}</td>
-                      <td class="date">{{ money(row.previous_price_target, row.currency) }}</td>
-                      <td data-testid="model-score">
+                      <td class="number">{{ money(row.price_target, row.currency) }}</td>
+                      <td class="number">{{ money(row.previous_price_target, row.currency) }}</td>
+                      <td class="number" data-testid="model-score">
                         {{ row.model_score === null ? '–' : (row.model_score | number: '1.2-2') }}
                       </td>
                       <td class="date">

@@ -72,6 +72,8 @@ export class ResultsDetailComponent implements OnInit, OnDestroy {
   /** The number that led to a source under the figures: the way back goes to it. */
   pressed: HTMLElement | null = null;
   charts: Chart[] = [];
+  /** The user came from the tag "Figures disagree": the view goes to what it means. */
+  toConflict = false;
   /** The quarter that the user points at: every chart shows it. */
   quarter = '';
 
@@ -89,6 +91,7 @@ export class ResultsDetailComponent implements OnInit, OnDestroy {
       this.route.paramMap.subscribe((path) => {
         this.leave();
         this.documentId = path.get('document_id') ?? '';
+        this.toConflict = (this.location.getState() as { at?: unknown } | null)?.at === 'conflict';
         this.back = this.router.parseUrl(this.listAddress());
         this.load();
       }),

@@ -13,6 +13,7 @@
           name="topic"
           maxlength="2000"
           data-testid="topic"
+          aria-describedby="topic-scope"
           placeholder="What the report discusses. It is found by meaning, not only by the words."
           [matAutocomplete]="pastTopics"
           [(ngModel)]="topic"
@@ -46,6 +47,9 @@
         </svg>
       </button>
     </form>
+    <p id="topic-scope" class="note" data-testid="topic-scope">
+      A topic search looks in all reports. The filters below do not apply to it.
+    </p>
 
     <div aria-live="polite" [aiaInView]="searches">
       @if (found.busy) {

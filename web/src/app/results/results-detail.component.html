@@ -207,7 +207,7 @@
             </p>
           }
           @for (item of results.conflicts; track $index) {
-            <p class="band" data-testid="conflict">
+            <p class="band" data-testid="conflict" [aiaInView]="$first && toConflict ? documentId : null">
               <strong>Two figures in one {{ kind }}.</strong> {{ item.text }}
               <ng-container *ngTemplateOutlet="cite; context: { $implicit: [item.source] }" />
               The text may use another basis, such as constant currency. Check it before you use one.

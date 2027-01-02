@@ -210,15 +210,6 @@ tbody th {
   font-weight: 500;
 }
 
-/* The colour names a link in a cell of its own. */
-tbody a {
-  text-decoration: none;
-}
-
-tbody a:hover {
-  text-decoration: underline;
-}
-
 tbody tr:nth-child(odd) > * {
   background: var(--aia-band);
 }

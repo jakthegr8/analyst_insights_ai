@@ -88,6 +88,19 @@
   white-space: nowrap;
 }
 
+.number {
+  text-align: right;
+}
+
+td.number {
+  white-space: nowrap;
+}
+
+/* The dates after the scores: the two meet in the middle without this room. */
+.number + :not(.number) {
+  padding-left: 24px;
+}
+
 .names {
   max-width: 460px;
 }

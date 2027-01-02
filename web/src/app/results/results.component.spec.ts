@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 
 import { ResultsDetail, ResultsSeason } from '../core/api.types';
+import { InViewModule } from '../core/in-view.directive';
 import { ANSWER_STUBS, serviceDoubles } from '../shared/report-viewer/testing';
 import { GapComponent } from './gap.component';
 import { ResultsDetailComponent } from './results-detail.component';
@@ -104,7 +105,7 @@ describe('the screens of the results', () => {
     doubles.api.getResults.and.returnValue(of(DETAIL));
     TestBed.configureTestingModule({
       declarations: [ResultsSeasonComponent, ResultsDetailComponent, GapComponent, ...ANSWER_STUBS],
-      imports: [FormsModule, RouterModule],
+      imports: [FormsModule, InViewModule, RouterModule],
       providers: [
         ...doubles.providers,
         provideRouter([
@@ -209,6 +210,20 @@ describe('the screens of the results', () => {
     });
     await settle();
     expect(all('back')[0].getAttribute('href')).toBe('/results');
+  });
+
+  it('leads from "Figures disagree" to the words that explain it', async () => {
+    const text = 'EPS: the two changes differ.';
+    const rows = [row('ZZA', { disagrees: true })];
+    doubles.api.listResults.and.returnValue(of({ ...SEASON, rows }));
+    doubles.api.getResults.and.returnValue(of({ ...DETAIL, conflicts: [{ text, source: 1 }] }));
+    await open('/results');
+    const move = spyOn(window, 'scrollBy');
+    root().style.paddingTop = '3000px';
+    await press('disagree');
+    expect(all('conflict')[0].textContent).toContain(text);
+    expect(move).toHaveBeenCalled();
+    root().style.paddingTop = '';
   });
 
   it('leads to a source under the figures and back to its number', async () => {

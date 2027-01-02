@@ -35,7 +35,7 @@ test('The way back from a company and its report keeps the choices', async ({ pa
   await expect(page.getByTestId('results-row')).toHaveCount(1);
   await expect(page).toHaveURL(/sort=eps-descending&find=rail/);
 
-  await page.getByTestId('results-row').getByRole('link').click();
+  await page.getByTestId('results-row').getByRole('link').first().click();
   await expect(page.getByTestId('results-source')).toBeVisible();
   await page.getByTestId('back').click();
   await expect(page.getByTestId('results-find')).toHaveValue('rail');
