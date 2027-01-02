@@ -21,61 +21,60 @@
       <strong>Demonstration: invented text only.</strong> Do not enter a real meeting, a client or
       inside information.
     </p>
-    <div class="joined" role="group" aria-label="How to add the note">
-      @for (one of choices; track one.source) {
-        <button
-          type="button"
-          [attr.data-testid]="'source-' + one.source"
-          [attr.aria-pressed]="one.source === source"
-          [disabled]="recorder?.on || saving"
-          (click)="choose(one.source)"
-        >
-          {{ one.text }}
-        </button>
-      }
-    </div>
-
     <form class="beside" (ngSubmit)="save()">
       <div class="wide">
+        <div class="joined" role="group" aria-label="How to add the note">
+          @for (one of choices; track one.source) {
+            <button
+              type="button"
+              [attr.data-testid]="'source-' + one.source"
+              [attr.aria-pressed]="one.source === source"
+              [disabled]="recorder?.on || saving"
+              (click)="choose(one.source)"
+            >
+              {{ one.text }}
+            </button>
+          }
+        </div>
         @switch (source) {
           @case ('typed') {
-            <div class="transcript">
-              <input
-                #transcriptField
-                type="file"
-                hidden
-                accept=".txt,.vtt,.srt"
-                data-testid="transcript-file"
-                (change)="pickTranscript(transcriptField.files?.[0])"
-              />
-              <button
-                type="button"
-                class="button"
-                data-testid="choose-transcript"
-                (click)="transcriptField.click()"
-              >
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.file" /></svg>
-                Choose a transcript
-              </button>
-              <span class="small">TXT, VTT or SRT. Its words go in the field, and you can correct them.</span>
-            </div>
-            @if (fileProblem) {
-              <p class="problem" role="alert" data-testid="file-problem">{{ fileProblem }}</p>
-            }
             <div class="field typed">
-              <label for="note-text">Your note</label>
+              <div class="bar">
+                <label for="note-text">Your note</label>
+                <p id="note-count" class="small" [class.wrong]="text.length > limits.typed_chars">
+                  {{ text.length | number }} of {{ limits.typed_chars | number }} characters
+                </p>
+                <input
+                  #transcriptField
+                  type="file"
+                  hidden
+                  accept=".txt,.vtt,.srt"
+                  data-testid="transcript-file"
+                  (change)="pickTranscript(transcriptField.files?.[0])"
+                />
+                <button
+                  type="button"
+                  class="button"
+                  title="A TXT, VTT or SRT file. Its words go in the field, and you can correct them."
+                  data-testid="choose-transcript"
+                  (click)="transcriptField.click()"
+                >
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.file" /></svg>
+                  Choose a transcript
+                </button>
+              </div>
+              @if (fileProblem) {
+                <p class="problem" role="alert" data-testid="file-problem">{{ fileProblem }}</p>
+              }
               <textarea
                 id="note-text"
                 name="text"
-                rows="18"
                 data-testid="note-text"
                 aria-describedby="note-count"
+                placeholder="Type or paste what was said, or choose a transcript (TXT, VTT or SRT)."
                 [(ngModel)]="text"
                 (ngModelChange)="problem = ''"
               ></textarea>
-              <p id="note-count" class="note" [class.wrong]="text.length > limits.typed_chars">
-                {{ text.length | number }} of {{ limits.typed_chars | number }} characters
-              </p>
             </div>
           }
           @case ('pdf') {

@@ -57,3 +57,11 @@
 .edit-part {
   margin-bottom: 16px;
 }
+
+/* What goes with the work stands on grey, as the question beside the list of notes. */
+.narrow {
+  box-sizing: border-box;
+  padding: 20px 24px 24px;
+  border: 1px solid var(--aia-line);
+  background: var(--aia-band);
+}

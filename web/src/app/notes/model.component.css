@@ -6,8 +6,9 @@
   flex: 1 1 320px;
   min-width: 0;
   box-sizing: border-box;
-  padding: 20px;
-  border: 1px solid var(--aia-line-strong);
+  padding: 20px 24px 24px;
+  border: 1px solid var(--aia-line);
+  background: var(--aia-band);
 }
 
 /* The result stays in view while the user goes through the inputs. */
