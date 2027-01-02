@@ -5,6 +5,14 @@
   background: var(--aia-band);
 }
 
+/* Level with the first box of the list, under the bar of the filters. From 1008px the two stand
+   side by side. */
+@media (min-width: 1008px) {
+  .beside > .wide:has(.bar > :not(.visually-hidden)) + .narrow {
+    margin-top: 52px;
+  }
+}
+
 .ask label {
   display: block;
   margin-bottom: 12px;
