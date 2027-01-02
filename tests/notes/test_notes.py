@@ -123,7 +123,7 @@ def test_a_recording(web: NotesWeb, note_ports: Ports) -> None:
     [
         ({}, None, "invalid_request"),
         ({"text": "  \n "}, None, "invalid_request"),
-        ({"text": "a" * 20_001}, None, "text_too_long"),
+        ({"text": "a" * 100_001}, None, "text_too_long"),
         ({"text": "a"}, b"%PDF-1.4", "invalid_request"),
         ({}, b"PK a sheet", "not_a_recording"),
         ({}, b"%PDF-1.4 no file", "not_a_pdf"),
@@ -166,6 +166,15 @@ def test_a_large_body_needs_a_session(web: NotesWeb, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(sessions, "find", lambda _: None)
     reply = web.post("/api/notes", data=large)
     assert (reply.status_code, code(reply)) == (413, "file_too_large")
+
+
+def test_the_longest_text_can_be_changed(web: NotesWeb) -> None:
+    note = web.add("One.")
+    change = {
+        "version": note["version"], "title": "A", "kind": "call", "people": "",
+        "event_date": "2025-09-20", "company_key": None, "text": "é" * 100_000,
+    }  # fmt: skip
+    assert web.put(f"/api/notes/{note['note_id']}", json=change).status_code == 200
 
 
 def test_a_change_reads_the_note_again(web: NotesWeb, note_ports: Ports) -> None:

@@ -262,10 +262,30 @@ describe('The screens of the notes', () => {
       const { screen, click, text, has } = await show(NoteNewComponent);
       click('source-pdf');
       click('save-note');
-      expect(text('save-problem')).toBe('Choose a PDF first.');
+      expect(text('save-problem')).toBe('Choose a PDF or a picture first.');
       screen.pickPdf(new File(['x'], 'plan.pdf', { type: 'application/pdf' }));
       await settle();
       expect(has('save-problem')).toBeFalse();
+    });
+
+    it('adds the words of a transcript under the text that is there', async () => {
+      const { screen } = await show(NoteNewComponent);
+      screen.text = 'My own line.';
+      await screen.pickTranscript(new File(['Words.'], 'call.txt'));
+      expect(screen.text).toBe('My own line.\n\nWords.');
+      await screen.pickTranscript(new File(['x'], 'call.docx'));
+      expect(screen.fileProblem).toContain('TXT, VTT or SRT');
+    });
+
+    it('says so when a picture or a video cannot be read', async () => {
+      const { screen } = await show(NoteNewComponent);
+      await screen.pickPage(new File(['x'], 'broken.png', { type: 'image/png' }));
+      expect(screen.fileProblem).toContain('broken.png');
+      expect(screen.files.pdf).toBeNull();
+      await screen.pickSound(new File(['x'], 'broken.mp4', { type: 'video/mp4' }));
+      expect(screen.fileProblem).toContain('No sound');
+      expect(screen.files.recording).toBeNull();
+      expect(screen.converting).toBeFalse();
     });
 
     it('takes the message away in a new model too', async () => {

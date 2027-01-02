@@ -14,7 +14,7 @@ import {
 export const company = { company_key: 'zzco', name: 'Sample Copper Co.', ticker: 'ZZCO' };
 
 export const limits: NoteLimits = {
-  typed_chars: 20000,
+  typed_chars: 100000,
   typed_a_day: 50,
   typed_today: 0,
   pdf_pages: 50,

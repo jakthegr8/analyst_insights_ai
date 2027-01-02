@@ -39,7 +39,7 @@ export function failedText({ reason, source }: NoteSummary): { state: string; he
   if (reason === 'no_text') {
     return source === 'recording'
       ? { state: 'No speech found', help: 'The recording holds no words that can be read.' }
-      : { state: 'No text found', help: 'The pages are pictures.' };
+      : { state: 'No text found', help: 'The file holds too little text that can be read.' };
   }
   if (reason === 'too_long') return { state: 'Too long', help: 'The note holds too much text.' };
   return { state: 'Not read', help: 'The file cannot be read.' };

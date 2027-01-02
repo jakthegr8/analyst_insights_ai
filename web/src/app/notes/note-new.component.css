@@ -21,6 +21,14 @@
   background: var(--aia-brand-tint);
 }
 
+.transcript {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
 .typed {
   margin-bottom: 20px;
 }

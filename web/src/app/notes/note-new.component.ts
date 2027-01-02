@@ -16,12 +16,13 @@ import { NoteLimits } from '../core/api.types';
 import { ICONS } from '../core/chat-frame/icons';
 import { SessionService } from '../core/session.service';
 import { NoteFieldsComponent } from './note-fields.component';
+import { PICTURE, pictureAsPdf, soundOf, transcriptText, VIDEO, VIDEO_MB } from './convert';
 import { clock, counted, messageOf } from './note-words';
 import { lengthOf, Recorder } from './recorder';
 
 type Source = 'typed' | 'pdf' | 'recording';
 
-/** A new note: a typed text, a PDF file or a recording. */
+/** A new note: a text or a transcript, a PDF or a picture, a recording or a video. */
 @Component({
   selector: 'aia-note-new',
   standalone: false,
@@ -52,6 +53,8 @@ export class NoteNewComponent implements OnInit, OnDestroy {
   recorder: Recorder | null = null;
   /** The browser asks the user for the microphone. */
   asking = false;
+  /** The browser makes a PDF of a picture, or takes the sound out of a video. */
+  converting = false;
   /** A file is over the box. */
   over = false;
 
@@ -62,6 +65,7 @@ export class NoteNewComponent implements OnInit, OnDestroy {
 
   @ViewChild(NoteFieldsComponent) private fields?: NoteFieldsComponent;
   @ViewChild('pdfField') private pdfField?: ElementRef<HTMLInputElement>;
+  @ViewChild('transcriptField') private transcriptField?: ElementRef<HTMLInputElement>;
   @ViewChild('soundField') private soundField?: ElementRef<HTMLInputElement>;
 
   private saved = false;
@@ -87,9 +91,9 @@ export class NoteNewComponent implements OnInit, OnDestroy {
 
   get choices(): { source: Source; text: string }[] {
     const choices: { source: Source; text: string }[] = [
-      { source: 'typed', text: 'Write' },
-      { source: 'pdf', text: 'Add a PDF' },
-      { source: 'recording', text: 'Record or add sound' },
+      { source: 'typed', text: 'Write or add a transcript' },
+      { source: 'pdf', text: 'Add a PDF or a picture' },
+      { source: 'recording', text: 'Record, or add sound or video' },
     ];
     // 0 minutes: the server has no service that writes the words of a recording.
     return this.limits?.recording_minutes ? choices : choices.slice(0, 2);
@@ -111,7 +115,7 @@ export class NoteNewComponent implements OnInit, OnDestroy {
 
   get leftText(): string {
     const [one, more] =
-      this.source === 'pdf' ? ['PDF file', 'PDF files'] : ['recording', 'recordings'];
+      this.source === 'pdf' ? ['file', 'files'] : ['recording', 'recordings'];
     if (this.left > 0) return `You can add ${this.left} more ${this.left === 1 ? one : more} today.`;
     return `The limit of today is reached. You can add a ${one} again after 00:00 UTC.`;
   }
@@ -126,12 +130,47 @@ export class NoteNewComponent implements OnInit, OnDestroy {
     return mb < 0.1 ? 'under 0.1 MB' : `${mb.toFixed(1)} MB`;
   }
 
+  /** The words go under those that are there: a second file takes nothing away. */
+  async pickTranscript(file: File | null | undefined): Promise<void> {
+    if (this.transcriptField) this.transcriptField.nativeElement.value = '';
+    if (!file || !this.limits) return;
+    this.fileProblem = this.problem = '';
+    if (!/\.(txt|vtt|srt)$/i.test(file.name)) {
+      this.fileProblem = `${file.name} is no transcript in the form TXT, VTT or SRT.`;
+    } else if (file.size > 5 * 1024 * 1024) {
+      this.fileProblem = `${file.name} has ${this.size(file)}. The limit is 5 MB.`;
+    }
+    if (this.fileProblem) return;
+    const words = transcriptText(file.name, await file.text());
+    if (!words) {
+      this.fileProblem = `${file.name} holds no words.`;
+      return;
+    }
+    this.text = [this.text.trim(), words].filter(Boolean).join('\n\n');
+    this.nameBy(file);
+  }
+
+  async pickPage(file: File | null | undefined): Promise<void> {
+    this.over = false;
+    if (!file || this.converting) return;
+    if (!PICTURE.test(file.name) && !file.type.startsWith('image/')) return this.pickPdf(file);
+    this.fileProblem = this.problem = '';
+    this.files.pdf = null;
+    this.converting = true;
+    try {
+      this.pickPdf(await pictureAsPdf(file));
+    } catch {
+      this.fileProblem = `${file.name} cannot be read as a picture. Save it as PNG or JPEG.`;
+    }
+    this.converting = false;
+  }
+
   pickPdf(file: File | null | undefined): void {
     this.over = false;
     if (!file || !this.limits) return;
     this.fileProblem = this.problem = '';
     if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
-      this.fileProblem = `${file.name} is no PDF file.`;
+      this.fileProblem = `${file.name} is no PDF file and no picture.`;
     } else if (file.size > this.limits.pdf_mb * 1024 * 1024) {
       this.fileProblem = `${file.name} has ${this.size(file)}. The limit is ${this.limits.pdf_mb} MB.`;
     }
@@ -140,9 +179,25 @@ export class NoteNewComponent implements OnInit, OnDestroy {
   }
 
   async pickSound(file: File | null | undefined): Promise<void> {
-    if (!file) return;
+    if (!file || this.converting) return;
     this.nameBy(file);
-    await this.keepSound(file, await lengthOf(file));
+    if (!VIDEO.test(file.name) && !file.type.startsWith('video/')) {
+      return this.keepSound(file, await lengthOf(file));
+    }
+    this.fileProblem = this.problem = '';
+    this.files.recording = null;
+    if (file.size > VIDEO_MB * 1024 * 1024) {
+      this.fileProblem = `The video has ${this.size(file)}. The limit is ${VIDEO_MB} MB.`;
+      return;
+    }
+    this.converting = true;
+    try {
+      const { sound, seconds } = await soundOf(file);
+      await this.keepSound(sound, seconds);
+    } catch {
+      this.fileProblem = `No sound could be read from ${file.name}.`;
+    }
+    this.converting = false;
   }
 
   private async keepSound(file: File, seconds: number | null): Promise<void> {
@@ -177,7 +232,7 @@ export class NoteNewComponent implements OnInit, OnDestroy {
 
   drop(event: DragEvent): void {
     event.preventDefault();
-    this.pickPdf(event.dataTransfer?.files[0]);
+    void this.pickPage(event.dataTransfer?.files[0]);
   }
 
   remove(): void {
@@ -219,6 +274,7 @@ export class NoteNewComponent implements OnInit, OnDestroy {
 
   private missing(): string {
     if (this.recorder?.on) return 'Stop the recording first.';
+    if (this.converting) return 'The file is not ready yet.';
     if (this.source === 'typed') {
       if (!this.text.trim()) return 'Write the note first.';
       const max = this.limits!.typed_chars;
@@ -230,7 +286,7 @@ export class NoteNewComponent implements OnInit, OnDestroy {
       return 'Confirm first that the people agreed to be recorded.';
     }
     if (this.files[this.source]) return '';
-    return this.source === 'pdf' ? 'Choose a PDF first.' : 'Record or choose a sound file first.';
+    return this.source === 'pdf' ? 'Choose a PDF or a picture first.' : 'Record or choose a file first.';
   }
 
   /** The name of the file is a first title. */

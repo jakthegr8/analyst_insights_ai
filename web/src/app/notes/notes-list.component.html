@@ -20,7 +20,7 @@
     </div>
     @if (session.notes === 'own' && list && !first && !deletedOnly) {
       <div class="row">
-        <!-- The next page has the choice between a text and a PDF. -->
+        <!-- The next page has the choice between a text and a file. -->
         <a class="button main" routerLink="/notes/new" data-testid="new-note">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.plus" /></svg>
           New note
@@ -49,7 +49,7 @@
       <h2 class="part">You have no notes yet</h2>
       <ol class="steps">
         <li>
-          Keep a note of a meeting or a call, or add a PDF of up to {{ list.limits.pdf_pages }} pages.
+          Keep a note of a meeting or a call, or add a PDF, a picture or a transcript.
         </li>
         <li>Ask a question on your notes. Each sentence of the answer opens the place it comes from.</li>
         <li>For a mine, build a NAV model from your notes, then a report draft in Word.</li>
@@ -58,7 +58,7 @@
         <a class="button main" routerLink="/notes/new" data-testid="new-note">Write a note</a>
         <a class="button" routerLink="/notes/new" [queryParams]="{ add: 'pdf' }" data-testid="new-pdf">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.file" /></svg>
-          Add a PDF
+          Add a file
         </a>
       </div>
     </div>

@@ -233,6 +233,11 @@ def _body_limit(scope: Scope) -> int:
             if settings.notes_recording:
                 largest = max(largest, settings.notes_recording_max_bytes)
             return largest + _MAX_BODY_BYTES
+    if scope["path"].startswith(f"{notes.NOTES_PATH}/") and scope["method"] == "PUT":
+        # A corrected transcript: a character has up to 4 bytes.
+        token = Request(scope).cookies.get(guards.SESSION_COOKIE)
+        if token and sessions.find(token):
+            return 4 * settings.notes_typed_max_chars + _MAX_BODY_BYTES
     return _MAX_BODY_BYTES
 
 

@@ -138,7 +138,7 @@ ERROR_MESSAGES: Final[dict[str, str]] = {
     "changed_meanwhile": "This was changed in another window. Reload the page and try again.",
     "inputs_wait": "Approve or type every input first.",
     "day_limit": "The limit of today is reached. Try again after 00:00 UTC.",
-    "text_too_long": "The text is over the limit of 20,000 characters.",
+    "text_too_long": "The text is over the limit of 100,000 characters.",
     "file_too_large": "The file is over the limit: 20 MB for a PDF, 60 MB for a recording.",
     "too_many_pages": "The PDF has more than 50 pages. That is the limit.",
     "encrypted": "The PDF is protected by a password. Save it without one and add it again.",

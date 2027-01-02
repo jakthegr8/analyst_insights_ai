@@ -13,7 +13,8 @@ switch of their own, `AIA_NOTES_RECORDING`, which is off until the test of the o
 |---|---|
 | 1 | Typed notes and PDF files, questions on notes, the NAV model, the Word draft |
 | 2 | Voice notes and recordings of meetings |
-| Later, not in this specification | Photos of handwriting, Word and Excel files as notes, sharing of a note |
+| 3 | A transcript (TXT, VTT, SRT), a picture or a video as a note |
+| Later, not in this specification | Word and Excel files as notes, sharing of a note |
 
 The notes hold invented text only. A note on a real meeting can hold inside information, so real
 notes need the approval of compliance first ([governance.md](../governance.md), risk R3). The code
@@ -56,7 +57,7 @@ These are starting values in `app/settings.py`, for each account.
 
 | Limit | Value |
 |---|---|
-| Typed note | 20,000 characters |
+| Typed note, or the words of a transcript | 100,000 characters |
 | PDF file | 50 pages and 20 MB |
 | PDF files a day | 5 |
 | Typed notes a day | 50 |
@@ -141,7 +142,8 @@ the company with the type-ahead of the companies. The date is today when the own
 
 `createNote` SHALL check a file before it stores it, by the check of the loader on a PDF
 ([04-loading.md](04-loading.md)), and SHALL refuse a file over a limit, an encrypted file and a file
-that is no PDF. The limit of 64 KiB on a request body stays for every other operation. The reply
+that is no PDF. A change of a note may send the longest text. The limit of 64 KiB on a request body
+stays for every other operation. The reply
 comes when the note is stored. The reading goes on after it, and the note has the status `reading`,
 then `ready` or `failed` with the reason. A restart of the application SHALL read a note again that
 was left at `reading`.
@@ -173,6 +175,33 @@ picture.
 
 - **WHEN** a PDF holds pictures of pages and almost no text
 - **THEN** the note has the status `failed`, and the screen says that no text was found
+
+### Requirement: A transcript, a picture and a video become a note in the browser
+
+The browser SHALL turn each of these into a form that the server takes already, so the limits, the
+checks and the day counts of that form hold for it:
+
+- A transcript (TXT, VTT or SRT) becomes text in the field of a typed note, and the owner can correct
+  it before saving. The numbers and times of a subtitle file are left out, and a speaker that it names
+  stands at the start of the paragraph. The words go under a text that is there already.
+- A picture becomes a PDF of one page. Only its text is read: a chart or a scene is not described.
+- A video becomes its sound, and the note is a recording. The pictures of the video are not sent. A
+  video has at most 500 MB, and needs the agreement and the switch of the recordings.
+
+#### Scenario: A transcript with speakers
+
+- **WHEN** an owner chooses a VTT file in which one speaker says two lines in a row
+- **THEN** the field holds one paragraph with the name of the speaker, and no time
+
+#### Scenario: A video
+
+- **WHEN** an owner chooses a video of a meeting and saves
+- **THEN** the server gets a sound file, and the note is a recording with its speakers
+
+#### Scenario: A file that the browser cannot read
+
+- **WHEN** a video has no sound, or the browser does not know the form of a picture
+- **THEN** the screen says so, and nothing is sent
 
 ### Requirement: A note becomes passages that point back to it
 

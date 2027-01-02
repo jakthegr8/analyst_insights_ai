@@ -214,7 +214,7 @@ class Settings(BaseSettings):
     stream_quiet_comment_s: int = 15
 
     # --- Private notes, for each account (docs/specs/19-notes-and-drafts.md) ---
-    notes_typed_max_chars: int = 20_000
+    notes_typed_max_chars: int = 100_000  # a transcript of a long meeting
     notes_typed_per_day: int = 50
     notes_excerpt_chars: int = 220  # of each note in the list
     notes_pdf_max_pages: int = 50
